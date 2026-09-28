@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lemmings Audio Lab</title>
+    <style>
+      :root {
+        --bg: #f6efe6;
+        --card: #fffaf3;
+        --ink: #4a3f4f;
+        --muted: #8a7f8e;
+        --accent: #e98f7a;
+        --accent2: #7fb7a4;
+        --accent3: #9aa7e0;
+        --line: #eadfd2;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: radial-gradient(circle at 20% 0%, #fde8dc 0, transparent 45%),
+          radial-gradient(circle at 90% 10%, #e1efe8 0, transparent 40%), var(--bg);
+        color: var(--ink);
+        font: 15px/1.45 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+        padding: 24px 16px 60px;
+      }
+      main { max-width: 1040px; margin: 0 auto; display: grid; gap: 16px; }
+      h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+      h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+      header { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; box-shadow: 0 4px 18px rgba(120, 90, 70, 0.06); }
+      .grid2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+      .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+      button {
+        font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink);
+        padding: 7px 12px; border-radius: 999px; cursor: pointer; transition: transform 0.08s, background 0.15s;
+      }
+      button:hover { background: #fdf1ea; }
+      button:active { transform: scale(0.95); }
+      button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+      button.big { font-size: 17px; padding: 10px 22px; background: var(--accent); color: #fff; border-color: var(--accent); }
+      .voice button { border-color: #cfe5dc; }
+      .sting button { border-color: #d7dcf4; }
+      label.row { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 10px; margin: 6px 0; }
+      input[type="range"] { width: 100%; accent-color: var(--accent); }
+      .muted { color: var(--muted); font-size: 13px; }
+      .inline { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+      #status { font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Lemmings Audio Lab</h1>
+          <div class="muted">Everything here is synthesized live with Web Audio. No samples.</div>
+        </div>
+        <div class="inline">
+          <button id="start" class="big">Start audio</button>
+          <span id="status" class="muted">not started</span>
+        </div>
+      </header>
+
+      <section class="card">
+        <h2>World music</h2>
+        <div id="worlds" class="btns"></div>
+      </section>
+
+      <div class="grid2">
+        <section class="card">
+          <h2>Intensity</h2>
+          <label class="row">danger <input id="danger" type="range" min="0" max="1" step="0.01" value="0" /><span></span></label>
+          <label class="row">progress <input id="progress" type="range" min="0" max="1" step="0.01" value="0" /><span></span></label>
+          <label class="row">timeLeft <input id="timeLeft" type="range" min="0" max="1" step="0.01" value="1" /><span></span></label>
+          <div class="inline">
+            <span class="muted">speed</span>
+            <div id="speeds" class="btns"></div>
+            <label><input id="paused" type="checkbox" /> paused</label>
+          </div>
+        </section>
+        <section class="card">
+          <h2>Volumes</h2>
+          <label class="row">master <input data-vol="master" type="range" min="0" max="1" step="0.01" value="0.8" /><span></span></label>
+          <label class="row">music <input data-vol="music" type="range" min="0" max="1" step="0.01" value="0.7" /><span></span></label>
+          <label class="row">sfx <input data-vol="sfx" type="range" min="0" max="1" step="0.01" value="0.9" /><span></span></label>
+          <label class="row">voice <input data-vol="voice" type="range" min="0" max="1" step="0.01" value="0.8" /><span></span></label>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Sound effects</h2>
+        <div class="inline" style="margin: 0 0 10px">
+          <label><input id="spatial" type="checkbox" /> random 3D position</label>
+          <label class="row" style="margin: 0; min-width: 260px">pitch <input id="pitch" type="range" min="0.5" max="2" step="0.01" value="1" /><span></span></label>
+          <button id="combo">exitSaved combo x<span id="comboN">1</span></button>
+          <button id="comboReset">reset combo</button>
+          <button id="stepSpam">step x40 (throttle test)</button>
+          <button id="tallyRun">tally run</button>
+        </div>
+        <div id="sfx" class="btns"></div>
+      </section>
+
+      <div class="grid2">
+        <section class="card voice">
+          <h2>Lemming voices</h2>
+          <div class="inline" style="margin: 0 0 10px">
+            <label><input id="sameSeed" type="checkbox" checked /> same lemming (seed 7)</label>
+            <button id="crowd">crowd babble</button>
+          </div>
+          <div id="voices" class="btns"></div>
+        </section>
+        <section class="card sting">
+          <h2>Stingers</h2>
+          <label class="row">level <input id="level" type="range" min="1" max="8" step="1" value="1" /><span></span></label>
+          <div id="stingers" class="btns"></div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./demo.ts"></script>
+  </body>
+</html>

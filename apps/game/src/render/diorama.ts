@@ -1,7 +1,7 @@
 import {
   Color, DirectionalLight, Fog, Group, HemisphereLight, Matrix4, Quaternion, Scene, Vector2, Vector3,
 } from "three";
-import { DIR_VEC, DeathCause, Dir, LState, Mat, type Level, type SimEvent } from "@lr/sim";
+import { COMBO_WINDOW, DIR_VEC, DeathCause, Dir, LState, Mat, type Level, type SimEvent } from "@lr/sim";
 import { audio, type Vec3 } from "../audio";
 import type { Session } from "../game/session";
 import { Ambient } from "./ambient";
@@ -173,7 +173,7 @@ export class Diorama implements View {
           break;
         case "saved": {
           const p = new Vector3(...this.at(lp(e.id)));
-          this.chain = e.tick - this.lastExitTick <= 90 ? this.chain + 1 : 1;
+          this.chain = e.tick - this.lastExitTick <= COMBO_WINDOW ? this.chain + 1 : 1;
           this.lastExitTick = e.tick;
           this.particles.sparkle(p, e.secret ? "#c9b6ff" : "#ffe08a", 10, 2);
           audio.sfx("exitSaved", { pos: this.at(lp(e.id)), pitch: 1 + Math.min(12, this.chain - 1) * 0.06 });

@@ -348,6 +348,16 @@ function onFinish(run: RunResult) {
   rec.achievements.forEach((a: Achievement, k) => setTimeout(() => toast(a.name, "ach", 4500, a.desc), 3000 + k * 900));
 }
 
+/** Dev helper: autoplay the current level with its golden solution at 4× speed. */
+export function debugSolve() {
+  const d = diorama;
+  const def = d && getLevelDef(d.session.level.id);
+  if (!d || !def) return false;
+  d.session.setAutoplay(def.solution);
+  d.session.speed = 4;
+  return true;
+}
+
 export function nextLevel() {
   const p = playInfo();
   const id = p ? nextOpenLevel(save, p.level.id) : null;

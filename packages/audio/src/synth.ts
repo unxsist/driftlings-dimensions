@@ -331,7 +331,7 @@ export class Synth {
 
     if (p.index > 0) {
       const mod = c.createOscillator();
-      mod.frequency.value = f * p.ratio;
+      mod.frequency.value = Math.min(20000, f * p.ratio);
       const mg = c.createGain();
       mg.gain.setValueAtTime(p.index * f * (0.5 + 0.5 * vel), t);
       mg.gain.setTargetAtTime(p.index * f * 0.04, t, p.indexDecay);
@@ -371,7 +371,7 @@ export class Synth {
     o1.frequency.value = f;
     const o2 = c.createOscillator();
     o2.type = "triangle";
-    o2.frequency.value = f * 2;
+    o2.frequency.value = Math.min(20000, f * 2);
     const g2 = c.createGain();
     g2.gain.value = 0.06;
 
@@ -503,7 +503,7 @@ export class Synth {
     ratios.forEach((r, i) => {
       const o = c.createOscillator();
       o.type = i === 0 ? "triangle" : "sine";
-      o.frequency.value = f * r;
+      o.frequency.value = Math.min(20000, f * r);
       const g = c.createGain();
       g.gain.value = [1, 0.4, 0.15][i] ?? 0.1;
       o.connect(g).connect(lp);

@@ -1,7 +1,7 @@
 import type { SimStats } from "./sim";
 
 /** Exits within this many ticks of each other extend a combo chain. */
-export const COMBO_WINDOW = 90;
+export const COMBO_WINDOW = 40;
 
 export interface ScoreInput {
   stats: SimStats;

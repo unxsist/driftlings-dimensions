@@ -261,7 +261,7 @@ export function Help() {
           <For each={rows}>{([k, v]) => <tr><td><kbd>{k}</kbd></td><td>{v}</td></tr>}</For>
         </tbody>
       </table>
-      <p class="small muted">Score = saved × 1000 + combos + gems, multiplied by time, skill thrift, golden lemmings and perks. Chain exits within 1.5 s for combos!</p>
+      <p class="small muted">Score = saved × 1000 + combos + gems, multiplied by time, skill thrift, golden lemmings and perks. Get lemmings through the exit less than ⅔ s apart to chain combos. Hold a crowd back, then let them go!</p>
     </Modal>
   );
 }

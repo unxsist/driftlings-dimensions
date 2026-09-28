@@ -170,7 +170,7 @@ describe("determinism & replay", () => {
   });
 
   it("scores combos and stars", () => {
-    const s = computeScore({ stats: { spawned: 3, saved: 3, dead: 0, secretSaved: 0, skillsUsed: 0, gems: 1, golden: 0, exitTicks: [100, 150, 200] },
+    const s = computeScore({ stats: { spawned: 3, saved: 3, dead: 0, secretSaved: 0, skillsUsed: 0, gems: 1, golden: 0, exitTicks: [100, 130, 160] },
       lemmings: 3, saveQuota: 2, ticks: 600, parTime: 1200, skillsAllowed: 2 });
     expect(s.bestChain).toBe(3);
     expect(s.stars).toBe(3);

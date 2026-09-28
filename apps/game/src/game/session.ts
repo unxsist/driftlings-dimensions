@@ -56,6 +56,11 @@ export class Session {
 
   private ghost: Input[] | null;
 
+  /** Dev/testing: let a solution script drive this session (recorded like normal inputs). */
+  setAutoplay(sol: Solution) {
+    this.driver = new RuleDriver(sol);
+  }
+
   get renderTick(): number {
     return this.sim.tick + this.alpha;
   }

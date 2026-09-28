@@ -11,6 +11,7 @@
     "test:server": "pnpm --filter @lr/server test"
   },
   "devDependencies": {
+    "playwright-core": "^1.63.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.2"
   },

@@ -12,6 +12,7 @@ export interface ScoreInput {
   skillsAllowed: number;
   perkMult?: number;
   rewinds?: number;
+  gemValue?: number;
 }
 
 export interface ScoreBreakdown {
@@ -52,7 +53,7 @@ export function computeScore(inp: ScoreInput): ScoreBreakdown {
   const base = stats.saved * 1000;
   const chains = comboChains(stats.exitTicks);
   const combo = Math.round(chains.reduce((a, n) => a + (n > 1 ? 50 * n ** 1.5 : 0), 0));
-  const collect = stats.gems * 200;
+  const collect = stats.gems * (inp.gemValue ?? 200);
   const timeMult = passed ? Math.min(2, Math.max(0.5, inp.parTime / Math.max(1, inp.ticks))) : 0.5;
   const skillMult = inp.skillsAllowed > 0 ? 1 + (0.1 * Math.max(0, inp.skillsAllowed - stats.skillsUsed)) / inp.skillsAllowed : 1;
   const goldenMult = 1.25 ** stats.golden;

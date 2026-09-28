@@ -2,7 +2,7 @@ import type { Level } from "@lr/sim";
 import { MEADOW, type LevelDef } from "./meadow";
 import { CLOCKWORK, GARDEN, MIRROR, SECRET, STORM, VOID } from "./worlds2";
 
-export { runSolution, type Rule, type Solution } from "./script";
+export { runSolution, RuleDriver, type Rule, type Solution } from "./script";
 export type { LevelDef } from "./meadow";
 export { slab } from "./shapes";
 

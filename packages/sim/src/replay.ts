@@ -1,5 +1,6 @@
-import { Simulation } from "./sim";
+import { Simulation, SIM_MODS, type SimMod } from "./sim";
 import { computeScore, type ScoreBreakdown } from "./score";
+import { perkEffects } from "./perks";
 import type { Input, Level, Skill } from "./types";
 
 export const SIM_VERSION = 1;
@@ -11,7 +12,10 @@ export interface Replay {
   /** Tick at which the run ended (finished or quit). */
   ticks: number;
   rewinds: number;
-  perkMult: number;
+  /** Equipped perk ids. The multiplier, sim mods and gem value are derived from these, never trusted from the client. */
+  perks?: string[];
+  /** Skill-tree upgrades that change the simulation (e.g. bridgeBuilder). */
+  mods?: SimMod[];
 }
 
 export interface ReplayResult {
@@ -27,7 +31,9 @@ export function skillsAllowed(level: Level): number {
 /** Re-simulate a replay from scratch. This is what the server runs to verify a score. */
 export function runReplay(level: Level, replay: Replay, maxTicks = level.timeLimit): ReplayResult {
   if (replay.simVersion !== SIM_VERSION) throw new Error(`Unsupported sim version ${replay.simVersion}`);
-  const sim = new Simulation(level);
+  const perks = perkEffects(replay.perks ?? []);
+  const mods = [...new Set([...(replay.mods ?? []), ...perks.mods])].filter((m) => SIM_MODS.includes(m));
+  const sim = new Simulation(level, mods);
   const inputs = [...replay.inputs].sort((a, b) => a.tick - b.tick);
   let k = 0;
   const end = Math.min(maxTicks, replay.ticks);
@@ -42,8 +48,9 @@ export function runReplay(level: Level, replay: Replay, maxTicks = level.timeLim
     ticks: sim.tick,
     parTime: level.parTime,
     skillsAllowed: skillsAllowed(level),
-    perkMult: replay.perkMult,
-    rewinds: replay.rewinds,
+    perkMult: perks.mult,
+    rewinds: perks.noRewind ? 0 : Math.max(0, Math.min(20, replay.rewinds)),
+    gemValue: perks.gemValue,
   });
   return { sim, hash: sim.hash(), score };
 }

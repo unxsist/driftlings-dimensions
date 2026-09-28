@@ -105,8 +105,21 @@ export interface Snapshot {
   seed: number;
 }
 
+/**
+ * Gameplay-changing modifiers from the skill tree and perks. They are part of the
+ * replay, so the server re-simulates with exactly the same rules.
+ */
+export type SimMod = "bridgeBuilder" | "quickDig" | "quickBash" | "eagerFeet" | "steadyRelease" | "tightBudget";
+export const SIM_MODS: readonly SimMod[] = ["bridgeBuilder", "quickDig", "quickBash", "eagerFeet", "steadyRelease", "tightBudget"];
+
 export class Simulation {
   readonly level: Level;
+  readonly mods: ReadonlySet<SimMod>;
+  private walkTicks = WALK_TICKS;
+  private digTicks = DIG_TICKS;
+  private bashTicks = BASH_TICKS;
+  private bricks = BUILDER_BRICKS;
+  private releaseInterval: number;
   tick = 0;
   grid: VoxelGrid;
   lem: Lemmings;
@@ -126,11 +139,20 @@ export class Simulation {
   /** Blocker cells → 255 for a plain blocker, or the direction a signpost points. */
   private blockers = new Map<number, number>();
 
-  constructor(level: Level) {
+  constructor(level: Level, mods: readonly SimMod[] = []) {
     this.level = level;
+    this.mods = new Set(mods);
+    if (this.mods.has("eagerFeet")) this.walkTicks = 11;
+    if (this.mods.has("quickDig")) this.digTicks = 17;
+    if (this.mods.has("quickBash")) this.bashTicks = 13;
+    if (this.mods.has("bridgeBuilder")) this.bricks = 12;
+    this.releaseInterval = this.mods.has("steadyRelease") ? Math.round(level.releaseInterval * 1.5) : level.releaseInterval;
     this.grid = new VoxelGrid(level.size[0], level.size[1], level.size[2], level.mat, level.phase);
     this.lem = new Lemmings(level.lemmings);
     this.skills = { ...level.skills };
+    if (this.mods.has("tightBudget")) {
+      for (const k of Object.keys(this.skills) as Skill[]) this.skills[k] = Math.max(1, (this.skills[k] ?? 0) - 1);
+    }
     this.stats = { spawned: 0, saved: 0, dead: 0, secretSaved: 0, skillsUsed: 0, gems: 0, golden: 0, exitTicks: [] };
     this.collected = new Uint8Array(level.hazards?.length ?? 0);
     this.seed = level.seed ?? 1;
@@ -316,14 +338,14 @@ export class Simulation {
         this.setState(i, LState.BLOCK, 1);
         break;
       case "builder":
-        L.count[i] = BUILDER_BRICKS;
+        L.count[i] = this.bricks;
         this.setState(i, LState.BUILD, BUILD_TICKS);
         break;
       case "basher":
-        this.setState(i, LState.BASH, BASH_TICKS);
+        this.setState(i, LState.BASH, this.bashTicks);
         break;
       case "digger":
-        this.setState(i, LState.DIG, DIG_TICKS);
+        this.setState(i, LState.DIG, this.digTicks);
         break;
       case "turner":
         // Plants a signpost that points walkers 90° right (param 1) or left (param 0).
@@ -365,7 +387,7 @@ export class Simulation {
           L.gravity[i] = ev.gravity;
           if (axisOf(L.facing[i]! as Dir) === axisOf(ev.gravity)) L.facing[i] = opposite(og);
           L.fall[i] = 0;
-          if (s === LState.BLOCK || s === LState.BUILD || s === LState.BASH || s === LState.DIG || s === LState.CLIMB) this.setState(i, LState.WALK, WALK_TICKS);
+          if (s === LState.BLOCK || s === LState.BUILD || s === LState.BASH || s === LState.DIG || s === LState.CLIMB) this.setState(i, LState.WALK, this.walkTicks);
         }
       } else if (ev.kind === "collapse") {
         const g = this.grid;
@@ -396,7 +418,7 @@ export class Simulation {
     const lv = this.level;
     if (this.nuked || this.stats.spawned >= lv.lemmings) return;
     const since = this.tick - FIRST_SPAWN_TICK;
-    if (since < 0 || since % lv.releaseInterval !== 0) return;
+    if (since < 0 || since % this.releaseInterval !== 0) return;
     const i = this.stats.spawned++;
     const ent = lv.entrances[i % lv.entrances.length]!;
     const L = this.lem;
@@ -513,7 +535,7 @@ export class Simulation {
         this.dig(i, g);
         break;
       case LState.SHRUG:
-        this.setState(i, LState.WALK, WALK_TICKS);
+        this.setState(i, LState.WALK, this.walkTicks);
         break;
       case LState.EXITING:
         L.state[i] = LState.SAVED;
@@ -550,10 +572,10 @@ export class Simulation {
     // Perspective links: an impossible bridge that only exists from one camera angle.
     for (const link of this.level.links ?? []) {
       if (link.snap === this.snap && link.dir === f && link.from[0] === x && link.from[1] === y && link.from[2] === z) {
-        this.moveTo(i, link.to[0], link.to[1], link.to[2], WALK_TICKS);
+        this.moveTo(i, link.to[0], link.to[1], link.to[2], this.walkTicks);
         L.px[i] = link.to[0]; L.py[i] = link.to[1]; L.pz[i] = link.to[2];
         this.emit({ t: "link", id: i });
-        L.timer[i] = WALK_TICKS;
+        L.timer[i] = this.walkTicks;
         this.checkExit(i);
         return;
       }
@@ -564,14 +586,14 @@ export class Simulation {
       // Signposts steer 90°; plain blockers (or signposts pointing along our gravity) send us back.
       L.facing[i] = block !== 255 && axisOf(block as Dir) !== axisOf(g) && block !== f ? block : opposite(f);
       this.emit({ t: "turn", id: i });
-      L.timer[i] = WALK_TICKS;
+      L.timer[i] = this.walkTicks;
       return;
     }
 
     if (this.grid.solid(ax, ay, az, ph)) {
       const stepFree = !this.grid.solid(ax + uv[0], ay + uv[1], az + uv[2], ph) && !this.solidRel(i, up);
       if (stepFree && this.blockerAt(ax + uv[0], ay + uv[1], az + uv[2], ph) === undefined) {
-        this.moveTo(i, ax + uv[0], ay + uv[1], az + uv[2], WALK_TICKS);
+        this.moveTo(i, ax + uv[0], ay + uv[1], az + uv[2], this.walkTicks);
       } else if (L.flags[i]! & FLAG_CLIMBER) {
         this.setState(i, LState.CLIMB, CLIMB_TICKS);
         return;
@@ -580,9 +602,9 @@ export class Simulation {
         this.emit({ t: "turn", id: i });
       }
     } else {
-      this.moveTo(i, ax, ay, az, WALK_TICKS);
+      this.moveTo(i, ax, ay, az, this.walkTicks);
     }
-    L.timer[i] = WALK_TICKS;
+    L.timer[i] = this.walkTicks;
     this.checkExit(i);
   }
 
@@ -598,7 +620,7 @@ export class Simulation {
         return;
       }
       this.emit({ t: "land", id: i, height: h });
-      this.setState(i, LState.WALK, WALK_TICKS);
+      this.setState(i, LState.WALK, this.walkTicks);
       this.checkExit(i);
       return;
     }
@@ -629,8 +651,8 @@ export class Simulation {
       L.timer[i] = CLIMB_TICKS;
     } else {
       const fv = DIR_VEC[f]!;
-      this.moveTo(i, L.x[i]! + fv[0], L.y[i]! + fv[1], L.z[i]! + fv[2], WALK_TICKS);
-      this.setState(i, LState.WALK, WALK_TICKS);
+      this.moveTo(i, L.x[i]! + fv[0], L.y[i]! + fv[1], L.z[i]! + fv[2], this.walkTicks);
+      this.setState(i, LState.WALK, this.walkTicks);
       this.checkExit(i);
     }
   }
@@ -651,7 +673,7 @@ export class Simulation {
     L.count[i] = L.count[i]! - 1;
     if (this.solidRel(i, up) || this.grid.solid(ax + uv[0], ay + uv[1], az + uv[2], ph)) {
       L.facing[i] = opposite(f);
-      this.setState(i, LState.WALK, WALK_TICKS);
+      this.setState(i, LState.WALK, this.walkTicks);
       return;
     }
     this.moveTo(i, ax + uv[0], ay + uv[1], az + uv[2], BUILD_TICKS);
@@ -676,8 +698,8 @@ export class Simulation {
     }
     this.grid.carve(ax, ay, az, ph);
     this.emit({ t: "carve", id: i, pos: [ax, ay, az] });
-    this.moveTo(i, ax, ay, az, BASH_TICKS);
-    L.timer[i] = BASH_TICKS;
+    this.moveTo(i, ax, ay, az, this.bashTicks);
+    L.timer[i] = this.bashTicks;
     this.checkExit(i);
   }
 
@@ -696,8 +718,8 @@ export class Simulation {
     }
     this.grid.carve(bx, by, bz, ph);
     this.emit({ t: "carve", id: i, pos: [bx, by, bz] });
-    this.moveTo(i, bx, by, bz, DIG_TICKS);
-    L.timer[i] = DIG_TICKS;
+    this.moveTo(i, bx, by, bz, this.digTicks);
+    L.timer[i] = this.digTicks;
     this.checkExit(i);
   }
 

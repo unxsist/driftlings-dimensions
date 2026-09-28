@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Driftlings</title>
+    <meta name="description" content="A cozy 3D puzzle game about tiny lemmings lost between dimensions." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='16' y='18' width='32' height='40' rx='16' fill='%235f86e0'/%3E%3Cpath d='M26 18l4-12 4 10 4-9 2 11' fill='%2372cf5a'/%3E%3Ccircle cx='27' cy='32' r='3' fill='%2323232f'/%3E%3Ccircle cx='37' cy='32' r='3' fill='%2323232f'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400..800,100&family=Caveat:wght@500;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <div id="ui"></div>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="3" /><feDisplacementMap in="SourceGraphic" scale="6" /></filter>
+      <filter id="rough-sm"><feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="8" /><feDisplacementMap in="SourceGraphic" scale="3" /></filter>
+    </svg>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -164,7 +164,7 @@ describe("determinism & replay", () => {
     const inputs: Input[] = [{ tick: 70, kind: "assign", lemming: 0, skill: "builder", param: 1 }, { tick: 5, kind: "snap", snap: 2 }];
     const dec = decodeInputs(encodeInputs(inputs));
     expect(dec).toEqual([...inputs].sort((a, b) => a.tick - b.tick));
-    const r = runReplay(lv, { simVersion: SIM_VERSION, levelId: lv.id, inputs: dec, ticks: lv.timeLimit, rewinds: 0, perkMult: 1 });
+    const r = runReplay(lv, { simVersion: SIM_VERSION, levelId: lv.id, inputs: dec, ticks: lv.timeLimit, rewinds: 0, perks: ["eagerFeet"] });
     expect(r.score.total).toBeGreaterThan(0);
     expect(levelFromJSON(levelToJSON(lv)).mat).toEqual(lv.mat);
   });

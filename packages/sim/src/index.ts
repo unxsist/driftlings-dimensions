@@ -7,3 +7,4 @@ export * from "./score";
 export * from "./codec";
 export * from "./replay";
 export * from "./builder";
+export * from "./perks";

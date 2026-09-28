@@ -1,6 +1,6 @@
-import { MEADOW } from "../src/meadow";
-import { CLOCKWORK, GARDEN, MIRROR, STORM, VOID } from "../src/worlds2";
-import { runSolution } from "../src/script";
+import { MEADOW } from "./src/meadow";
+import { CLOCKWORK, GARDEN, MIRROR, STORM, VOID } from "./src/worlds2";
+import { runSolution } from "./src/script";
 const only = process.argv[2];
 for (const d of [...MEADOW, ...CLOCKWORK, ...MIRROR, ...GARDEN, ...STORM, ...VOID]) {
   if (only && !d.level.id.startsWith(only)) continue;

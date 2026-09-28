@@ -1,0 +1,707 @@
+import { DIR_VEC, Dir, axisOf, opposite, turn } from "./dirs";
+import { VoxelGrid, isIndestructible, Mat, phaseBit } from "./grid";
+import { DeathCause, LState, type Input, type Level, type Pos, type SimEvent, type Skill } from "./types";
+
+export const TICKS_PER_SECOND = 60;
+export const WALK_TICKS = 14;
+export const FALL_TICKS = 4;
+export const FLOAT_TICKS = 12;
+export const CLIMB_TICKS = 16;
+export const BUILD_TICKS = 22;
+export const BASH_TICKS = 20;
+export const DIG_TICKS = 26;
+export const EXIT_TICKS = 24;
+export const SHRUG_TICKS = 30;
+export const BOMB_FUSE = 5 * TICKS_PER_SECOND;
+export const SPLAT_HEIGHT = 5;
+export const BUILDER_BRICKS = 8;
+export const FIRST_SPAWN_TICK = 45;
+
+export const FLAG_CLIMBER = 1;
+export const FLAG_FLOATER = 2;
+
+/** Struct-of-arrays lemming storage. Everything is integer so every engine agrees bit-for-bit. */
+export class Lemmings {
+  readonly n: number;
+  x: Int16Array;
+  y: Int16Array;
+  z: Int16Array;
+  /** Previous position: the renderer interpolates prev → current over `period` ticks. */
+  px: Int16Array;
+  py: Int16Array;
+  pz: Int16Array;
+  facing: Uint8Array;
+  gravity: Uint8Array;
+  phase: Uint8Array;
+  state: Uint8Array;
+  timer: Int32Array;
+  fall: Int16Array;
+  flags: Uint8Array;
+  fuse: Int16Array;
+  count: Int16Array;
+  moveTick: Int32Array;
+  period: Uint8Array;
+  cause: Uint8Array;
+
+  constructor(n: number) {
+    this.n = n;
+    this.x = new Int16Array(n);
+    this.y = new Int16Array(n);
+    this.z = new Int16Array(n);
+    this.px = new Int16Array(n);
+    this.py = new Int16Array(n);
+    this.pz = new Int16Array(n);
+    this.facing = new Uint8Array(n);
+    this.gravity = new Uint8Array(n);
+    this.phase = new Uint8Array(n);
+    this.state = new Uint8Array(n);
+    this.timer = new Int32Array(n);
+    this.fall = new Int16Array(n);
+    this.flags = new Uint8Array(n);
+    this.fuse = new Int16Array(n).fill(-1);
+    this.count = new Int16Array(n);
+    this.moveTick = new Int32Array(n);
+    this.period = new Uint8Array(n).fill(1);
+    this.cause = new Uint8Array(n);
+  }
+
+  clone(): Lemmings {
+    const c = new Lemmings(this.n);
+    for (const k of LEMMING_FIELDS) (c[k] as { set(a: ArrayLike<number>): void }).set(this[k]);
+    return c;
+  }
+}
+
+const LEMMING_FIELDS = [
+  "x", "y", "z", "px", "py", "pz", "facing", "gravity", "phase", "state",
+  "timer", "fall", "flags", "fuse", "count", "moveTick", "period", "cause",
+] as const;
+
+export interface SimStats {
+  spawned: number;
+  saved: number;
+  dead: number;
+  secretSaved: number;
+  skillsUsed: number;
+  gems: number;
+  golden: number;
+  exitTicks: number[];
+}
+
+export interface Snapshot {
+  tick: number;
+  grid: VoxelGrid;
+  lem: Lemmings;
+  skills: Partial<Record<Skill, number>>;
+  stats: SimStats;
+  collected: Uint8Array;
+  nuked: boolean;
+  snap: number;
+  finished: boolean;
+  seed: number;
+}
+
+export class Simulation {
+  readonly level: Level;
+  tick = 0;
+  grid: VoxelGrid;
+  lem: Lemmings;
+  skills: Partial<Record<Skill, number>>;
+  stats: SimStats;
+  /** Per-hazard "already picked up" flags for collectibles. */
+  collected: Uint8Array;
+  nuked = false;
+  /** Current camera snap (0-3). Recorded as input so perspective links stay deterministic. */
+  snap = 0;
+  finished = false;
+  seed: number;
+  events: SimEvent[] = [];
+  private inputs: Input[] = [];
+  private blockers = new Set<number>();
+
+  constructor(level: Level) {
+    this.level = level;
+    this.grid = new VoxelGrid(level.size[0], level.size[1], level.size[2], level.mat, level.phase);
+    this.lem = new Lemmings(level.lemmings);
+    this.skills = { ...level.skills };
+    this.stats = { spawned: 0, saved: 0, dead: 0, secretSaved: 0, skillsUsed: 0, gems: 0, golden: 0, exitTicks: [] };
+    this.collected = new Uint8Array(level.hazards?.length ?? 0);
+    this.seed = level.seed ?? 1;
+  }
+
+  // ─── public API ──────────────────────────────────────────────────────────
+
+  get alive(): number {
+    return this.stats.spawned - this.stats.saved - this.stats.dead;
+  }
+
+  /** Queue an input. Inputs for the current tick apply at the start of the next `step()`. */
+  push(input: Input): void {
+    this.inputs.push(input);
+  }
+
+  canAssign(i: number, skill: Skill): boolean {
+    if (i < 0 || i >= this.stats.spawned || (this.skills[skill] ?? 0) <= 0) return false;
+    const L = this.lem;
+    const s = L.state[i]!;
+    if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING) return false;
+    const walking = s === LState.WALK;
+    switch (skill) {
+      case "climber":
+        return (L.flags[i]! & FLAG_CLIMBER) === 0;
+      case "floater":
+        return (L.flags[i]! & FLAG_FLOATER) === 0;
+      case "bomber":
+        return L.fuse[i]! < 0;
+      case "blocker":
+      case "turner":
+      case "gravitator":
+        return walking;
+      case "builder":
+        return walking || s === LState.BASH || s === LState.DIG || s === LState.SHRUG;
+      case "basher":
+      case "digger":
+        return walking || s === LState.BUILD || s === LState.BASH || s === LState.DIG || s === LState.SHRUG;
+      case "shifter":
+        return (walking || s === LState.FALL || s === LState.BLOCK) &&
+          !this.grid.solid(L.x[i]!, L.y[i]!, L.z[i]!, 1 - L.phase[i]!);
+    }
+  }
+
+  step(): SimEvent[] {
+    this.events = [];
+    if (this.finished) return this.events;
+
+    if (this.inputs.length) {
+      const now: Input[] = [];
+      const later: Input[] = [];
+      for (const inp of this.inputs) (inp.tick <= this.tick ? now : later).push(inp);
+      this.inputs = later;
+      for (const inp of now) this.apply(inp);
+    }
+
+    this.spawn();
+    this.collectBlockers();
+    const L = this.lem;
+    for (let i = 0; i < this.stats.spawned; i++) {
+      const s = L.state[i]!;
+      if (s === LState.DEAD || s === LState.SAVED) continue;
+      this.update(i);
+      if (L.state[i]! !== LState.DEAD && L.state[i]! !== LState.SAVED) this.hazards(i);
+    }
+
+    this.tick++;
+    const allOut = this.stats.spawned === this.level.lemmings || this.nuked;
+    if ((allOut && this.alive === 0) || this.tick >= this.level.timeLimit) this.finished = true;
+    return this.events;
+  }
+
+  snapshot(): Snapshot {
+    return {
+      tick: this.tick,
+      grid: this.grid.clone(),
+      lem: this.lem.clone(),
+      skills: { ...this.skills },
+      stats: { ...this.stats, exitTicks: this.stats.exitTicks.slice() },
+      collected: this.collected.slice(),
+      nuked: this.nuked,
+      snap: this.snap,
+      finished: this.finished,
+      seed: this.seed,
+    };
+  }
+
+  restore(s: Snapshot): void {
+    this.tick = s.tick;
+    this.grid = s.grid.clone();
+    this.lem = s.lem.clone();
+    this.skills = { ...s.skills };
+    this.stats = { ...s.stats, exitTicks: s.stats.exitTicks.slice() };
+    this.collected = s.collected.slice();
+    this.nuked = s.nuked;
+    this.snap = s.snap;
+    this.finished = s.finished;
+    this.seed = s.seed;
+    this.inputs = [];
+  }
+
+  /** FNV-1a over the full game state; used by golden-replay tests and the server verifier. */
+  hash(): number {
+    let h = 0x811c9dc5;
+    const mix = (v: number) => {
+      h ^= v & 0xff;
+      h = Math.imul(h, 0x01000193);
+      h ^= (v >>> 8) & 0xff;
+      h = Math.imul(h, 0x01000193);
+    };
+    const g = this.grid;
+    for (let i = 0; i < g.mat.length; i++) mix(g.mat[i]! | (g.phase[i]! << 8));
+    const L = this.lem;
+    for (let i = 0; i < this.stats.spawned; i++) {
+      mix(L.x[i]!);
+      mix(L.y[i]!);
+      mix(L.z[i]!);
+      mix(L.state[i]! | (L.facing[i]! << 4) | (L.gravity[i]! << 8) | (L.phase[i]! << 12));
+      mix(L.timer[i]!);
+      mix(L.fuse[i]!);
+    }
+    mix(this.tick);
+    mix(this.stats.saved);
+    mix(this.stats.dead);
+    return h >>> 0;
+  }
+
+  // ─── internals ───────────────────────────────────────────────────────────
+
+  private emit(e: SimEvent): void {
+    this.events.push(e);
+  }
+
+  private apply(inp: Input): void {
+    if (inp.kind === "nuke") {
+      if (this.nuked) return;
+      this.nuked = true;
+      const L = this.lem;
+      for (let i = 0; i < this.stats.spawned; i++) {
+        const s = L.state[i]!;
+        if (s !== LState.DEAD && s !== LState.SAVED && s !== LState.EXITING && L.fuse[i]! < 0) {
+          L.fuse[i] = BOMB_FUSE / 5 + ((i * 7) % 30);
+        }
+      }
+      return;
+    }
+    if (inp.kind === "snap") {
+      this.snap = ((inp.snap % 4) + 4) % 4;
+      return;
+    }
+    const { lemming: i, skill } = inp;
+    if (!this.canAssign(i, skill)) return;
+    this.skills[skill] = (this.skills[skill] ?? 0) - 1;
+    this.stats.skillsUsed++;
+    const L = this.lem;
+    this.emit({ t: "assign", id: i, skill });
+    switch (skill) {
+      case "climber":
+        L.flags[i] = L.flags[i]! | FLAG_CLIMBER;
+        break;
+      case "floater":
+        L.flags[i] = L.flags[i]! | FLAG_FLOATER;
+        break;
+      case "bomber":
+        L.fuse[i] = BOMB_FUSE;
+        break;
+      case "blocker":
+        this.setState(i, LState.BLOCK, 0);
+        break;
+      case "builder":
+        L.count[i] = BUILDER_BRICKS;
+        this.setState(i, LState.BUILD, BUILD_TICKS);
+        break;
+      case "basher":
+        this.setState(i, LState.BASH, BASH_TICKS);
+        break;
+      case "digger":
+        this.setState(i, LState.DIG, DIG_TICKS);
+        break;
+      case "turner":
+        L.facing[i] = turn(L.facing[i]! as Dir, L.gravity[i]! as Dir, (inp.param ?? 1) !== 0);
+        this.emit({ t: "turn", id: i });
+        break;
+      case "shifter":
+        L.phase[i] = 1 - L.phase[i]!;
+        this.emit({ t: "shift", id: i, phase: L.phase[i]! });
+        break;
+      case "gravitator": {
+        const oldG = L.gravity[i]! as Dir;
+        L.gravity[i] = L.facing[i]!;
+        L.facing[i] = opposite(oldG);
+        L.fall[i] = 0;
+        this.emit({ t: "gravity", id: i, gravity: L.gravity[i]! as Dir });
+        break;
+      }
+    }
+  }
+
+  private spawn(): void {
+    const lv = this.level;
+    if (this.nuked || this.stats.spawned >= lv.lemmings) return;
+    const since = this.tick - FIRST_SPAWN_TICK;
+    if (since < 0 || since % lv.releaseInterval !== 0) return;
+    const i = this.stats.spawned++;
+    const ent = lv.entrances[i % lv.entrances.length]!;
+    const L = this.lem;
+    L.x[i] = L.px[i] = ent.pos[0];
+    L.y[i] = L.py[i] = ent.pos[1];
+    L.z[i] = L.pz[i] = ent.pos[2];
+    L.facing[i] = ent.facing;
+    L.gravity[i] = ent.gravity ?? Dir.NY;
+    L.phase[i] = ent.phase ?? 0;
+    L.state[i] = LState.FALL;
+    L.timer[i] = FALL_TICKS;
+    L.moveTick[i] = this.tick;
+    this.emit({ t: "spawn", id: i });
+  }
+
+  private collectBlockers(): void {
+    this.blockers.clear();
+    const L = this.lem;
+    for (let i = 0; i < this.stats.spawned; i++) {
+      if (L.state[i]! === LState.BLOCK) {
+        this.blockers.add(this.grid.index(L.x[i]!, L.y[i]!, L.z[i]!) * 2 + L.phase[i]!);
+      }
+    }
+  }
+
+  private isBlocker(x: number, y: number, z: number, phase: number): boolean {
+    return this.grid.inBounds(x, y, z) && this.blockers.has(this.grid.index(x, y, z) * 2 + phase);
+  }
+
+  private setState(i: number, s: LState, timer: number): void {
+    this.lem.state[i] = s;
+    this.lem.timer[i] = timer;
+  }
+
+  private moveTo(i: number, x: number, y: number, z: number, period: number): void {
+    const L = this.lem;
+    L.px[i] = L.x[i]!;
+    L.py[i] = L.y[i]!;
+    L.pz[i] = L.z[i]!;
+    L.x[i] = x;
+    L.y[i] = y;
+    L.z[i] = z;
+    L.moveTick[i] = this.tick;
+    L.period[i] = period;
+  }
+
+  private kill(i: number, cause: DeathCause): void {
+    this.lem.state[i] = LState.DEAD;
+    this.lem.cause[i] = cause;
+    this.stats.dead++;
+    this.emit({ t: "death", id: i, cause });
+  }
+
+  private solidRel(i: number, d: Dir, extra?: Dir): boolean {
+    const L = this.lem;
+    const a = DIR_VEC[d]!;
+    const b = extra === undefined ? [0, 0, 0] : DIR_VEC[extra]!;
+    return this.grid.solid(L.x[i]! + a[0] + b[0]!, L.y[i]! + a[1] + b[1]!, L.z[i]! + a[2] + b[2]!, L.phase[i]!);
+  }
+
+  private update(i: number): void {
+    const L = this.lem;
+
+    if (L.fuse[i]! >= 0 && L.state[i]! !== LState.EXITING) {
+      if (L.fuse[i]! === 0) {
+        this.explode(i);
+        return;
+      }
+      L.fuse[i] = L.fuse[i]! - 1;
+    }
+
+    const g = L.gravity[i]! as Dir;
+    const f = L.facing[i]! as Dir;
+    const up = opposite(g);
+    const state = L.state[i]! as LState;
+
+    if (!this.grid.inBounds(L.x[i]!, L.y[i]!, L.z[i]!)) {
+      this.kill(i, DeathCause.FELL_OUT);
+      return;
+    }
+
+    // Anything standing on nothing starts falling (the ground may have been dug away).
+    if (state !== LState.FALL && state !== LState.CLIMB && state !== LState.EXITING && !this.solidRel(i, g)) {
+      this.setState(i, LState.FALL, 1);
+      L.fall[i] = 0;
+      return;
+    }
+
+    if (--L.timer[i]! > 0) return;
+
+    switch (state) {
+      case LState.WALK:
+        this.walk(i, g, f, up);
+        break;
+      case LState.FALL:
+        this.fallStep(i, g);
+        break;
+      case LState.CLIMB:
+        this.climb(i, f, up);
+        break;
+      case LState.BLOCK:
+        L.timer[i] = 1 << 30;
+        break;
+      case LState.BUILD:
+        this.build(i, f, up);
+        break;
+      case LState.BASH:
+        this.bash(i, f);
+        break;
+      case LState.DIG:
+        this.dig(i, g);
+        break;
+      case LState.SHRUG:
+        this.setState(i, LState.WALK, WALK_TICKS);
+        break;
+      case LState.EXITING:
+        L.state[i] = LState.SAVED;
+        break;
+      default:
+        break;
+    }
+  }
+
+  private checkExit(i: number): boolean {
+    const L = this.lem;
+    for (const ex of this.level.exits) {
+      if (ex.pos[0] === L.x[i] && ex.pos[1] === L.y[i] && ex.pos[2] === L.z[i] && (ex.phase === undefined || ex.phase === L.phase[i])) {
+        this.setState(i, LState.EXITING, EXIT_TICKS);
+        L.fuse[i] = -1;
+        this.stats.saved++;
+        this.stats.exitTicks.push(this.tick);
+        if (ex.secret) this.stats.secretSaved++;
+        this.emit({ t: "saved", id: i, tick: this.tick, secret: !!ex.secret });
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private walk(i: number, g: Dir, f: Dir, up: Dir): void {
+    const L = this.lem;
+    const ph = L.phase[i]!;
+    const fv = DIR_VEC[f]!;
+    const uv = DIR_VEC[up]!;
+    const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
+    const ax = x + fv[0], ay = y + fv[1], az = z + fv[2];
+
+    // Perspective links: an impossible bridge that only exists from one camera angle.
+    for (const link of this.level.links ?? []) {
+      if (link.snap === this.snap && link.dir === f && link.from[0] === x && link.from[1] === y && link.from[2] === z && !this.grid.solid(ax, ay, az, ph)) {
+        this.moveTo(i, link.to[0], link.to[1], link.to[2], WALK_TICKS);
+        L.px[i] = link.to[0]; L.py[i] = link.to[1]; L.pz[i] = link.to[2];
+        this.emit({ t: "link", id: i });
+        L.timer[i] = WALK_TICKS;
+        this.checkExit(i);
+        return;
+      }
+    }
+
+    if (this.isBlocker(ax, ay, az, ph)) {
+      L.facing[i] = opposite(f);
+      this.emit({ t: "turn", id: i });
+      L.timer[i] = WALK_TICKS;
+      return;
+    }
+
+    if (this.grid.solid(ax, ay, az, ph)) {
+      const stepFree = !this.grid.solid(ax + uv[0], ay + uv[1], az + uv[2], ph) && !this.solidRel(i, up);
+      if (stepFree && !this.isBlocker(ax + uv[0], ay + uv[1], az + uv[2], ph)) {
+        this.moveTo(i, ax + uv[0], ay + uv[1], az + uv[2], WALK_TICKS);
+      } else if (L.flags[i]! & FLAG_CLIMBER) {
+        this.setState(i, LState.CLIMB, CLIMB_TICKS);
+        return;
+      } else {
+        L.facing[i] = opposite(f);
+        this.emit({ t: "turn", id: i });
+      }
+    } else {
+      this.moveTo(i, ax, ay, az, WALK_TICKS);
+    }
+    L.timer[i] = WALK_TICKS;
+    if (this.checkExit(i)) return;
+    void g;
+  }
+
+  private fallStep(i: number, g: Dir): void {
+    const L = this.lem;
+    const floater = (L.flags[i]! & FLAG_FLOATER) !== 0;
+    const period = floater && L.fall[i]! >= 2 ? FLOAT_TICKS : FALL_TICKS;
+    if (this.solidRel(i, g)) {
+      const h = L.fall[i]!;
+      L.fall[i] = 0;
+      if (h > SPLAT_HEIGHT && !floater) {
+        this.kill(i, DeathCause.SPLAT);
+        return;
+      }
+      this.emit({ t: "land", id: i, height: h });
+      this.setState(i, LState.WALK, WALK_TICKS);
+      this.checkExit(i);
+      return;
+    }
+    const gv = DIR_VEC[g]!;
+    this.moveTo(i, L.x[i]! + gv[0], L.y[i]! + gv[1], L.z[i]! + gv[2], period);
+    L.fall[i] = L.fall[i]! + 1;
+    L.timer[i] = period;
+    if (!this.grid.inBounds(L.x[i]!, L.y[i]!, L.z[i]!)) {
+      this.kill(i, DeathCause.FELL_OUT);
+      return;
+    }
+    if (this.checkExit(i)) return;
+    // Land immediately when we arrive on ground so the next state starts on time.
+    if (this.solidRel(i, g)) L.timer[i] = 1;
+  }
+
+  private climb(i: number, f: Dir, up: Dir): void {
+    const L = this.lem;
+    if (this.solidRel(i, up)) {
+      L.facing[i] = opposite(f);
+      this.setState(i, LState.FALL, FALL_TICKS);
+      L.fall[i] = 0;
+      return;
+    }
+    const uv = DIR_VEC[up]!;
+    if (this.solidRel(i, f)) {
+      this.moveTo(i, L.x[i]! + uv[0], L.y[i]! + uv[1], L.z[i]! + uv[2], CLIMB_TICKS);
+      L.timer[i] = CLIMB_TICKS;
+    } else {
+      const fv = DIR_VEC[f]!;
+      this.moveTo(i, L.x[i]! + fv[0], L.y[i]! + fv[1], L.z[i]! + fv[2], WALK_TICKS);
+      this.setState(i, LState.WALK, WALK_TICKS);
+      this.checkExit(i);
+    }
+  }
+
+  private build(i: number, f: Dir, up: Dir): void {
+    const L = this.lem;
+    const ph = L.phase[i]!;
+    const fv = DIR_VEC[f]!;
+    const uv = DIR_VEC[up]!;
+    const ax = L.x[i]! + fv[0], ay = L.y[i]! + fv[1], az = L.z[i]! + fv[2];
+    if (this.grid.solid(ax, ay, az, ph) || L.count[i]! <= 0) {
+      this.setState(i, LState.SHRUG, SHRUG_TICKS);
+      return;
+    }
+    const existing = this.grid.get(ax, ay, az);
+    this.grid.set(ax, ay, az, Mat.BRICK, existing === Mat.AIR ? phaseBit(ph) : this.grid.phase[this.grid.index(ax, ay, az)]! | phaseBit(ph));
+    this.emit({ t: "brick", id: i, pos: [ax, ay, az] });
+    L.count[i] = L.count[i]! - 1;
+    if (this.solidRel(i, up) || this.grid.solid(ax + uv[0], ay + uv[1], az + uv[2], ph)) {
+      L.facing[i] = opposite(f);
+      this.setState(i, LState.WALK, WALK_TICKS);
+      return;
+    }
+    this.moveTo(i, ax + uv[0], ay + uv[1], az + uv[2], BUILD_TICKS);
+    if (this.checkExit(i)) return;
+    if (L.count[i]! <= 0) this.setState(i, LState.SHRUG, SHRUG_TICKS);
+    else L.timer[i] = BUILD_TICKS;
+  }
+
+  private bash(i: number, f: Dir): void {
+    const L = this.lem;
+    const ph = L.phase[i]!;
+    const fv = DIR_VEC[f]!;
+    const ax = L.x[i]! + fv[0], ay = L.y[i]! + fv[1], az = L.z[i]! + fv[2];
+    if (!this.grid.solid(ax, ay, az, ph)) {
+      this.setState(i, LState.WALK, 1);
+      return;
+    }
+    if (isIndestructible(this.grid.get(ax, ay, az))) {
+      L.facing[i] = opposite(f);
+      this.setState(i, LState.SHRUG, SHRUG_TICKS);
+      return;
+    }
+    this.grid.carve(ax, ay, az, ph);
+    this.emit({ t: "carve", id: i, pos: [ax, ay, az] });
+    this.moveTo(i, ax, ay, az, BASH_TICKS);
+    L.timer[i] = BASH_TICKS;
+    this.checkExit(i);
+  }
+
+  private dig(i: number, g: Dir): void {
+    const L = this.lem;
+    const ph = L.phase[i]!;
+    const gv = DIR_VEC[g]!;
+    const bx = L.x[i]! + gv[0], by = L.y[i]! + gv[1], bz = L.z[i]! + gv[2];
+    if (!this.grid.solid(bx, by, bz, ph)) {
+      this.setState(i, LState.FALL, 1);
+      return;
+    }
+    if (isIndestructible(this.grid.get(bx, by, bz))) {
+      this.setState(i, LState.SHRUG, SHRUG_TICKS);
+      return;
+    }
+    this.grid.carve(bx, by, bz, ph);
+    this.emit({ t: "carve", id: i, pos: [bx, by, bz] });
+    this.moveTo(i, bx, by, bz, DIG_TICKS);
+    L.timer[i] = DIG_TICKS;
+    this.checkExit(i);
+  }
+
+  private explode(i: number): void {
+    const L = this.lem;
+    const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
+    const ph = L.phase[i]!;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx * dx + dy * dy + dz * dz > 2) continue;
+          if (this.grid.carve(x + dx, y + dy, z + dz, ph)) this.emit({ t: "carve", id: i, pos: [x + dx, y + dy, z + dz] });
+        }
+    this.emit({ t: "explode", id: i, pos: [x, y, z] });
+    this.kill(i, DeathCause.EXPLODED);
+  }
+
+  private hazards(i: number): void {
+    const hz = this.level.hazards;
+    if (!hz) return;
+    const L = this.lem;
+    const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
+    const moved = L.moveTick[i] === this.tick;
+    for (let h = 0; h < hz.length; h++) {
+      const H = hz[h]!;
+      const sz = H.size ?? [1, 1, 1];
+      if (x < H.pos[0] || y < H.pos[1] || z < H.pos[2] || x >= H.pos[0] + sz[0] || y >= H.pos[1] + sz[1] || z >= H.pos[2] + sz[2]) continue;
+      switch (H.kind) {
+        case "water":
+          this.kill(i, DeathCause.WATER);
+          return;
+        case "lava":
+          this.kill(i, DeathCause.LAVA);
+          return;
+        case "collectible":
+        case "golden":
+          if (!this.collected[h]) {
+            this.collected[h] = 1;
+            if (H.kind === "golden") this.stats.golden++;
+            else this.stats.gems++;
+            this.emit({ t: "collect", id: i, hazard: h, golden: H.kind === "golden" });
+          }
+          break;
+        case "gravityPad": {
+          const nd = H.dir ?? Dir.NY;
+          const og = L.gravity[i]! as Dir;
+          if (og === nd || L.state[i]! === LState.FALL && !moved) break;
+          L.gravity[i] = nd;
+          if (axisOf(L.facing[i]! as Dir) === axisOf(nd)) L.facing[i] = opposite(og);
+          L.fall[i] = 0;
+          this.emit({ t: "gravity", id: i, gravity: nd });
+          break;
+        }
+        case "phaseGate":
+          if (moved && !this.grid.solid(x, y, z, 1 - L.phase[i]!)) {
+            L.phase[i] = 1 - L.phase[i]!;
+            this.emit({ t: "shift", id: i, phase: L.phase[i]! });
+          }
+          break;
+        case "teleporter":
+          if (moved) {
+            for (let o = 0; o < hz.length; o++) {
+              const O = hz[o]!;
+              if (o !== h && O.kind === "teleporter" && O.pair === H.pair) {
+                this.moveTo(i, O.pos[0], O.pos[1], O.pos[2], 1);
+                L.px[i] = O.pos[0]; L.py[i] = O.pos[1]; L.pz[i] = O.pos[2];
+                L.moveTick[i] = this.tick - 1;
+                this.emit({ t: "teleport", id: i });
+                return;
+              }
+            }
+          }
+          break;
+      }
+    }
+  }
+}
+
+export function lemmingPos(sim: Simulation, i: number): Pos {
+  return [sim.lem.x[i]!, sim.lem.y[i]!, sim.lem.z[i]!];
+}

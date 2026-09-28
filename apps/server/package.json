@@ -1,0 +1,24 @@
+{
+  "name": "@lr/server",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.5.8",
+    "@lr/levels": "workspace:*",
+    "@lr/net": "workspace:*",
+    "@lr/sim": "workspace:*",
+    "drizzle-orm": "^0.45.3",
+    "hono": "^4.13.10",
+    "postgres": "^3.4.9"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.2"
+  }
+}

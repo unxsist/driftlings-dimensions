@@ -3,7 +3,7 @@ import { SKILLS, type Skill } from "@lr/sim";
 import { Icon, SKILL_DESC, SKILL_ICONS, SKILL_NAMES } from "./icons";
 import { fmtTime } from "./common";
 import {
-  cycleSpeed, doNuke, doRewind, followGravity, getSave, hideUi, hud, nukeArmed, playInfo, rotateCam, selectSkill, setModal, setPhotoMode,
+  cycleSpeed, doNuke, modal, doRewind, followGravity, getSave, hideUi, hud, nukeArmed, playInfo, rotateCam, selectSkill, setModal, setPhotoMode,
   skill, toggleFollow, togglePause, togglePhaseView,
 } from "../app/controller";
 import { UPGRADES } from "../app/progression";
@@ -15,7 +15,7 @@ export function PlayHud() {
   const upgraded = (s: Skill) => UPGRADES.some((u) => u.skill === s && getSave().upgrades.includes(u.id));
   const spectating = () => !!playInfo()?.opts.spectate;
   return (
-    <Show when={h() && !hideUi()}>
+    <Show when={h() && !hideUi() && modal() !== "photo"}>
       <div class="hud-top">
         <div class="paper hud-card tilt-l">
           <div class="hud-level">{lv()?.name}</div>

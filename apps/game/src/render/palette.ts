@@ -43,14 +43,14 @@ export const PALETTES: Record<string, Palette> = {
     accent: "#8fcf9a", saturation: 0.05, contrast: 0.02, vignette: 0.45, bloom: 0.55, metalness: 0, roughness: 0.9,
   },
   clockwork: {
-    grass: "#e2b86e", grassAlt: "#d7a95b", earth: "#b98a5a", stone: "#8b6a4f", brick: "#d9956a", sand: "#e8d2a0", metal: "#c9a063",
-    skyTop: "#3b2a24", skyHorizon: "#9a6a3e", skyBottom: "#2a1d18", fog: "#6e4a30", hemiSky: "#ffd9a0", hemiGround: "#5a3b2a",
+    grass: "#e2b86e", grassAlt: "#d7a95b", earth: "#d4a574", stone: "#a8825e", brick: "#d9956a", sand: "#e8d2a0", metal: "#c9a063",
+    skyTop: "#4a3428", skyHorizon: "#d99a5a", skyBottom: "#5a3a26", fog: "#8a5a36", hemiSky: "#ffe2b0", hemiGround: "#8a5e40",
     flowers: ["#ffe7b0", "#f7c77a"], foliage: "#b89a5a", water: "#b58b4c", cloud: "#d9b27a",
-    accent: "#d9a45b", saturation: 0.1, contrast: 0.08, vignette: 0.6, bloom: 0.9, metalness: 0.55, roughness: 0.45,
+    accent: "#d9a45b", saturation: 0.05, contrast: 0.05, vignette: 0.5, bloom: 0.9, metalness: 0.45, roughness: 0.4,
   },
   mirror: {
     grass: "#b5a8f0", grassAlt: "#9ee7e0", earth: "#6c6aa8", stone: "#4b4a7c", brick: "#f0a8d8", sand: "#c3f0e8", metal: "#e0e8ff",
-    skyTop: "#0f1030", skyHorizon: "#4a3a8a", skyBottom: "#1a1640", fog: "#2a2560", hemiSky: "#c8d0ff", hemiGround: "#ff9ad5",
+    skyTop: "#1c1c4a", skyHorizon: "#7a64c0", skyBottom: "#2c2660", fog: "#3a3378", hemiSky: "#d8dcff", hemiGround: "#ff9ad5",
     flowers: ["#9ef0ff", "#ffb0f0", "#ffffff"], foliage: "#8f8ae0", water: "#6ad0ff", cloud: "#8a80d0",
     accent: "#a58be0", saturation: 0.15, contrast: 0.06, vignette: 0.55, bloom: 1.1, metalness: 0.2, roughness: 0.35,
   },
@@ -90,7 +90,7 @@ export const TIMES: Record<TimeOfDay, Lighting> = {
   noon: { sunDir: [0.35, 0.9, 0.3], sunColor: "#fff4e6", sunIntensity: 2.6, hemiIntensity: 1.25, skyTint: "#ffffff", exposure: 1.0, night: false },
   golden: { sunDir: [0.75, 0.42, 0.35], sunColor: "#ffc98f", sunIntensity: 2.8, hemiIntensity: 1.05, skyTint: "#ffe6cc", exposure: 1.02, night: false },
   dusk: { sunDir: [0.8, 0.2, -0.3], sunColor: "#ff9e8a", sunIntensity: 1.9, hemiIntensity: 0.95, skyTint: "#e8b8d8", exposure: 1.0, night: false },
-  night: { sunDir: [-0.3, 0.8, -0.4], sunColor: "#9fb4ff", sunIntensity: 0.9, hemiIntensity: 0.55, skyTint: "#4a5a90", exposure: 1.1, night: true },
+  night: { sunDir: [-0.3, 0.8, -0.4], sunColor: "#b4c4ff", sunIntensity: 1.4, hemiIntensity: 0.95, skyTint: "#4a5a90", exposure: 1.1, night: true },
 };
 
 export function palette(world?: string): Palette {

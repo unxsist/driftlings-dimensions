@@ -27,6 +27,7 @@ export function Title() {
             <button class="btn ghost small" onClick={() => setModal("achievements")}>Achievements</button>
             <button class="btn ghost small" onClick={() => setModal("settings")}>Settings</button>
             <button class="btn ghost small" onClick={() => setModal("help")}>How to play</button>
+            <button class="btn ghost small" onClick={() => setModal("profile")}>Profile</button>
           </div>
         </div>
       </div>

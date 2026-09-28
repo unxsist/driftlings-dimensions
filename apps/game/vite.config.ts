@@ -4,5 +4,6 @@ import solid from "vite-plugin-solid";
 export default defineConfig({
   plugins: [solid()],
   server: { port: 5173 },
+  resolve: { dedupe: ["three"] },
   build: { target: "es2022", chunkSizeWarningLimit: 2000 },
 });

@@ -150,7 +150,7 @@ function risingTide(): LevelDef {
       hint: "The sea is coming in. Get to high ground!",
       entrances: [{ pos: P(5, 6, 6), facing: Dir.PX }], exits: [{ pos: P(25, 7, 6) }],
       hazards: [
-        { kind: "water", pos: P(2, 2, 3), size: P(15, 1, 7), rise: 900, riseMax: 4 },
+        { kind: "water", pos: P(0, 2, 0), size: P(30, 1, 13), rise: 900, riseMax: 4 },
         { kind: "collectible", pos: P(21, 7, 6) },
       ],
       lemmings: 10, saveQuota: 8, releaseInterval: 60, skills: { builder: 3 }, timeLimit: 3 * 60 * S, parTime: 45 * S,
@@ -194,7 +194,7 @@ function lastLight(): LevelDef {
   b.box([19, 7, 5], [19, 8, 9], Mat.EARTH);
   return {
     level: b.build({
-      id: "void-1", name: "The Last Light", world: "void", tod: "night",
+      id: "void-1", name: "The Last Light", world: "void", tod: "noon",
       hint: "Everything you've learned. Nothing is what it seems.",
       entrances: [{ pos: P(4, 10, 7), facing: Dir.PX }], exits: [{ pos: P(21, 13, 7) }],
       hazards: [

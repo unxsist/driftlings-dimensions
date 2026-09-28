@@ -1,4 +1,5 @@
-import { HalfFloatType, NoToneMapping, PCFShadowMap, SRGBColorSpace, WebGLRenderer, type Camera, type Scene } from "three";
+import { HalfFloatType, NoToneMapping, PCFShadowMap, PMREMGenerator, SRGBColorSpace, WebGLRenderer, type Camera, type Scene, type Texture } from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
   BloomEffect, BrightnessContrastEffect, EffectComposer, EffectPass, HueSaturationEffect, KernelSize, NoiseEffect, RenderPass,
   SMAAEffect, TiltShiftEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect, BlendFunction,
@@ -42,6 +43,7 @@ export class Stage {
   private slowFor = 0;
   onFrame: (dt: number) => void = () => {};
   fps = 60;
+  private env: Texture | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false });
@@ -72,6 +74,12 @@ export class Stage {
   setView(v: View) {
     if (this.view && this.view !== v) this.view.dispose?.();
     this.view = v;
+    // A soft studio environment so metals and glossy toys have something to reflect.
+    if (!v.scene.environment) {
+      if (!this.env) this.env = new PMREMGenerator(this.renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+      v.scene.environment = this.env;
+      v.scene.environmentIntensity = 0.35;
+    }
     this.composer.removeAllPasses();
     const { scene, camera, look } = v;
     this.composer.addPass(new RenderPass(scene, camera));
@@ -90,7 +98,7 @@ export class Stage {
     }
     this.tilt = null;
     if (this.quality !== "low" && this.dof > 0.02) {
-      this.tilt = new TiltShiftEffect({ focusArea: 0.5, feather: 0.35, kernelSize: KernelSize.MEDIUM, resolutionScale: 0.5 });
+      this.tilt = new TiltShiftEffect({ focusArea: 0.6, feather: 0.5, kernelSize: KernelSize.SMALL, resolutionScale: 0.5 });
       this.composer.addPass(new EffectPass(camera, this.tilt));
     }
     const bloom = new BloomEffect({ intensity: look.bloom, luminanceThreshold: 0.72, luminanceSmoothing: 0.25, mipmapBlur: true, radius: 0.7 });
@@ -131,7 +139,7 @@ export class Stage {
       const f = this.view.focus();
       const k = 1 - Math.exp(-dt * 4);
       this.tilt.offset += (f.offset - this.tilt.offset) * k;
-      const area = 0.25 + (1 - this.dof) * 0.9 + f.area * 0.35;
+      const area = 0.45 + (1 - this.dof) * 0.9 + f.area * 0.3;
       this.tilt.focusArea += (area - this.tilt.focusArea) * k;
     }
     this.composer.render(dt);

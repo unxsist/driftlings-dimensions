@@ -16,7 +16,7 @@ import { UPGRADES, nodeState, recordRun, nextOpenLevel, type Achievement } from 
 import type { LeaderboardResponse, SubmitRunResponse } from "@lr/net";
 
 export type Screen = "loading" | "title" | "map" | "play" | "editor" | "community";
-export type Modal = null | "settings" | "achievements" | "tree" | "pause" | "results" | "daily" | "photo" | "leaderboard" | "help" | "wardrobe";
+export type Modal = null | "settings" | "achievements" | "tree" | "pause" | "results" | "daily" | "photo" | "leaderboard" | "help" | "wardrobe" | "profile";
 
 export interface Toast {
   id: number;
@@ -147,6 +147,12 @@ export function boot(canvas: HTMLCanvasElement) {
     }
   };
   bindInput(canvas);
+  try {
+    const oauth = api.consumeOAuthRedirect();
+    if (oauth) setTimeout(() => toast(oauth.ok ? "Signed in ✿ Your progress now follows you" : `Sign-in failed: ${oauth.error ?? "unknown"}`, "info", 4000), 800);
+  } catch {
+    /* no redirect */
+  }
   goTitle();
   flush();
   window.addEventListener("online", flush);
@@ -554,6 +560,34 @@ function bindInput(canvas: HTMLCanvasElement) {
   const ndc = (e: PointerEvent | MouseEvent) => ({ x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1 });
 
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  // Touch: two fingers pinch to zoom.
+  const touches = new Map<number, { x: number; y: number }>();
+  let pinch = 0;
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "touch" || !touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {
+      const [a, b] = [...touches.values()];
+      const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      if (pinch) {
+        const delta = (pinch - d) * 4;
+        if (cons) cons.zoom(delta);
+        else diorama?.rig.zoom(delta);
+      }
+      pinch = d;
+      if (down) down.moved = true;
+    }
+  });
+  const endTouch = (e: PointerEvent) => {
+    touches.delete(e.pointerId);
+    if (touches.size < 2) pinch = 0;
+  };
+  canvas.addEventListener("pointerup", endTouch);
+  canvas.addEventListener("pointercancel", endTouch);
   canvas.addEventListener("pointerdown", (e) => {
     void initAudio().then(applySettings);
     canvas.setPointerCapture(e.pointerId);
@@ -578,7 +612,7 @@ function bindInput(canvas: HTMLCanvasElement) {
     const d = diorama;
     if (!d) return;
     d.mouse.set(n.x, n.y);
-    if (down?.moved) {
+    if (down?.moved && touches.size < 2) {
       if (down.button === 2 || (down.button === 0 && screen() === "title") || (modal() === "photo" && down.button === 0)) d.rig.orbitBy(dx, dy);
       else if (down.button === 1 || down.shift) d.rig.pan(dx, dy);
       else if (down.button === 0) d.rig.orbitBy(dx, dy), (d.rig.orbiting = true);

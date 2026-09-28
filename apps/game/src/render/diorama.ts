@@ -61,7 +61,7 @@ export class Diorama implements View {
     const level = session.level;
     this.pal = palette(level.world);
     this.light = TIMES[opts.tod ?? level.tod ?? "golden"];
-    this.look = { saturation: this.pal.saturation, contrast: this.pal.contrast, vignette: this.pal.vignette, bloom: this.pal.bloom + (this.light.night ? 0.4 : 0), grain: 0.18 };
+    this.look = { saturation: this.pal.saturation, contrast: this.pal.contrast, vignette: this.pal.vignette, bloom: this.pal.bloom + (this.light.night ? 0.4 : 0), grain: 0.08 };
     this.rig = new CameraRig(window.innerWidth / window.innerHeight);
     this.rig.frame(level.size);
     this.rig.onSnap = (s) => {

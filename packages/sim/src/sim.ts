@@ -17,6 +17,9 @@ export const SPLAT_HEIGHT = 5;
 export const BUILDER_BRICKS = 8;
 export const FIRST_SPAWN_TICK = 45;
 
+/** `count` value marking a BLOCK-state lemming as a signpost (Turner skill). */
+export const SIGNPOST = 1;
+
 export const FLAG_CLIMBER = 1;
 export const FLAG_FLOATER = 2;
 
@@ -97,6 +100,7 @@ export interface Snapshot {
   collected: Uint8Array;
   nuked: boolean;
   snap: number;
+  worldGravity: Dir | -1;
   finished: boolean;
   seed: number;
 }
@@ -113,11 +117,14 @@ export class Simulation {
   nuked = false;
   /** Current camera snap (0-3). Recorded as input so perspective links stay deterministic. */
   snap = 0;
+  /** Set by "rotate" world events; new spawns use it too. */
+  worldGravity: Dir | -1 = -1;
   finished = false;
   seed: number;
   events: SimEvent[] = [];
   private inputs: Input[] = [];
-  private blockers = new Set<number>();
+  /** Blocker cells → 255 for a plain blocker, or the direction a signpost points. */
+  private blockers = new Map<number, number>();
 
   constructor(level: Level) {
     this.level = level;
@@ -133,6 +140,17 @@ export class Simulation {
 
   get alive(): number {
     return this.stats.spawned - this.stats.saved - this.stats.dead;
+  }
+
+  /** Lemmings still in play, excluding blockers and signposts (which never leave by themselves). */
+  active(): number {
+    let n = 0;
+    const L = this.lem;
+    for (let i = 0; i < this.stats.spawned; i++) {
+      const s = L.state[i]!;
+      if (s !== LState.DEAD && s !== LState.SAVED && (s !== LState.BLOCK || L.fuse[i]! >= 0)) n++;
+    }
+    return n;
   }
 
   /** Queue an input. Inputs for the current tick apply at the start of the next `step()`. */
@@ -180,6 +198,7 @@ export class Simulation {
       for (const inp of now) this.apply(inp);
     }
 
+    this.worldEvents();
     this.spawn();
     this.collectBlockers();
     const L = this.lem;
@@ -192,7 +211,7 @@ export class Simulation {
 
     this.tick++;
     const allOut = this.stats.spawned === this.level.lemmings || this.nuked;
-    if ((allOut && this.alive === 0) || this.tick >= this.level.timeLimit) this.finished = true;
+    if ((allOut && this.active() === 0) || this.tick >= this.level.timeLimit) this.finished = true;
     return this.events;
   }
 
@@ -206,6 +225,7 @@ export class Simulation {
       collected: this.collected.slice(),
       nuked: this.nuked,
       snap: this.snap,
+      worldGravity: this.worldGravity,
       finished: this.finished,
       seed: this.seed,
     };
@@ -220,6 +240,7 @@ export class Simulation {
     this.collected = s.collected.slice();
     this.nuked = s.nuked;
     this.snap = s.snap;
+    this.worldGravity = s.worldGravity;
     this.finished = s.finished;
     this.seed = s.seed;
     this.inputs = [];
@@ -291,7 +312,8 @@ export class Simulation {
         L.fuse[i] = BOMB_FUSE;
         break;
       case "blocker":
-        this.setState(i, LState.BLOCK, 0);
+        L.count[i] = 0;
+        this.setState(i, LState.BLOCK, 1);
         break;
       case "builder":
         L.count[i] = BUILDER_BRICKS;
@@ -304,7 +326,10 @@ export class Simulation {
         this.setState(i, LState.DIG, DIG_TICKS);
         break;
       case "turner":
+        // Plants a signpost that points walkers 90° right (param 1) or left (param 0).
         L.facing[i] = turn(L.facing[i]! as Dir, L.gravity[i]! as Dir, (inp.param ?? 1) !== 0);
+        L.count[i] = SIGNPOST;
+        this.setState(i, LState.BLOCK, 1);
         this.emit({ t: "turn", id: i });
         break;
       case "shifter":
@@ -322,6 +347,51 @@ export class Simulation {
     }
   }
 
+  private worldEvents(): void {
+    const evs = this.level.events;
+    if (!evs) return;
+    for (let e = 0; e < evs.length; e++) {
+      const ev = evs[e]!;
+      if (ev.tick !== this.tick) continue;
+      this.emit({ t: "world", index: e });
+      if (ev.kind === "rotate") {
+        this.worldGravity = ev.gravity;
+        const L = this.lem;
+        for (let i = 0; i < this.stats.spawned; i++) {
+          const s = L.state[i]!;
+          if (s === LState.DEAD || s === LState.SAVED) continue;
+          const og = L.gravity[i]! as Dir;
+          if (og === ev.gravity) continue;
+          L.gravity[i] = ev.gravity;
+          if (axisOf(L.facing[i]! as Dir) === axisOf(ev.gravity)) L.facing[i] = opposite(og);
+          L.fall[i] = 0;
+          if (s === LState.BLOCK || s === LState.BUILD || s === LState.BASH || s === LState.DIG || s === LState.CLIMB) this.setState(i, LState.WALK, WALK_TICKS);
+        }
+      } else if (ev.kind === "collapse") {
+        const g = this.grid;
+        const only = ev.phase === 0 ? 1 : 2;
+        for (let i = 0; i < g.mat.length; i++) {
+          if (g.mat[i]! !== Mat.AIR && g.phase[i]! === only) {
+            const x = i % g.sx, z = Math.floor(i / g.sx) % g.sz, y = Math.floor(i / (g.sx * g.sz));
+            g.set(x, y, z, Mat.AIR);
+          }
+        }
+      } else if (ev.kind === "bridge") {
+        for (let y = Math.min(ev.from[1], ev.to[1]); y <= Math.max(ev.from[1], ev.to[1]); y++)
+          for (let z = Math.min(ev.from[2], ev.to[2]); z <= Math.max(ev.from[2], ev.to[2]); z++)
+            for (let x = Math.min(ev.from[0], ev.to[0]); x <= Math.max(ev.from[0], ev.to[0]); x++) this.grid.set(x, y, z, ev.mat);
+      }
+    }
+  }
+
+  /** Current top Y of a rising water/lava hazard. */
+  hazardHeight(h: number): number {
+    const H = this.level.hazards![h]!;
+    const base = (H.size ?? [1, 1, 1])[1];
+    if (!H.rise) return base;
+    return base + Math.min(H.riseMax ?? 99, Math.floor(this.tick / H.rise));
+  }
+
   private spawn(): void {
     const lv = this.level;
     if (this.nuked || this.stats.spawned >= lv.lemmings) return;
@@ -334,7 +404,8 @@ export class Simulation {
     L.y[i] = L.py[i] = ent.pos[1];
     L.z[i] = L.pz[i] = ent.pos[2];
     L.facing[i] = ent.facing;
-    L.gravity[i] = ent.gravity ?? Dir.NY;
+    L.gravity[i] = this.worldGravity >= 0 ? this.worldGravity : ent.gravity ?? Dir.NY;
+    if (axisOf(L.facing[i]! as Dir) === axisOf(L.gravity[i]! as Dir)) L.facing[i] = opposite(ent.gravity ?? Dir.NY);
     L.phase[i] = ent.phase ?? 0;
     L.state[i] = LState.FALL;
     L.timer[i] = FALL_TICKS;
@@ -347,13 +418,15 @@ export class Simulation {
     const L = this.lem;
     for (let i = 0; i < this.stats.spawned; i++) {
       if (L.state[i]! === LState.BLOCK) {
-        this.blockers.add(this.grid.index(L.x[i]!, L.y[i]!, L.z[i]!) * 2 + L.phase[i]!);
+        const key = this.grid.index(L.x[i]!, L.y[i]!, L.z[i]!) * 2 + L.phase[i]!;
+        this.blockers.set(key, L.count[i]! === SIGNPOST ? L.facing[i]! : 255);
       }
     }
   }
 
-  private isBlocker(x: number, y: number, z: number, phase: number): boolean {
-    return this.grid.inBounds(x, y, z) && this.blockers.has(this.grid.index(x, y, z) * 2 + phase);
+  /** Returns undefined when there is no blocker, 255 for a blocker, or a signpost's direction. */
+  private blockerAt(x: number, y: number, z: number, phase: number): number | undefined {
+    return this.grid.inBounds(x, y, z) ? this.blockers.get(this.grid.index(x, y, z) * 2 + phase) : undefined;
   }
 
   private setState(i: number, s: LState, timer: number): void {
@@ -476,7 +549,7 @@ export class Simulation {
 
     // Perspective links: an impossible bridge that only exists from one camera angle.
     for (const link of this.level.links ?? []) {
-      if (link.snap === this.snap && link.dir === f && link.from[0] === x && link.from[1] === y && link.from[2] === z && !this.grid.solid(ax, ay, az, ph)) {
+      if (link.snap === this.snap && link.dir === f && link.from[0] === x && link.from[1] === y && link.from[2] === z) {
         this.moveTo(i, link.to[0], link.to[1], link.to[2], WALK_TICKS);
         L.px[i] = link.to[0]; L.py[i] = link.to[1]; L.pz[i] = link.to[2];
         this.emit({ t: "link", id: i });
@@ -486,8 +559,10 @@ export class Simulation {
       }
     }
 
-    if (this.isBlocker(ax, ay, az, ph)) {
-      L.facing[i] = opposite(f);
+    const block = this.blockerAt(ax, ay, az, ph);
+    if (block !== undefined) {
+      // Signposts steer 90°; plain blockers (or signposts pointing along our gravity) send us back.
+      L.facing[i] = block !== 255 && axisOf(block as Dir) !== axisOf(g) && block !== f ? block : opposite(f);
       this.emit({ t: "turn", id: i });
       L.timer[i] = WALK_TICKS;
       return;
@@ -495,7 +570,7 @@ export class Simulation {
 
     if (this.grid.solid(ax, ay, az, ph)) {
       const stepFree = !this.grid.solid(ax + uv[0], ay + uv[1], az + uv[2], ph) && !this.solidRel(i, up);
-      if (stepFree && !this.isBlocker(ax + uv[0], ay + uv[1], az + uv[2], ph)) {
+      if (stepFree && this.blockerAt(ax + uv[0], ay + uv[1], az + uv[2], ph) === undefined) {
         this.moveTo(i, ax + uv[0], ay + uv[1], az + uv[2], WALK_TICKS);
       } else if (L.flags[i]! & FLAG_CLIMBER) {
         this.setState(i, LState.CLIMB, CLIMB_TICKS);
@@ -508,8 +583,7 @@ export class Simulation {
       this.moveTo(i, ax, ay, az, WALK_TICKS);
     }
     L.timer[i] = WALK_TICKS;
-    if (this.checkExit(i)) return;
-    void g;
+    this.checkExit(i);
   }
 
   private fallStep(i: number, g: Dir): void {
@@ -650,7 +724,8 @@ export class Simulation {
     for (let h = 0; h < hz.length; h++) {
       const H = hz[h]!;
       const sz = H.size ?? [1, 1, 1];
-      if (x < H.pos[0] || y < H.pos[1] || z < H.pos[2] || x >= H.pos[0] + sz[0] || y >= H.pos[1] + sz[1] || z >= H.pos[2] + sz[2]) continue;
+      const sy = H.rise ? this.hazardHeight(h) : sz[1];
+      if (x < H.pos[0] || y < H.pos[1] || z < H.pos[2] || x >= H.pos[0] + sz[0] || y >= H.pos[1] + sy || z >= H.pos[2] + sz[2]) continue;
       switch (H.kind) {
         case "water":
           this.kill(i, DeathCause.WATER);
@@ -684,10 +759,10 @@ export class Simulation {
           }
           break;
         case "teleporter":
-          if (moved) {
+          if (moved && !H.receiver) {
             for (let o = 0; o < hz.length; o++) {
               const O = hz[o]!;
-              if (o !== h && O.kind === "teleporter" && O.pair === H.pair) {
+              if (o !== h && O.kind === "teleporter" && O.pair === H.pair && O.receiver) {
                 this.moveTo(i, O.pos[0], O.pos[1], O.pos[2], 1);
                 L.px[i] = O.pos[0]; L.py[i] = O.pos[1]; L.pz[i] = O.pos[2];
                 L.moveTick[i] = this.tick - 1;

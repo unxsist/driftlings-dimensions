@@ -177,3 +177,24 @@ describe("determinism & replay", () => {
     expect(s.timeMult).toBe(2);
   });
 });
+
+describe("signpost", () => {
+  it("steers walkers 90 degrees into a side lane", () => {
+    const b = new LevelBuilder(16, 6, 12);
+    b.box([0, 0, 4], [15, 0, 4]);
+    b.box([8, 0, 4], [8, 0, 11]);
+    const lv = b.build({ id: "sp", name: "sp", entrances: [{ pos: [1, 1, 4], facing: Dir.PX }], exits: [{ pos: [8, 1, 10] }],
+      lemmings: 3, saveQuota: 2, releaseInterval: 60, skills: { turner: 1 }, timeLimit: 60 * 60, parTime: 1 });
+    // Lemming 0 walks from x=1 to x=9 then plants a sign pointing +Z (right of +X is +Z).
+    const sim = new Simulation(lv);
+    let assigned = false;
+    while (!sim.finished && sim.tick < lv.timeLimit) {
+      if (!assigned && sim.stats.spawned > 0 && sim.lem.x[0] === 9 && sim.lem.state[0] === LState.WALK) {
+        sim.push({ tick: sim.tick, kind: "assign", lemming: 0, skill: "turner", param: 1 });
+        assigned = true;
+      }
+      sim.step();
+    }
+    expect(sim.stats.saved).toBe(2);
+  });
+});

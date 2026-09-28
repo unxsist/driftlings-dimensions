@@ -72,9 +72,22 @@ export interface Hazard {
   /** gravityPad: new gravity. teleporter: pair id. */
   dir?: Dir;
   pair?: number;
+  /** Teleporter receivers only receive, so lemmings don't ping-pong. */
+  receiver?: boolean;
   /** Axis-aligned box size for area hazards (water/lava), default 1x1x1. */
   size?: Pos;
+  /** Water/lava rises one voxel every `rise` ticks, up to `riseMax` extra voxels. */
+  rise?: number;
+  riseMax?: number;
 }
+
+/** Scripted mid-level events: the level changes while you play. */
+export type WorldEvent =
+  | { tick: number; kind: "rotate"; gravity: Dir; label?: string }
+  | { tick: number; kind: "collapse"; phase: 0 | 1; label?: string }
+  | { tick: number; kind: "bridge"; from: Pos; to: Pos; mat: number; label?: string };
+
+export type TimeOfDay = "dawn" | "noon" | "golden" | "dusk" | "night";
 
 export interface Level {
   id: string;
@@ -94,7 +107,11 @@ export interface Level {
   parTime: number;
   links?: PerspectiveLink[];
   hazards?: Hazard[];
+  events?: WorldEvent[];
   seed?: number;
+  /** Presentation only (never read by the sim). */
+  world?: string;
+  tod?: TimeOfDay;
 }
 
 export type Input =
@@ -116,4 +133,5 @@ export type SimEvent =
   | { t: "gravity"; id: number; gravity: Dir }
   | { t: "link"; id: number }
   | { t: "teleport"; id: number }
-  | { t: "collect"; id: number; hazard: number; golden: boolean };
+  | { t: "collect"; id: number; hazard: number; golden: boolean }
+  | { t: "world"; index: number };

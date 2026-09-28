@@ -10,6 +10,8 @@ export interface LevelRecord {
   plays: number;
   gemsTaken: number;
   goldenTaken: number;
+  /** Personal-best replay (base64 input log + rules) for ghost racing. */
+  best?: { inputs: string; perks: string[]; mods: string[] };
 }
 
 export interface Settings {

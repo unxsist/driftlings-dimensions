@@ -87,6 +87,7 @@ export const [fps, setFps] = createSignal(60);
 export const [playInfo, setPlayInfo] = createSignal<{ level: Level; opts: PlayOpts; perks: PerkId[] } | null>(null);
 export const [followGravity, setFollowGravity] = createSignal(false);
 export const [nukeArmed, setNukeArmed] = createSignal(false);
+export const [raceGhost, setRaceGhost] = createSignal(true);
 
 export let stage: Stage;
 let diorama: Diorama | null = null;
@@ -218,7 +219,11 @@ export function playLevel(level: Level, opts: PlayOpts = {}) {
   void initAudio().then(applySettings);
   const perks = opts.spectate ? ((opts.spectate.perks ?? []) as PerkId[]) : opts.daily || opts.ugcId || opts.editorTest ? [] : [...save.equipped];
   const upgrades = opts.spectate ? (opts.spectate.mods as never[]) ?? [] : opts.ugcId || opts.editorTest ? [] : save.upgrades;
-  const session = new Session(level, { perks, upgrades, ...(opts.spectate ? { ghostInputs: opts.spectate.inputs } : {}) });
+  const best = save.levels[level.id]?.best;
+  const race = !opts.spectate && !opts.editorTest && raceGhost() && best
+    ? { inputs: decodeInputs(Uint8Array.from(atob(best.inputs), (c) => c.charCodeAt(0))), mods: [...new Set([...(best.mods as never[]), ...perkEffects(best.perks).mods])] }
+    : undefined;
+  const session = new Session(level, { perks, upgrades, ...(opts.spectate ? { ghostInputs: opts.spectate.inputs } : {}), ...(race ? { race } : {}) });
   const d = new Diorama(session, { hat: save.hat, reducedMotion: save.settings.reducedMotion, calm: save.settings.calm });
   if (save.settings.followGravity) d.toggleFollowGravity();
   d.onWorldEvent = (label) => {
@@ -244,6 +249,7 @@ export function playLevel(level: Level, opts: PlayOpts = {}) {
   audio.setWorld(level.world ?? "meadow");
   if (level.hint && !opts.spectate) setTimeout(() => toast(level.hint!, "hint", 7000), 900);
   if (opts.spectate) toast(`Watching ${opts.spectate.who}'s run`, "info", 4000);
+  if (race) setTimeout(() => toast("Racing your best ghost 👻", "info", 2500), 400);
   const newSkills = SKILLS.filter((s) => (level.skills[s] ?? 0) > 0 && !save.seenSkills.includes(s));
   if (newSkills.length && !opts.spectate) {
     save.seenSkills.push(...newSkills);

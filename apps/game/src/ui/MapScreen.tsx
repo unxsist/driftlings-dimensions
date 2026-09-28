@@ -4,7 +4,7 @@ import { CONSTELLATION, WORLDS } from "@lr/levels";
 import { Icon, SKILL_ICONS, SKILL_NAMES } from "./icons";
 import { Stars, fmtTime } from "./common";
 import {
-  fetchBoard, getSave, goTitle, levelFor, perkPreview, playLevel, selectNode, selectedNode, setModal, togglePerk, totalStars, watchRun,
+  fetchBoard, getSave, goTitle, raceGhost, setRaceGhost, levelFor, perkPreview, playLevel, selectNode, selectedNode, setModal, togglePerk, totalStars, watchRun,
 } from "../app/controller";
 import { PERK_UNLOCK, nodeState } from "../app/progression";
 
@@ -111,6 +111,11 @@ function LevelCard(props: { id: string }) {
         <div class="row" style={{ margin: "12px 0" }}>
           <button class="btn big" onClick={() => playLevel(lv())}>Play</button>
           <div class="spacer" />
+          <Show when={rec()?.best}>
+            <label class="row small" style={{ gap: "6px", "font-weight": 800, cursor: "pointer" }} title="A translucent replay of your best run plays alongside you">
+              <input type="checkbox" checked={raceGhost()} onChange={(e) => setRaceGhost(e.currentTarget.checked)} /> Race my ghost
+            </label>
+          </Show>
         </div>
         <Leaderboard levelId={props.id} compact />
       </Show>

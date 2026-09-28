@@ -42,7 +42,13 @@ export class Session {
   onFinish: (r: RunResult) => void = () => {};
   private done = false;
 
-  constructor(level: Level, opts: { perks?: string[]; upgrades?: SimMod[]; autoplay?: Solution; ghostInputs?: Input[] } = {}) {
+  /** Optional racing ghost: your personal best, simulated in lockstep. */
+  ghost2: Simulation | null = null;
+  private ghostQueue: Input[] = [];
+  private raceInputs: Input[] | null = null;
+  private raceMods: SimMod[] = [];
+
+  constructor(level: Level, opts: { perks?: string[]; upgrades?: SimMod[]; autoplay?: Solution; ghostInputs?: Input[]; race?: { inputs: Input[]; mods: SimMod[] } } = {}) {
     this.level = level;
     this.perks = opts.perks ?? [];
     this.effects = perkEffects(this.perks);
@@ -52,6 +58,12 @@ export class Session {
     this.driver = opts.autoplay ? new RuleDriver(opts.autoplay) : null;
     if (opts.ghostInputs) this.driver = null;
     this.ghost = opts.ghostInputs ? [...opts.ghostInputs].sort((a, b) => a.tick - b.tick) : null;
+    if (opts.race) {
+      this.raceInputs = [...opts.race.inputs].sort((a, b) => a.tick - b.tick);
+      this.raceMods = opts.race.mods;
+      this.ghost2 = new Simulation(level, opts.race.mods);
+      this.ghostQueue = [...opts.race.inputs].sort((a, b) => a.tick - b.tick);
+    }
   }
 
   private ghost: Input[] | null;
@@ -95,6 +107,11 @@ export class Session {
     if (this.ghost) while (this.ghost.length && this.ghost[0]!.tick <= sim.tick) this.push(this.ghost.shift()!);
     const ev = sim.step();
     if (ev.length) this.onEvents(ev);
+    const g = this.ghost2;
+    if (g && !g.finished) {
+      while (this.ghostQueue.length && this.ghostQueue[0]!.tick <= g.tick) g.push(this.ghostQueue.shift()!);
+      g.step();
+    }
     if (sim.finished && !this.done) {
       this.done = true;
       this.onFinish(this.result());
@@ -146,6 +163,14 @@ export class Session {
     }
     this.inputs = keep;
     this.acc = 0;
+    if (this.ghost2 && this.raceInputs) {
+      this.ghost2 = new Simulation(this.level, this.raceMods);
+      this.ghostQueue = [...this.raceInputs];
+      while (this.ghost2.tick < this.sim.tick && !this.ghost2.finished) {
+        while (this.ghostQueue.length && this.ghostQueue[0]!.tick <= this.ghost2.tick) this.ghost2.push(this.ghostQueue.shift()!);
+        this.ghost2.step();
+      }
+    }
     this.onReset();
     return true;
   }

@@ -1,4 +1,4 @@
-import { PERKS, type PerkId, type SimMod, type Skill } from "@lr/sim";
+import { PERKS, encodeInputs, type PerkId, type SimMod, type Skill } from "@lr/sim";
 import { CONSTELLATION, type ConstellationNode } from "@lr/levels";
 import type { RunResult } from "../game/session";
 import { totalStars, type SaveData } from "./save";
@@ -169,6 +169,9 @@ export function recordRun(s: SaveData, ctx: RunContext): { newBest: boolean; fir
     plays: prev.plays + 1,
     gemsTaken: Math.max(prev.gemsTaken, run.stats.gems),
     goldenTaken: Math.max(prev.goldenTaken, run.stats.golden),
+    ...(newBest
+      ? { best: { inputs: btoa(String.fromCharCode(...encodeInputs(run.replay.inputs))), perks: run.replay.perks ?? [], mods: run.replay.mods ?? [] } }
+      : prev.best ? { best: prev.best } : {}),
   };
   s.gems += gemsEarned;
   const st = s.stats;

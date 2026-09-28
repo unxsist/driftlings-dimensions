@@ -106,7 +106,7 @@ export class LemmingView {
   private red = new Color("#ff6b5a");
   private white = new Color("#ffffff");
 
-  constructor(hat: string | null = null) {
+  constructor(hat: string | null = null, ghost = false) {
     this.geo = makePartGeometries();
     const std = (c: string, r = 0.55, extra: Partial<MeshStandardMaterial> = {}) => Object.assign(new MeshStandardMaterial({ color: c, roughness: r }), extra);
     const g = this.group;
@@ -125,6 +125,20 @@ export class LemmingView {
     this.lantern = new Part(this.geo.lantern, new MeshBasicMaterial({ color: "#d9c8ff" }), g, false);
     this.halo = new Part(this.geo.halo, new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.85 }), g, false);
     this.setHat(hat);
+    if (ghost) {
+      // Racing ghost: every part becomes a pale, translucent wisp.
+      this.group.traverse((o) => {
+        if (o instanceof InstancedMesh) {
+          const m = o.material as MeshStandardMaterial;
+          m.transparent = true;
+          m.opacity = 0.45;
+          if ("emissive" in m) { m.emissive.set("#b8b0ff"); m.emissiveIntensity = 0.6; }
+          m.depthWrite = false;
+          o.castShadow = false;
+        }
+      });
+      this.bodyColor.set("#e8e4ff");
+    }
     this.hover = new InstancedMesh(this.geo.halo, new MeshBasicMaterial({ color: "#fff7d6", transparent: true, opacity: 0.95, depthTest: false }), 2);
     this.hover.renderOrder = 10;
     this.hover.frustumCulled = false;

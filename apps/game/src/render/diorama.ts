@@ -106,6 +106,10 @@ export class Diorama implements View {
     this.foliage = new Foliage(level, this.pal);
     this.particles = new Particles();
     this.particles.reducedMotion = !!opts.reducedMotion;
+    if (session.ghost2) {
+      this.ghostView = new LemmingView(null, true);
+      inner.add(this.ghostView.group);
+    }
     inner.add(this.terrain.group, this.lemmings.group, this.entities.group, this.foliage.group, this.particles.group);
     this.inner = inner;
     this.ambient = new Ambient(level, this.pal, this.light, !!opts.reducedMotion);
@@ -125,6 +129,7 @@ export class Diorama implements View {
   }
 
   private inner: Group;
+  private ghostView: LemmingView | null = null;
 
   get camera() {
     return this.rig.camera;
@@ -340,6 +345,7 @@ export class Diorama implements View {
     this.root.quaternion.slerp(this.rootGoal, 1 - Math.exp(-dt * (this.opts.reducedMotion ? 20 : 1.6)));
 
     this.lemmings.update(sim, this.session.renderTick, t, dt, this.camera);
+    if (this.ghostView && this.session.ghost2) this.ghostView.update(this.session.ghost2, this.session.ghost2.tick + this.session.alpha, t, dt, this.camera);
     const near: Vector3[] = [];
     for (let i = 0; i < sim.stats.spawned && near.length < 32; i++) {
       const p = this.lemmings.worldPos(i);

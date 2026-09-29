@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, HemisphereLight, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, type Object3D, type WebGPURenderer } from "three/webgpu";
+import { Color, DirectionalLight, HemisphereLight, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, Vector4, type Object3D, type WebGPURenderer } from "three/webgpu";
 import { color, exponentialHeightFogFactor, fog, float, rangeFogFactor, uniform } from "three/tsl";
 import { fbm } from "@lr/field";
 import { makeSky } from "./sky";
@@ -6,7 +6,8 @@ import { buildPipeline, look } from "../gfx/pipeline";
 import { CameraRig } from "../gfx/cameraRig";
 import { Terrain } from "../terrain/terrain";
 import { cutaway } from "../gfx/cutaway";
-import { ghostMaterial, terrainLook } from "../terrain/terrainMaterial";
+import { terrainLook } from "../terrain/terrainMaterial";
+import { LanternLights, MAX_LANTERNS, SpiritMotes, lanternUniforms, spiritMaterial } from "./spirit";
 import { makeCloudSea } from "./cloudSea";
 import { Fireflies, Motes } from "./particles";
 import { heightOf, loadRocks, loadTree, placeTree, swayTrees, type Tree } from "./props";
@@ -73,17 +74,32 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   scene.fogNode = fog(color("#f3dcc4"), (rangeFogFactor(float(140), float(520)) as any).mul(hazeAmt).max((exponentialHeightFogFactor(float(0.0035), float(3)) as any).mul(hazeAmt)));
 
   const fieldBytes = new Uint8Array(await (await fetch(def.fieldUrl)).arrayBuffer());
-  const echoBytes = def.echoFieldUrl ? new Uint8Array(await (await fetch(def.echoFieldUrl)).arrayBuffer()) : null;
-  const terrain = new Terrain(fieldBytes.slice(), echoBytes?.slice());
+  const spiritBytes = def.spiritFieldUrl ? new Uint8Array(await (await fetch(def.spiritFieldUrl)).arrayBuffer()) : null;
+  const terrain = new Terrain(fieldBytes.slice());
   scene.add(terrain.group);
-  // Echo levels: the other phase's terrain, shown as a watercolor ghost until you look at it.
-  const echoTerrain = echoBytes ? new Terrain(echoBytes.slice(), fieldBytes.slice()) : null;
-  const ghost = ghostMaterial();
-  if (echoTerrain) {
-    echoTerrain.setGhost(true, ghost);
-    terrain.setGhost(false, ghost);
-    scene.add(echoTerrain.group);
-    await echoTerrain.ready;
+  // Spirit levels: the spirit structures, meshed like terrain and drawn as aurora glass.
+  const spiritTerrain = spiritBytes ? new Terrain(spiritBytes.slice()) : null;
+  let spiritMotes: SpiritMotes | null = null;
+  const lanternLights = new LanternLights();
+  scene.add(lanternLights.group);
+  if (spiritTerrain) {
+    spiritTerrain.setGhost(true, spiritMaterial());
+    scene.add(spiritTerrain.group);
+    await spiritTerrain.ready;
+    const seeds: Vector3[] = [];
+    for (const m of spiritTerrain.initial) for (let v = 0; v < m.positions.length; v += 3 * 7) if (m.normals[v + 1]! > 0.5) seeds.push(new Vector3(m.positions[v]!, m.positions[v + 1]!, m.positions[v + 2]!));
+    spiritMotes = new SpiritMotes(seeds);
+    scene.add(spiritMotes.fx.mesh);
+  }
+  /** Lantern positions (world units) this frame: they light spirit structures and the scene. */
+  let lanterns: Vector3[] = [];
+  function setLanterns(spots: Vector3[]) {
+    lanterns = spots;
+    for (let k = 0; k < MAX_LANTERNS; k++) {
+      const s = spots[k], u = lanternUniforms.spots.array[k] as Vector4;
+      if (s) u.set(s.x, s.y, s.z, 1);
+      else u.set(0, -999, 0, 0);
+    }
   }
   const rig = new CameraRig();
   terrain.onUpdate = () => (rig.occluders = terrain.chunks);
@@ -225,16 +241,6 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     return ray.intersectObjects(terrain.chunks, false)[0]?.point ?? null;
   }
 
-  /** Which phase is shown solid (echo levels). Today's grass and flowers belong to today. */
-  let echoView = false;
-  function setEchoView(on: boolean) {
-    if (!echoTerrain) return;
-    echoView = on;
-    terrain.setGhost(on, ghost);
-    echoTerrain.setGhost(!on, ghost);
-    grass.mesh.visible = flowers.visible = buds.group.visible = !on;
-  }
-
   let fireflyTick = 0;
   function update(t: number, dt: number, lemmings: Vector3[], cursor: Vector2) {
     rig.update(dt);
@@ -246,7 +252,8 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     fireflies.update(t, dt);
     motes.update(t);
     extras?.update(dt);
-    look.echo.value += ((echoView ? 1 : 0) - look.echo.value) * Math.min(1, dt * 5);
+    spiritMotes?.update(dt, lanterns, lanternUniforms.radius.value);
+    lanternLights.update(lanterns, t);
     swayTrees(trees, t, grass.wind.value);
     grass.setTramplers(lemmings);
     dirt.update(dt);
@@ -256,11 +263,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   }
 
   return {
-    scene, rig, sun, sky, terrain, echoTerrain, echoBytes, ghost, grass, dirt, birds, buds, look, pipeline, sunDir, center, walkables, setTimeOfDay, pickGround, update,
-    setEchoView,
-    get echoView() {
-      return echoView;
-    },
+    scene, rig, sun, sky, terrain, spiritTerrain, spiritBytes, setLanterns, grass, dirt, birds, buds, look, pipeline, sunDir, center, walkables, setTimeOfDay, pickGround, update,
     lowHaze: () => (hazeAmt.value = 0.35),
     render: () => pipeline.render(),
   };

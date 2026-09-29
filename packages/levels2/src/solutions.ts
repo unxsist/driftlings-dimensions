@@ -11,10 +11,12 @@ export interface Rule2 {
   heading?: number;
   /** Don't fire before this tick. */
   after?: number;
+  /** Only lemmings with these flags set (e.g. 8 = lantern bearers). */
+  flag?: number;
 }
 
-export function runRules(level: Level2, field: DensityField, rules: Rule2[], maxTicks = level.timeLimit, echo: DensityField | null = null, seed = 1) {
-  const sim = new Sim2(level, field.clone(), echo?.clone() ?? null, seed);
+export function runRules(level: Level2, field: DensityField, rules: Rule2[], maxTicks = level.timeLimit, spirit: DensityField | null = null, seed = 1) {
+  const sim = new Sim2(level, field.clone(), spirit, seed);
   const fired = rules.map(() => 0);
   const used = new Set<string>();
   const log: Input[] = [];
@@ -23,6 +25,7 @@ export function runRules(level: Level2, field: DensityField, rules: Rule2[], max
       if (fired[k]! >= (r.max ?? 1) || sim.tick < (r.after ?? 0)) return;
       for (let i = 0; i < sim.stats.spawned; i++) {
         if (used.has(`${i}:${k}`) || sim.lem.state[i] !== LState.WALK) continue;
+        if (r.flag !== undefined && (sim.lem.flags[i]! & r.flag) !== r.flag) continue;
         // Headings meander a little now: match within ~20°.
         if (r.heading !== undefined && Math.abs(((sim.lem.heading[i]! - r.heading + 6144) & 4095) - 2048) > 230) continue;
         const dx = sim.lem.x[i]! / 1024 - r.near[0], dz = sim.lem.z[i]! / 1024 - r.near[1];
@@ -41,13 +44,14 @@ export function runRules(level: Level2, field: DensityField, rules: Rule2[], max
 }
 
 /**
- * The lead lemming slips into the echo and bridges the collapse; the rest pace behind the
- * ruin until the bridge is done, then phase through one by one.
+ * Two lantern bearers: each walks out onto a bridge and stops mid-span as a blocker, holding
+ * its bridge lit. Everyone else crosses whichever way the fork sends them.
  */
-export const ECHO_MERE_SOLUTION: Rule2[] = [
-  { skill: "phaser", near: [12, 18], r: 0.2, heading: 1024 },
-  { skill: "builder", near: [22.05, 18], r: 0.12, heading: 1024 },
-  { skill: "phaser", near: [13, 18], r: 0.2, heading: 1024, max: 7, after: 1100 },
+export const LANTERN_MERE_SOLUTION: Rule2[] = [
+  { skill: "lantern", near: [22.8, 11], r: 1.6 },
+  { skill: "lantern", near: [22.8, 27], r: 1.6 },
+  { skill: "blocker", near: [26.7, 11], r: 0.7, flag: 8 },
+  { skill: "blocker", near: [27.1, 27], r: 0.7, flag: 8 },
 ];
 
 /** One bomber, lit so the fuse runs out right beside the boulder. */

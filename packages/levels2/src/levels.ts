@@ -2,7 +2,7 @@ import { toQ } from "@lr/field";
 import type { Level2, QVec, Water } from "@lr/sim2";
 import { RIDGE, STREAM, groundHeight, streamDist, waterLevel } from "./meadowBrook";
 import { HOLLOW, pathHeight } from "./tumbledownHollow";
-import { ECHO, echoGround } from "./echoMere";
+import { MERE, mereGround } from "./lanternMere";
 
 const q3 = (x: number, y: number, z: number): QVec => [toQ(x), toQ(y), toQ(z)];
 /** Heading from a direction in XZ (0 = +Z, 1024 = +X), for authoring only. */
@@ -68,24 +68,44 @@ export const TUMBLEDOWN_HOLLOW: Level2 = {
   ],
 };
 
+const mq = (x: number, z: number, up = 0) => q3(x, mereGround(x, z) + up, z);
 /**
- * Echo Mere (Gate 3b): a ruin blocks the way now; in the echo it was never built, but the
- * floor beyond has collapsed. Phase one lemming to bridge the collapse, then the rest.
+ * Lantern Mere: an open meadow split by a chasm. Spirit bridges cross it, solid only in a
+ * lantern's light. A fork sends the crowd north and south; a hedgehog wanders the meadow.
  */
-export const ECHO_MERE: Level2 = {
-  id: "v2-echo-mere",
-  name: "Echo Mere",
-  hint: "The old wall won't budge. In the echo there's no wall at all… but mind your step there. Tab to peek.",
-  entrances: [{ pos: q3(ECHO.entranceX, echoGround(ECHO.entranceX, ECHO.z) + PORTAL_UP, ECHO.z), heading: headingOf(1, 0) }],
-  exits: [{ pos: q3(ECHO.exitX, echoGround(ECHO.exitX, ECHO.z), ECHO.z), radius: toQ(0.7) }],
+export const LANTERN_MERE: Level2 = {
+  id: "v2-lantern-mere",
+  name: "Lantern Mere",
+  hint: "The bridges are only spirit… until a lantern shines on them. Lanterns walk on, unless something makes them stay.",
+  entrances: [{ pos: mq(MERE.entrance[0], MERE.entrance[1], PORTAL_UP), heading: headingOf(1, 0) }],
+  exits: [{ pos: mq(MERE.exit[0], MERE.exit[1]), radius: toQ(1.4) }],
   water: [],
-  lemmings: 8,
-  saveQuota: 5,
-  releaseInterval: 120,
-  skills: { phaser: 8, builder: 2, blocker: 2, digger: 1, basher: 1, floater: 1 },
-  timeLimit: 4 * 60 * 60,
-  parTime: 90 * 60,
-  echo: true,
+  lemmings: 12,
+  saveQuota: 8,
+  releaseInterval: 110,
+  skills: { lantern: 2, blocker: 3, turner: 2, builder: 2, basher: 1, digger: 1, floater: 2 },
+  perfect: 10,
+  timeLimit: 5 * 60 * 60,
+  parTime: 200 * 60,
+  spirit: true,
+  wander: 160,
+  forks: [
+    // The meadow splits toward the two bridges…
+    { pos: mq(MERE.fork[0], MERE.fork[1]), r: toQ(5.5), dirs: [headingOf(11, -8), headingOf(11, 8)] },
+    // …guides at each bridge head straighten them onto the deck…
+    { pos: mq(22.5, 11), r: toQ(2.2), dirs: [headingOf(1, 0)] },
+    { pos: mq(22.5, 27), r: toQ(2.2), dirs: [headingOf(1, 0)] },
+    // …and across, the way home bends toward the lantern tree.
+    { pos: mq(32.5, 11), r: toQ(2.0), dirs: [headingOf(10, 8)] },
+    { pos: mq(32.5, 27), r: toQ(2.0), dirs: [headingOf(10, -8)] },
+  ],
+  curiosities: [
+    { pos: mq(11, 27.5), r: toQ(1.3) },
+    { pos: mq(18, 12), r: toQ(1.1) },
+    { pos: mq(37, 23), r: toQ(1.0) },
+  ],
+  critters: [{ a: mq(10, 9.5), b: mq(10.5, 29), every: [1100, 1900], speed: 7 }],
+  gusts: { every: [1400, 2400], dir: headingOf(0, -1), strength: 70, length: 150 },
 };
 
 export { RIDGE };

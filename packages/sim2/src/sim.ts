@@ -1,5 +1,5 @@
 import { DensityField, Mat, addPlank, carveSphere, cutPlank, icos, isHard, isin, isqrt } from "@lr/field";
-import { GROUND_BLOCKED, GROUND_NONE, groundBetween, materialAt, solid, wallNormal } from "./sample";
+import { DENSITY_MAX, GROUND_BLOCKED, GROUND_NONE, density, groundBetween, materialAt, solid, wallNormal } from "./sample";
 import { Bodies, BodyKind, BodyState } from "./bodies";
 import { Cause, LState, type Brush, type Input, type Level2, type QVec, type SimEvent, type Skill } from "./types";
 
@@ -34,14 +34,19 @@ const CLIMB_SPEED = 12;
 export const BLOCK_R = 360;
 const EXIT_TICKS = 30;
 const SHRUG_TICKS = 40;
+/** Lemmings this close to an exit (Q) head straight for it. */
+const HOME_PULL = 6 * 1024;
 const FIRST_SPAWN = 45;
 
 export const FLAG_CLIMBER = 1;
 export const FLAG_FLOATER = 2;
 /** Riding a bubble down from the sky portal: slow fall, pops on landing, never splats. */
 export const FLAG_BUBBLE = 4;
-/** In the echo phase (walks the echo terrain; only meets echo blockers). */
-export const FLAG_ECHO = 8;
+/** Carrying a lantern: spirit structures within its light are solid for everyone. */
+export const FLAG_LANTERN = 8;
+/** How far a lantern's light makes spirit structures solid (Q, horizontal), and up/down. */
+export const LANTERN_R = 4300;
+const LANTERN_H = 3200;
 /** `count` value marking a BLOCK-state lemming as a signpost. */
 export const SIGNPOST = -1;
 
@@ -171,7 +176,7 @@ export interface Snapshot {
   nuked: boolean;
   finished: boolean;
   bodies: Bodies;
-  echo: DensityField | null;
+  spirit: DensityField | null;
   critters: Critters;
   gust: { left: number; next: number };
 }
@@ -184,8 +189,10 @@ export interface Snapshot {
 export class Sim2 {
   readonly level: Level2;
   field: DensityField;
-  /** The echo phase's terrain (levels with `echo`), or null. */
-  echo: DensityField | null;
+  /** Spirit structures (levels with `spirit`): solid only in a lantern's light. Never edited. */
+  readonly spirit: DensityField | null;
+  /** Lantern positions this tick (x, y, z triples), read by the terrain overlay. */
+  private lanterns: number[] = [];
   lem: Lemmings;
   bodies: Bodies;
   /** The run's seed: every attempt meanders differently; the same seed replays exactly. */
@@ -201,33 +208,56 @@ export class Sim2 {
   events: SimEvent[] = [];
   private inputs: Input[] = [];
 
-  constructor(level: Level2, field: DensityField, echo: DensityField | null = null, seed = 1) {
+  constructor(level: Level2, field: DensityField, spirit: DensityField | null = null, seed = 1) {
     this.seed = seed >>> 0;
     this.critters = new Critters(level.critters?.length ?? 0);
     (level.critters ?? []).forEach((c, k) => (this.critters.next[k] = 600 + (h32(this.seed, 900 + k, 0) % Math.max(1, c.every[1] - c.every[0]))));
     if (level.gusts) this.gust.next = level.gusts.every[0] + (h32(this.seed, 800, 0) % Math.max(1, level.gusts.every[1] - level.gusts.every[0]));
     this.level = level;
     this.field = field;
-    if (level.echo && !echo) throw new Error(`Level ${level.id} needs its echo terrain`);
-    this.echo = level.echo ? echo : null;
+    if (level.spirit && !spirit) throw new Error(`Level ${level.id} needs its spirit terrain`);
+    this.spirit = level.spirit ? spirit : null;
     this.lem = new Lemmings(level.lemmings);
     this.skills = { ...level.skills };
     this.bodies = new Bodies(level.bodies ?? []);
     this.attachBodies();
   }
 
-  /** The terrain lemming i walks: the echo when it has phased, else the main field. */
-  fieldOf(i: number): DensityField {
-    return this.echo && (this.lem.flags[i]! & FLAG_ECHO) !== 0 ? this.echo : this.field;
+  /** The terrain lemming i walks (one world: bodies and lit spirit join it via the overlay). */
+  fieldOf(_i: number): DensityField {
+    return this.field;
   }
 
-  private inEcho(i: number): boolean {
-    return (this.lem.flags[i]! & FLAG_ECHO) !== 0;
+  /** Where the lanterns are this tick (x, y, z triples, Q), for the renderer's glow too. */
+  get lanternSpots(): readonly number[] {
+    return this.lanterns;
   }
 
-  /** Bodies join the terrain through the field's overlay. */
+  /** Spirit density at a point: its structure where a lantern lights it, else nothing. */
+  private spiritDensity = (x: number, y: number, z: number): number => {
+    const sp = this.spirit!, Ls = this.lanterns;
+    for (let k = 0; k < Ls.length; k += 3) {
+      const dx = x - Ls[k]!, dy = y - Ls[k + 1]!, dz = z - Ls[k + 2]!;
+      if (dx * dx + dz * dz < LANTERN_R * LANTERN_R && dy < LANTERN_H && dy > -LANTERN_H) return density(sp, x, y, z);
+    }
+    return -DENSITY_MAX;
+  };
+
+  private refreshLanterns() {
+    const L = this.lem, out: number[] = [];
+    for (let i = 0; i < this.stats.spawned; i++) {
+      const s = L.state[i]!;
+      if ((L.flags[i]! & FLAG_LANTERN) === 0 || s === LState.DEAD || s === LState.SAVED || s === LState.EXITING) continue;
+      out.push(L.x[i]!, L.y[i]! + 600, L.z[i]!);
+    }
+    this.lanterns = out;
+  }
+
+  /** Bodies and lit spirit structures join the terrain through the field's overlay. */
   private attachBodies() {
-    this.field.overlay = this.bodies.n ? this.bodies.density : null;
+    const bodies = this.bodies.n ? this.bodies.density : null;
+    const spirit = this.spirit ? this.spiritDensity : null;
+    this.field.overlay = bodies && spirit ? (x, y, z) => Math.max(bodies(x, y, z), spirit(x, y, z)) : bodies ?? spirit;
   }
 
   get alive(): number {
@@ -278,14 +308,8 @@ export class Sim2 {
         if (!(s === LState.WALK || s === LState.BUILD || s === LState.BASH || s === LState.SHRUG)) return s === LState.DIG ? "already" : "busy";
         // Refuse rather than waste the skill on an instant shrug.
         return isHard(materialAt(this.fieldOf(i), L.x[i]!, L.y[i]! - 120, L.z[i]!)) ? "stone" : null;
-      case "phaser": {
-        if (!this.echo) return "busy";
-        if (!(s === LState.WALK || s === LState.FALL || s === LState.SHRUG)) return "busy";
-        // Refuse to slip into solid rock on the other side.
-        const other = this.inEcho(i) ? this.field : this.echo;
-        const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
-        return solid(other, x, y + 420, z) || solid(other, x, y + 760, z) ? "solid" : null;
-      }
+      case "lantern":
+        return (L.flags[i]! & FLAG_LANTERN) !== 0 ? "already" : null;
     }
   }
 
@@ -299,6 +323,7 @@ export class Sim2 {
     }
     this.spawn();
     this.worldEvents();
+    if (this.spirit) this.refreshLanterns();
     const L = this.lem;
     if (this.bodies.n) this.stepBodies();
     for (let i = 0; i < this.stats.spawned; i++) {
@@ -315,13 +340,12 @@ export class Sim2 {
   }
 
   snapshot(): Snapshot {
-    return { tick: this.tick, field: this.field.clone(), echo: this.echo?.clone() ?? null, critters: this.critters.clone(), gust: { ...this.gust }, lem: this.lem.clone(), bodies: this.bodies.clone(), skills: { ...this.skills }, stats: { ...this.stats, exitTicks: [...this.stats.exitTicks] }, nuked: this.nuked, finished: this.finished };
+    return { tick: this.tick, field: this.field.clone(), spirit: this.spirit, critters: this.critters.clone(), gust: { ...this.gust }, lem: this.lem.clone(), bodies: this.bodies.clone(), skills: { ...this.skills }, stats: { ...this.stats, exitTicks: [...this.stats.exitTicks] }, nuked: this.nuked, finished: this.finished };
   }
 
   restore(s: Snapshot) {
     this.tick = s.tick;
     this.field = s.field.clone();
-    this.echo = s.echo?.clone() ?? null;
     this.critters = s.critters.clone();
     this.gust = { ...s.gust };
     this.lem = s.lem.clone();
@@ -350,7 +374,6 @@ export class Sim2 {
     mix(this.tick); mix(this.stats.saved); mix(this.stats.dead);
     this.bodies.mix(mix);
     if (withField) mix(this.field.hash());
-    if (withField && this.echo) mix(this.echo.hash());
     return h >>> 0;
   }
 
@@ -410,7 +433,7 @@ export class Sim2 {
     const hits = B.step(this.field, (visit) => {
       for (let i = 0; i < this.stats.spawned; i++) {
         const s = L.state[i]!;
-        if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING || s === LState.FALL || s === LState.CLIMB || this.inEcho(i)) continue;
+        if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING || s === LState.FALL || s === LState.CLIMB) continue;
         visit(L.x[i]!, L.y[i]!, L.z[i]!, (dy) => (L.y[i] = L.y[i]! + dy));
       }
     });
@@ -447,7 +470,7 @@ export class Sim2 {
     }
     for (let i = 0; i < this.stats.spawned; i++) {
       const s = L.state[i]!;
-      if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING || this.inEcho(i)) continue;
+      if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING) continue;
       if (B.crushes(L.x[i]!, L.y[i]!, L.z[i]!) >= 0) this.kill(i, Cause.CRUSHED);
     }
   }
@@ -457,13 +480,11 @@ export class Sim2 {
   }
 
   private brush(id: number, b: Brush) {
-    // A lemming reshapes the terrain of the phase it's in; bodies only live in the main one.
-    const echo = id >= 0 && this.inEcho(id);
-    const f = echo ? this.echo! : this.field;
+    const f = this.field;
     if (b.op === "sphere") carveSphere(f, b.x, b.y, b.z, b.r, b.rough, b.smash === 1);
     else if (b.op === "cut") cutPlank(f, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.smash === 1);
     else addPlank(f, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.mat ?? Mat.WOOD);
-    this.emit({ t: "brush", id, brush: b, ...(echo ? { phase: 1 as const } : {}) });
+    this.emit({ t: "brush", id, brush: b });
   }
 
   private apply(inp: Input) {
@@ -496,9 +517,9 @@ export class Sim2 {
       case "builder": L.count[i] = PLANKS; this.set(i, LState.BUILD, 1); break;
       case "basher": this.set(i, LState.BASH, 1); break;
       case "digger": this.set(i, LState.DIG, 1); break;
-      case "phaser":
-        L.flags[i] = L.flags[i]! ^ FLAG_ECHO;
-        this.emit({ t: "phase", id: i, echo: this.inEcho(i) });
+      case "lantern":
+        L.flags[i] = L.flags[i]! | FLAG_LANTERN;
+        this.emit({ t: "lantern", id: i });
         break;
     }
   }
@@ -585,7 +606,7 @@ export class Sim2 {
       return true;
     }
     for (let j = 0; j < this.stats.spawned; j++) {
-      if (j === i || L.state[j] !== LState.BLOCK || this.inEcho(j) !== this.inEcho(i)) continue;
+      if (j === i || L.state[j] !== LState.BLOCK) continue;
       const dy = L.y[j]! - L.y[i]!;
       if (dy > 700 || dy < -700) continue;
       const bx = L.x[j]! - nx, bz = L.z[j]! - nz;
@@ -623,17 +644,30 @@ export class Sim2 {
     const x = L.x[i]!, z = L.z[i]!, h = L.heading[i]!;
     let steer = 0;
     (lv.forks ?? []).forEach((fk, k) => {
-      const bit = 1 << (16 + k);
-      if (L.seen[i]! & bit) return;
       const dx = x - fk.pos[0], dz = z - fk.pos[2];
       if (dx * dx + dz * dz > fk.r * fk.r) return;
-      L.seen[i] = L.seen[i]! | bit;
-      // Ways that don't double back, picked by the seed (brave ones take the first).
-      const ok = fk.dirs.filter((d) => Math.abs(((d - h + 6144) & 4095) - 2048) < 1100);
+      const off = (d: number) => Math.abs(((d - L.heading[i]! + 6144) & 4095) - 2048);
+      // Already on one of the ways: carry on. Otherwise pick one that doesn't double back
+      // (brave ones take the first; the rest by the seed, afresh on each visit).
+      if (fk.dirs.some((d) => off(d) < 300)) return;
+      const ok = fk.dirs.filter((d) => off(d) < 1100);
       if (!ok.length) return;
-      const pick = L.pers[i] === Pers.BRAVE ? 0 : h32(this.seed, i, 500 + k) % ok.length;
+      const pick = L.pers[i] === Pers.BRAVE ? 0 : h32(this.seed, i, 500 + k + Math.floor(this.tick / 600)) % ok.length;
       L.heading[i] = ok[pick]! & 4095;
     });
+    // Home in sight: an exit within a few steps draws them in.
+    for (const e of lv.exits) {
+      const dx = e.pos[0] - x, dz = e.pos[2] - z, d2 = dx * dx + dz * dz;
+      if (d2 > HOME_PULL * HOME_PULL) continue;
+      const dy = e.pos[1] - L.y[i]!;
+      if (dy > 1500 || dy < -1500) continue;
+      const diff = ((headingTo(dx, dz) - h + 6144) & 4095) - 2048;
+      if (diff > -1400 && diff < 1400) {
+        // Straighten the heading itself, so they don't wander off again right at the door.
+        L.heading[i] = (h + (diff > 160 ? 160 : diff < -160 ? -160 : diff)) & 4095;
+        return 0;
+      }
+    }
     const curious = L.pers[i] === Pers.SNIFFER ? 100 : L.pers[i] === Pers.DAWDLER ? 50 : L.pers[i] === Pers.STEADY ? 25 : 0;
     (lv.curiosities ?? []).forEach((c, k) => {
       const bit = 1 << k;
@@ -675,7 +709,7 @@ export class Sim2 {
     if (this.blocked(i, nx, nz)) return;
     const lx = x + fwdX(h, LOOK), lz = z + fwdZ(h, LOOK);
     // Leaning on a log rolls it away; the lemming waits a beat and follows.
-    if (this.bodies.n && !this.inEcho(i) && this.bodies.push(lx, y, lz, h, sp)) return;
+    if (this.bodies.n && this.bodies.push(lx, y, lz, h, sp)) return;
     const ahead = groundBetween(f, lx, y + STEP_UP, y - SCAN_DOWN, lz);
     if (ahead === GROUND_BLOCKED || solid(f, lx, y + HEAD_LOW, lz) || solid(f, lx, y + HEAD_HIGH, lz)) return this.wall(i, lx, lz);
     const g = groundBetween(f, nx, y + STEP_UP, y - SCAN_DOWN, nz);
@@ -783,7 +817,7 @@ export class Sim2 {
     // The terrain slab is thicker and longer than the visible plank so consecutive planks
     // overlap into one solid ramp at the field's 0.25-unit resolution.
     this.brush(i, { op: "plank", x: b16(cx), y: b16(y + PLANK_RISE - 200), z: b16(cz), fx: isin(h), fz: icos(h), hl: b16(380), hw: b16(300), hh: b16(200) });
-    this.emit({ t: "plank", id: i, pos: [cx, y + PLANK_RISE, cz], heading: h, rise: PLANK_RISE, ...(this.inEcho(i) ? { phase: 1 as const } : {}) });
+    this.emit({ t: "plank", id: i, pos: [cx, y + PLANK_RISE, cz], heading: h, rise: PLANK_RISE });
     L.count[i] = L.count[i]! - 1;
     L.x[i] = ax;
     L.z[i] = az;
@@ -848,7 +882,7 @@ export class Sim2 {
     const x = L.x[i]!, y = L.y[i]! + 300, z = L.z[i]!;
     this.brush(i, { op: "sphere", x: b16(x), y: b16(y), z: b16(z), r: b16(BOMB_R), rough: 3 });
     this.emit({ t: "explode", id: i, pos: [x, y, z] });
-    if (!this.inEcho(i)) this.bodies.blast(x, y, z, BOMB_R);
+    this.bodies.blast(x, y, z, BOMB_R);
     this.kill(i, Cause.EXPLODED);
   }
 

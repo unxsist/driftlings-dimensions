@@ -4,7 +4,7 @@ import {
 } from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { FLAG_BUBBLE, FLAG_CLIMBER, FLAG_ECHO, FLAG_FLOATER, LState, SIGNPOST, type Sim2 } from "@lr/sim2";
+import { FLAG_BUBBLE, FLAG_CLIMBER, FLAG_FLOATER, FLAG_LANTERN, LState, SIGNPOST, type Sim2 } from "@lr/sim2";
 import { bubbleMaterial } from "../world/portals";
 import { LemmingParade } from "./lemmings";
 
@@ -17,7 +17,7 @@ interface Actor {
   mallet: Object3D;
   umbrella: Object3D;
   /** Kit that shows a lemming's skills at a glance. */
-  kit: { umbrellaBack: Object3D; rope: Object3D; planks: Object3D[]; sign: Object3D; spark: Mesh };
+  kit: { umbrellaBack: Object3D; rope: Object3D; planks: Object3D[]; sign: Object3D; spark: Mesh; lantern: Object3D };
   bubble: Mesh;
   /** This actor's own materials (so it can go ghostly on its own). */
   mats: { transparent: boolean; opacity: number; depthWrite: boolean }[];
@@ -52,8 +52,6 @@ export class SimLemmings {
   private prevZ = new Int32Array(0);
   readonly ring: Mesh;
   hovered = -1;
-  /** Viewing the echo: lemmings in today's phase go ghostly, and vice versa. */
-  viewEcho = false;
   /** The exit whirligig's hub: lemmings that make it are whisked up into it. */
   exitHub: Vector3 | null = null;
   private bubbleMat = bubbleMaterial();
@@ -104,7 +102,7 @@ export class SimLemmings {
         prop.add(t);
       }
       const kit = this.makeKit(umbrella);
-      root.add(kit.umbrellaBack, kit.rope, kit.spark, ...kit.planks);
+      root.add(kit.umbrellaBack, kit.rope, kit.spark, kit.lantern, ...kit.planks);
       prop.add(kit.sign);
       root.visible = false;
       this.group.add(root);
@@ -150,8 +148,20 @@ export class SimLemmings {
     // Bomber: a sparking fuse on the head.
     const spark = new Mesh(new SphereGeometry(0.05, 10, 8), new MeshBasicNodeMaterial({ color: "#ffd27a" }));
     spark.position.set(0, 1.06, 0);
-    for (const o of [umbrellaBack, rope, sign, spark, ...planks]) o.visible = false;
-    return { umbrellaBack, rope, planks, sign, spark };
+    // Lantern bearer: a glowing paper lantern hung from a crook over the shoulder.
+    const lantern = new Group();
+    const crook = new Mesh(new CylinderGeometry(0.014, 0.018, 0.9, 6), felt("#6b4526"));
+    crook.position.set(0.16, 0.95, -0.05);
+    crook.rotation.z = -0.25;
+    const glowMat = new MeshBasicNodeMaterial({ color: "#ffd48a" });
+    const body = new Mesh(new SphereGeometry(0.1, 14, 10), glowMat);
+    body.scale.set(1, 1.25, 1);
+    body.position.set(0.3, 1.3, -0.05);
+    const cap = new Mesh(new CylinderGeometry(0.05, 0.07, 0.04, 10), felt("#8a5a33"));
+    cap.position.set(0.3, 1.43, -0.05);
+    lantern.add(crook, body, cap);
+    for (const o of [umbrellaBack, rope, sign, spark, lantern, ...planks]) o.visible = false;
+    return { umbrellaBack, rope, planks, sign, spark, lantern };
   }
 
   /**
@@ -225,6 +235,16 @@ export class SimLemmings {
     return a && a.shown ? a.pos : null;
   }
 
+  /** Where lanterns glow this frame: above each bearer's shoulder. */
+  lanternSpots(sim: Sim2): Vector3[] {
+    const out: Vector3[] = [];
+    for (let i = 0; i < this.actors.length && i < sim.stats.spawned; i++) {
+      const a = this.actors[i]!;
+      if (a.shown && (sim.lem.flags[i]! & FLAG_LANTERN) !== 0) out.push(a.pos.clone().setY(a.pos.y + 1.2));
+    }
+    return out;
+  }
+
   positions(): Vector3[] {
     return this.actors.filter((a) => a.shown).map((a) => a.pos);
   }
@@ -283,6 +303,8 @@ export class SimLemmings {
       const k = a.kit;
       k.umbrellaBack.visible = floater && clip !== "float";
       k.rope.visible = (L.flags[i]! & FLAG_CLIMBER) !== 0;
+      k.lantern.visible = (L.flags[i]! & FLAG_LANTERN) !== 0;
+      if (k.lantern.visible) k.lantern.children[1]!.scale.setScalar(1 + Math.sin(now * 7 + i) * 0.06);
       const planksLeft = s === LState.BUILD ? Math.ceil(L.count[i]! / 3) : 0;
       k.planks.forEach((p, n) => (p.visible = n < planksLeft));
       k.sign.visible = s === LState.BLOCK && L.count[i] === SIGNPOST;
@@ -292,16 +314,6 @@ export class SimLemmings {
         // The spark flickers faster as the fuse burns down.
         const rate = 10 + (1 - fuse / 300) * 30;
         k.spark.scale.setScalar(0.8 + 0.5 * Math.abs(Math.sin(now * rate)) + (fuse < 60 ? 0.5 : 0));
-      }
-      // In the phase you're not looking at: a pale ghost of itself.
-      const ghost = ((L.flags[i]! & FLAG_ECHO) !== 0) !== this.viewEcho;
-      if (ghost !== a.ghosted) {
-        a.ghosted = ghost;
-        for (const m of a.mats) {
-          m.transparent = ghost;
-          m.opacity = ghost ? 0.38 : 1;
-          m.depthWrite = !ghost;
-        }
       }
       // Arriving: a soap bubble around it until it touches down (the sim pops it).
       const inBubble = (L.flags[i]! & FLAG_BUBBLE) !== 0;

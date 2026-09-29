@@ -10,15 +10,15 @@ const ICON: Record<Skill, string> = {
   basher: '<path d="M3 12h10"/><path d="M10 8l4 4-4 4"/><path d="M18 5v14"/>',
   digger: '<path d="M12 3v11"/><path d="M8 11l4 4 4-4"/><path d="M4 20c3-1.5 5 1 8-.5s5 1 8-.5"/>',
   turner: '<path d="M12 21V9"/><path d="M5 5h11l3 3-3 3H5z"/>',
-  phaser: '<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/><path d="M12 7.5v9"/>',
+  lantern: '<path d="M12 3v2"/><path d="M8.5 7h7l-1 10h-5z"/><path d="M8 17h8"/><path d="M12 10.5v3"/>',
 };
 export const SKILL_NAME: Record<Skill, string> = {
-  climber: "climber", floater: "floater", bomber: "bomber", blocker: "blocker", builder: "builder", basher: "basher", digger: "digger", turner: "signpost", phaser: "phaser",
+  climber: "climber", floater: "floater", bomber: "bomber", blocker: "blocker", builder: "builder", basher: "basher", digger: "digger", turner: "signpost", lantern: "lantern",
 };
 export const SKILL_COLOR: Record<Skill, string> = {
-  climber: "#6fbf8a", floater: "#e98fa0", bomber: "#e0685a", blocker: "#d9a441", builder: "#c9814f", basher: "#8f7fd0", digger: "#6fa8d8", turner: "#b58be0", phaser: "#52b7c4",
+  climber: "#6fbf8a", floater: "#e98fa0", bomber: "#e0685a", blocker: "#d9a441", builder: "#c9814f", basher: "#8f7fd0", digger: "#6fa8d8", turner: "#b58be0", lantern: "#e9a23b",
 };
-const ORDER: Skill[] = ["phaser", "builder", "basher", "digger", "blocker", "climber", "floater", "bomber", "turner"];
+const ORDER: Skill[] = ["lantern", "builder", "basher", "digger", "blocker", "climber", "floater", "bomber", "turner"];
 
 const svg = (inner: string, stroke = "#fff", w = 2) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-dasharray="3 1.6" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;

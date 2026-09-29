@@ -1,6 +1,6 @@
 import type { Level } from "@lr/sim";
 import { MEADOW, type LevelDef } from "./meadow";
-import { CLOCKWORK, GARDEN, MIRROR, SECRET, STORM, VOID } from "./worlds2";
+import { CLOCKWORK, GARDEN, MIRROR, SECRET, STORM, TWISTS, VOID } from "./worlds2";
 
 export { runSolution, RuleDriver, type Rule, type Solution } from "./script";
 export type { LevelDef } from "./meadow";
@@ -23,7 +23,7 @@ export const WORLDS: WorldInfo[] = [
   { id: "void", name: "The Void", blurb: "Ink, silence, and the last light.", accent: "#e6e2d6" },
 ];
 
-export const LEVEL_DEFS: LevelDef[] = [...MEADOW, ...CLOCKWORK, ...MIRROR, ...GARDEN, ...STORM, ...VOID, ...SECRET];
+export const LEVEL_DEFS: LevelDef[] = [...MEADOW, ...CLOCKWORK, ...MIRROR, ...GARDEN, ...STORM, ...VOID, ...SECRET, ...TWISTS];
 const byId = new Map(LEVEL_DEFS.map((d) => [d.level.id, d]));
 
 export function getLevel(id: string): Level | undefined {
@@ -64,6 +64,9 @@ export const CONSTELLATION: ConstellationNode[] = [
   { id: "mirror-2", pos: [33, 4, 7], after: ["mirror-1"] },
   { id: "garden-1", pos: [30, 0, 0], after: ["meadow-10"], stars: 18 },
   { id: "garden-2", pos: [35, 1, 1], after: ["garden-1"] },
+  { id: "clock-3", pos: [36, -4, -10], after: ["clock-2"] },
+  { id: "garden-3", pos: [38, 3, 3], after: ["garden-2"] },
+  { id: "storm-3", pos: [43, -4, -3], after: ["storm-2"] },
   { id: "storm-1", pos: [38, -3, -4], after: ["clock-2", "garden-2"], stars: 24 },
   { id: "storm-2", pos: [41, -1, -1], after: ["storm-1"] },
   { id: "void-1", pos: [46, 0, 2], after: ["storm-2", "mirror-2"], stars: 30 },

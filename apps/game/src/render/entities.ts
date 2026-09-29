@@ -59,7 +59,7 @@ function shimmerMaterial(color: string): ShaderMaterial {
 
 interface Anim {
   obj: Object3D;
-  kind: "gem" | "golden" | "pad" | "gate" | "tele" | "water" | "link" | "exit" | "hatch";
+  kind: "gem" | "golden" | "pad" | "gate" | "tele" | "water" | "link" | "exit" | "hatch" | "belt" | "creature";
   base: Vector3;
   index?: number;
   mat?: ShaderMaterial;
@@ -224,6 +224,58 @@ export class Entities {
           this.anims.push({ obj: g, kind: "gate", base: g.position.clone(), mat });
           break;
         }
+        case "conveyor": {
+          const sz = h.size ?? [1, 1, 1];
+          const dv = DIR_VEC[h.dir ?? 0]!;
+          const mat = new ShaderMaterial({
+            uniforms: { uTime: { value: 0 }, uDir: { value: new Vector3(dv[0], dv[1], dv[2]) } },
+            vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+            fragmentShader: `uniform float uTime; uniform vec3 uDir; varying vec3 vW;
+              void main(){ float t = dot(vW, uDir) - uTime * 6.6; float stripe = step(0.5, fract(t)); vec3 a = vec3(0.36,0.33,0.42), b = vec3(0.98,0.8,0.42);
+                gl_FragColor = vec4(mix(a, b, stripe * 0.85), 1.0); }`,
+          });
+          const m = new Mesh(new BoxGeometry(sz[0] - 0.08, 0.09, sz[2] - 0.08), mat);
+          m.position.set(h.pos[0] + sz[0] / 2, h.pos[1] + 0.03, h.pos[2] + sz[2] / 2);
+          m.receiveShadow = true;
+          this.group.add(m);
+          this.anims.push({ obj: m, kind: "belt", base: m.position.clone(), mat });
+          break;
+        }
+        case "creature": {
+          // The Snorlump: a big sleepy fluffball. Eyes open and teeth show when it wakes.
+          const g = new Group();
+          const fur = new MeshStandardMaterial({ color: "#b79ad8", roughness: 0.95 });
+          const body = new Mesh(new IcosahedronGeometry(0.75, 3), fur);
+          body.scale.set(1.15, 0.8, 1);
+          body.position.y = 0.1;
+          body.castShadow = true;
+          const ears: Mesh[] = [];
+          for (const sx of [-1, 1]) {
+            const e = new Mesh(new ConeGeometry(0.18, 0.4, 8), fur);
+            e.position.set(sx * 0.45, 0.72, 0);
+            e.rotation.z = -sx * 0.4;
+            g.add(e);
+            ears.push(e);
+          }
+          const eyeMat = new MeshBasicMaterial({ color: "#2a2233" });
+          const eyes: Mesh[] = [];
+          for (const sx of [-1, 1]) {
+            const e = new Mesh(new SphereGeometry(0.1, 10, 8), eyeMat);
+            e.position.set(sx * 0.3, 0.3, 0.72);
+            e.scale.set(1.3, 0.15, 0.5);
+            g.add(e);
+            eyes.push(e);
+          }
+          const mouth = new Mesh(new SphereGeometry(0.2, 12, 8), new MeshBasicMaterial({ color: "#5a2340" }));
+          mouth.position.set(0, 0.02, 0.74);
+          mouth.scale.set(1.4, 0.1, 0.4);
+          const zzz = new Mesh(new TorusGeometry(0.08, 0.025, 6, 12), new MeshBasicMaterial({ color: "#ffffff", transparent: true }));
+          g.add(body, mouth, zzz);
+          g.position.set(c.x, c.y - 0.5, c.z);
+          this.group.add(g);
+          this.anims.push({ obj: g, kind: "creature", base: g.position.clone(), index, extra: [body, eyes[0]!, eyes[1]!, mouth, zzz] });
+          break;
+        }
         case "teleporter": {
           const g = new Group();
           const disc = new Mesh(new CylinderGeometry(0.4, 0.42, 0.06, 24), new MeshStandardMaterial({ color: h.receiver ? "#bfe8ff" : "#ffd9f0", emissive: h.receiver ? "#5fb8ff" : "#ff8fd0", emissiveIntensity: 0.7 }));
@@ -318,6 +370,26 @@ export class Entities {
         case "exit":
           a.obj.rotation.y = Math.sin(t * 3) * 0.3;
           break;
+        case "belt":
+          a.mat!.uniforms.uTime!.value = sim.tick / 60;
+          break;
+        case "creature": {
+          const awake = sim.creatures[a.index!]! > sim.tick;
+          const [body, e1, e2, mouth, zzz] = a.extra as Mesh[];
+          const breathe = awake ? 1 + Math.sin(t * 14) * 0.04 : 1 + Math.sin(t * 1.6) * 0.06;
+          body!.scale.set(1.15 * breathe, 0.8 / breathe, 1 * breathe);
+          const eyeY = awake ? 1.2 : 0.15;
+          e1!.scale.y += (eyeY - e1!.scale.y) * Math.min(1, dt * 10);
+          e2!.scale.y = e1!.scale.y;
+          mouth!.scale.y += ((awake ? 1.2 : 0.1) - mouth!.scale.y) * Math.min(1, dt * 10);
+          a.obj.position.y = a.base.y + (awake ? Math.abs(Math.sin(t * 10)) * 0.12 : 0);
+          const zp = (t * 0.5) % 1;
+          zzz!.visible = !awake;
+          zzz!.position.set(0.5 + zp * 0.4, 0.9 + zp * 0.9, 0);
+          zzz!.scale.setScalar(0.6 + zp);
+          ((zzz as Mesh).material as MeshBasicMaterial).opacity = Math.sin(zp * Math.PI);
+          break;
+        }
         case "hatch": {
           const target = this.hatchOpen;
           a.extra!.forEach((d, k) => {

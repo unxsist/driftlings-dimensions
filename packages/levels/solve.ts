@@ -1,8 +1,8 @@
 import { MEADOW } from "./src/meadow";
-import { CLOCKWORK, GARDEN, MIRROR, STORM, VOID } from "./src/worlds2";
+import { CLOCKWORK, GARDEN, MIRROR, STORM, TWISTS, VOID } from "./src/worlds2";
 import { runSolution } from "./src/script";
 const only = process.argv[2];
-for (const d of [...MEADOW, ...CLOCKWORK, ...MIRROR, ...GARDEN, ...STORM, ...VOID]) {
+for (const d of [...MEADOW, ...CLOCKWORK, ...MIRROR, ...GARDEN, ...STORM, ...VOID, ...TWISTS]) {
   if (only && !d.level.id.startsWith(only)) continue;
   const { sim } = runSolution(d.level, d.solution);
   const L = sim.lem;

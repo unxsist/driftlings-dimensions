@@ -241,3 +241,76 @@ function goldenBurrow(): LevelDef {
 }
 
 export const SECRET = [goldenBurrow()];
+
+// ─── Twist levels: crumbling floors, conveyor belts, and the Snorlump ─────
+
+function holdYourBreath(): LevelDef {
+  const b = new LevelBuilder(32, 14, 13);
+  slab(b, 1, 12, 4, 8, 4, 3, 71);
+  slab(b, 20, 30, 4, 8, 4, 3, 72);
+  b.box([13, 3, 5], [19, 4, 7], Mat.CRUMBLE);
+  b.box([1, 5, 4], [1, 6, 8], Mat.STONE);
+  b.box([30, 5, 4], [30, 6, 8], Mat.STONE);
+  b.box([8, 5, 4], [8, 6, 8], Mat.STONE);
+  b.box([9, 4, 5], [12, 4, 7], Mat.STONE);
+  return {
+    level: b.build({
+      id: "storm-3", name: "Hold Your Breath", world: "storm", tod: "dusk",
+      hint: "The old bridge crumbles behind every step. Cross together, or not at all.",
+      entrances: [{ pos: P(9, 8, 6), facing: Dir.PX }], exits: [{ pos: P(26, 5, 6) }],
+      hazards: [{ kind: "collectible", pos: P(16, 5, 6) }, { kind: "golden", pos: P(23, 5, 6) }],
+      lemmings: 10, saveQuota: 7, releaseInterval: 30, skills: { blocker: 1, bomber: 1 }, timeLimit: 3 * 60 * S, parTime: 40 * S,
+    }),
+    solution: {
+      rules: [{ skill: "blocker", at: P(11, 5, 6), facing: Dir.PX }],
+      inputs: [{ tick: 400, kind: "assign", lemming: 0, skill: "bomber" }],
+    },
+  };
+}
+
+function beltLine(): LevelDef {
+  const b = new LevelBuilder(26, 14, 16);
+  b.box([1, 0, 4], [19, 1, 8], Mat.METAL);
+  b.box([16, 0, 9], [18, 1, 14], Mat.METAL);
+  b.box([1, 2, 4], [1, 3, 8], Mat.METAL);
+  return {
+    level: b.build({
+      id: "clock-3", name: "Belt Line", world: "clockwork", tod: "golden",
+      hint: "The belts never stop. Where will a signpost send them?",
+      entrances: [{ pos: P(3, 5, 6), facing: Dir.PX }], exits: [{ pos: P(16, 2, 13) }],
+      hazards: [
+        { kind: "conveyor", pos: P(4, 2, 5), size: P(10, 1, 3), dir: Dir.PX },
+        { kind: "collectible", pos: P(17, 2, 10) },
+      ],
+      lemmings: 10, saveQuota: 8, releaseInterval: 50, skills: { turner: 1, blocker: 1 }, timeLimit: 3 * 60 * S, parTime: 35 * S,
+    }),
+    solution: { rules: [{ skill: "turner", at: P(17, 2, 6), facing: Dir.PX, param: 1 }] },
+  };
+}
+
+function sleepingLump(): LevelDef {
+  const b = new LevelBuilder(30, 14, 16);
+  slab(b, 1, 28, 2, 12, 4, 3, 81);
+  b.box([1, 5, 2], [1, 6, 12], Mat.STONE);
+  b.box([28, 5, 2], [28, 6, 12], Mat.STONE);
+  b.box([7, 5, 5], [24, 5, 5], Mat.STONE);
+  return {
+    level: b.build({
+      id: "garden-3", name: "Let Sleeping Lumps Lie", world: "garden", tod: "dusk",
+      hint: "Shh! A crowd will wake the Snorlump. Find a quieter way round, and bring the golden VIP home.",
+      entrances: [{ pos: P(4, 8, 7), facing: Dir.PX }], exits: [{ pos: P(26, 5, 7) }],
+      vips: [4],
+      hazards: [{ kind: "creature", pos: P(15, 5, 8) }, { kind: "collectible", pos: P(15, 5, 3) }],
+      lemmings: 10, saveQuota: 7, releaseInterval: 22, skills: { turner: 3, blocker: 1 }, timeLimit: 3 * 60 * S, parTime: 45 * S,
+    }),
+    solution: {
+      rules: [
+        { skill: "turner", at: P(6, 5, 7), facing: Dir.PX, param: 0 },
+        { skill: "turner", at: P(5, 5, 2), facing: Dir.NZ, param: 1 },
+        { skill: "turner", at: P(27, 5, 3), facing: Dir.PX, param: 1 },
+      ],
+    },
+  };
+}
+
+export const TWISTS = [holdYourBreath(), beltLine(), sleepingLump()];

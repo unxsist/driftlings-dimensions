@@ -64,7 +64,7 @@ export interface PerspectiveLink {
   to: Pos;
 }
 
-export type HazardKind = "water" | "lava" | "gravityPad" | "phaseGate" | "teleporter" | "collectible" | "golden";
+export type HazardKind = "water" | "lava" | "gravityPad" | "phaseGate" | "teleporter" | "collectible" | "golden" | "conveyor" | "creature";
 
 export interface Hazard {
   kind: HazardKind;
@@ -108,6 +108,8 @@ export interface Level {
   links?: PerspectiveLink[];
   hazards?: Hazard[];
   events?: WorldEvent[];
+  /** Spawn indices of VIP golden lemmings: losing one fails the level, saving one is worth a bonus. */
+  vips?: number[];
   seed?: number;
   /** Presentation only (never read by the sim). */
   world?: string;
@@ -134,4 +136,7 @@ export type SimEvent =
   | { t: "link"; id: number }
   | { t: "teleport"; id: number }
   | { t: "collect"; id: number; hazard: number; golden: boolean }
-  | { t: "world"; index: number };
+  | { t: "world"; index: number }
+  | { t: "crumble"; pos: Pos }
+  | { t: "creature"; hazard: number; awake: boolean }
+  | { t: "eaten"; id: number; hazard: number };

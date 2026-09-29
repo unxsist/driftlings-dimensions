@@ -170,7 +170,7 @@ describe("determinism & replay", () => {
   });
 
   it("scores combos and stars", () => {
-    const s = computeScore({ stats: { spawned: 3, saved: 3, dead: 0, secretSaved: 0, skillsUsed: 0, gems: 1, golden: 0, exitTicks: [100, 130, 160] },
+    const s = computeScore({ stats: { spawned: 3, saved: 3, dead: 0, secretSaved: 0, skillsUsed: 0, gems: 1, golden: 0, exitTicks: [100, 130, 160], vipSaved: 0, vipLost: 0 },
       lemmings: 3, saveQuota: 2, ticks: 600, parTime: 1200, skillsAllowed: 2 });
     expect(s.bestChain).toBe(3);
     expect(s.stars).toBe(3);
@@ -196,5 +196,50 @@ describe("signpost", () => {
       sim.step();
     }
     expect(sim.stats.saved).toBe(2);
+  });
+});
+
+describe("twists", () => {
+  const base = { id: "tw", name: "tw", lemmings: 1, saveQuota: 1, releaseInterval: 60, skills: {}, timeLimit: 60 * 40, parTime: 1 } as const;
+
+  it("crumbling blocks vanish after being walked over", () => {
+    const b = new LevelBuilder(20, 8, 3);
+    b.box([0, 0, 0], [19, 1, 2]);
+    b.box([8, 1, 1], [10, 1, 1], Mat.CRUMBLE);
+    const lv = b.build({ ...base, entrances: [{ pos: [2, 2, 1], facing: Dir.PX }], exits: [{ pos: [17, 2, 1] }] });
+    const sim = run(lv);
+    expect(sim.stats.saved).toBe(1);
+    expect(sim.grid.get(9, 1, 1)).toBe(Mat.AIR);
+  });
+
+  it("conveyors carry lemmings", () => {
+    const b = new LevelBuilder(20, 8, 3);
+    b.box([0, 0, 0], [19, 1, 2]);
+    b.box([12, 2, 0], [12, 3, 2], Mat.STONE);
+    // Walker turns at the wall and would walk back left; the belt keeps pushing +X toward an exit past a gap in the wall row.
+    const lv = b.build({ ...base, entrances: [{ pos: [4, 2, 1], facing: Dir.NX }], exits: [{ pos: [10, 2, 1] }],
+      hazards: [{ kind: "conveyor", pos: [1, 2, 1], size: [11, 1, 1], dir: Dir.PX }] });
+    expect(run(lv).stats.saved).toBe(1);
+  });
+
+  it("losing a VIP fails the level even when the quota is met", () => {
+    const b = new LevelBuilder(20, 20, 3);
+    b.box([0, 0, 0], [19, 0, 2]);
+    b.box([0, 12, 0], [6, 12, 2]);
+    const lv = b.build({ ...base, lemmings: 2, saveQuota: 1, vips: [0], entrances: [{ pos: [2, 13, 1], facing: Dir.PX }], exits: [{ pos: [15, 1, 1] }], skills: { floater: 1 } });
+    const sim = run(lv, [{ tick: 150, kind: "assign", lemming: 1, skill: "floater" }]);
+    expect(sim.stats.vipLost).toBe(1);
+    expect(sim.stats.saved).toBe(1);
+    expect(computeScore({ stats: sim.stats, lemmings: 2, saveQuota: 1, ticks: sim.tick, parTime: 1, skillsAllowed: 1 }).passed).toBe(false);
+  });
+
+  it("the creature sleeps through a single walker but wakes for a crowd", () => {
+    const b = new LevelBuilder(24, 8, 3);
+    b.box([0, 0, 0], [23, 1, 2]);
+    const one = b.build({ ...base, entrances: [{ pos: [2, 2, 1], facing: Dir.PX }], exits: [{ pos: [20, 2, 1] }], hazards: [{ kind: "creature", pos: [10, 3, 0] }] });
+    expect(run(one).stats.saved).toBe(1);
+    const crowd = b.build({ ...base, lemmings: 6, saveQuota: 1, releaseInterval: 8, entrances: [{ pos: [2, 2, 1], facing: Dir.PX }], exits: [{ pos: [20, 2, 1] }], hazards: [{ kind: "creature", pos: [10, 2, 0] }] });
+    const sim = run(crowd);
+    expect(sim.stats.dead).toBeGreaterThan(0);
   });
 });

@@ -10,6 +10,7 @@ describe("campaign", () => {
     it(`${def.level.id} is solvable with its golden solution`, () => {
       const { sim } = runSolution(def.level, def.solution);
       expect(sim.stats.saved).toBeGreaterThanOrEqual(def.level.saveQuota);
+      expect(sim.stats.vipLost).toBe(0);
     });
     if (!FREEBIES.has(def.level.id)) {
       it(`${def.level.id} is not solved by doing nothing`, () => {

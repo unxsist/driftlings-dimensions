@@ -268,6 +268,20 @@ export class Diorama implements View {
           audio.sfx(e.golden ? "collectGolden" : "collectGem", { pos: this.at(h.pos) });
           break;
         }
+        case "crumble":
+          this.particles.dust(new Vector3(...this.at(e.pos)), "#e2cfae", 10, 0.8);
+          audio.sfx("dig", { pos: this.at(e.pos), pitch: 1.4 });
+          dirty = true;
+          break;
+        case "creature": {
+          const h = this.session.level.hazards![e.hazard]!;
+          audio.sfx(e.awake ? "nuke" : "pause", { pos: this.at(h.pos), pitch: e.awake ? 0.6 : 0.8 });
+          if (e.awake) this.onWorldEvent("The Snorlump wakes up!");
+          break;
+        }
+        case "eaten":
+          audio.sfx("bash", { pos: this.at(lp(e.id)), pitch: 0.7 });
+          break;
         case "world": {
           const ev = this.session.level.events![e.index]!;
           this.onWorldEvent(ev.label ?? "The world shifts!");

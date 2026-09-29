@@ -89,6 +89,7 @@ export class LemmingView {
   private lantern: Part;
   private halo: Part;
   private cosmetic: Part | null = null;
+  private vipCrown: Part;
   private hover: InstancedMesh;
   private vis: Vis[] = [];
   private digits: SpriteMaterial[] = [];
@@ -105,6 +106,7 @@ export class LemmingView {
   private ghostColor = new Color(LEMMING_COLORS.ghostBody);
   private red = new Color("#ff6b5a");
   private white = new Color("#ffffff");
+  private gold = new Color("#f2c35b");
 
   constructor(hat: string | null = null, ghost = false) {
     this.geo = makePartGeometries();
@@ -124,6 +126,7 @@ export class LemmingView {
     this.bag = new Part(this.geo.bag, std("#c98b6a", 0.8), g, false);
     this.lantern = new Part(this.geo.lantern, new MeshBasicMaterial({ color: "#d9c8ff" }), g, false);
     this.halo = new Part(this.geo.halo, new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.85 }), g, false);
+    this.vipCrown = new Part(this.geo.hats.crown!, new MeshStandardMaterial({ color: "#ffd35a", roughness: 0.25, metalness: 0.7, emissive: "#8a5a10", emissiveIntensity: 0.4 }), g);
     this.setHat(hat);
     if (ghost) {
       // Racing ghost: every part becomes a pale, translucent wisp.
@@ -212,7 +215,7 @@ export class LemmingView {
 
   update(sim: Simulation, rt: number, now: number, dt: number, camera: { position: Vector3 }) {
     const L = sim.lem;
-    const parts = [this.body, this.belly, this.hair, this.eyes, this.footL, this.footR, this.hat, this.umbrella, this.closed, this.stop, this.arrow, this.bag, this.lantern, this.halo];
+    const parts = [this.body, this.belly, this.hair, this.eyes, this.footL, this.footR, this.hat, this.umbrella, this.closed, this.stop, this.arrow, this.bag, this.lantern, this.halo, this.vipCrown];
     if (this.cosmetic) parts.push(this.cosmetic);
     for (const p of parts) p.begin();
     let fuseN = 0;
@@ -331,7 +334,8 @@ export class LemmingView {
       this.base.compose(pos, tq, scl);
 
       const inOther = L.phase[i]! !== this.viewPhase;
-      let bc = inOther ? this.ghostColor : this.bodyColor;
+      const vip = sim.isVip(i);
+      let bc = inOther ? this.ghostColor : vip ? this.gold : this.bodyColor;
       const fuse = L.fuse[i]!;
       if (fuse >= 0) {
         const flash = fuse < 120 ? (Math.sin(now * (fuse < 60 ? 30 : 16)) > 0 ? 0.55 : 0) : 0;
@@ -365,7 +369,8 @@ export class LemmingView {
       }
       if (L.phase[i] === 1) this.lantern.add(this.base);
       if (L.gravity[i] !== worldGravity) this.halo.add(this.base, this.c.set(GRAVITY_COLORS[L.gravity[i]!]!));
-      if (this.cosmetic && s !== LState.DIG && s !== LState.BASH) this.cosmetic.add(this.base);
+      if (vip && s !== LState.DIG && s !== LState.BASH) this.vipCrown.add(this.base);
+      else if (this.cosmetic && s !== LState.DIG && s !== LState.BASH) this.cosmetic.add(this.base);
 
       if (fuse >= 0 && s !== LState.EXITING) {
         let sp = this.fuseSprites[fuseN];

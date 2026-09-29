@@ -16,6 +16,10 @@ export const BOMB_FUSE = 5 * TICKS_PER_SECOND;
 export const SPLAT_HEIGHT = 5;
 export const BUILDER_BRICKS = 8;
 export const FIRST_SPAWN_TICK = 45;
+export const CRUMBLE_DELAY = 36;
+export const CONVEYOR_TICKS = 9;
+export const CREATURE_AWAKE = 5 * TICKS_PER_SECOND;
+export const CREATURE_CROWD = 3;
 
 /** `count` value marking a BLOCK-state lemming as a signpost (Turner skill). */
 export const SIGNPOST = 1;
@@ -89,6 +93,8 @@ export interface SimStats {
   gems: number;
   golden: number;
   exitTicks: number[];
+  vipSaved: number;
+  vipLost: number;
 }
 
 export interface Snapshot {
@@ -98,6 +104,8 @@ export interface Snapshot {
   skills: Partial<Record<Skill, number>>;
   stats: SimStats;
   collected: Uint8Array;
+  crumbles: number[];
+  creatures: Int32Array;
   nuked: boolean;
   snap: number;
   worldGravity: Dir | -1;
@@ -130,6 +138,10 @@ export class Simulation {
   nuked = false;
   /** Current camera snap (0-3). Recorded as input so perspective links stay deterministic. */
   snap = 0;
+  /** Pending crumbles: [tick, x, y, z] flattened. */
+  crumbles: number[] = [];
+  /** Per-hazard creature state: tick until which it is awake (0 = asleep). */
+  creatures: Int32Array;
   /** Set by "rotate" world events; new spawns use it too. */
   worldGravity: Dir | -1 = -1;
   finished = false;
@@ -153,8 +165,9 @@ export class Simulation {
     if (this.mods.has("tightBudget")) {
       for (const k of Object.keys(this.skills) as Skill[]) this.skills[k] = Math.max(1, (this.skills[k] ?? 0) - 1);
     }
-    this.stats = { spawned: 0, saved: 0, dead: 0, secretSaved: 0, skillsUsed: 0, gems: 0, golden: 0, exitTicks: [] };
+    this.stats = { spawned: 0, saved: 0, dead: 0, secretSaved: 0, skillsUsed: 0, gems: 0, golden: 0, exitTicks: [], vipSaved: 0, vipLost: 0 };
     this.collected = new Uint8Array(level.hazards?.length ?? 0);
+    this.creatures = new Int32Array(level.hazards?.length ?? 0);
     this.seed = level.seed ?? 1;
   }
 
@@ -221,6 +234,7 @@ export class Simulation {
     }
 
     this.worldEvents();
+    this.processCrumbles();
     this.spawn();
     this.collectBlockers();
     const L = this.lem;
@@ -231,6 +245,8 @@ export class Simulation {
       if (L.state[i]! !== LState.DEAD && L.state[i]! !== LState.SAVED) this.hazards(i);
     }
 
+    this.conveyors();
+    this.creatureTick();
     this.tick++;
     const allOut = this.stats.spawned === this.level.lemmings || this.nuked;
     if ((allOut && this.active() === 0) || this.tick >= this.level.timeLimit) this.finished = true;
@@ -245,6 +261,8 @@ export class Simulation {
       skills: { ...this.skills },
       stats: { ...this.stats, exitTicks: this.stats.exitTicks.slice() },
       collected: this.collected.slice(),
+      crumbles: this.crumbles.slice(),
+      creatures: this.creatures.slice(),
       nuked: this.nuked,
       snap: this.snap,
       worldGravity: this.worldGravity,
@@ -260,6 +278,8 @@ export class Simulation {
     this.skills = { ...s.skills };
     this.stats = { ...s.stats, exitTicks: s.stats.exitTicks.slice() };
     this.collected = s.collected.slice();
+    this.crumbles = s.crumbles.slice();
+    this.creatures = s.creatures.slice();
     this.nuked = s.nuked;
     this.snap = s.snap;
     this.worldGravity = s.worldGravity;
@@ -288,6 +308,8 @@ export class Simulation {
       mix(L.timer[i]!);
       mix(L.fuse[i]!);
     }
+    for (let k = 0; k < this.creatures.length; k++) mix(this.creatures[k]!);
+    mix(this.crumbles.length);
     mix(this.tick);
     mix(this.stats.saved);
     mix(this.stats.dead);
@@ -406,6 +428,82 @@ export class Simulation {
     }
   }
 
+  private processCrumbles(): void {
+    if (!this.crumbles.length) return;
+    const keep: number[] = [];
+    for (let k = 0; k < this.crumbles.length; k += 4) {
+      const t = this.crumbles[k]!, x = this.crumbles[k + 1]!, y = this.crumbles[k + 2]!, z = this.crumbles[k + 3]!;
+      if (t > this.tick) {
+        keep.push(t, x, y, z);
+        continue;
+      }
+      if (this.grid.get(x, y, z) === Mat.CRUMBLE) {
+        this.grid.set(x, y, z, Mat.AIR);
+        this.emit({ t: "crumble", pos: [x, y, z] });
+      }
+    }
+    this.crumbles = keep;
+  }
+
+  /** Conveyor belts nudge standing lemmings one cell along the belt every CONVEYOR_TICKS. */
+  private conveyors(): void {
+    const hz = this.level.hazards;
+    if (!hz || this.tick % CONVEYOR_TICKS !== 0) return;
+    const L = this.lem;
+    for (const H of hz) {
+      if (H.kind !== "conveyor") continue;
+      const sz = H.size ?? [1, 1, 1];
+      const dv = DIR_VEC[H.dir ?? Dir.PX]!;
+      for (let i = 0; i < this.stats.spawned; i++) {
+        const s = L.state[i]!;
+        if (s !== LState.WALK && s !== LState.BLOCK && s !== LState.SHRUG && s !== LState.BUILD) continue;
+        const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
+        if (x < H.pos[0] || y < H.pos[1] || z < H.pos[2] || x >= H.pos[0] + sz[0] || y >= H.pos[1] + sz[1] || z >= H.pos[2] + sz[2]) continue;
+        const nx = x + dv[0], ny = y + dv[1], nz = z + dv[2];
+        if (this.grid.solid(nx, ny, nz, L.phase[i]!)) continue;
+        this.moveTo(i, nx, ny, nz, CONVEYOR_TICKS);
+        if (s === LState.BUILD) this.setState(i, LState.WALK, this.walkTicks);
+        this.checkExit(i);
+      }
+    }
+  }
+
+  /** The sleepy creature: wakes from explosions or crowds, then gobbles anyone within reach. */
+  private creatureTick(): void {
+    const hz = this.level.hazards;
+    if (!hz) return;
+    const L = this.lem;
+    for (let h = 0; h < hz.length; h++) {
+      const H = hz[h]!;
+      if (H.kind !== "creature") continue;
+      const [cx, cy, cz] = H.pos;
+      const awake = this.creatures[h]! > this.tick;
+      if (!awake && this.creatures[h]! !== 0) {
+        this.creatures[h] = 0;
+        this.emit({ t: "creature", hazard: h, awake: false });
+      }
+      let near = 0;
+      for (let i = 0; i < this.stats.spawned; i++) {
+        const s = L.state[i]!;
+        if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING) continue;
+        const dx = L.x[i]! - cx, dy = L.y[i]! - cy, dz = L.z[i]! - cz;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (awake && d2 <= 2) {
+          this.kill(i, DeathCause.EATEN);
+          this.emit({ t: "eaten", id: i, hazard: h });
+          continue;
+        }
+        if (d2 <= 5) near++;
+      }
+      if (!awake && near >= CREATURE_CROWD) this.wake(h);
+    }
+  }
+
+  private wake(h: number): void {
+    if (this.creatures[h]! <= this.tick) this.emit({ t: "creature", hazard: h, awake: true });
+    this.creatures[h] = this.tick + CREATURE_AWAKE;
+  }
+
   /** Current top Y of a rising water/lava hazard. */
   hazardHeight(h: number): number {
     const H = this.level.hazards![h]!;
@@ -458,6 +556,11 @@ export class Simulation {
 
   private moveTo(i: number, x: number, y: number, z: number, period: number): void {
     const L = this.lem;
+    const gv = DIR_VEC[L.gravity[i]!]!;
+    const fx = L.x[i]! + gv[0], fy = L.y[i]! + gv[1], fz = L.z[i]! + gv[2];
+    if (this.grid.get(fx, fy, fz) === Mat.CRUMBLE && (fx !== x + gv[0] || fy !== y + gv[1] || fz !== z + gv[2])) {
+      this.crumbles.push(this.tick + CRUMBLE_DELAY, fx, fy, fz);
+    }
     L.px[i] = L.x[i]!;
     L.py[i] = L.y[i]!;
     L.pz[i] = L.z[i]!;
@@ -468,7 +571,12 @@ export class Simulation {
     L.period[i] = period;
   }
 
+  isVip(i: number): boolean {
+    return this.level.vips?.includes(i) ?? false;
+  }
+
   private kill(i: number, cause: DeathCause): void {
+    if (this.isVip(i)) this.stats.vipLost++;
     this.lem.state[i] = LState.DEAD;
     this.lem.cause[i] = cause;
     this.stats.dead++;
@@ -552,6 +660,7 @@ export class Simulation {
         this.setState(i, LState.EXITING, EXIT_TICKS);
         L.fuse[i] = -1;
         this.stats.saved++;
+        if (this.isVip(i)) this.stats.vipSaved++;
         this.stats.exitTicks.push(this.tick);
         if (ex.secret) this.stats.secretSaved++;
         this.emit({ t: "saved", id: i, tick: this.tick, secret: !!ex.secret });
@@ -734,6 +843,9 @@ export class Simulation {
           if (this.grid.carve(x + dx, y + dy, z + dz, ph)) this.emit({ t: "carve", id: i, pos: [x + dx, y + dy, z + dz] });
         }
     this.emit({ t: "explode", id: i, pos: [x, y, z] });
+    (this.level.hazards ?? []).forEach((H, h) => {
+      if (H.kind === "creature" && (H.pos[0] - x) ** 2 + (H.pos[1] - y) ** 2 + (H.pos[2] - z) ** 2 <= 49) this.wake(h);
+    });
     this.kill(i, DeathCause.EXPLODED);
   }
 

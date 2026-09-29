@@ -49,11 +49,11 @@ export function comboChains(exitTicks: readonly number[]): number[] {
 /** The one scoring function; client, server verifier and leaderboards all call this. */
 export function computeScore(inp: ScoreInput): ScoreBreakdown {
   const { stats } = inp;
-  const passed = stats.saved >= inp.saveQuota;
+  const passed = stats.saved >= inp.saveQuota && !(stats.vipLost > 0);
   const base = stats.saved * 1000;
   const chains = comboChains(stats.exitTicks);
   const combo = Math.round(chains.reduce((a, n) => a + (n > 1 ? 50 * n ** 1.5 : 0), 0));
-  const collect = stats.gems * (inp.gemValue ?? 200);
+  const collect = stats.gems * (inp.gemValue ?? 200) + (stats.vipSaved ?? 0) * 750;
   const timeMult = passed ? Math.min(2, Math.max(0.5, inp.parTime / Math.max(1, inp.ticks))) : 0.5;
   const skillMult = inp.skillsAllowed > 0 ? 1 + (0.1 * Math.max(0, inp.skillsAllowed - stats.skillsUsed)) / inp.skillsAllowed : 1;
   const goldenMult = 1.25 ** stats.golden;

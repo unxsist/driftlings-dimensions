@@ -8,7 +8,7 @@ import { hash3, type Palette } from "./palette";
 
 /** Phase class of a voxel: shared by both worlds, or existing in only one. */
 const CLASSES = [PHASE_BOTH, PHASE_A, PHASE_B] as const;
-const MATS = [Mat.EARTH, Mat.STONE, Mat.BRICK, Mat.SAND, Mat.METAL] as const;
+const MATS = [Mat.EARTH, Mat.STONE, Mat.BRICK, Mat.SAND, Mat.METAL, Mat.CRUMBLE] as const;
 
 /**
  * Watercolor ghost: how the *other* phase looks. A desaturated, paper-grained wash
@@ -77,6 +77,7 @@ export class Terrain {
   private pal: Palette;
   private block: BufferGeometry;
   private cap: BufferGeometry;
+  private crumbleBlock: BufferGeometry;
   private solidMats = new Map<number, MeshStandardMaterial>();
   private grassMat: MeshStandardMaterial;
   readonly ghost = watercolorMaterial();
@@ -88,6 +89,7 @@ export class Terrain {
     this.pal = pal;
     this.deep = new Color(pal.earth).lerp(new Color(pal.stone), 0.35).offsetHSL(-0.02, 0.05, -0.12);
     this.block = new RoundedBoxGeometry(0.97, 0.97, 0.97, 3, 0.13);
+    this.crumbleBlock = new RoundedBoxGeometry(0.86, 0.9, 0.86, 2, 0.2);
     this.cap = new RoundedBoxGeometry(1.0, 0.3, 1.0, 3, 0.12);
     this.cap.translate(0, 0.37, 0);
     for (const m of MATS) {
@@ -99,7 +101,7 @@ export class Terrain {
 
   private matColor(m: number): string {
     const p = this.pal;
-    return m === Mat.EARTH ? p.earth : m === Mat.STONE ? p.stone : m === Mat.BRICK ? p.brick : m === Mat.SAND ? p.sand : p.metal;
+    return m === Mat.EARTH ? p.earth : m === Mat.STONE ? p.stone : m === Mat.BRICK ? p.brick : m === Mat.SAND ? p.sand : m === Mat.CRUMBLE ? "#e2cfae" : p.metal;
   }
 
   private bucket(key: string, geo: BufferGeometry, mat: Material, need: number): InstancedMesh {
@@ -159,7 +161,7 @@ export class Terrain {
       const m = Number(key.slice(1, key.indexOf(":")));
       const cls = Number(key.split(":")[1]);
       const baseMat = isCap ? this.grassMat : this.solidMats.get(m)!;
-      const mesh = this.bucket(key, isCap ? this.cap : this.block, baseMat, items.length);
+      const mesh = this.bucket(key, isCap ? this.cap : m === Mat.CRUMBLE ? this.crumbleBlock : this.block, baseMat, items.length);
       mesh.count = items.length;
       items.forEach((it, k) => {
         mtx.makeTranslation(it.x + 0.5, it.y + 0.5, it.z + 0.5);

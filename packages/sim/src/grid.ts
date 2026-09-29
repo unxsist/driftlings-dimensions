@@ -7,6 +7,8 @@ export const enum Mat {
   BRICK = 3,
   SAND = 4,
   METAL = 5,
+  /** Crumbles away shortly after a lemming walks off it. */
+  CRUMBLE = 6,
 }
 
 /** Materials that no skill can remove. */

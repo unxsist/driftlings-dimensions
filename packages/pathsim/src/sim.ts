@@ -1,0 +1,687 @@
+import { Cause, Kit, LState, type EdgeKind, type Input, type PathEdge, type PathLevel, type QVec, type SimEvent, type Skill } from "./types";
+
+/**
+ * The path sim. Lemmings walk the level's path graph: along an edge, then at each node they
+ * take the way a guide points, or open a link they carry the kit for, or climb/float if they
+ * can, or else follow the junction's default. Integer-only and deterministic: the same level,
+ * seed and inputs always give the same run.
+ */
+export const TPS = 60;
+export const WALK_SPEED = 20;
+export const SPLAT_HEIGHT = 5 * 1024;
+const GRAVITY = 2;
+const FALL_MAX = 110;
+const FLOAT_SPEED = 7;
+const LIFT_SPEED = 8;
+const CLIMB_SPEED = 9;
+const ARRIVE_TICKS = 50;
+const EXIT_TICKS = 30;
+export const BOMB_FUSE = 5 * TPS;
+/** A bomb opens blast links whose middle is within this reach (Q). */
+export const BOMB_R = 2200;
+/** A guide assigned this close to the node ahead walks on and stands there (Q). */
+const GUIDE_SNAP = 1700;
+/** Link work: one step per `span` Q of edge, `ticks` ticks each. */
+const WORK: Record<"bridge" | "tunnel" | "dig", { span: number; ticks: number }> = {
+  bridge: { span: 512, ticks: 16 },
+  tunnel: { span: 384, ticks: 20 },
+  dig: { span: 384, ticks: 18 },
+};
+
+export const FLAG_FLOATER = 1;
+export const FLAG_CLIMBER = 2;
+export const FLAG_WISP = 4;
+
+/** Route tiers a saved lemming went by (easy 0, hard 1, secret 2). */
+const ROUTE_TIER: Record<string, number> = { easy: 0, hard: 1, secret: 2 };
+
+export function h32(a: number, b: number, c: number): number {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b + 0x632be5ab) | 0, 0xc2b2ae35) ^ Math.imul((c + 0x27d4eb2f) | 0, 0x165667b1);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  h ^= h >>> 12;
+  h = Math.imul(h, 0x297a2d39);
+  h ^= h >>> 15;
+  return h >>> 0;
+}
+
+export class Lemmings {
+  readonly n: number;
+  edge: Int16Array;
+  /** Distance along the edge from its `a` end (Q). */
+  s: Int32Array;
+  /** +1 walking a → b, -1 walking b → a. */
+  dir: Int8Array;
+  state: Uint8Array;
+  timer: Int32Array;
+  speed: Uint8Array;
+  /** Fall speed (Q/tick) while dropping. */
+  vel: Int16Array;
+  flags: Uint8Array;
+  kit: Uint8Array;
+  fuse: Int16Array;
+  cause: Uint8Array;
+  /** Highest route tier this lemming has walked. */
+  route: Uint8Array;
+  /** Guides: the node they stand at (-1 = mid-path), and the edge they point along. */
+  gNode: Int16Array;
+  gEdge: Int16Array;
+  /** Wants to stand as a guide at the next node it reaches. */
+  pendingGuide: Uint8Array;
+  /** Link work: steps done / total. */
+  work: Int16Array;
+  workN: Int16Array;
+  constructor(n: number) {
+    this.n = n;
+    this.edge = new Int16Array(n);
+    this.s = new Int32Array(n);
+    this.dir = new Int8Array(n).fill(1);
+    this.state = new Uint8Array(n);
+    this.timer = new Int32Array(n);
+    this.speed = new Uint8Array(n);
+    this.vel = new Int16Array(n);
+    this.flags = new Uint8Array(n);
+    this.kit = new Uint8Array(n);
+    this.fuse = new Int16Array(n).fill(-1);
+    this.cause = new Uint8Array(n);
+    this.route = new Uint8Array(n);
+    this.gNode = new Int16Array(n).fill(-1);
+    this.gEdge = new Int16Array(n).fill(-1);
+    this.pendingGuide = new Uint8Array(n);
+    this.work = new Int16Array(n);
+    this.workN = new Int16Array(n);
+  }
+  clone(): Lemmings {
+    const c = new Lemmings(this.n);
+    for (const k of FIELDS) (c[k] as { set(a: ArrayLike<number>): void }).set(this[k]);
+    return c;
+  }
+}
+const FIELDS = ["edge", "s", "dir", "state", "timer", "speed", "vel", "flags", "kit", "fuse", "cause", "route", "gNode", "gEdge", "pendingGuide", "work", "workN"] as const;
+
+export interface Stats {
+  spawned: number;
+  saved: number;
+  dead: number;
+  skillsUsed: number;
+  exitTicks: number[];
+  linksOpened: number;
+  /** Bombs that blasted a way open. */
+  heroes: number;
+  collected: number;
+  /** Saved lemmings by the hardest route they took: [easy, hard, secret]. */
+  routes: [number, number, number];
+}
+
+export interface Snapshot {
+  tick: number;
+  lem: Lemmings;
+  open: Uint8Array;
+  taken: Uint8Array;
+  skills: Partial<Record<Skill, number>>;
+  stats: Stats;
+  rate: number;
+  nextSpawn: number;
+  nuked: boolean;
+  finished: boolean;
+}
+
+/** Per-kind helpers. */
+const LINKS: Partial<Record<EdgeKind, Kit>> = { bridge: Kit.BUILDER, tunnel: Kit.BASHER, dig: Kit.DIGGER };
+const KIT_OF: Partial<Record<Skill, Kit>> = { builder: Kit.BUILDER, basher: Kit.BASHER, digger: Kit.DIGGER };
+
+export type AssignBlock = "gone" | "none-left" | "already" | "busy";
+
+export class PathSim {
+  readonly level: PathLevel;
+  readonly seed: number;
+  tick = 0;
+  lem: Lemmings;
+  /** Which edges are open (links start closed). */
+  open: Uint8Array;
+  /** Collectibles already picked up. */
+  taken: Uint8Array;
+  skills: Partial<Record<Skill, number>>;
+  stats: Stats;
+  /** Release rate 1…99 (50 = the level's interval). */
+  rate = 50;
+  nuked = false;
+  finished = false;
+  private nextSpawn = FIRST_SPAWN;
+  private inputs: Input[] = [];
+  private events: SimEvent[] = [];
+
+  constructor(level: PathLevel, seed = 1) {
+    this.level = level;
+    this.seed = seed;
+    this.lem = new Lemmings(level.lemmings);
+    this.open = new Uint8Array(level.edges.map((e) => (e.kind === "bridge" || e.kind === "tunnel" || e.kind === "dig" || e.kind === "blast" ? 0 : 1)));
+    this.taken = new Uint8Array(level.collectibles?.length ?? 0);
+    this.skills = { ...level.skills };
+    this.stats = { spawned: 0, saved: 0, dead: 0, skillsUsed: 0, exitTicks: [], linksOpened: 0, heroes: 0, collected: 0, routes: [0, 0, 0] };
+  }
+
+  push(inp: Input) {
+    this.inputs.push(inp);
+  }
+
+  // ─── Queries ───────────────────────────────────────────────────────────────
+
+  /** Why skill `skill` can't be given to lemming i right now (null = it can). */
+  whyNot(i: number, skill: Skill): AssignBlock | null {
+    const L = this.lem;
+    if (i < 0 || i >= this.stats.spawned) return "gone";
+    const s = L.state[i]!;
+    if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING) return "gone";
+    const r = this.stateBlock(i, skill, s);
+    return r ?? ((this.skills[skill] ?? 0) <= 0 ? "none-left" : null);
+  }
+  canAssign(i: number, skill: Skill) {
+    return this.whyNot(i, skill) === null;
+  }
+  private stateBlock(i: number, skill: Skill, s: number): AssignBlock | null {
+    const L = this.lem;
+    const walking = s === LState.WALK;
+    switch (skill) {
+      case "guide": return s === LState.GUIDE || L.pendingGuide[i] ? "already" : walking ? null : "busy";
+      case "builder": case "basher": case "digger": return L.kit[i] ? "already" : walking ? null : "busy";
+      case "floater": return L.flags[i]! & FLAG_FLOATER ? "already" : null;
+      case "climber": return L.flags[i]! & FLAG_CLIMBER ? "already" : null;
+      case "wisp": return L.flags[i]! & FLAG_WISP ? "already" : null;
+      case "bomber": return L.fuse[i]! >= 0 ? "already" : null;
+    }
+  }
+
+  /** World position of lemming i (Q). */
+  posOf(i: number): QVec {
+    const L = this.lem;
+    return edgePoint(this.level.edges[L.edge[i]!]!, L.s[i]!);
+  }
+
+  /** The node lemming i stands at as a guide (or -1). */
+  guideNode(i: number) {
+    return this.lem.state[i] === LState.GUIDE ? this.lem.gNode[i]! : -1;
+  }
+
+  /** Every edge touching node n, with the direction you'd walk it leaving n. */
+  edgesAt(n: number): { edge: number; dir: 1 | -1 }[] {
+    const out: { edge: number; dir: 1 | -1 }[] = [];
+    this.level.edges.forEach((e, k) => {
+      if (e.a === n) out.push({ edge: k, dir: 1 });
+      else if (e.b === n) out.push({ edge: k, dir: -1 });
+    });
+    return out;
+  }
+
+  get active() {
+    let n = 0;
+    for (let i = 0; i < this.stats.spawned; i++) {
+      const s = this.lem.state[i]!;
+      if (s !== LState.DEAD && s !== LState.SAVED) n++;
+    }
+    return n;
+  }
+
+  // ─── Step ──────────────────────────────────────────────────────────────────
+
+  step(): SimEvent[] {
+    this.events = [];
+    if (this.finished) return this.events;
+    if (this.inputs.length) {
+      const now = this.inputs.filter((i) => i.tick <= this.tick);
+      this.inputs = this.inputs.filter((i) => i.tick > this.tick);
+      for (const inp of now) this.apply(inp);
+    }
+    this.spawn();
+    const L = this.lem;
+    for (let i = 0; i < this.stats.spawned; i++) {
+      const s = L.state[i]!;
+      if (s === LState.DEAD || s === LState.SAVED) continue;
+      this.update(i);
+    }
+    this.tick++;
+    const allOut = this.stats.spawned === this.level.lemmings || this.nuked;
+    if ((allOut && this.active === 0) || this.tick >= this.level.timeLimit) this.finished = true;
+    return this.events;
+  }
+
+  snapshot(): Snapshot {
+    return {
+      tick: this.tick, lem: this.lem.clone(), open: this.open.slice(), taken: this.taken.slice(), skills: { ...this.skills },
+      stats: { ...this.stats, exitTicks: [...this.stats.exitTicks], routes: [...this.stats.routes] as Stats["routes"] }, rate: this.rate, nextSpawn: this.nextSpawn, nuked: this.nuked, finished: this.finished,
+    };
+  }
+
+  restore(s: Snapshot) {
+    this.tick = s.tick;
+    this.lem = s.lem.clone();
+    this.open = s.open.slice();
+    this.taken = s.taken.slice();
+    this.skills = { ...s.skills };
+    this.stats = { ...s.stats, exitTicks: [...s.stats.exitTicks], routes: [...s.stats.routes] as Stats["routes"] };
+    this.rate = s.rate;
+    this.nextSpawn = s.nextSpawn;
+    this.nuked = s.nuked;
+    this.finished = s.finished;
+    this.inputs = [];
+  }
+
+  /** FNV-1a over everything that matters. */
+  hash(): number {
+    let h = 0x811c9dc5;
+    const mix = (v: number) => {
+      h = Math.imul(h ^ (v & 0xffff), 0x01000193);
+      h = Math.imul(h ^ ((v >>> 16) & 0xffff), 0x01000193);
+    };
+    const L = this.lem;
+    for (let i = 0; i < this.stats.spawned; i++) {
+      mix(L.edge[i]!); mix(L.s[i]!); mix(L.dir[i]! + 2); mix(L.state[i]!); mix(L.timer[i]!);
+      mix(L.kit[i]! | (L.flags[i]! << 4)); mix(L.fuse[i]!); mix(L.gNode[i]!); mix(L.gEdge[i]!);
+    }
+    for (let k = 0; k < this.open.length; k++) mix(this.open[k]!);
+    mix(this.tick); mix(this.stats.saved); mix(this.stats.dead);
+    return h >>> 0;
+  }
+
+  // ─── Internals ─────────────────────────────────────────────────────────────
+
+  private emit(e: SimEvent) {
+    this.events.push(e);
+  }
+
+  private apply(inp: Input) {
+    const L = this.lem;
+    switch (inp.kind) {
+      case "nuke": {
+        if (this.nuked) return;
+        this.nuked = true;
+        for (let i = 0; i < this.stats.spawned; i++) {
+          const s = L.state[i]!;
+          if (s !== LState.DEAD && s !== LState.SAVED && s !== LState.EXITING && L.fuse[i]! < 0) L.fuse[i] = 60 + ((i * 7) % 30);
+        }
+        return;
+      }
+      case "rate":
+        this.rate = Math.max(1, Math.min(99, inp.rate | 0));
+        return;
+      case "point": {
+        const i = inp.lemming;
+        if (L.state[i] !== LState.GUIDE || L.gNode[i]! < 0) return;
+        if (this.edgesAt(L.gNode[i]!).some((x) => x.edge === inp.edge)) {
+          L.gEdge[i] = inp.edge;
+          this.emit({ t: "guide", id: i, node: L.gNode[i]!, edge: inp.edge });
+        }
+        return;
+      }
+      case "release": {
+        const i = inp.lemming;
+        if (L.state[i] !== LState.GUIDE) return;
+        this.emit({ t: "release", id: i });
+        const n = L.gNode[i]!;
+        L.gNode[i] = -1;
+        L.state[i] = LState.WALK;
+        // At a junction it sets off along the way it pointed; mid-path it just walks on.
+        if (n >= 0) this.atNode(i, n, L.gEdge[i]! >= 0 ? L.gEdge[i]! : L.edge[i]!, true);
+        return;
+      }
+      case "assign": {
+        const i = inp.lemming, skill = inp.skill;
+        if (!this.canAssign(i, skill)) return;
+        this.skills[skill] = (this.skills[skill] ?? 0) - 1;
+        this.stats.skillsUsed++;
+        this.emit({ t: "assign", id: i, skill });
+        switch (skill) {
+          case "guide": {
+            // Near a junction: walk on and stand there. Otherwise: stand here, turning people back.
+            const e = this.level.edges[L.edge[i]!]!, len = edgeLen(e);
+            const ahead = L.dir[i]! > 0 ? len - L.s[i]! : L.s[i]!;
+            if (ahead <= GUIDE_SNAP) L.pendingGuide[i] = 1;
+            else {
+              L.state[i] = LState.GUIDE;
+              L.gNode[i] = -1;
+              L.gEdge[i] = L.edge[i]!;
+              this.emit({ t: "guide", id: i, node: -1, edge: L.edge[i]! });
+            }
+            return;
+          }
+          case "builder": case "basher": case "digger":
+            L.kit[i] = KIT_OF[skill]!;
+            return;
+          case "floater": L.flags[i] = L.flags[i]! | FLAG_FLOATER; return;
+          case "climber": L.flags[i] = L.flags[i]! | FLAG_CLIMBER; return;
+          case "wisp": L.flags[i] = L.flags[i]! | FLAG_WISP; return;
+          case "bomber": L.fuse[i] = BOMB_FUSE; return;
+        }
+      }
+    }
+  }
+
+  private spawn() {
+    const lv = this.level;
+    if (this.nuked || this.stats.spawned >= lv.lemmings || this.tick < this.nextSpawn) return;
+    const i = this.stats.spawned++;
+    const L = this.lem;
+    const e = lv.edges[lv.entrance.edge]!;
+    L.edge[i] = lv.entrance.edge;
+    L.dir[i] = e.a === lv.entrance.node ? 1 : -1;
+    L.s[i] = L.dir[i]! > 0 ? 0 : edgeLen(e);
+    L.speed[i] = WALK_SPEED - 1 + (h32(this.seed, i, 8) % 3);
+    L.state[i] = LState.ARRIVE;
+    L.timer[i] = ARRIVE_TICKS;
+    this.emit({ t: "spawn", id: i });
+    // Release rate 50 = the level's interval; 99 ≈ a fifth of it; 1 ≈ twice it.
+    const interval = Math.max(12, Math.trunc((lv.releaseInterval * (100 - this.rate) * 2) / 100));
+    this.nextSpawn = this.tick + interval;
+  }
+
+  private kill(i: number, cause: Cause) {
+    this.lem.state[i] = LState.DEAD;
+    this.lem.cause[i] = cause;
+    this.stats.dead++;
+    this.emit({ t: "death", id: i, cause });
+  }
+
+  private update(i: number) {
+    const L = this.lem;
+    if (L.fuse[i]! >= 0 && L.state[i] !== LState.EXITING) {
+      if (L.fuse[i] === 0) return this.explode(i);
+      L.fuse[i] = L.fuse[i]! - 1;
+    }
+    switch (L.state[i] as LState) {
+      case LState.ARRIVE:
+        if (--L.timer[i]! <= 0) {
+          L.state[i] = LState.WALK;
+          this.emit({ t: "land", id: i });
+        }
+        return;
+      case LState.WALK: return this.move(i, L.speed[i]!);
+      case LState.FALL: L.vel[i] = Math.min(FALL_MAX, L.vel[i]! + GRAVITY); return this.move(i, L.vel[i]!);
+      case LState.FLOAT: return this.move(i, FLOAT_SPEED);
+      case LState.LIFT: return this.move(i, LIFT_SPEED);
+      case LState.CLIMB: return this.move(i, CLIMB_SPEED);
+      case LState.BUILD: case LState.BASH: case LState.DIG: return this.doWork(i);
+      case LState.EXITING:
+        if (--L.timer[i]! <= 0) L.state[i] = LState.SAVED;
+        return;
+      default: return;
+    }
+  }
+
+  /** Advance along the current edge; arriving at its end, decide what's next. */
+  private move(i: number, v: number) {
+    const L = this.lem, e = this.level.edges[L.edge[i]!]!, len = edgeLen(e);
+    const s0 = L.s[i]!;
+    let s = s0 + L.dir[i]! * v;
+    // A guide standing mid-path turns walkers back.
+    if (L.state[i] === LState.WALK && this.hitsGuide(i, s0, s)) {
+      L.dir[i] = -L.dir[i]! as 1 | -1;
+      this.emit({ t: "turn", id: i });
+      return;
+    }
+    this.collect(i, s0, s);
+    if (s >= 0 && s <= len) {
+      L.s[i] = s;
+      return;
+    }
+    s = s < 0 ? 0 : len;
+    L.s[i] = s;
+    const node = s === 0 ? e.a : e.b;
+    // Coming off a drop, a lift or a climb: land (a long fall without an umbrella is fatal).
+    const st = L.state[i]!;
+    if (st === LState.FALL && (e.drop ?? 0) > SPLAT_HEIGHT && !(L.flags[i]! & FLAG_FLOATER)) return this.kill(i, Cause.SPLAT);
+    if (st !== LState.WALK) {
+      L.state[i] = LState.WALK;
+      L.vel[i] = 0;
+      this.emit({ t: "land", id: i });
+    }
+    this.atNode(i, node, L.edge[i]!, false);
+  }
+
+  private hitsGuide(i: number, s0: number, s1: number): boolean {
+    const L = this.lem, e = L.edge[i]!;
+    const lo = Math.min(s0, s1), hi = Math.max(s0, s1);
+    for (let j = 0; j < this.stats.spawned; j++) {
+      if (j === i || L.state[j] !== LState.GUIDE || L.gNode[j]! >= 0 || L.edge[j] !== e) continue;
+      const g = L.s[j]!;
+      // Only when walking into it (not while stepping away from it).
+      if (g > lo && g <= hi) return true;
+    }
+    return false;
+  }
+
+  private collect(i: number, s0: number, s1: number) {
+    const cs = this.level.collectibles;
+    if (!cs) return;
+    const e = this.lem.edge[i]!, lo = Math.min(s0, s1), hi = Math.max(s0, s1);
+    cs.forEach((c, k) => {
+      if (this.taken[k] || c.edge !== e || c.s < lo || c.s > hi) return;
+      this.taken[k] = 1;
+      this.stats.collected++;
+      this.emit({ t: "collect", id: i, k });
+    });
+  }
+
+  /** Can lemming i walk edge e leaving node n (and which way)? */
+  private way(i: number, e: number, n: number): { dir: 1 | -1; open: boolean; opener: boolean } | null {
+    const E = this.level.edges[e]!, L = this.lem;
+    const dir: 1 | -1 = E.a === n ? 1 : -1;
+    if (dir < 0 && E.oneWay) return null;
+    const kitFor = LINKS[E.kind];
+    if (kitFor !== undefined && !this.open[e]) return { dir, open: false, opener: L.kit[i] === kitFor };
+    if (E.kind === "blast" && !this.open[e]) return { dir, open: false, opener: false };
+    if (E.kind === "climb") return { dir, open: (L.flags[i]! & FLAG_CLIMBER) !== 0, opener: false };
+    if (E.kind === "lift" && !E.stone) return { dir, open: (L.flags[i]! & FLAG_WISP) !== 0, opener: false };
+    return { dir, open: true, opener: false };
+  }
+
+  /**
+   * Lemming i is at node n, having come along edge `inc`. Home? Stand as a guide? Otherwise
+   * pick the way on: a guide's pointing, a link it can open, a climb or a wisp-lift it's
+   * equipped for, the junction's default, the straightest open way — or back the way it came.
+   * `leaving` (a released guide): `inc` is the way it wants to go, not the way it came.
+   */
+  private atNode(i: number, n: number, inc: number, leaving: boolean) {
+    const L = this.lem, lv = this.level;
+    if (lv.nodes[n]!.exit) {
+      L.state[i] = LState.EXITING;
+      L.timer[i] = EXIT_TICKS;
+      L.fuse[i] = -1;
+      this.stats.saved++;
+      this.stats.routes[Math.min(2, L.route[i]!) as 0 | 1 | 2]++;
+      this.stats.exitTicks.push(this.tick);
+      this.emit({ t: "saved", id: i, tick: this.tick });
+      return;
+    }
+    if (L.pendingGuide[i]) {
+      L.pendingGuide[i] = 0;
+      L.state[i] = LState.GUIDE;
+      L.gNode[i] = n;
+      L.gEdge[i] = this.choose(i, n, inc) ?? inc;
+      this.emit({ t: "guide", id: i, node: n, edge: L.gEdge[i]! });
+      return;
+    }
+    if (leaving) {
+      const w = this.way(i, inc, n);
+      if (w && (w.open || w.opener)) return this.take(i, n, inc, w.dir, w.open);
+    }
+    const next = this.choose(i, n, leaving ? -1 : inc);
+    if (next === null) {
+      // Nowhere to go (a dead end they can't walk back along): stand and wait.
+      L.state[i] = LState.WALK;
+      return;
+    }
+    const w = this.way(i, next, n)!;
+    if (next === inc && !leaving) this.emit({ t: "turn", id: i });
+    this.take(i, n, next, w.dir, w.open);
+  }
+
+  /** Which edge lemming i leaves node n by (null: none it can take). */
+  private choose(i: number, n: number, inc: number): number | null {
+    const L = this.lem, lv = this.level;
+    const options = this.edgesAt(n).filter((x) => x.edge !== inc);
+    const usable = (e: number) => {
+      const w = this.way(i, e, n);
+      return w !== null && (w.open || w.opener);
+    };
+    // 1. A guide standing here.
+    for (let j = 0; j < this.stats.spawned; j++) {
+      if (j === i || L.state[j] !== LState.GUIDE || L.gNode[j] !== n) continue;
+      const g = L.gEdge[j]!;
+      if (g === inc && inc >= 0) {
+        const back = this.way(i, inc, n);
+        if (back && back.open) return inc;
+      } else if (g >= 0 && usable(g)) return g;
+      break;
+    }
+    // 2. Something it's equipped for: a link to open, a wall to climb, a lift to float up.
+    for (const o of options) {
+      const E = lv.edges[o.edge]!, w = this.way(i, o.edge, n);
+      if (!w) continue;
+      if (w.opener) return o.edge;
+      if (w.open && ((E.kind === "climb") || (E.kind === "lift" && !E.stone))) return o.edge;
+    }
+    // 3. The junction's default.
+    const d = inc >= 0 ? lv.defaults[n]?.[inc] : undefined;
+    if (d !== undefined && usable(d) && this.way(i, d, n)!.open) return d;
+    // 4. The straightest open way on.
+    let best: number | null = null, bestDot = -Infinity;
+    const [tx, tz] = inc >= 0 ? arrivalDir(lv.edges[inc]!, n) : [0, 0];
+    for (const o of options) {
+      const w = this.way(i, o.edge, n);
+      if (!w || !w.open) continue;
+      const [ox, oz] = departDir(lv.edges[o.edge]!, n);
+      const dot = tx * ox + tz * oz;
+      if (dot > bestDot) {
+        bestDot = dot;
+        best = o.edge;
+      }
+    }
+    if (best !== null) return best;
+    // 5. Back the way it came.
+    if (inc >= 0) {
+      const back = this.way(i, inc, n);
+      if (back && back.open) return inc;
+    }
+    return null;
+  }
+
+  /** Set off along edge e from node n (opening it first if it's a closed link). */
+  private take(i: number, n: number, e: number, dir: 1 | -1, open: boolean) {
+    const L = this.lem, E = this.level.edges[e]!;
+    L.edge[i] = e;
+    L.dir[i] = dir;
+    L.s[i] = dir > 0 ? 0 : edgeLen(E);
+    L.vel[i] = 0;
+    if (E.route) L.route[i] = Math.max(L.route[i]!, ROUTE_TIER[E.route]!);
+    if (!open) {
+      // Open the link: builders lay planks, bashers tunnel, diggers dig down — step by step.
+      const kind = E.kind as "bridge" | "tunnel" | "dig";
+      const w = WORK[kind];
+      L.state[i] = kind === "bridge" ? LState.BUILD : kind === "tunnel" ? LState.BASH : LState.DIG;
+      L.work[i] = 0;
+      L.workN[i] = Math.max(1, Math.ceil(edgeLen(E) / w.span));
+      L.timer[i] = w.ticks;
+      void n;
+      return;
+    }
+    switch (E.kind) {
+      case "drop":
+        L.state[i] = L.flags[i]! & FLAG_FLOATER ? LState.FLOAT : LState.FALL;
+        if (L.state[i] === LState.FLOAT) this.emit({ t: "float", id: i });
+        return;
+      case "dig": L.state[i] = LState.FALL; return;
+      case "lift":
+        L.state[i] = LState.LIFT;
+        this.emit({ t: "lift", id: i, stone: !!E.stone });
+        return;
+      case "climb": L.state[i] = LState.CLIMB; return;
+      default: L.state[i] = LState.WALK;
+    }
+  }
+
+  private doWork(i: number) {
+    const L = this.lem, e = L.edge[i]!, E = this.level.edges[e]!;
+    if (--L.timer[i]! > 0) return;
+    const kind = E.kind as "bridge" | "tunnel" | "dig";
+    const k = ++L.work[i]!, n = L.workN[i]!, len = edgeLen(E);
+    // It works its way along as the link takes shape.
+    const at = Math.trunc((len * k) / n);
+    L.s[i] = L.dir[i]! > 0 ? at : len - at;
+    this.emit({ t: "work", id: i, edge: e, kind, k, n, pos: edgePoint(E, L.s[i]!) });
+    if (k < n) {
+      L.timer[i] = WORK[kind].ticks;
+      return;
+    }
+    this.open[e] = 1;
+    L.kit[i] = Kit.NONE;
+    this.stats.linksOpened++;
+    this.emit({ t: "open", edge: e, by: i });
+    // Done: carry on along the far side (a dug shaft drops them to its bottom).
+    L.s[i] = L.dir[i]! > 0 ? len : 0;
+    L.state[i] = LState.WALK;
+    this.atNode(i, L.dir[i]! > 0 ? E.b : E.a, e, false);
+  }
+
+  private explode(i: number) {
+    const L = this.lem, lv = this.level;
+    const p = this.posOf(i);
+    const opened: number[] = [];
+    lv.edges.forEach((E, k) => {
+      if (E.kind !== "blast" || this.open[k]) return;
+      const m = edgePoint(E, Math.trunc(edgeLen(E) / 2));
+      const dx = m[0] - p[0], dy = m[1] - p[1], dz = m[2] - p[2];
+      if (dx * dx + dy * dy + dz * dz <= BOMB_R * BOMB_R) {
+        this.open[k] = 1;
+        opened.push(k);
+        this.stats.linksOpened++;
+        this.emit({ t: "open", edge: k, by: i });
+      }
+    });
+    if (opened.length) this.stats.heroes++;
+    // A guide that goes off frees its post.
+    L.gNode[i] = -1;
+    this.emit({ t: "explode", id: i, pos: p, opened });
+    this.kill(i, Cause.EXPLODED);
+  }
+}
+
+const FIRST_SPAWN = 45;
+
+export function edgeLen(e: PathEdge): number {
+  return e.cum[e.cum.length - 1]!;
+}
+
+/** The point at distance s along edge e (Q, linear between samples). */
+export function edgePoint(e: PathEdge, s: number): QVec {
+  const c = e.cum;
+  if (s <= 0) return [...e.pts[0]!] as QVec;
+  const last = c.length - 1;
+  if (s >= c[last]!) return [...e.pts[last]!] as QVec;
+  let lo = 0, hi = last;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (c[mid]! <= s) lo = mid;
+    else hi = mid;
+  }
+  const a = e.pts[lo]!, b = e.pts[hi]!, span = c[hi]! - c[lo]!;
+  const t = span > 0 ? s - c[lo]! : 0;
+  return [a[0] + Math.trunc(((b[0] - a[0]) * t) / (span || 1)), a[1] + Math.trunc(((b[1] - a[1]) * t) / (span || 1)), a[2] + Math.trunc(((b[2] - a[2]) * t) / (span || 1))];
+}
+
+/** Horizontal direction of travel arriving at node n along edge e (unnormalised). */
+function arrivalDir(e: PathEdge, n: number): [number, number] {
+  const p = e.pts, k = p.length;
+  const [a, b] = e.b === n ? [p[Math.max(0, k - 4)]!, p[k - 1]!] : [p[Math.min(k - 1, 3)]!, p[0]!];
+  return norm(b[0] - a[0], b[2] - a[2]);
+}
+/** Horizontal direction leaving node n along edge e. */
+function departDir(e: PathEdge, n: number): [number, number] {
+  const p = e.pts, k = p.length;
+  const [a, b] = e.a === n ? [p[0]!, p[Math.min(k - 1, 3)]!] : [p[k - 1]!, p[Math.max(0, k - 4)]!];
+  return norm(b[0] - a[0], b[2] - a[2]);
+}
+/** Scale a direction to about 1024 long (integer; exact enough for comparing turns). */
+function norm(x: number, z: number): [number, number] {
+  const l = Math.max(Math.abs(x), Math.abs(z), 1);
+  return [Math.trunc((x * 1024) / l), Math.trunc((z * 1024) / l)];
+}

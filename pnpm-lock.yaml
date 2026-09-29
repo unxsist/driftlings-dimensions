@@ -138,6 +138,8 @@ importers:
         specifier: workspace:*
         version: link:../sim
 
+  packages/pathsim: {}
+
   packages/sim: {}
 
   packages/sim2:

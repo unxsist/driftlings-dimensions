@@ -1,0 +1,142 @@
+/**
+ * The path sim: lemmings walk authored path lines (a graph of edges between nodes) instead of
+ * roaming the terrain. The terrain is scenery; what matters is which edges are open, which
+ * way each junction sends people, and what skills the lemmings carry.
+ *
+ * All positions are Q10 fixed point: 1024 = one lemming height (one world unit).
+ */
+export type QVec = [number, number, number];
+
+export const SKILLS = ["guide", "builder", "basher", "digger", "floater", "climber", "bomber", "wisp"] as const;
+export type Skill = (typeof SKILLS)[number];
+
+/**
+ * What an edge is:
+ * - walk: a path (always open).
+ * - bridge / tunnel / dig / blast: closed until a builder / basher / digger opens it, or a
+ *   bomb goes off near it; then open for everyone.
+ * - drop: an edge over a cliff. Anyone may take it; a floater drifts down, anyone else falls
+ *   (and splats if it's high).
+ * - climb: up a wall; only climbers take it.
+ * - lift: up a column of floating light. Open to all if a float stone powers it (`stone`),
+ *   otherwise only for lemmings carrying a wisp.
+ */
+export type EdgeKind = "walk" | "bridge" | "tunnel" | "dig" | "blast" | "drop" | "climb" | "lift";
+
+/** How hard (or hidden) a stretch of path is: scoring rewards the brave routes. */
+export type Route = "easy" | "hard" | "secret";
+
+export interface PathNode {
+  pos: QVec;
+  /** Reaching this node brings a lemming home. */
+  exit?: boolean;
+}
+
+export interface PathEdge {
+  a: number;
+  b: number;
+  kind: EdgeKind;
+  /** Sample points from a to b (Q), about a quarter unit apart. */
+  pts: QVec[];
+  /** Cumulative length at each sample (Q); the last is the edge's length. */
+  cum: number[];
+  /** Walkers only go a → b (drops, digs, lifts, climbs are one-way). */
+  oneWay?: boolean;
+  route?: Route;
+  /** A lift powered by a float stone (anyone floats up); otherwise it needs a wisp. */
+  stone?: boolean;
+  /** A drop's height (Q): above SPLAT_HEIGHT it's deadly without an umbrella. */
+  drop?: number;
+}
+
+/** Something to pick up on the way (the first lemming past collects it). */
+export interface Collectible {
+  edge: number;
+  s: number;
+}
+
+export interface PathLevel {
+  id: string;
+  name: string;
+  hint?: string;
+  nodes: PathNode[];
+  edges: PathEdge[];
+  /**
+   * Which way a junction sends people by default: for each node, a map from the edge they
+   * arrive on to the edge they leave by. Missing: the straightest way on.
+   */
+  defaults: Record<number, Record<number, number>>;
+  /** The entrance node and the edge the lemmings set off along. */
+  entrance: { node: number; edge: number };
+  collectibles?: Collectible[];
+  lemmings: number;
+  saveQuota: number;
+  /** Saves for the perfect bonus (default: all). */
+  perfect?: number;
+  /** Ticks between releases at the default release rate. */
+  releaseInterval: number;
+  skills: Partial<Record<Skill, number>>;
+  timeLimit: number;
+  parTime: number;
+  /** Score thresholds for 2 and 3 stars (1 star = quota met). */
+  stars: [number, number];
+}
+
+export const enum LState {
+  /** Drifting down from the portal in a bubble. */
+  ARRIVE = 0,
+  WALK = 1,
+  GUIDE = 2,
+  BUILD = 3,
+  BASH = 4,
+  DIG = 5,
+  FALL = 6,
+  FLOAT = 7,
+  LIFT = 8,
+  CLIMB = 9,
+  EXITING = 10,
+  SAVED = 11,
+  DEAD = 12,
+}
+
+export const enum Cause {
+  NONE = 0,
+  SPLAT = 1,
+  EXPLODED = 2,
+  DROWNED = 3,
+}
+
+/** The kit a lemming carries until it reaches the link it opens. */
+export const enum Kit {
+  NONE = 0,
+  BUILDER = 1,
+  BASHER = 2,
+  DIGGER = 3,
+}
+
+export type Input =
+  | { tick: number; kind: "assign"; lemming: number; skill: Skill }
+  /** Point a guide along one of its junction's edges. */
+  | { tick: number; kind: "point"; lemming: number; edge: number }
+  /** Let a guide go: it rejoins the crowd along the way it points. */
+  | { tick: number; kind: "release"; lemming: number }
+  /** Release rate, 1 (slowest) … 99 (fastest). */
+  | { tick: number; kind: "rate"; rate: number }
+  | { tick: number; kind: "nuke" };
+
+export type SimEvent =
+  | { t: "spawn"; id: number }
+  | { t: "land"; id: number }
+  | { t: "saved"; id: number; tick: number }
+  | { t: "death"; id: number; cause: Cause }
+  | { t: "assign"; id: number; skill: Skill }
+  | { t: "guide"; id: number; node: number; edge: number }
+  | { t: "release"; id: number }
+  | { t: "turn"; id: number }
+  /** Work on a link: `k` of `n` steps done at `pos` (the renderer lays a plank, carves…). */
+  | { t: "work"; id: number; edge: number; kind: EdgeKind; k: number; n: number; pos: QVec }
+  | { t: "open"; edge: number; by: number }
+  | { t: "explode"; id: number; pos: QVec; opened: number[] }
+  | { t: "collect"; id: number; k: number }
+  | { t: "float"; id: number }
+  | { t: "lift"; id: number; stone: boolean };

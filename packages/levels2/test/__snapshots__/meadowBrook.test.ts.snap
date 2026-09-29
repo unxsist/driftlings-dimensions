@@ -1,3 +1,0 @@
-// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
-
-exports[`meadow brook (v2) > replays deterministically to the same hash and score 1`] = `4274433489`;

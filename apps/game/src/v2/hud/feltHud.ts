@@ -228,7 +228,7 @@ export class FeltHud {
     setTimeout(() => this.hintEl.classList.add("gone"), ms);
   }
 
-  results(r: { passed: boolean; saved: number; quota: number; total: number; stars: number; score: number; timeText: string; rows: [string, string][]; note: string }, actions: { retry(): void; replay?(): void; next?(): void }) {
+  results(r: { passed: boolean; saved: number; quota: number; total: number; stars: number; score: number; timeText: string; rows: [string, string][]; note: string }, actions: { retry(): void; next?(): void }) {
     const wrap = document.createElement("div");
     wrap.className = "card-wrap";
     wrap.innerHTML = `
@@ -244,7 +244,6 @@ export class FeltHud {
         </div>
         <div class="row">
           <button class="felt pill r-retry" style="background:#6fa0d8">try again</button>
-          ${actions.replay ? '<button class="felt pill r-replay" style="background:#9d86d4">watch replay</button>' : ""}
           ${actions.next ? '<button class="felt pill r-next" style="background:#6fbf8a">next level →</button>' : ""}
         </div>
       </div>`;
@@ -255,11 +254,6 @@ export class FeltHud {
     };
     const nx = wrap.querySelector(".r-next") as HTMLButtonElement | null;
     if (nx && actions.next) nx.onclick = () => actions.next!();
-    const rp = wrap.querySelector(".r-replay") as HTMLButtonElement | null;
-    if (rp && actions.replay) rp.onclick = () => {
-      wrap.remove();
-      actions.replay!();
-    };
     return (note: string) => {
       const n = wrap.querySelector(".note");
       if (n) n.textContent = note;

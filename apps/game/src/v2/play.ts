@@ -74,7 +74,6 @@ world.scene.add(ghost.group);
 // ─── Game state ──────────────────────────────────────────────────────────────
 let sim: Sim2;
 let inputs: Input[] = [];
-let spectate: Input[] | null = null;
 /** Dev/test: inputs fed as if a player clicked them (so the run is submitted). */
 let autoQueue: Input[] | null = null;
 let acc = 0;
@@ -108,13 +107,12 @@ const hud = new FeltHud({
   },
 });
 
-function start(replayInputs: Input[] | null = null) {
+function start() {
   autoQueue = null;
   sim = new Sim2(level, deserializeField(fieldBytes));
   inputs = [];
-  spectate = replayInputs ? [...replayInputs].sort((a, b) => a.tick - b.tick) : null;
   acc = 0;
-  speed = spectate ? 2 : 1;
+  speed = 1;
   paused = false;
   chain = 0;
   lastExit = -999;
@@ -125,9 +123,9 @@ function start(replayInputs: Input[] | null = null) {
   lemmings.reset();
   bodyViews.reset(sim);
   world.buds.reset();
-  rewindsLeft = spectate ? 0 : REWINDS;
+  rewindsLeft = REWINDS;
   world.terrain.reload(fieldBytes.slice());
-  hud.setup({ world: entry.world, name: level.name, lemmings: level.lemmings, quota: level.saveQuota, skills: level.skills, hint: spectate ? "watching the replay" : level.hint });
+  hud.setup({ world: entry.world, name: level.name, lemmings: level.lemmings, quota: level.saveQuota, skills: level.skills, hint: level.hint });
   selected = hud.skills[0] ?? null;
 }
 
@@ -136,7 +134,7 @@ function start(replayInputs: Input[] | null = null) {
  * rewind point. Exact (the sim is deterministic), and the input log stays a valid replay.
  */
 function rewind() {
-  if (spectate || sim.finished) return;
+  if (sim.finished) return;
   if (rewindsLeft <= 0) return hud.hint("no rewinds left", 1600);
   if (sim.tick < 60) return hud.hint("nothing to rewind yet", 1400);
   const target = Math.max(0, sim.tick - REWIND_TICKS);
@@ -179,7 +177,7 @@ function cycleSpeed() {
   audio.sfx("uiClick", { pitch: speed / 2 + 0.5 });
 }
 function nuke() {
-  if (sim.nuked || spectate) return;
+  if (sim.nuked) return;
   if (!nukeArmed) {
     nukeArmed = true;
     hud.hint("press nuke again… oh no!", 1800);
@@ -193,7 +191,7 @@ function nuke() {
   audio.sfx("nuke");
 }
 function assign(i: number, right: boolean) {
-  if (!selected || spectate || !sim.canAssign(i, selected)) {
+  if (!selected || !sim.canAssign(i, selected)) {
     audio.sfx("uiBack");
     return;
   }
@@ -465,7 +463,7 @@ function plan(i: number, skill: Skill): Plan {
 }
 
 function updateGhost(pl: Plan | null) {
-  if (!pl || pl.tone === "no" || spectate) return ghost.hide();
+  if (!pl || pl.tone === "no") return ghost.hide();
   const foot = lemmings.positionOf(pl.i);
   if (!foot) return ghost.hide();
   ghost.setColor(SKILL_COLOR[pl.skill]);
@@ -512,15 +510,14 @@ function finish() {
         passed: sc.passed, saved: sim.stats.saved, quota: level.saveQuota, total: level.lemmings, stars: sc.stars, score: sc.total,
         timeText: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`,
         rows: [["lemmings home", `${sim.stats.saved} × 1000`], ["combo chains", `+${sc.combo}`], ["time", `×${sc.timeMult.toFixed(2)}`], ["skills left", `×${sc.skillMult.toFixed(2)}`]],
-        note: spectate ? "that was the replay" : "sending to the leaderboard…",
+        note: "sending to the leaderboard…",
       },
       {
         retry: () => start(),
-        ...(spectate ? {} : { replay: () => start(replay.inputs) }),
         ...(sc.passed && CAMPAIGN2[levelIndex + 1] ? { next: () => goToLevel(levelIndex + 1) } : {}),
       },
     );
-    if (!spectate) void submitReplay2(replay, sc.total).then((r) => setNote(r));
+    void submitReplay2(replay, sc.total).then((r) => setNote(r));
   }, sc.passed ? 1800 : 900);
 }
 
@@ -534,7 +531,7 @@ function goToLevel(i: number) {
 // ─── Loop ───────────────────────────────────────────────────────────────────
 start();
 const w = window as unknown as Record<string, unknown>;
-w.__v2 = { ...world, resimHash: () => { const r = new Sim2(level, deserializeField(fieldBytes)); for (const i of inputs) r.push(i); while (r.tick < sim.tick) r.step(); return r.hash(); }, solve: (asPlayer = false, resume = false) => { const ins = runRules(level, deserializeField(fieldBytes), entry.solution).inputs; if (asPlayer) { if (!resume) start(); autoQueue = ins.filter((i) => i.tick >= sim.tick); } else start(ins); }, get sim() { return sim; }, lemmings, start, get inputs() { return inputs; }, setSpeed: (s: number) => (speed = s), assign: (i: number, s: Skill, p?: number) => { const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: s, ...(p !== undefined ? { param: p } : {}) }; sim.push(inp); inputs.push(inp); } };
+w.__v2 = { ...world, resimHash: () => { const r = new Sim2(level, deserializeField(fieldBytes)); for (const i of inputs) r.push(i); while (r.tick < sim.tick) r.step(); return r.hash(); }, solve: (asPlayer = false, resume = false) => { const ins = runRules(level, deserializeField(fieldBytes), entry.solution).inputs; if (!resume) start(); autoQueue = ins.filter((i) => i.tick >= sim.tick); void asPlayer; }, get sim() { return sim; }, lemmings, start, get inputs() { return inputs; }, setSpeed: (s: number) => (speed = s), assign: (i: number, s: Skill, p?: number) => { const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: s, ...(p !== undefined ? { param: p } : {}) }; sim.push(inp); inputs.push(inp); } };
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -544,7 +541,7 @@ renderer.setAnimationLoop(() => {
   const t = now / 1000;
   if (!paused && !sim.finished) {
     // Ease time down while a skill is armed over a lemming it can take.
-    const aiming = !!selected && hovered >= 0 && !spectate && sim.canAssign(hovered, selected);
+    const aiming = !!selected && hovered >= 0 && sim.canAssign(hovered, selected);
     focus += ((aiming ? SLOWMO : 1) - focus) * Math.min(1, dt * 5);
     acc += dt * speed * focus;
     let steps = 0;
@@ -552,11 +549,6 @@ renderer.setAnimationLoop(() => {
       acc -= DT;
       if (autoQueue) while (autoQueue.length && autoQueue[0]!.tick <= sim.tick) {
         const inp = autoQueue.shift()!;
-        sim.push(inp);
-        inputs.push(inp);
-      }
-      if (spectate) while (spectate.length && spectate[0]!.tick <= sim.tick) {
-        const inp = spectate.shift()!;
         sim.push(inp);
         inputs.push(inp);
       }
@@ -580,7 +572,7 @@ renderer.setAnimationLoop(() => {
   exitGlow *= Math.exp(-dt * 3);
   exitHouse.update(t, exitGlow);
   planks.update(dt);
-  const pl = hovered >= 0 && selected && !spectate ? plan(hovered, selected) : null;
+  const pl = hovered >= 0 && selected ? plan(hovered, selected) : null;
   updateGhost(pl);
   ghost.update(dt);
   (lemmings.ring.material as MeshBasicNodeMaterial).color.set(pl ? (pl.tone === "no" ? "#e0685a" : SKILL_COLOR[pl.skill]) : "#fff4c8");
@@ -589,11 +581,11 @@ renderer.setAnimationLoop(() => {
     const v = p.clone().setY(p.y + 1.15).project(rig.camera);
     hud.tip((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, { who: label(hovered), what: pl?.what, tone: pl?.tone });
   } else hud.tip(0, 0, null);
-  hud.cursor(mousePx.x, mousePx.y, spectate || drag?.moved ? null : selected, pl ? pl.tone : "idle");
+  hud.cursor(mousePx.x, mousePx.y, drag?.moved ? null : selected, pl ? pl.tone : "idle");
   canvas.style.cursor = drag && drag.moved > 6 ? "grabbing" : "default";
   hud.update({
     saved: sim.stats.saved, lost: sim.stats.dead, out: sim.stats.spawned, total: level.lemmings, quota: level.saveQuota,
-    timeLeft: level.timeLimit - sim.tick, par: level.parTime, elapsed: sim.tick, skills: sim.skills, selected, paused, speed, nukeArmed, rewinds: spectate ? -1 : rewindsLeft,
+    timeLeft: level.timeLimit - sim.tick, par: level.parTime, elapsed: sim.tick, skills: sim.skills, selected, paused, speed, nukeArmed, rewinds: rewindsLeft,
   });
   if (sim.tick % 20 === 0) {
     let danger = 0;

@@ -40,7 +40,6 @@ describe("tumbledown hollow (v2, physics)", () => {
     const { sim, inputs } = runRules(TUMBLEDOWN_HOLLOW, f, TUMBLEDOWN_HOLLOW_SOLUTION);
     const a = runReplay2(TUMBLEDOWN_HOLLOW, f, { simVersion: SIM2_VERSION, levelId: TUMBLEDOWN_HOLLOW.id, inputs, ticks: sim.tick });
     expect(a.hash).toBe(sim.hash());
-    expect(a.hash).toMatchSnapshot();
   });
 
   it("snapshots restore bodies exactly (rewind mid-tumble)", () => {

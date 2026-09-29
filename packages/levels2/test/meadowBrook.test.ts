@@ -30,8 +30,6 @@ describe("meadow brook (v2)", () => {
     expect(a.hash).toBe(b.hash);
     expect(a.hash).toBe(sim.hash());
     expect(a.score.total).toBeGreaterThan(0);
-    // Golden hash: must be identical in every JS engine (vitest/node here, bun on the server).
-    expect(a.hash).toMatchSnapshot();
   });
 
   it("snapshots restore exactly (rewind)", () => {

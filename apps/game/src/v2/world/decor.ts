@@ -127,7 +127,7 @@ export class Butterflies {
         f.target = Math.floor(Math.random() * lemmings.length);
         f.until = t + 6 + Math.random() * 6;
       }
-      if (f.target >= 0 && t > f.until) f.target = -1;
+      if (f.target >= 0 && (t > f.until || f.target >= lemmings.length)) f.target = -1;
       f.phase += dt * f.speed;
       const c = f.target >= 0 ? lemmings[f.target]!.clone().setY(lemmings[f.target]!.y + 1.35) : f.home;
       const r = f.target >= 0 ? 0.45 : 2.2;

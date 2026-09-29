@@ -46,24 +46,23 @@ def hairline(front, side, back, fringe=None):
 
 # ---------------------------------------------------------------------------------------------- V1
 def _v1_locks():
-    """fat, blunt felt clumps radiating from a whorl just behind the crown; the fringe (4 clumps) is
-    swept a little to the lemming's right."""
+    """fat, rounded felt clumps radiating from a whorl just behind the crown (deep grooves between
+    them); the fringe clumps sweep a little to the lemming's right."""
     hl = hairline(60, 86, 112)
     locks = []
     whorl = (180, 14, 0.0)
-    for i, az in enumerate(range(-180, 180, 26)):
+    for i, az in enumerate(range(-180, 180, 30)):
         a = math.radians(az)
         front = abs(az) < 60
-        end = hl(a) + (4 if front else 6)
+        end = hl(a) + 3
         sweep = -12 if front else 0
         locks.append(dict(
-            path=[whorl, (az + sweep * 0.4, end * 0.5, 0.008), (az + sweep, end, 0.002)],
-            w=(0.07 if front else 0.08) * (0.94 + 0.12 * ((i * 37) % 5) / 4), th=0.024))
-    # shorter crown clumps on top so the crown reads lumpy, not a dome
-    for i, az in enumerate(range(-150, 210, 60)):
+            path=[whorl, (az + sweep * 0.4, end * 0.5, 0.004), (az + sweep, end, -0.002)],
+            w=0.056 * (0.94 + 0.12 * ((i * 37) % 5) / 4), th=0.03))
+    for i, az in enumerate(range(-165, 195, 60)):
         a = math.radians(az)
-        end = hl(a) * 0.62
-        locks.append(dict(path=[whorl, (az - 8, end * 0.5, 0.014), (az - 14, end, 0.012)], w=0.066, th=0.024))
+        end = hl(a) * 0.6
+        locks.append(dict(path=[whorl, (az - 8, end * 0.5, 0.012), (az - 14, end, 0.008)], w=0.05, th=0.028))
     return locks
 
 
@@ -94,7 +93,7 @@ V1 = dict(
               catch=[(-0.36, 0.4, 0.27)], hidden_shine=False,
               mouth=dict(z=0.694, hw=0.019, curve=0.007, thick=0.0036),
               cheek=dict(x=0.124, z=0.706, r=0.042, amount=0.5), nose=None),
-    hair=dict(cap=hairline(58, 84, 112), cap_thick=(0.012, 0.018), locks=_v1_locks(), tip_clamp=False,
+    hair=dict(cap=hairline(56, 82, 110), cap_thick=(0.006, 0.012), locks=_v1_locks(), tip_clamp=False,
               voxel=0.0042, smooth=2, faces=2400,
               tuft=[dict(path=[(180, 12, 0.0), (170, 4, 0.034), (10, 8, 0.058), (6, 18, 0.062)], w=0.036, th=0.02),
                     dict(path=[(180, 14, 0.0), (-160, 14, 0.03), (-130, 24, 0.04)], w=0.03, th=0.018),
@@ -112,13 +111,14 @@ V1 = dict(
 
 # ---------------------------------------------------------------------------------------------- V2
 def _v2_locks():
-    hl = hairline(48, 82, 108)
+    """three very broad, soft felt panels: gentle lumps, not a lettuce."""
+    hl = hairline(46, 80, 106)
     locks = []
     crown = (180, 10, 0.0)
-    for i, az in enumerate(range(-180, 180, 45)):
+    for az in (-120, 0, 120):
         a = math.radians(az)
-        end = hl(a) + 4
-        locks.append(dict(path=[crown, (az, end * 0.5, 0.006), (az + 5, end, 0.002)], w=0.095, th=0.02))
+        end = hl(a) + 2
+        locks.append(dict(path=[crown, (az, end * 0.5, 0.002), (az + 6, end, -0.004)], w=0.13, th=0.016))
     return locks
 
 
@@ -128,38 +128,38 @@ V2 = dict(
     palette=dict(blue="#5d739c", green="#7da35e", peach="#f2c8b0", eye="#1b1613", shine="#ffffff",
                  thread="#5e3a31", blush=(1.0, 0.7, 0.68)),
     eye_rough=0.42,
-    head_c=(0, 0, 0.787),
-    head=[("ell", (0, 0, 0.787), (0.182, 0.17, 0.17), 2.0, "head"),
-          ("ell", (0, -0.01, 0.745), (0.164, 0.152, 0.12), 2.0, "head")],
-    torso=[("ell", (0, 0.002, 0.345), (0.124, 0.116, 0.2), 3.0, "torso"),
-           ("ell", (0, 0.008, 0.5), (0.1, 0.096, 0.12), 3.0, "torso"),
-           ("ball", (0, 0.01, 0.607), 0.05, 3.0, "torso")],
-    arm=[("cap", (0.055, 0.0, 0.54), (0.145, 0.008, 0.43), 0.03, 7.0, "arm"),
-         ("cap", (0.145, 0.008, 0.43), (0.17, -0.006, 0.33), 0.027, 7.0, "arm")],
-    leg=[("cap", (0.058, 0.0, 0.215), (0.06, -0.002, 0.066), 0.044, 6.0, "leg")],
-    hand=[("ell", (0.176, -0.012, 0.3), (0.03, 0.028, 0.037), 2.0, "hand"),
-          ("ball", (0.162, -0.03, 0.308), 0.014, 2.0, "hand")],
-    foot=[("ell", (0.06, -0.022, 0.035), (0.042, 0.062, 0.036), 2.0, "foot"),
-          ("ell", (0.06, -0.05, 0.031), (0.038, 0.034, 0.031), 2.0, "foot")],
-    joints=dict(shoulder=(0.085, 0.0, 0.535), elbow=(0.145, 0.008, 0.43), wrist=(0.17, -0.006, 0.33),
-                hand_c=(0.176, -0.012, 0.3), hip=(0.058, 0.0, 0.225), knee=(0.059, -0.007, 0.145),
-                ankle=(0.06, 0.0, 0.062), toe=(0.06, -0.085, 0.028), heel_y=0.035, ball_y=-0.05,
-                chain=(0.16, 0.31, 0.46, 0.605, 0.96), hat_z=0.968),
-    face=dict(eye_x=0.07, eye_z=0.772, eye_r=0.019, eye_shape=(0.78, 1.22, 0.42),
+    head_c=(0, 0, 0.775),
+    head=[("ell", (0, 0, 0.775), (0.182, 0.17, 0.168), 2.0, "head"),
+          ("ell", (0, -0.01, 0.735), (0.166, 0.154, 0.12), 2.0, "head")],
+    torso=[("ell", (0, 0.004, 0.31), (0.132, 0.124, 0.19), 3.0, "torso"),
+           ("ell", (0, 0.008, 0.47), (0.112, 0.106, 0.13), 3.0, "torso"),
+           ("ball", (0, 0.01, 0.585), 0.06, 3.0, "torso")],
+    arm=[("cap", (0.06, 0.0, 0.52), (0.152, 0.008, 0.42), 0.029, 7.0, "arm"),
+         ("cap", (0.152, 0.008, 0.42), (0.176, -0.006, 0.325), 0.026, 7.0, "arm")],
+    leg=[("cap", (0.058, 0.0, 0.17), (0.06, -0.002, 0.066), 0.046, 6.0, "leg")],
+    hand=[("ell", (0.182, -0.012, 0.296), (0.029, 0.027, 0.035), 2.0, "hand"),
+          ("ball", (0.168, -0.03, 0.303), 0.013, 2.0, "hand")],
+    foot=[("ell", (0.06, -0.024, 0.034), (0.044, 0.062, 0.035), 2.0, "foot"),
+          ("ell", (0.06, -0.052, 0.03), (0.04, 0.034, 0.03), 2.0, "foot")],
+    joints=dict(shoulder=(0.09, 0.0, 0.52), elbow=(0.152, 0.008, 0.42), wrist=(0.176, -0.006, 0.325),
+                hand_c=(0.182, -0.012, 0.296), hip=(0.058, 0.0, 0.19), knee=(0.059, -0.007, 0.128),
+                ankle=(0.06, 0.0, 0.062), toe=(0.06, -0.088, 0.028), heel_y=0.035, ball_y=-0.052,
+                chain=(0.14, 0.29, 0.44, 0.59, 0.95), hat_z=0.958),
+    face=dict(eye_x=0.07, eye_z=0.76, eye_r=0.019, eye_shape=(0.78, 1.22, 0.42),
               catch=[], hidden_shine=True,
-              mouth=dict(z=0.718, hw=0.009, curve=0.0032, thick=0.0028),
-              cheek=dict(x=0.112, z=0.732, r=0.05, amount=0.55), nose=None),
-    hair=dict(cap=hairline(48, 82, 108), cap_thick=(0.012, 0.024), locks=_v2_locks(), tip_clamp=False,
-              voxel=0.0045, smooth=4, faces=1600,
-              tuft=[dict(path=[(180, 10, 0.0), (170, 2, 0.028), (-4, 16, 0.05), (-10, 34, 0.05), (-14, 47, 0.034)],
-                         w=0.05, th=0.022),
-                    dict(path=[(180, 12, 0.0), (60, 10, 0.03), (40, 26, 0.04)], w=0.03, th=0.018)],
-              tuft_bone=((0, 0.03, 0.96), (0, -0.06, 1.0)),
+              mouth=dict(z=0.707, hw=0.009, curve=0.0032, thick=0.0028),
+              cheek=dict(x=0.112, z=0.72, r=0.05, amount=0.55), nose=None),
+    hair=dict(cap=hairline(46, 80, 106, fringe=(5, 3.2, -0.3)), cap_thick=(0.016, 0.028), locks=_v2_locks(),
+              tip_clamp=False, voxel=0.0045, smooth=6, faces=1500,
+              tuft=[dict(path=[(180, 12, 0.0), (170, 2, 0.03), (-4, 14, 0.058), (-10, 32, 0.058), (-15, 46, 0.036)],
+                         w=0.056, th=0.026),
+                    dict(path=[(180, 14, 0.0), (70, 8, 0.03), (48, 24, 0.042)], w=0.034, th=0.02)],
+              tuft_bone=((0, 0.03, 0.948), (0, -0.06, 0.99)),
               crown_light=(0.84, 0.95), tint=(0.92, 1.05)),
     colors=dict(foot=(0.7, 0.72, 0.82), leg=(0.94, 0.95, 0.97)),
     tris=dict(body=2000, head=1200, hand=200, foot=200),
     squash=0.45,
-    walk=dict(D=0.3, duty=0.56, crouch=0.014, bob=0.005, bob_lag=0.06, lift=0.038, heel=-10, toe=22,
+    walk=dict(D=0.28, duty=0.56, crouch=0.012, bob=0.005, bob_lag=0.06, lift=0.038, heel=-10, toe=22,
               lean=8, roll=1.0, sway=0.003, yaw=4, chest_yaw=4, arm=8, arm_fwd=7, arm_lag=0.08,
               elbow=(18, 8), raise_=6, nod=1.2, head_lag=0.1, sq=0.0),
 )
@@ -167,18 +167,20 @@ V2 = dict(
 
 # ---------------------------------------------------------------------------------------------- V3
 def _v3_locks():
-    """a crest swept back from the forehead: rides high over the crown and flicks out behind."""
+    """a crest swept back from the forehead: parallel bands over the crown (so it stays broad from the
+    front), riding highest over the top and flowing out behind the head."""
     locks = []
-    for i, az in enumerate((-36, -22, -8, 6, 20, 34)):
-        mid = 1.0 - abs(az) / 48.0
-        locks.append(dict(path=[(az, 50, 0.0), (az * 0.8, 30, 0.02 + 0.02 * mid), (az * 0.5, 10, 0.04 + 0.035 * mid),
-                                (180 - az * 0.3, 16, 0.045 + 0.04 * mid), (180 - az * 0.25, 38, 0.03 + 0.03 * mid)],
-                          w=0.05 + 0.008 * mid, th=0.028 + 0.008 * mid))
+    for u in (-26, -17, -8.5, 0, 8.5, 17, 26):
+        m = 1.0 - abs(u) / 34.0
+        locks.append(dict(path=[("s", u, 32, 0.0), ("s", u * 1.02, 58, 0.018 + 0.014 * m),
+                                ("s", u * 1.04, 92, 0.034 + 0.03 * m), ("s", u * 1.02, 124, 0.036 + 0.03 * m),
+                                ("s", u * 0.96, 148, 0.022 + 0.02 * m), ("s", u * 0.9, 166, 0.008 + 0.006 * m)],
+                          w=0.05, th=0.03 + 0.006 * m, round_start=True))
     hl = hairline(52, 90, 118)
-    for i, az in enumerate(range(60, 310, 30)):
+    for az in range(70, 300, 32):
         a = math.radians(az)
-        locks.append(dict(path=[(az * 0.5 + 90, 22, 0.014), (az, hl(a) * 0.62, 0.008), (az + 4, hl(a) + 5, 0.002)],
-                          w=0.062, th=0.022))
+        locks.append(dict(path=[(az * 0.5 + 90, 26, 0.012), (az, hl(a) * 0.64, 0.006), (az + 4, hl(a) + 2, -0.002)],
+                          w=0.056, th=0.026))
     return locks
 
 
@@ -215,10 +217,11 @@ V3 = dict(
               cheek=dict(x=0.084, z=0.738, r=0.03, amount=0.25), nose=True),
     hair=dict(cap=hairline(52, 88, 118), cap_thick=(0.012, 0.02), locks=_v3_locks(), tip_clamp=False,
               voxel=0.0042, smooth=2, faces=2400,
-              tuft=[dict(path=[(180, 14, 0.07), (180, 30, 0.085), (180, 44, 0.1)], w=0.04, th=0.024),
-                    dict(path=[(164, 16, 0.06), (154, 30, 0.07), (146, 42, 0.08)], w=0.03, th=0.02),
-                    dict(path=[(-164, 16, 0.06), (-154, 30, 0.07), (-146, 42, 0.08)], w=0.03, th=0.02)],
-              tuft_bone=((0, 0.06, 0.93), (0, 0.15, 0.95)),
+              tuft=[dict(path=[("s", 0, 112, 0.05), ("s", 0, 138, 0.06), ("s", 0, 158, 0.075), ("s", 0, 170, 0.1)],
+                         w=0.04, th=0.026),
+                    dict(path=[("s", 12, 116, 0.044), ("s", 13, 140, 0.05), ("s", 14, 160, 0.066)], w=0.032, th=0.022),
+                    dict(path=[("s", -12, 116, 0.044), ("s", -13, 140, 0.05), ("s", -14, 160, 0.066)], w=0.032, th=0.022)],
+              tuft_bone=((0, 0.1, 0.9), (0, 0.19, 0.87)),
               crown_light=(0.82, 0.96), tint=(0.88, 1.08)),
     colors=dict(foot=(0.6, 0.64, 0.78), leg=(0.78, 0.8, 0.9)),
     tris=dict(body=2300, head=1000, hand=180, foot=180, leg=300),

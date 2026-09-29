@@ -130,7 +130,7 @@ export class FeltHud {
       b.classList.toggle("home", i < st.saved);
       b.classList.toggle("lost", i >= st.total - st.lost);
     });
-    this.countLabel.textContent = `${st.saved} / ${st.quota} home`;
+    this.countLabel.textContent = st.saved >= st.quota ? `${st.saved} home ✓` : `${st.saved} home · need ${st.quota}`;
     const secs = Math.ceil(st.timeLeft / 60);
     const tEl = this.time.querySelector(".t")!;
     tEl.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;

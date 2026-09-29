@@ -46,6 +46,8 @@ world.scene.add(planks.group);
 let sim: Sim2;
 let inputs: Input[] = [];
 let spectate: Input[] | null = null;
+/** Dev/test: inputs fed as if a player clicked them (so the run is submitted). */
+let autoQueue: Input[] | null = null;
 let acc = 0;
 let speed = 1;
 let paused = false;
@@ -70,6 +72,7 @@ const hud = new FeltHud({
 });
 
 function start(replayInputs: Input[] | null = null) {
+  autoQueue = null;
   sim = new Sim2(level, deserializeField(fieldBytes));
   inputs = [];
   spectate = replayInputs ? [...replayInputs].sort((a, b) => a.tick - b.tick) : null;
@@ -309,7 +312,7 @@ function finish() {
 // ─── Loop ───────────────────────────────────────────────────────────────────
 start();
 const w = window as unknown as Record<string, unknown>;
-w.__v2 = { ...world, solve: () => start(runRules(level, deserializeField(fieldBytes), MEADOW_BROOK_SOLUTION).inputs), get sim() { return sim; }, lemmings, start, get inputs() { return inputs; }, setSpeed: (s: number) => (speed = s), assign: (i: number, s: Skill, p?: number) => { const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: s, ...(p !== undefined ? { param: p } : {}) }; sim.push(inp); inputs.push(inp); } };
+w.__v2 = { ...world, solve: (asPlayer = false) => { const ins = runRules(level, deserializeField(fieldBytes), MEADOW_BROOK_SOLUTION).inputs; if (asPlayer) { start(); autoQueue = [...ins]; } else start(ins); }, get sim() { return sim; }, lemmings, start, get inputs() { return inputs; }, setSpeed: (s: number) => (speed = s), assign: (i: number, s: Skill, p?: number) => { const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: s, ...(p !== undefined ? { param: p } : {}) }; sim.push(inp); inputs.push(inp); } };
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -322,6 +325,11 @@ renderer.setAnimationLoop(() => {
     let steps = 0;
     while (acc >= DT && steps < 16) {
       acc -= DT;
+      if (autoQueue) while (autoQueue.length && autoQueue[0]!.tick <= sim.tick) {
+        const inp = autoQueue.shift()!;
+        sim.push(inp);
+        inputs.push(inp);
+      }
       if (spectate) while (spectate.length && spectate[0]!.tick <= sim.tick) {
         const inp = spectate.shift()!;
         sim.push(inp);

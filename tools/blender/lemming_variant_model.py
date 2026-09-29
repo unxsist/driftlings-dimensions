@@ -194,14 +194,28 @@ def _cr(p0, p1, p2, p3, t):
     return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
 
 
-def lock_mesh(bvh, hc, spec, name, seg=22, ring=10, base_off=0.003):
-    """a felt lock swept over the head: tapered flat ribbon, tip lifting off by `lift`."""
+def path_dir(pt):
+    """(az, polar, lift) on the head sphere, or ("s", u, s, lift): a sagittal band -- u = sideways
+    offset (deg), s = angle from straight ahead (0) over the top (90) to straight back (180). Bands with
+    the same u run parallel over the crown instead of converging at the pole."""
+    if pt[0] == "s":
+        _, u, sg, lift = pt
+        u, sg = math.radians(u), math.radians(sg)
+        return Vector((math.sin(u), -math.cos(u) * math.cos(sg), math.cos(u) * math.sin(sg))), lift
+    return head_dir(pt[0], pt[1]), pt[2]
+
+
+def lock_mesh(bvh, hc, spec, name, seg=24, ring=12, base_off=0.003):
+    """a felt lock swept over the head: a soft ribbon with a rounded (fingertip) end that can lift
+    off the surface by `lift`."""
     pts = spec["path"]
-    dirs = [head_dir(a, p) for a, p, _ in pts]
-    lifts = [l for _, _, l in pts]
+    dl = [path_dir(p) for p in pts]
+    dirs = [d for d, _ in dl]
+    lifts = [l for _, l in dl]
     n = len(pts) - 1
     w0, th0 = spec["w"], spec["th"]
-    samples = []
+    blunt = spec.get("tip", "blunt") == "blunt"
+    raw = []
     for i in range(seg + 1):
         t = i / seg
         u = t * n
@@ -212,11 +226,21 @@ def lock_mesh(bvh, hc, spec, name, seg=22, ring=10, base_off=0.003):
         d = _cr(P(k - 1), P(k), P(k + 1), P(k + 2), f).normalized()
         lift = _cr(Lf(k - 1), Lf(k), Lf(k + 1), Lf(k + 2), f)
         p, nn = surface(bvh, d, hc)
-        nn = (nn * 0.6 + d * 0.4).normalized()
-        if spec.get("tip", "blunt") == "blunt":
-            # rounded felt clump: stays full width, then closes like a fingertip
-            w = w0 * (0.62 + 0.38 * smoothstep(0.0, 0.25, t)) * max(0.12, 1 - t ** 3.2) ** 0.5
-            th = th0 * (1 - 0.3 * t)
+        raw.append((p, (nn * 0.6 + d * 0.4).normalized(), lift))
+    length = sum((raw[i + 1][0] - raw[i][0]).length for i in range(seg))
+    t0 = max(0.35, 1.0 - 1.1 * w0 / max(length, 1e-4))
+    samples = []
+    for i, (p, nn, lift) in enumerate(raw):
+        t = i / seg
+        if blunt:
+            # full width, then a round fingertip end over the last ~one width of length
+            e = max(0.0, (t - t0) / (1 - t0))
+            if spec.get("round_start"):
+                ts = 1.0 - t0
+                e = max(e, (ts - t) / ts)
+            w = w0 * (0.66 + 0.34 * smoothstep(0.0, 0.2, t) if not spec.get("round_start") else w0) * \
+                math.sqrt(max(0.02, 1 - e * e))
+            th = th0 * (1 - 0.2 * t) * math.sqrt(max(0.08, 1 - e ** 2.5))
         else:
             w = w0 * (0.6 + 0.4 * smoothstep(0.0, 0.22, t)) * max(0.04, (1 - t ** 2.2)) ** 0.75
             th = th0 * (1 - 0.55 * t)
@@ -236,8 +260,7 @@ def lock_mesh(bvh, hc, spec, name, seg=22, ring=10, base_off=0.003):
             j2 = (j + 1) % ring
             bm.faces.new((rings[r][j], rings[r][j2], rings[r + 1][j2], rings[r + 1][j]))
     c0 = bm.verts.new(samples[0][0] - (samples[1][0] - samples[0][0]).normalized() * samples[0][3] * 0.5)
-    c1 = bm.verts.new(samples[-1][0] + (samples[-1][0] - samples[-2][0]).normalized() *
-                      max(0.006, samples[-1][2] * 0.8))
+    c1 = bm.verts.new(samples[-1][0] + (samples[-1][0] - samples[-2][0]).normalized() * 0.002)
     for j in range(ring):
         j2 = (j + 1) % ring
         bm.faces.new((rings[0][j2], rings[0][j], c0))

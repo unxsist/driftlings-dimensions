@@ -121,6 +121,7 @@ export class FeltHud {
     (this.el.querySelector(".b-sound") as HTMLButtonElement).onclick = () => this.cb.onSound();
     const shelf = this.el.querySelector(".shelf")!;
     this.patches.clear();
+    this.marks.clear();
     this.skills.forEach((s, i) => {
       const p = document.createElement("button");
       p.className = "felt patch";
@@ -192,6 +193,42 @@ export class FeltHud {
     }
     this.curEl.className = `felt cur ${tone === "warn" ? "ok" : tone}`;
     this.curEl.style.translate = `${x + 16}px ${y + 14}px`;
+  }
+
+  private marks = new Map<number, HTMLDivElement>();
+
+  /** Per-lemming markers: a felt countdown tag over bombers, badges for lasting skills. */
+  markers(list: { id: number; x: number; y: number; fuse: number; badges: Skill[] }[]) {
+    const seen = new Set<number>();
+    for (const m of list) {
+      seen.add(m.id);
+      let el = this.marks.get(m.id);
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "mk passive";
+        this.el.appendChild(el);
+        this.marks.set(m.id, el);
+      }
+      const key = `${m.fuse}|${m.badges.join()}`;
+      if (el.dataset.key !== key) {
+        el.dataset.key = key;
+        el.innerHTML =
+          (m.fuse ? `<span class="felt fuse${m.fuse <= 1 ? " last" : ""}" style="background:${SKILL_COLOR.bomber}">${m.fuse}</span>` : "") +
+          m.badges.map((b) => `<span class="felt badge" style="background:${SKILL_COLOR[b]}">${svg(ICON[b], "#fff", 2.6)}</span>`).join("");
+        // Restart the tick animation each second.
+        const f = el.querySelector(".fuse") as HTMLElement | null;
+        if (f) {
+          f.style.animation = "none";
+          void f.offsetWidth;
+          f.style.animation = "";
+        }
+      }
+      el.style.translate = `${m.x}px ${m.y}px`;
+    }
+    for (const [id, el] of this.marks) if (!seen.has(id)) {
+      el.remove();
+      this.marks.delete(id);
+    }
   }
 
   /** A patch pops off a lemming as it takes a skill; the shelf patch gives a little squeeze. */

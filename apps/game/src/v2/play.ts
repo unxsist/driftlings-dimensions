@@ -578,6 +578,7 @@ renderer.setAnimationLoop(() => {
   // The meadow notices: buds open as lemmings pass, with a little puff of petals.
   for (const p of world.buds.update(lemmings.positions(), dt)) world.dirt.burst(p.clone().setY(p.y + 0.3), 6, 0.25, [1.0, 0.85, 0.9]);
   cam.update(dt);
+  hud.markers(lemmings.markers(sim, rig.camera));
   world.update(t, dt, lemmings.positions(), mouse);
   entrance.update(t, dt);
   exitGlow *= Math.exp(-dt * 3);

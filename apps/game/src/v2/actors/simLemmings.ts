@@ -1,9 +1,10 @@
 import {
-  AnimationMixer, Group, LoopOnce, Mesh, MeshBasicNodeMaterial, Quaternion, RingGeometry, Vector3, type AnimationAction, type AnimationClip, type Object3D,
+  AnimationMixer, BoxGeometry, CylinderGeometry, Group, LoopOnce, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3,
+  type AnimationAction, type AnimationClip, type Camera, type Object3D,
 } from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { FLAG_FLOATER, LState, SIGNPOST, type Sim2 } from "@lr/sim2";
+import { FLAG_CLIMBER, FLAG_FLOATER, LState, SIGNPOST, type Sim2 } from "@lr/sim2";
 import { LemmingParade } from "./lemmings";
 
 interface Actor {
@@ -14,6 +15,8 @@ interface Actor {
   shovel: Object3D;
   mallet: Object3D;
   umbrella: Object3D;
+  /** Kit that shows a lemming's skills at a glance. */
+  kit: { umbrellaBack: Object3D; rope: Object3D; planks: Object3D[]; sign: Object3D; spark: Mesh };
   yaw: number;
   pos: Vector3;
   shown: boolean;
@@ -81,12 +84,73 @@ export class SimLemmings {
         t.visible = false;
         prop.add(t);
       }
+      const kit = this.makeKit(umbrella);
+      root.add(kit.umbrellaBack, kit.rope, kit.spark, ...kit.planks);
+      prop.add(kit.sign);
       root.visible = false;
       this.group.add(root);
       actions.walk!.play();
-      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0 });
+      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0 });
     }
     return this.actors[i]!;
+  }
+
+  /** Back-mounted kit (on the root, behind the chest) and a hand-held signpost. */
+  private makeKit(umbrella: Object3D) {
+    const felt = (hex: string) => new MeshStandardNodeMaterial({ color: hex, roughness: 0.95 });
+    // Floater: the umbrella, furled and strapped across the back.
+    const umbrellaBack = umbrella.clone();
+    umbrellaBack.scale.set(0.32, 0.62, 0.32);
+    umbrellaBack.position.set(0.05, 0.36, -0.2);
+    umbrellaBack.rotation.set(0, 0, 0.55);
+    // Climber: a coil of rope over the shoulder.
+    const rope = new Mesh(new TorusGeometry(0.11, 0.03, 8, 20), felt("#c9a36b"));
+    rope.position.set(-0.08, 0.62, -0.13);
+    rope.rotation.set(0.3, 0.9, 0.2);
+    // Builder: a stack of planks on the back that shrinks as they're laid.
+    const planks = Array.from({ length: 5 }, (_, k) => {
+      const m = new Mesh(new BoxGeometry(0.34, 0.035, 0.12), felt(k % 2 ? "#b07c48" : "#9c6a3e"));
+      m.position.set(0, 0.44 + k * 0.04, -0.22);
+      m.rotation.y = (k % 2 ? 0.08 : -0.06);
+      return m;
+    });
+    // Signpost: a little arrow board on a pole, held up.
+    const sign = new Group();
+    const pole = new Mesh(new CylinderGeometry(0.012, 0.012, 0.5, 6), felt("#6b4526"));
+    pole.position.y = 0.2;
+    const board = new Mesh(new BoxGeometry(0.26, 0.1, 0.02), felt("#f3e6cf"));
+    board.position.set(0.06, 0.42, 0);
+    const tip = new Mesh(new CylinderGeometry(0, 0.07, 0.08, 3), felt("#b58be0"));
+    tip.rotation.z = -Math.PI / 2;
+    tip.position.set(0.22, 0.42, 0);
+    sign.add(pole, board, tip);
+    // Bomber: a sparking fuse on the head.
+    const spark = new Mesh(new SphereGeometry(0.05, 10, 8), new MeshBasicNodeMaterial({ color: "#ffd27a" }));
+    spark.position.set(0, 1.06, 0);
+    for (const o of [umbrellaBack, rope, sign, spark, ...planks]) o.visible = false;
+    return { umbrellaBack, rope, planks, sign, spark };
+  }
+
+  /**
+   * Screen-space markers for the HUD: a countdown over bombers and small badges for the
+   * lasting skills (climber, floater), so they're readable at any zoom.
+   */
+  markers(sim: Sim2, camera: Camera): { id: number; x: number; y: number; fuse: number; badges: ("climber" | "floater")[] }[] {
+    const out: { id: number; x: number; y: number; fuse: number; badges: ("climber" | "floater")[] }[] = [];
+    const L = sim.lem, v = new Vector3();
+    for (let i = 0; i < this.actors.length && i < sim.stats.spawned; i++) {
+      const a = this.actors[i]!;
+      if (!a.shown || L.state[i] === LState.EXITING) continue;
+      const badges: ("climber" | "floater")[] = [];
+      if (L.flags[i]! & FLAG_CLIMBER) badges.push("climber");
+      if (L.flags[i]! & FLAG_FLOATER) badges.push("floater");
+      const fuse = L.fuse[i]! >= 0 ? Math.ceil(L.fuse[i]! / 60) : 0;
+      if (!badges.length && !fuse) continue;
+      v.copy(a.pos).setY(a.pos.y + 1.25).project(camera);
+      if (v.z > 1) continue;
+      out.push({ id: i, x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, fuse, badges });
+    }
+    return out;
   }
 
   private play(a: Actor, name: string, fade = 0.25) {
@@ -186,10 +250,26 @@ export class SimLemmings {
       a.shovel.visible = s === LState.DIG;
       a.mallet.visible = s === LState.BASH;
       a.umbrella.visible = clip === "float";
+      // Skill kit: what this lemming is carrying says what it can do.
+      const k = a.kit;
+      k.umbrellaBack.visible = floater && clip !== "float";
+      k.rope.visible = (L.flags[i]! & FLAG_CLIMBER) !== 0;
+      const planksLeft = s === LState.BUILD ? Math.ceil(L.count[i]! / 3) : 0;
+      k.planks.forEach((p, n) => (p.visible = n < planksLeft));
+      k.sign.visible = s === LState.BLOCK && L.count[i] === SIGNPOST;
+      const fuse = L.fuse[i]!;
+      k.spark.visible = fuse >= 0;
+      if (fuse >= 0) {
+        // The spark flickers faster as the fuse burns down.
+        const rate = 10 + (1 - fuse / 300) * 30;
+        k.spark.scale.setScalar(0.8 + 0.5 * Math.abs(Math.sin(now * rate)) + (fuse < 60 ? 0.5 : 0));
+      }
       // Home: shrink into the door.
       const target2 = s === LState.EXITING ? Math.max(0, L.timer[i]! / 30) : 1;
       a.scale += (target2 - a.scale) * Math.min(1, dt * 12);
-      a.root.scale.setScalar(Math.max(0.001, a.scale));
+      // A bomber in its last second swells and trembles.
+      const swell = fuse >= 0 && fuse < 60 ? 1 + 0.07 * Math.abs(Math.sin(now * 28)) : 1;
+      a.root.scale.setScalar(Math.max(0.001, a.scale * swell));
       a.mixer.update(dt);
     }
     const hp = this.hovered >= 0 ? this.positionOf(this.hovered) : null;

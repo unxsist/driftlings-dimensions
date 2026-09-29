@@ -112,3 +112,14 @@
 }
 @media (prefers-reduced-motion: reduce) { .fh * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
 .fh .btn.zero { filter: saturate(0.2) brightness(0.9); opacity: 0.6; }
+
+/* Lemming markers: badges for lasting skills, a ticking felt countdown over bombers. */
+.fh .mk { position: absolute; left: 0; top: 0; display: flex; gap: 3px; align-items: center; transform: translate(-50%, -100%); pointer-events: none; }
+.fh .mk .badge { width: 20px; height: 20px; border-radius: 7px; display: grid; place-items: center; box-shadow: 0 2px 0 rgba(0,0,0,0.12), 0 3px 8px rgba(40,20,10,0.25); }
+.fh .mk .badge::before { inset: 2px; border-radius: 5px; border-width: 1px; }
+.fh .mk .badge svg { width: 14px; height: 14px; position: relative; z-index: 1; }
+.fh .mk .fuse { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; line-height: 1; color: #fff; animation: fhTick 1s cubic-bezier(.2,1.6,.4,1) both; }
+.fh .mk .fuse::before { border-radius: 50%; inset: 3px; }
+.fh .mk .fuse.last { animation: fhTick 1s cubic-bezier(.2,1.6,.4,1) both, fhShake .09s linear infinite; }
+@keyframes fhTick { 0% { scale: 1.6; } 30% { scale: 1; } }
+@keyframes fhShake { 0%, 100% { rotate: -6deg; } 50% { rotate: 6deg; } }

@@ -127,8 +127,9 @@ export class TerrainGen {
       const k = iz * this.nx + ix;
       if (Number.isNaN(this.h[k]!)) continue;
       const x = (ix + 0.5) * G, z = (iz + 0.5) * G;
-      const away = smooth01(1.2, 4, this.pathD[k]!);
-      this.h[k] = this.h[k]! + (fbm(x * 0.09, 3, z * 0.09, 3) - 0.45) * 1.1 * away;
+      // Gentle knolls and dells away from the paths: the meadow rolls.
+      const away = smooth01(1.2, 5, this.pathD[k]!);
+      this.h[k] = this.h[k]! + ((fbm(x * 0.07, 3, z * 0.07, 3) - 0.42) * 1.9 + (fbm(x * 0.2, 9, z * 0.2, 2) - 0.5) * 0.4) * away;
     }
   }
 

@@ -91,4 +91,4 @@ export interface DecorSpec {
 export const BASE_Y = 14;
 
 export const DEFAULT_WIDTH = 1.6;
-export const DEFAULT_MARGIN = 3.5;
+export const DEFAULT_MARGIN = 5.5;

@@ -14,6 +14,7 @@ import { FeltHud, SKILL_COLOR, SKILL_NAME } from "./hud/feltHud";
 import { audio, initAudio } from "../audio";
 import { PORTAL_UP, PathView, departHeading, headingOf } from "./path/pathView";
 import { BranchArrows } from "./path/branchArrows";
+import { LinkProps } from "./path/linkProps";
 import { levelNames, loadLevel } from "./path/levelWorld";
 
 const Q = 1024;
@@ -68,6 +69,8 @@ const planks = new Planks(plank.clone(true));
 world.scene.add(planks.group);
 const arrows = new BranchArrows(level);
 world.scene.add(arrows.group);
+const links = new LinkProps(level);
+world.scene.add(links.group);
 
 // ─── Game state ─────────────────────────────────────────────────────────────
 let sim: PathSim;
@@ -547,6 +550,7 @@ renderer.setAnimationLoop(() => {
   entrance.update(t, dt, rig.camera.position);
   for (const h of homes) h.tree.update(dt, t);
   planks.update(dt);
+  links.update(dt, t, sim);
   const tip = hovered >= 0 && selected ? whatText(hovered, selected) : null;
   (lemmings.ring.material as MeshBasicNodeMaterial).color.set(tip ? (tip.tone === "no" ? "#e0685a" : SKILL_COLOR[selected!]) : "#fff4c8");
   if (hovered >= 0) {

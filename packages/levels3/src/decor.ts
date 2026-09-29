@@ -47,11 +47,16 @@ export function placeDecor(c: Compiled, t: TerrainGen): Decor {
 
   const trees: Decor["trees"] = [];
   for (const [x, z, h] of c.spec.decor?.bigTrees ?? []) trees.push([x, z, h, rr() * 6.28, trees.length + 1]);
-  const want = c.spec.decor?.trees ?? Math.round(land / 55);
-  for (let tries = 0; trees.length < want && tries < want * 60; tries++) {
+  const want = c.spec.decor?.trees ?? Math.round(land / 160);
+  // Not on a cliff's lip or foot (they'd hide the tiers).
+  const flat = (x: number, z: number) => {
+    const h = t.heightAt(x, z);
+    return [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([dx, dz]) => Math.abs(t.heightAt(x + dx!, z + dz!) - h) < 1.2);
+  };
+  for (let tries = 0; trees.length < want && tries < want * 80; tries++) {
     const x = rr() * W, z = rr() * D;
-    if (!ok(x, z, 3, 1.5) || nodeNear(x, z, 3.5)) continue;
-    if (trees.some((q) => Math.hypot(q[0] - x, q[1] - z) < 4.5)) continue;
+    if (!ok(x, z, 4.2, 1.5) || nodeNear(x, z, 4) || !flat(x, z)) continue;
+    if (trees.some((q) => Math.hypot(q[0] - x, q[1] - z) < 6)) continue;
     trees.push([x, z, 4.8 + rr() * 4.5, rr() * 6.28, trees.length + 1]);
   }
   const rocks: Decor["rocks"] = [];

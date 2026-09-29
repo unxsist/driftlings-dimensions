@@ -72,10 +72,17 @@ export interface Level2 {
   /** Things curious lemmings wander over to and stop to sniff (flower patches, mushrooms…). */
   curiosities?: { pos: QVec; r: number }[];
   /**
+   * Gravity stones: a lemming that walks or falls into one's field (a box `half` either side
+   * of `pos`) takes the stone's `down` (see Down in gravity.ts) and carries on round the
+   * corner — down a cliff face, along the island's underside.
+   */
+  gravityStones?: { pos: QVec; half: QVec; down: number }[];
+  /**
    * Where the way splits: each lemming picks one of `dirs` (headings) as it passes, never
    * doubling back — unless `back` (a spot where they notice danger and turn round).
+   * `down`: the gravity frame it guides (walls, ceilings); its `dirs` are headings in that frame.
    */
-  forks?: { pos: QVec; r: number; dirs: number[]; back?: boolean }[];
+  forks?: { pos: QVec; r: number; dirs: number[]; back?: boolean; down?: number }[];
   /** A hedgehog that now and then trundles from a to b, turning back anyone it meets. */
   critters?: { a: QVec; b: QVec; every: [number, number]; speed: number }[];
   /** Gusts that push falling and floating lemmings along heading `dir`. */
@@ -112,4 +119,5 @@ export type SimEvent =
   | { t: "sniff"; id: number; at: number }
   | { t: "gust"; on: boolean; dir: number }
   | { t: "critter"; k: number; on: boolean }
-  | { t: "body"; hit: BodyHit };
+  | { t: "body"; hit: BodyHit }
+  | { t: "gravity"; id: number; down: number; stone: number };

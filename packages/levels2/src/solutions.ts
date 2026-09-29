@@ -1,6 +1,7 @@
 import { LState, Sim2, type Input, type Level2, type Skill } from "@lr/sim2";
 import { FORDS, hedgeZ } from "./meadowBrook";
 import { HOLLOW } from "./tumbledownHollow";
+import { TOPSY } from "./topsyIsle";
 import { headingOf } from "./levels";
 import type { DensityField } from "@lr/field";
 
@@ -18,6 +19,8 @@ export interface Rule2 {
   flag?: number;
   /** Only lemmings in this state (default: walking). */
   state?: LState;
+  /** Only lemmings with this gravity (default: any); `heading` is then in that frame. */
+  down?: number;
 }
 
 export function runRules(level: Level2, field: DensityField, rules: Rule2[], maxTicks = level.timeLimit, spirit: DensityField | null = null, seed = 1) {
@@ -31,6 +34,7 @@ export function runRules(level: Level2, field: DensityField, rules: Rule2[], max
       for (let i = 0; i < sim.stats.spawned; i++) {
         if (used.has(`${i}:${k}`) || sim.lem.state[i] !== (r.state ?? LState.WALK)) continue;
         if (r.flag !== undefined && (sim.lem.flags[i]! & r.flag) !== r.flag) continue;
+        if (r.down !== undefined && sim.lem.grav[i] !== r.down) continue;
         // Headings meander a little now: match within ~20°.
         if (r.heading !== undefined && Math.abs(((sim.lem.heading[i]! - r.heading + 6144) & 4095) - 2048) > 230) continue;
         const dx = sim.lem.x[i]! / 1024 - r.near[0], dz = sim.lem.z[i]! / 1024 - r.near[1];
@@ -77,3 +81,13 @@ export const MEADOW_BROOK_SOLUTION: Rule2[] = FORDS.map(([a, b]) => {
   // Facing straight across (not someone wandering along the bank past the mouth).
   return { skill: "builder" as const, near: [x, hedgeZ(x, 1) - 0.25] as [number, number], r: 0.65, heading: headingOf(0, hedgeZ(x, -1) - hedgeZ(x, 1)) };
 });
+
+/**
+ * A blocker in the lookout gap keeps everyone on the path east; underneath, a hero stands
+ * against the rootstone ridge and is lit.
+ */
+export const TOPSY_ISLE_SOLUTION: Rule2[] = [
+  { skill: "blocker", near: [TOPSY.southGap.x, 27.8], r: 0.8, down: 0 },
+  { skill: "blocker", near: [TOPSY.ridge.x + TOPSY.ridge.half + 0.3, TOPSY.z], r: 0.3, down: 1 },
+  { skill: "bomber", near: [TOPSY.ridge.x + TOPSY.ridge.half + 0.3, TOPSY.z], r: 0.6, state: LState.BLOCK, down: 1 },
+];

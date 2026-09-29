@@ -4,9 +4,10 @@ import { writeFileSync } from "node:fs";
 import { meadowBrook } from "../src/meadowBrook";
 import { tumbledownHollow } from "../src/tumbledownHollow";
 import { lanternMere, lanternMereSpirit } from "../src/lanternMere";
+import { topsyIsle } from "../src/topsyIsle";
 
 const only = process.argv[2];
-for (const [name, scene] of [["meadow-brook", meadowBrook], ["tumbledown-hollow", tumbledownHollow], ["lantern-mere", lanternMere], ["lantern-mere-spirit", lanternMereSpirit]] as [string, SdfScene][]) {
+for (const [name, scene] of [["meadow-brook", meadowBrook], ["tumbledown-hollow", tumbledownHollow], ["lantern-mere", lanternMere], ["lantern-mere-spirit", lanternMereSpirit], ["topsy-isle", topsyIsle]] as [string, SdfScene][]) {
   if (only && only !== name) continue;
   const t0 = performance.now();
   const f = bake(scene);

@@ -3,6 +3,8 @@ import type { Level2, QVec, Water } from "@lr/sim2";
 import { FORDS, RIDGE, STREAM, groundHeight, hedgeZ, streamWidth, waterLevel } from "./meadowBrook";
 import { HOLLOW, RAMP, pathHeight } from "./tumbledownHollow";
 import { MERE, mereGround } from "./lanternMere";
+import { TOPSY, topsyGround } from "./topsyIsle";
+import { Down, headingIn } from "@lr/sim2";
 
 const q3 = (x: number, y: number, z: number): QVec => [toQ(x), toQ(y), toQ(z)];
 /** Heading from a direction in XZ (0 = +Z, 1024 = +X), for authoring only. */
@@ -185,3 +187,54 @@ export const LANTERN_MERE: Level2 = {
 };
 
 export { RIDGE, FORDS };
+
+const TZ = TOPSY.z;
+const tq = (x: number, z: number, up = 0) => q3(x, topsyGround(x, z) + up, z);
+/**
+ * Topsy Isle (Gate 3c): round the edge and underneath. Gravity stones at the east brink turn
+ * the lemmings' down onto the cliff face, then onto the island's underside, where the
+ * lantern tree hangs. A rootstone ridge blocks the underside; a lookout gap to the south
+ * drops into the sky.
+ */
+export const TOPSY_ISLE: Level2 = {
+  id: "v2-topsy-isle",
+  name: "Topsy Isle",
+  hint: "Home is underneath. Over the east brink the stones turn your world round — mind the ridge below, and the lookout to the south.",
+  entrances: [{ pos: tq(TOPSY.entrance[0], TOPSY.entrance[1], PORTAL_UP), heading: headingOf(1, 0) }],
+  exits: [{ pos: q3(TOPSY.exit[0], TOPSY.under, TOPSY.exit[1]), radius: toQ(1.3) }],
+  water: [],
+  lemmings: 10,
+  saveQuota: 6,
+  perfect: 8,
+  releaseInterval: 120,
+  skills: { blocker: 2, bomber: 1, climber: 2, turner: 1, floater: 2, builder: 1 },
+  timeLimit: 4 * 60 * 60,
+  parTime: 120 * 60,
+  wander: 90,
+  homeReach: toQ(8),
+  gravityStones: [
+    // Over the east brink: the cliff face becomes the floor…
+    { pos: q3(TOPSY.brinkX + 0.6, TOPSY.top - 0.7, TZ), half: q3(0.55, 0.9, TOPSY.eastGap + 1.2), down: Down.NX },
+    // …and just round its bottom corner, the underside.
+    { pos: q3(TOPSY.brinkX - 0.55, TOPSY.under - 0.25, TZ), half: q3(0.45, 0.3, TOPSY.eastGap + 1.2), down: Down.PY },
+  ],
+  forks: [
+    // On the meadow: east to the rune gap, or south to the lookout.
+    { pos: tq(15.5, TZ), r: toQ(1.4), dirs: [headingOf(1, 0), headingOf(TOPSY.southGap.x - 15.5, 28.2 - TZ)] },
+    // Worn paths across the meadow lead east to the rune gap, and through it to the brink.
+    ...[[22, 12.5], [22, 23.5], [29.5, 12.5], [29.5, 23.5], [33, 18]].map(([x, z]) => ({ pos: tq(x!, z!), r: toQ(2.2), dirs: [headingOf(TOPSY.brinkX - 1.5 - x!, TZ - z!)] })),
+    { pos: tq(TOPSY.brinkX - 4.5, TZ), r: toQ(2.2), dirs: [headingOf(1, 0)] },
+    // Underneath: just round the corner, everyone heads in (and anyone wandering back turns round).
+    { pos: q3(TOPSY.brinkX - 2.4, TOPSY.under, TZ), r: toQ(2.2), dirs: [headingIn(Down.PY, -1, 0, 0)], back: true, down: Down.PY },
+    // Along the ridge's east face, the way leads to its middle (where the old root path ran)…
+    ...[10.5, 13, 23, 25.5].map((z) => ({ pos: q3(TOPSY.ridge.x + 1.6, TOPSY.under, z), r: toQ(1.8), dirs: [headingIn(Down.PY, -0.35, 0, TZ - z)], down: Down.PY })),
+    // …where the root path runs straight through (once it's open)…
+    { pos: q3(TOPSY.ridge.x + 1.3, TOPSY.under, TZ), r: toQ(1.3), dirs: [headingIn(Down.PY, -1, 0, 0)], down: Down.PY },
+    // …and beyond it, on toward the lantern tree.
+    { pos: q3(TOPSY.ridge.x - 2.5, TOPSY.under, TZ), r: toQ(2.4), dirs: [headingIn(Down.PY, -1, 0, 0)], down: Down.PY },
+  ],
+  curiosities: [
+    { pos: tq(20, 13), r: toQ(1.1) },
+    { pos: tq(30, 23.5), r: toQ(1.1) },
+  ],
+};

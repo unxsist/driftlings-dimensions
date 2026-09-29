@@ -1,6 +1,7 @@
 import { DensityField, Mat, addPlank, carveSphere, cutPlank, icos, isHard, isin, isqrt } from "@lr/field";
 import { DENSITY_MAX, GROUND_BLOCKED, GROUND_NONE, density, groundBetween, materialAt, solid, wallNormal } from "./sample";
 import { Bodies, BodyKind, BodyState } from "./bodies";
+import { FRAMES, FrameMap, dirToLocal, dirToWorld, frameView, upOf } from "./gravity";
 import { Cause, LState, type Brush, type Input, type Level2, type QVec, type SimEvent, type Skill } from "./types";
 
 // ─── Tuning (Q10 units; 60 ticks per second) ────────────────────────────────
@@ -53,7 +54,7 @@ const LANTERN_H = 3200;
 export const SIGNPOST = -1;
 
 /** Reasons a skill can't be assigned (see Sim2.whyNot). */
-export type AssignBlock = "gone" | "none-left" | "already" | "busy" | "stone" | "solid";
+export type AssignBlock = "gone" | "none-left" | "already" | "busy" | "stone" | "solid" | "sideways";
 
 const Q14 = 16384;
 const fwdX = (h: number, d: number) => Math.trunc((isin(h) * d) / Q14);
@@ -103,6 +104,8 @@ export class Lemmings {
   seen: Int32Array;
   /** Ticks since landing still counted as part of that fall (a tumble down a rough cliff). */
   landT: Uint8Array;
+  /** Which way is down for this lemming (a gravity frame, see gravity.ts; 0 = normal). */
+  grav: Uint8Array;
   constructor(n: number) {
     this.n = n;
     this.x = new Int32Array(n); this.y = new Int32Array(n); this.z = new Int32Array(n);
@@ -122,6 +125,7 @@ export class Lemmings {
     this.pause = new Int16Array(n);
     this.seen = new Int32Array(n);
     this.landT = new Uint8Array(n);
+    this.grav = new Uint8Array(n);
   }
   clone(): Lemmings {
     const c = new Lemmings(this.n);
@@ -129,7 +133,7 @@ export class Lemmings {
     return c;
   }
 }
-const FIELDS = ["x", "y", "z", "heading", "state", "timer", "vy", "driftX", "driftZ", "fallStart", "flags", "fuse", "count", "speed", "cause", "face", "pers", "pause", "seen", "landT"] as const;
+const FIELDS = ["x", "y", "z", "heading", "state", "timer", "vy", "driftX", "driftZ", "fallStart", "flags", "fuse", "count", "speed", "cause", "face", "pers", "pause", "seen", "landT", "grav"] as const;
 
 /** Personalities: how fast, how curious, how often they stop to look around. */
 export const enum Pers {
@@ -230,7 +234,14 @@ export class Sim2 {
 
   /** The terrain lemming i walks (one world: bodies and lit spirit join it via the overlay). */
   fieldOf(_i: number): DensityField {
-    return this.field;
+    return this.frame ? this.views[this.frame]! : this.field;
+  }
+
+  /** The gravity frame lemming i is being updated in (0 = the world as it is). */
+  private frame = 0;
+  private views = FRAMES.map((_, g) => frameView(g, () => this.field));
+  private get frames() {
+    return new FrameMap([this.field.nx, this.field.ny, this.field.nz]);
   }
 
   /** Where the lanterns are this tick (x, y, z triples, Q), for the renderer's glow too. */
@@ -301,6 +312,8 @@ export class Sim2 {
 
   private stateBlock(i: number, skill: Skill, s: number): AssignBlock | null {
     const L = this.lem;
+    // Tools that shape the ground only work with your feet on the ground the right way up.
+    if (L.grav[i] && (skill === "builder" || skill === "basher" || skill === "digger")) return "sideways";
     switch (skill) {
       case "climber": return (L.flags[i]! & FLAG_CLIMBER) === 0 ? null : "already";
       case "floater": return (L.flags[i]! & FLAG_FLOATER) === 0 ? null : "already";
@@ -374,7 +387,7 @@ export class Sim2 {
     for (let i = 0; i < this.stats.spawned; i++) {
       mix(L.x[i]!); mix(L.y[i]!); mix(L.z[i]!);
       mix(L.heading[i]! | (L.state[i]! << 12));
-      mix(L.timer[i]!); mix(L.vy[i]!); mix(L.fuse[i]!); mix(L.count[i]!);
+      mix(L.timer[i]!); mix(L.vy[i]!); mix(L.fuse[i]!); mix(L.count[i]!); mix(L.grav[i]!);
     }
     mix(this.tick); mix(this.stats.saved); mix(this.stats.dead);
     this.bodies.mix(mix);
@@ -579,6 +592,19 @@ export class Sim2 {
       if (L.fuse[i] === 0) return this.explode(i);
       L.fuse[i] = L.fuse[i]! - 1;
     }
+    // Walk, fall and climb in the lemming's own gravity frame.
+    const g = L.grav[i]!;
+    if (!g) return this.act(i);
+    const M = this.frames;
+    [L.x[i], L.y[i], L.z[i]] = M.toLocal(g, L.x[i]!, L.y[i]!, L.z[i]!);
+    this.frame = g;
+    this.act(i);
+    this.frame = 0;
+    [L.x[i], L.y[i], L.z[i]] = M.toWorld(g, L.x[i]!, L.y[i]!, L.z[i]!);
+  }
+
+  private act(i: number) {
+    const L = this.lem;
     const s = L.state[i]! as LState;
     // Anything standing on nothing (the ground was dug away) starts to fall.
     if (s === LState.WALK || s === LState.BLOCK || s === LState.SHRUG || s === LState.BUILD || s === LState.BASH) {
@@ -603,7 +629,7 @@ export class Sim2 {
     const h = L.heading[i]!;
     // A hedgehog on the path: turn back politely.
     const C = this.critters;
-    for (let k = 0; k < C.on.length; k++) {
+    for (let k = 0; k < (this.frame ? 0 : C.on.length); k++) {
       if (!C.on[k]) continue;
       const bx = C.x[k]! - nx, bz = C.z[k]! - nz;
       if (bx * bx + bz * bz >= 520 * 520) continue;
@@ -613,12 +639,14 @@ export class Sim2 {
       return true;
     }
     for (let j = 0; j < this.stats.spawned; j++) {
-      if (j === i || L.state[j] !== LState.BLOCK) continue;
-      const dy = L.y[j]! - L.y[i]!;
+      if (j === i || L.state[j] !== LState.BLOCK || L.grav[j] !== L.grav[i]) continue;
+      // Blockers in the same gravity: compare in this lemming's frame.
+      const [jx, jy, jz] = this.frame ? this.frames.toLocal(this.frame, L.x[j]!, L.y[j]!, L.z[j]!) : [L.x[j]!, L.y[j]!, L.z[j]!];
+      const dy = jy - L.y[i]!;
       if (dy > 700 || dy < -700) continue;
-      const bx = L.x[j]! - nx, bz = L.z[j]! - nz;
+      const bx = jx - nx, bz = jz - nz;
       if (bx * bx + bz * bz >= BLOCK_R * BLOCK_R) continue;
-      const tx = L.x[j]! - L.x[i]!, tz = L.z[j]! - L.z[i]!;
+      const tx = jx - L.x[i]!, tz = jz - L.z[i]!;
       if (tx * isin(h) + tz * icos(h) <= 0) continue; // moving away from it
       if (L.count[j] === SIGNPOST) {
         if (L.heading[j] === h) continue;
@@ -649,9 +677,15 @@ export class Sim2 {
   private wander(i: number): number {
     const L = this.lem, lv = this.level;
     const x = L.x[i]!, z = L.z[i]!, h = L.heading[i]!;
+    // Level positions seen from this lemming's gravity frame (guides on walls and ceilings
+    // say which down they're for, and their headings are in that frame).
+    const g = this.frame, M = g ? this.frames : null;
+    const loc = (p: QVec) => (M ? M.toLocal(g, p[0], p[1], p[2]) : p);
     let steer = 0;
     (lv.forks ?? []).forEach((fk, k) => {
-      const dx = x - fk.pos[0], dz = z - fk.pos[2];
+      if ((fk.down ?? 0) !== g) return;
+      const fp = loc(fk.pos);
+      const dx = x - fp[0], dz = z - fp[2];
       const bit = k < 15 ? 1 << (16 + k) : 0;
       if (dx * dx + dz * dz > fk.r * fk.r) {
         L.seen[i] = L.seen[i]! & ~bit;
@@ -672,9 +706,10 @@ export class Sim2 {
     // Home in sight: an exit within a few steps draws them in.
     const reach = lv.homeReach ?? HOME_PULL;
     for (const e of lv.exits) {
-      const dx = e.pos[0] - x, dz = e.pos[2] - z, d2 = dx * dx + dz * dz;
+      const ep = loc(e.pos);
+      const dx = ep[0] - x, dz = ep[2] - z, d2 = dx * dx + dz * dz;
       if (d2 > reach * reach) continue;
-      const dy = e.pos[1] - L.y[i]!;
+      const dy = ep[1] - L.y[i]!;
       if (dy > 1500 || dy < -1500) continue;
       const diff = ((headingTo(dx, dz) - h + 6144) & 4095) - 2048;
       if (diff > -1400 && diff < 1400) {
@@ -684,6 +719,7 @@ export class Sim2 {
       }
     }
     const curious = L.pers[i] === Pers.SNIFFER ? 100 : L.pers[i] === Pers.DAWDLER ? 50 : L.pers[i] === Pers.STEADY ? 25 : 0;
+    if (g) return steer;
     (lv.curiosities ?? []).forEach((c, k) => {
       const bit = 1 << k;
       if (k > 15 || L.seen[i]! & bit) return;
@@ -724,7 +760,7 @@ export class Sim2 {
     if (this.blocked(i, nx, nz)) return;
     const lx = x + fwdX(h, LOOK), lz = z + fwdZ(h, LOOK);
     // Leaning on a log rolls it away; the lemming waits a beat and follows.
-    if (this.bodies.n && this.bodies.push(lx, y, lz, h, sp)) return;
+    if (this.bodies.n && !this.frame && this.bodies.push(lx, y, lz, h, sp)) return;
     const ahead = groundBetween(f, lx, y + STEP_UP, y - SCAN_DOWN, lz);
     if (ahead === GROUND_BLOCKED || solid(f, lx, y + HEAD_LOW, lz) || solid(f, lx, y + HEAD_HIGH, lz)) return this.wall(i, lx, lz);
     const g = groundBetween(f, nx, y + STEP_UP, y - SCAN_DOWN, nz);
@@ -922,9 +958,48 @@ export class Sim2 {
   }
 
   /** Exits and water. */
+  /**
+   * A gravity stone takes hold: lemming i's down becomes `g`, and it carries on round the
+   * corner. Walking into a wall that becomes the floor, it walks up it; stepping off an edge
+   * whose face becomes the floor, it walks down it; otherwise it keeps its direction.
+   */
+  private turnGravity(i: number, g: number, stone: number) {
+    const L = this.lem, g0 = L.grav[i]!;
+    const f = dirToWorld(g0, [isin(L.heading[i]!), 0, icos(L.heading[i]!)]);
+    const up0 = upOf(g0), up1 = upOf(g);
+    const along = f[0] * up1[0] + f[1] * up1[1] + f[2] * up1[2];
+    let nf: number[];
+    if (along * 100 > 70 * Q14) nf = up0.map((v) => -v * Q14); // walked off an edge: down the face
+    else if (along * 100 < -70 * Q14) nf = up0.map((v) => v * Q14); // walked into a wall: up it
+    else nf = f.map((v, k) => v - along * up1[k]!);
+    const l = dirToLocal(g, nf);
+    L.grav[i] = g;
+    L.heading[i] = headingTo(l[0], l[2]);
+    L.face[i] = L.heading[i]!;
+    L.state[i] = LState.FALL;
+    L.vy[i] = 0;
+    L.driftX[i] = 0;
+    L.driftZ[i] = 0;
+    L.landT[i] = 0;
+    L.fallStart[i] = this.frames.toLocal(g, L.x[i]!, L.y[i]!, L.z[i]!)[1];
+    this.emit({ t: "gravity", id: i, down: g, stone });
+  }
+
   private checkWorld(i: number) {
     const L = this.lem;
     const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
+    const stones = this.level.gravityStones;
+    if (stones && (L.state[i] === LState.WALK || L.state[i] === LState.FALL)) {
+      for (let k = 0; k < stones.length; k++) {
+        const st = stones[k]!;
+        if (L.grav[i] === st.down) continue;
+        const dx = x - st.pos[0], dy = y - st.pos[1], dz = z - st.pos[2];
+        if (dx < st.half[0] && -dx < st.half[0] && dy < st.half[1] && -dy < st.half[1] && dz < st.half[2] && -dz < st.half[2]) {
+          this.turnGravity(i, st.down, k);
+          break;
+        }
+      }
+    }
     for (const e of this.level.exits) {
       const dx = x - e.pos[0], dy = y - e.pos[1], dz = z - e.pos[2];
       if (dx * dx + dz * dz < e.radius * e.radius && dy > -900 && dy < 900) {

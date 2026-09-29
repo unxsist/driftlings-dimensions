@@ -228,6 +228,7 @@ export function playLevel(level: Level, opts: PlayOpts = {}) {
   const session = new Session(level, { perks, upgrades, ...(opts.spectate ? { ghostInputs: opts.spectate.inputs } : {}), ...(race ? { race } : {}) });
   const d = new Diorama(session, { hat: save.hat, reducedMotion: save.settings.reducedMotion, calm: save.settings.calm });
   if (save.settings.followGravity) d.toggleFollowGravity();
+  if (!save.settings.reducedMotion) d.rig.flyIn();
   d.onWorldEvent = (label) => {
     toast(label, "event", 3500);
   };

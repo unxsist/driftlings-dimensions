@@ -103,6 +103,13 @@ export class CameraRig {
     this.goalTarget.copy(p);
   }
 
+  /** Cinematic entrance: start far away and slightly rotated, then ease into the diorama. */
+  flyIn() {
+    this.distance = this.goalDistance * 2.4;
+    this.azimuth -= 0.9;
+    this.orbitEl = 0.35;
+  }
+
   kick(amount: number) {
     this.shake = Math.max(this.shake, amount);
   }

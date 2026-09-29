@@ -14,21 +14,42 @@ export const DEFAULT_PREFS: CamPrefs = { scheme: "orbit", pan: 1, rotate: 1, zoo
  * menu, the galaxy and the game. Listeners hear every change, so settings apply live.
  */
 export type Preset = "low" | "medium" | "high" | "ultra" | "custom";
+export type AAMode = "off" | "fxaa" | "smaa" | "msaa" | "taa";
+export type ShadowQuality = "off" | "low" | "medium" | "high" | "ultra";
 
 export interface Graphics {
   preset: Preset;
-  /** Render resolution as a share of the screen's (0.5 … 1). */
-  resolution: number;
+  /** Share of the screen's resolution the 3D scene renders at (0.5 … 1). */
+  renderScale: number;
+  /** How a lower render scale is brought back up to the screen. */
+  upscaler: "bilinear" | "fsr";
+  antialias: AAMode;
+  shadows: ShadowQuality;
+  softShadows: boolean;
+  /** Ambient occlusion (soft contact shadows in creases). */
+  ao: boolean;
   bloom: number;
-  tiltShift: number;
+  /** Depth of field: the miniature tilt-shift, a real lens blur, or none. */
+  dof: "tilt" | "lens" | "off";
+  dofStrength: number;
   godrays: number;
   vignette: number;
-  /** Grass density (0.2 … 1.5 × the default). */
+  sharpen: number;
+  grain: number;
+  /** Colour: brightness (exposure), saturation, contrast, warmth. */
+  exposure: number;
+  saturation: number;
+  contrast: number;
+  warmth: number;
+  /** Grass density (0.2 … 1.5 × the default), haze, wind in the grass. */
   grass: number;
-  shadows: boolean;
-  /** Frames per second cap (0 = none). */
+  haze: number;
+  wind: number;
+  /** Frames per second cap (0 = none), and an FPS counter. */
   fpsCap: 0 | 30 | 60 | 120;
+  showFps: boolean;
 }
+type Look = Omit<Graphics, "preset" | "fpsCap" | "showFps" | "exposure" | "saturation" | "contrast" | "warmth" | "haze" | "wind" | "grain">;
 export interface Audio {
   master: number;
   music: number;
@@ -73,12 +94,13 @@ export interface Settings {
   access: Access;
 }
 
-export const PRESETS: Record<Exclude<Preset, "custom">, Omit<Graphics, "preset" | "fpsCap">> = {
-  low: { resolution: 0.6, bloom: 0.5, tiltShift: 0, godrays: 0, vignette: 0.4, grass: 0.35, shadows: false },
-  medium: { resolution: 0.8, bloom: 0.65, tiltShift: 0.7, godrays: 0, vignette: 0.5, grass: 0.7, shadows: true },
-  high: { resolution: 1, bloom: 0.75, tiltShift: 1, godrays: 0.35, vignette: 0.55, grass: 1, shadows: true },
-  ultra: { resolution: 1, bloom: 0.8, tiltShift: 1, godrays: 0.45, vignette: 0.55, grass: 1.4, shadows: true },
+export const PRESETS: Record<Exclude<Preset, "custom">, Look> = {
+  low: { renderScale: 0.7, upscaler: "fsr", antialias: "fxaa", shadows: "low", softShadows: false, ao: false, bloom: 0.55, dof: "off", dofStrength: 1, godrays: 0, vignette: 0.45, sharpen: 0.25, grass: 0.35 },
+  medium: { renderScale: 0.85, upscaler: "fsr", antialias: "smaa", shadows: "medium", softShadows: false, ao: false, bloom: 0.7, dof: "tilt", dofStrength: 0.8, godrays: 0.25, vignette: 0.5, sharpen: 0.15, grass: 0.7 },
+  high: { renderScale: 1, upscaler: "fsr", antialias: "smaa", shadows: "high", softShadows: true, ao: true, bloom: 0.75, dof: "tilt", dofStrength: 1, godrays: 0.35, vignette: 0.55, sharpen: 0, grass: 1 },
+  ultra: { renderScale: 1, upscaler: "fsr", antialias: "taa", shadows: "ultra", softShadows: true, ao: true, bloom: 0.8, dof: "tilt", dofStrength: 1, godrays: 0.45, vignette: 0.55, sharpen: 0.1, grass: 1.4 },
 };
+export const COLOUR_DEFAULTS = { exposure: 1.05, saturation: 0.18, contrast: 1, warmth: 0.06, haze: 1, wind: 1, grain: 0 };
 
 export const DEFAULT_KEYS: Record<Action, string> = {
   pause: "p", speed: "f", rewind: "z", restart: "r", nuke: "n", rateDown: "-", rateUp: "=",
@@ -92,7 +114,7 @@ export const ACTION_NAME: Record<Action, string> = {
 };
 
 export const DEFAULTS: Settings = {
-  graphics: { preset: "high", ...PRESETS.high, fpsCap: 0 },
+  graphics: { preset: "high", ...PRESETS.high, ...COLOUR_DEFAULTS, fpsCap: 0, showFps: false },
   audio: { master: 0.8, music: 0.7, sfx: 0.85, voices: 0.8, muteInBackground: true },
   controls: { camera: { ...DEFAULT_PREFS }, keys: { ...DEFAULT_KEYS } },
   gameplay: { aimSlowmo: true, showDefaults: true, hints: true, autoPause: true, fastStart: false },

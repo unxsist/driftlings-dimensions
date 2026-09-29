@@ -85,13 +85,15 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     `<div class="row wide"><span class="ic">${plain(icon)}</span><span class="lbl">${label}${sub ? `<small>${sub}</small>` : ""}</span>${control}</div>`;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const times = (v: number) => `${v.toFixed(1)}×`;
+  const signed = (v: number) => `${v >= 0 ? "+" : ""}${Math.round(v * 100)}`;
 
   const FMT: Record<string, (v: number) => string> = {};
   function body(): string {
     fi = 0;
     const g = draft.graphics, a = draft.audio, c = draft.controls, p = draft.gameplay, x = draft.access;
     const reg = (k: string, f: (v: number) => string) => (FMT[k] = f);
-    [["graphics.resolution", pct], ["graphics.bloom", pct], ["graphics.tiltShift", pct], ["graphics.godrays", pct], ["graphics.vignette", pct], ["graphics.grass", pct],
+    [["graphics.renderScale", pct], ["graphics.bloom", pct], ["graphics.dofStrength", pct], ["graphics.godrays", pct], ["graphics.vignette", pct], ["graphics.grass", pct],
+      ["graphics.wind", pct], ["graphics.haze", pct], ["graphics.sharpen", pct], ["graphics.grain", pct], ["graphics.exposure", pct], ["graphics.saturation", signed], ["graphics.contrast", pct], ["graphics.warmth", signed],
       ["audio.master", pct], ["audio.music", pct], ["audio.sfx", pct], ["audio.voices", pct],
       ["controls.camera.rotate", times], ["controls.camera.zoom", times], ["controls.camera.pan", times], ["access.uiScale", pct]].forEach(([k, f]) => reg(k as string, f as (v: number) => string));
     switch (tab) {
@@ -100,17 +102,33 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
           <div>
             <h3>${plain(ICONS.spark)} Quality</h3>
             ${grow(ICONS.star, "Preset", seg("graphics.preset", [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"], ["custom", "Custom"]], g.preset))}
-            ${srow(ICONS.eye, "Resolution", "graphics.resolution", g.resolution, 0.5, 1, pct, "sharper vs. faster")}
-            ${srow(ICONS.leaf, "Grass", "graphics.grass", g.grass, 0.2, 1.5, pct, "density (on the next level)")}
-            ${trow(ICONS.planet, "Shadows", "graphics.shadows", g.shadows)}
+            ${srow(ICONS.eye, "Render scale", "graphics.renderScale", g.renderScale, 0.5, 1, pct, "of your screen's resolution")}
+            ${grow(ICONS.plus, "Upscaling", seg("graphics.upscaler", [["bilinear", "Smooth"], ["fsr", "FSR (sharp)"]], g.upscaler), "when rendering below 100%")}
+            ${grow(ICONS.eye, "Anti-aliasing", seg("graphics.antialias", [["off", "Off"], ["fxaa", "FXAA"], ["smaa", "SMAA"], ["msaa", "MSAA 4×"], ["taa", "TAA"]], g.antialias), "smooth jagged edges")}
+            ${grow(ICONS.planet, "Shadows", seg("graphics.shadows", [["off", "Off"], ["low", "Low"], ["medium", "Med"], ["high", "High"], ["ultra", "Ultra"]], g.shadows))}
+            ${trow(ICONS.planet, "Soft shadows", "graphics.softShadows", g.softShadows)}
+            ${trow(ICONS.eye, "Ambient occlusion", "graphics.ao", g.ao, "soft shading in creases and under things")}
             ${grow(ICONS.ff, "Frame rate cap", seg("graphics.fpsCap", [["0", "Off"], ["30", "30"], ["60", "60"], ["120", "120"]], String(g.fpsCap)))}
+            ${trow(ICONS.ff, "Show FPS", "graphics.showFps", g.showFps)}
+            <h3>${plain(ICONS.leaf)} World</h3>
+            ${srow(ICONS.leaf, "Grass", "graphics.grass", g.grass, 0.2, 1.5, pct, "density")}
+            ${srow(ICONS.wind, "Wind", "graphics.wind", g.wind, 0, 2, pct, "in the grass")}
+            ${srow(ICONS.planet, "Haze", "graphics.haze", g.haze, 0, 1.6, pct, "distance fog")}
           </div>
           <div>
             <h3>${plain(ICONS.spark)} Look</h3>
+            ${grow(ICONS.eye, "Depth of field", seg("graphics.dof", [["tilt", "Tilt-shift"], ["lens", "Lens"], ["off", "Off"]], g.dof), "the miniature blur, or a real lens")}
+            ${srow(ICONS.eye, "Blur strength", "graphics.dofStrength", g.dofStrength, 0, 2, pct)}
             ${srow(ICONS.spark, "Bloom", "graphics.bloom", g.bloom, 0, 1.5, pct, "soft glow round lights")}
-            ${srow(ICONS.eye, "Tilt-shift", "graphics.tiltShift", g.tiltShift, 0, 1.5, pct, "the miniature blur")}
             ${srow(ICONS.star, "God rays", "graphics.godrays", g.godrays, 0, 1, pct, "sun shafts")}
             ${srow(ICONS.eye, "Vignette", "graphics.vignette", g.vignette, 0, 1, pct)}
+            ${srow(ICONS.plus, "Sharpen", "graphics.sharpen", g.sharpen, 0, 1, pct)}
+            ${srow(ICONS.spark, "Film grain", "graphics.grain", g.grain, 0, 0.3, pct)}
+            <h3>${plain(ICONS.sun)} Colour</h3>
+            ${srow(ICONS.sun, "Brightness", "graphics.exposure", g.exposure, 0.6, 1.6, pct)}
+            ${srow(ICONS.spark, "Saturation", "graphics.saturation", g.saturation, -0.5, 0.8, signed)}
+            ${srow(ICONS.eye, "Contrast", "graphics.contrast", g.contrast, 0.7, 1.4, pct)}
+            ${srow(ICONS.sun, "Warmth", "graphics.warmth", g.warmth, -0.2, 0.3, signed)}
           </div></div>`;
       case "audio":
         return `<div class="cols one">
@@ -187,7 +205,8 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     const o = ks.reduce<Record<string, unknown>>((o, k) => o[k] as Record<string, unknown>, draft as unknown as Record<string, unknown>);
     o[last] = v;
     // Touching a graphics detail makes the preset "custom"; picking a preset sets them all.
-    if (path.startsWith("graphics.") && path !== "graphics.preset" && path !== "graphics.fpsCap") draft.graphics.preset = "custom";
+    const lookKeys = ["renderScale", "upscaler", "antialias", "shadows", "softShadows", "ao", "bloom", "dof", "dofStrength", "godrays", "vignette", "sharpen", "grass"];
+    if (lookKeys.some((k) => path === `graphics.${k}`)) draft.graphics.preset = "custom";
     if (path === "graphics.preset" && v !== "custom") Object.assign(draft.graphics, PRESETS[v as Exclude<Preset, "custom">]);
     preview();
   }

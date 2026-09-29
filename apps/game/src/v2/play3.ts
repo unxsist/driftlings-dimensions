@@ -46,8 +46,8 @@ const wv = (p: [number, number, number]) => new Vector3(p[0] / Q, p[1] / Q, p[2]
 const trails = gen.compiled.edges.filter((e) => (e.kind === "walk" || e.kind === "tunnel" || e.kind === "blast") && !e.cave).map((e) => e.pts.map((p) => new Vector3(p[0], p[1], p[2])));
 const isl = gen.decor.island;
 const overview = new Vector3(isl.cx, def.heightAt(isl.cx, isl.cz), isl.cz);
-const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview, grassDensity: Math.round(150 * settings().graphics.grass) }, def);
-const gate = bindSettings({ renderer, sun: world.sun });
+const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview }, def);
+const gate = bindSettings({ renderer, sun: world.sun, post: world.pipeline, world });
 const { rig } = world;
 rig.yaw = 0.8;
 rig.pitchBias = 0.12;

@@ -2,7 +2,7 @@ import { Color, DirectionalLight, HemisphereLight, PMREMGenerator, Raycaster, Sc
 import { color, exponentialHeightFogFactor, fog, float, rangeFogFactor, uniform } from "three/tsl";
 import { fbm } from "@lr/field";
 import { makeSky } from "./sky";
-import { buildPipeline, look } from "../gfx/pipeline";
+import { Post, look } from "../gfx/pipeline";
 import { CameraRig } from "../gfx/cameraRig";
 import { Terrain } from "../terrain/terrain";
 import { cutaway } from "../gfx/cutaway";
@@ -139,8 +139,11 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     scene.add(r);
   }
 
-  const scattered = scatterGrass(terrain.initial, o.grassDensity ?? Number(q.get("grass") ?? 150), def.grassExclude, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)), def.steepGrass);
+  // Grass is scattered at the densest setting; the density setting draws a share of it.
+  const GRASS_MAX = 1.5;
+  const scattered = scatterGrass(terrain.initial, Math.round((o.grassDensity ?? Number(q.get("grass") ?? 150)) * GRASS_MAX), def.grassExclude, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)), def.steepGrass);
   const grass = new Grass(scattered.blades, scattered.shapes);
+  grass.setDensity(1 / GRASS_MAX);
   grass.sunDir.value.copy(sunDir);
   scene.add(grass.mesh);
 
@@ -202,7 +205,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
 
   rig.update(0.016);
   renderer.render(scene, rig.camera);
-  const pipeline = buildPipeline(renderer, scene, rig.camera, sun, { godrays: o.webgpu });
+  const pipeline = new Post(renderer, scene, rig.camera, sun, o.webgpu);
 
   addEventListener("resize", () => {
     renderer.setSize(innerWidth, innerHeight, false);
@@ -242,6 +245,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   let fireflyTick = 0;
   function update(t: number, dt: number, lemmings: Vector3[], cursor: Vector2) {
     rig.update(dt);
+    look.focusDistance.value = rig.camera.position.distanceTo(rig.target);
     // The cutaway window follows what the camera looks at; wider when zoomed out.
     cutaway.focus.value.set(rig.target.x, rig.target.y + 0.45, rig.target.z);
     cutaway.radius.value = 3 - 1.4 * rig.zoom;
@@ -274,6 +278,10 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   const api = {
     scene, rig, sun, sky, terrain, spiritTerrain, spiritBytes, setLanterns, grass, dirt, birds, buds, look, pipeline, sunDir, center, walkables, setTimeOfDay, pickGround, update,
     lowHaze: () => (hazeAmt.value = 0.35),
+    /** Haze/fog amount (0 … 1.5 × the default). */
+    setHaze: (k: number) => (hazeAmt.value = 0.85 * k),
+    /** Grass density as a share of the default (0.2 … 1.5). */
+    setGrass: (k: number) => grass.setDensity(k / GRASS_MAX),
     render: () => pipeline.render(),
     /** Called when a lantern first wakes a spirit structure (with a point on it). */
     onSpiritWake: undefined as ((at: Vector3) => void) | undefined,

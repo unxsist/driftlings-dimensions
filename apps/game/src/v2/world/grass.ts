@@ -43,7 +43,26 @@ export class Grass {
   readonly wind = uniform(1);
   private holeN = 0;
 
+  private total: number;
+  private geo!: InstancedBufferGeometry;
+
   constructor(blades: Float32Array, shapes: Float32Array) {
+    // Shuffle the blades (deterministically) so any leading share of them is spread evenly:
+    // the density setting just draws fewer.
+    const n = blades.length / 4;
+    let shuffleSeed = 777;
+    const rnd = () => ((shuffleSeed = (Math.imul(shuffleSeed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      for (let k = 0; k < 4; k++) {
+        const a = blades[i * 4 + k]!, b = shapes[i * 4 + k]!;
+        blades[i * 4 + k] = blades[j * 4 + k]!;
+        blades[j * 4 + k] = a;
+        shapes[i * 4 + k] = shapes[j * 4 + k]!;
+        shapes[j * 4 + k] = b;
+      }
+    }
+    this.total = n;
     for (let i = 0; i < MAX_TRAMPLERS * 2; i++) this.data.set([0, -999, 0, 0], i * 4);
     this.tex.magFilter = this.tex.minFilter = NearestFilter;
     this.tex.needsUpdate = true;
@@ -53,6 +72,7 @@ export class Grass {
     geo.setAttribute("aBlade", new InstancedBufferAttribute(blades, 4));
     geo.setAttribute("aShape", new InstancedBufferAttribute(shapes, 4));
     geo.instanceCount = blades.length / 4;
+    this.geo = geo;
 
     const mat = new MeshStandardNodeMaterial({ side: DoubleSide, roughness: 0.75 });
     const blade = attribute("aBlade", "vec4"); // xyz root, w = yaw
@@ -126,6 +146,11 @@ export class Grass {
     for (let i = 0; i < MAX_TRAMPLERS; i++) this.data.set([0, -999, 0, 0], (MAX_TRAMPLERS + i) * 4);
     this.holeN = 0;
     this.tex.needsUpdate = true;
+  }
+
+  /** Draw this share (0…1) of the blades. */
+  setDensity(share: number) {
+    this.geo.instanceCount = Math.max(0, Math.min(this.total, Math.floor(this.total * share)));
   }
 
   setTramplers(list: Vector3[]) {

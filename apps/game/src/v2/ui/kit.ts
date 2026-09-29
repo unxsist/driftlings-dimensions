@@ -49,6 +49,7 @@ export const ICONS = {
   wind: '<path d="M3 9h11a3 3 0 1 0-3-3"/><path d="M3 14h15a3 3 0 1 1-3 3"/>',
   voice: '<path d="M5 17l-1.5 3.5 4-1.5c1.3.6 2.8 1 4.5 1 5 0 9-3.4 9-7.5S17 5 12 5 3 8.4 3 12.5c0 1.7.7 3.2 2 4.5z"/>',
   lock: '<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
 };
 
 /** A hanging paper lantern (warm, glowing). `h`: how far it hangs below its hook (px). */

@@ -1,11 +1,21 @@
 import { RenderPipeline, type DirectionalLight, type PerspectiveCamera, type Scene, type WebGPURenderer } from "three/webgpu";
-import { abs, convertToTexture, float, length, mix, pass, screenUV, smoothstep, uniform, vec2, vec3, vec4, luminance } from "three/tsl";
+import {
+  abs, colorToDirection, convertToTexture, directionToColor, float, length, luminance, mix, mrt, normalView, output, pass, renderOutput, sample, screenUV, smoothstep, uniform, vec2, vec3, vec4, velocity,
+} from "three/tsl";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { gaussianBlur } from "three/addons/tsl/display/GaussianBlurNode.js";
 import { godrays } from "three/addons/tsl/display/GodraysNode.js";
 import { bilateralBlur } from "three/addons/tsl/display/BilateralBlurNode.js";
+import { fxaa } from "three/addons/tsl/display/FXAANode.js";
+import { smaa } from "three/addons/tsl/display/SMAANode.js";
+import { traa } from "three/addons/tsl/display/TRAANode.js";
+import { ao } from "three/addons/tsl/display/GTAONode.js";
+import { dof } from "three/addons/tsl/display/DepthOfFieldNode.js";
+import { sharpen } from "three/addons/tsl/display/SharpenNode.js";
+import { fsr1 } from "three/addons/tsl/display/FSR1Node.js";
+import { film } from "three/addons/tsl/display/FilmNode.js";
 
-/** Live-tunable look parameters (driven by the debug panel). */
+/** Live-tunable look parameters (settings and the world drive these). */
 export const look = {
   bloomStrength: uniform(0.75),
   bloomThreshold: uniform(0.85),
@@ -16,6 +26,15 @@ export const look = {
   vibrance: uniform(0.18),
   vignette: uniform(0.55),
   warmth: uniform(0.06),
+  contrast: uniform(1.0),
+  /** Ambient occlusion strength (when AO is on). */
+  aoStrength: uniform(0.75),
+  /** Lens depth of field: focus distance (world units, the camera's focus) and blur size. */
+  focusDistance: uniform(40),
+  focalLength: uniform(18),
+  bokeh: uniform(2.5),
+  /** Film grain amount. */
+  grain: uniform(0.0),
   /** 0 at overview → 1 down among the lemmings; set by the world from the camera zoom. */
   close: uniform(0),
   /** 0 today → 1 viewing the echo: the grade turns to a cool violet watercolor. */
@@ -28,53 +47,151 @@ for (const [k, v] of new URLSearchParams(location.search)) {
   if (u) u.value = Number(v);
 }
 
-/**
- * The post chain: scene → god rays (depth-aware) → heavy soft bloom → strong tilt-shift
- * (two blur levels mixed by a screen band around the focus) → grade → vignette.
- */
-export function buildPipeline(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, sun: DirectionalLight, opts: { godrays: boolean }) {
-  const pipeline = new RenderPipeline(renderer);
-  const scenePass = pass(scene, camera);
-  const color = scenePass.getTextureNode("output");
-  const depth = scenePass.getTextureNode("depth");
+export type AAMode = "off" | "fxaa" | "smaa" | "msaa" | "taa";
+export interface PostConfig {
+  aa: AAMode;
+  ao: boolean;
+  dof: "tilt" | "lens" | "off";
+  godrays: boolean;
+  /** 0 … 1 */
+  sharpen: number;
+  /** Share of the screen's resolution the scene renders at (0.5 … 1). */
+  renderScale: number;
+  upscaler: "bilinear" | "fsr";
+}
+export const DEFAULT_POST: PostConfig = { aa: "smaa", ao: false, dof: "tilt", godrays: true, sharpen: 0, renderScale: 1, upscaler: "fsr" };
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let lit: any = color;
-  if (opts.godrays) {
-    // Light shafts: in-scattering from the shadowed sun, added softly on top of the scene.
-    const rays = godrays(depth, camera, sun);
-    rays.density.value = 0.35;
-    rays.maxDensity.value = 0.6;
-    rays.distanceAttenuation.value = 1.2;
-    const shafts = bilateralBlur(rays).getTextureNode();
-    lit = color.add(vec4(vec3(1.0, 0.78, 0.5).mul(shafts.r.mul(look.godrays).mul(float(1).sub(look.close.mul(0.6))).mul(0.55)), 0));
+/**
+ * The post chain, rebuilt whenever its shape changes (anti-aliasing mode, AO, depth of field…):
+ *   scene (MSAA, or MRT normals/velocity for AO and TAA) → AO → TAA → god rays → soft bloom
+ *   → tilt-shift or lens depth of field → grade and vignette → tone map → FXAA/SMAA → sharpen
+ *   → film grain.
+ */
+export class Post {
+  readonly pipeline: RenderPipeline;
+  private key = "";
+  private cfg: PostConfig = { ...DEFAULT_POST };
+  private disposables: { dispose(): void }[] = [];
+
+  constructor(private renderer: WebGPURenderer, private scene: Scene, private camera: PerspectiveCamera, private sun: DirectionalLight, private canGodrays: boolean) {
+    this.pipeline = new RenderPipeline(renderer);
+    this.configure(DEFAULT_POST);
   }
 
-  const glow = bloom(lit, 1, 0.85, 0.6);
-  // Close up, bright sky fills the frame and heavy bloom would veil everything: ease it off.
-  glow.strength = look.bloomStrength.mul(float(1).sub(look.close.mul(0.7))) as never;
-  glow.threshold = look.bloomThreshold.add(look.close.mul(0.2)) as never;
-  const withBloom = convertToTexture(lit.add(glow));
+  get config(): PostConfig {
+    return this.cfg;
+  }
 
-  // Tilt-shift: sharp band around focusY, two blur levels outside it.
-  const soft = gaussianBlur(withBloom, vec2(1, 1), 3);
-  const heavy = gaussianBlur(withBloom, vec2(1, 1), 9);
-  const dist = abs(screenUV.y.sub(look.focusY));
-  const m1 = smoothstep(look.tiltBand, look.tiltBand.add(0.12), dist).mul(look.tilt);
-  const m2 = smoothstep(look.tiltBand.add(0.1), look.tiltBand.add(0.38), dist).mul(look.tilt);
-  const tilted = mix(mix(withBloom, soft, m1), heavy, m2);
+  configure(c: Partial<PostConfig>) {
+    this.cfg = { ...this.cfg, ...c };
+    const k = JSON.stringify({ ...this.cfg, sharpen: this.cfg.sharpen > 0 });
+    if (k === this.key) {
+      this.sharpness.value = this.cfg.sharpen;
+      this.scenePass?.setResolutionScale(this.cfg.renderScale);
+      return;
+    }
+    this.key = k;
+    this.build();
+  }
 
-  // Grade: gentle vibrance and warmth, then a soft vignette.
-  const rgb = tilted.rgb;
-  const l = luminance(rgb);
-  const sat = mix(vec3(l), rgb, float(1).add(look.vibrance));
-  let warm = sat.mul(vec3(float(1).add(look.warmth), 1, float(1).sub(look.warmth)));
-  // The echo: desaturated, cooled toward violet, lifted like pigment on paper.
-  const echoTone = mix(vec3(l), rgb, 0.72).mul(vec3(0.86, 0.88, 1.12)).add(vec3(0.03, 0.02, 0.07));
-  warm = mix(warm, echoTone, look.echo) as never;
-  const v = length(screenUV.sub(0.5).mul(vec2(1.2, 1)));
-  const vig = smoothstep(0.35, 0.95, v).mul(look.vignette);
-  const stage = new URLSearchParams(location.search).get("stage");
-  pipeline.outputNode = stage === "raw" ? color : stage === "lit" ? lit : stage === "bloom" ? withBloom : stage === "tilt" ? tilted : vec4(warm.mul(float(1).sub(vig)), 1);
-  return pipeline;
+  private sharpness = uniform(0);
+  private scenePass: ReturnType<typeof pass> | null = null;
+
+  private build() {
+    for (const d of this.disposables) {
+      try {
+        d.dispose();
+      } catch {
+        /* already gone */
+      }
+    }
+    this.disposables = [];
+    const c = this.cfg, keep = <T>(n: T) => (this.disposables.push(n as unknown as { dispose(): void }), n);
+    const stage = new URLSearchParams(location.search).get("stage");
+    const needMRT = c.ao || c.aa === "taa";
+    const scenePass = keep(pass(this.scene, this.camera, c.aa === "msaa" ? { samples: 4 } : {}));
+    this.scenePass = scenePass;
+    scenePass.setResolutionScale(c.renderScale);
+    if (needMRT) {
+      scenePass.setMRT(mrt({ output, ...(c.ao ? { normal: directionToColor(normalView) } : {}), ...(c.aa === "taa" ? { velocity } : {}) }));
+    }
+    const color = scenePass.getTextureNode("output");
+    const depth = scenePass.getTextureNode("depth");
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let lit: any = color;
+    if (c.ao) {
+      const normalTex = scenePass.getTextureNode("normal");
+      const normal = sample((uv) => colorToDirection(normalTex.sample(uv)));
+      const aoPass = keep(ao(depth, normal, this.camera));
+      aoPass.resolutionScale = 0.5;
+      const occ = aoPass.getTextureNode().r;
+      lit = vec4(color.rgb.mul(mix(float(1), occ, look.aoStrength)), color.a);
+    }
+    if (c.aa === "taa") lit = keep(traa(lit, depth, scenePass.getTextureNode("velocity"), this.camera));
+    if (c.godrays && this.canGodrays) {
+      // Light shafts: in-scattering from the shadowed sun, added softly on top of the scene.
+      const rays = keep(godrays(depth, this.camera, this.sun));
+      rays.density.value = 0.35;
+      rays.maxDensity.value = 0.6;
+      rays.distanceAttenuation.value = 1.2;
+      const shafts = keep(bilateralBlur(rays)).getTextureNode();
+      lit = lit.add(vec4(vec3(1.0, 0.78, 0.5).mul(shafts.r.mul(look.godrays).mul(float(1).sub(look.close.mul(0.6))).mul(0.55)), 0));
+    }
+    const glow = keep(bloom(lit, 1, 0.85, 0.6));
+    // Close up, bright sky fills the frame and heavy bloom would veil everything: ease it off.
+    glow.strength = look.bloomStrength.mul(float(1).sub(look.close.mul(0.7))) as never;
+    glow.threshold = look.bloomThreshold.add(look.close.mul(0.2)) as never;
+    const withBloom = convertToTexture(lit.add(glow));
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let focused: any = withBloom;
+    if (c.dof === "tilt") {
+      // Tilt-shift: a sharp band around focusY, two blur levels outside it (the miniature look).
+      const soft = keep(gaussianBlur(withBloom, vec2(1, 1), 3));
+      const heavy = keep(gaussianBlur(withBloom, vec2(1, 1), 9));
+      const dist = abs(screenUV.y.sub(look.focusY));
+      const m1 = smoothstep(look.tiltBand, look.tiltBand.add(0.12), dist).mul(look.tilt);
+      const m2 = smoothstep(look.tiltBand.add(0.1), look.tiltBand.add(0.38), dist).mul(look.tilt);
+      focused = mix(mix(withBloom, soft, m1), heavy, m2);
+    } else if (c.dof === "lens") {
+      focused = keep(dof(withBloom, scenePass.getViewZNode(), look.focusDistance, look.focalLength, look.bokeh.mul(look.tilt)));
+    }
+
+    // Grade: vibrance, contrast and warmth, then a soft vignette.
+    const rgb = focused.rgb;
+    const l = luminance(rgb);
+    const sat = mix(vec3(l), rgb, float(1).add(look.vibrance));
+    const contrasted = sat.sub(0.18).mul(look.contrast).add(0.18).max(0);
+    let warm = contrasted.mul(vec3(float(1).add(look.warmth), 1, float(1).sub(look.warmth)));
+    const echoTone = mix(vec3(l), rgb, 0.72).mul(vec3(0.86, 0.88, 1.12)).add(vec3(0.03, 0.02, 0.07));
+    warm = mix(warm, echoTone, look.echo) as never;
+    const v = length(screenUV.sub(0.5).mul(vec2(1.2, 1)));
+    const vig = smoothstep(0.35, 0.95, v).mul(look.vignette);
+    const graded = vec4(warm.mul(float(1).sub(vig)), 1);
+
+    // Tone map here (so FXAA/SMAA/sharpening see display colours), then the finishing passes.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let out: any = renderOutput(graded);
+    if (c.renderScale < 0.999 && c.upscaler === "fsr") out = keep(fsr1(out, 0.2));
+    if (c.aa === "fxaa") out = keep(fxaa(out));
+    if (c.aa === "smaa") out = keep(smaa(out));
+    if (c.sharpen > 0) {
+      this.sharpness.value = c.sharpen;
+      out = keep(sharpen(out, this.sharpness));
+    }
+    out = film(out, look.grain);
+    this.pipeline.outputColorTransform = false;
+    this.pipeline.outputNode = stage === "raw" ? renderOutput(color) : stage === "lit" ? renderOutput(lit) : stage === "bloom" ? renderOutput(withBloom) : out;
+    this.pipeline.needsUpdate = true;
+  }
+
+  render() {
+    this.pipeline.render();
+  }
+}
+
+/** The old entry point: a post chain with the default configuration. */
+export function buildPipeline(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, sun: DirectionalLight, opts: { godrays: boolean }) {
+  return new Post(renderer, scene, camera, sun, opts.godrays);
 }

@@ -1,4 +1,5 @@
-import { For, Show } from "solid-js";
+import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { WORLDS } from "@lr/levels";
 import { SKILLS, type Skill } from "@lr/sim";
 import { Icon, SKILL_DESC, SKILL_ICONS, SKILL_NAMES } from "./icons";
 import { fmtTime } from "./common";
@@ -8,6 +9,24 @@ import {
 } from "../app/controller";
 import { UPGRADES } from "../app/progression";
 
+function IntroCard() {
+  const [show, setShow] = createSignal(true);
+  const lv = () => playInfo()?.level;
+  onMount(() => {
+    const t = setTimeout(() => setShow(false), 3200);
+    onCleanup(() => clearTimeout(t));
+  });
+  return (
+    <Show when={show() && lv() && !playInfo()?.opts.spectate}>
+      <div class="intro-card passthrough">
+        <div class="hand">{playInfo()?.opts.daily ? "Daily challenge" : WORLDS.find((w) => w.id === lv()!.world)?.name ?? ""}</div>
+        <h1>{lv()!.name}</h1>
+        <div class="intro-goal">Save {lv()!.saveQuota} of {lv()!.lemmings}</div>
+      </div>
+    </Show>
+  );
+}
+
 export function PlayHud() {
   const h = () => hud();
   const lv = () => playInfo()?.level;
@@ -16,6 +35,7 @@ export function PlayHud() {
   const spectating = () => !!playInfo()?.opts.spectate;
   return (
     <Show when={h() && !hideUi() && modal() !== "photo"}>
+      <Show when={playInfo()} keyed>{(_p) => <IntroCard />}</Show>
       <div class="hud-top">
         <div class="paper hud-card tilt-l">
           <div class="hud-level">{lv()?.name}</div>

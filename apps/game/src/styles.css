@@ -384,3 +384,10 @@ select { font: inherit; padding: 6px 10px; border-radius: 10px; border: 2px soli
 }
 
 .skill .dir { position: absolute; bottom: 3px; right: 5px; font-size: 12px; font-weight: 900; }
+
+.intro-card { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; color: #fff; pointer-events: none !important;
+  text-shadow: 0 3px 0 rgba(59,51,80,0.2), 0 10px 40px rgba(59,51,80,0.35); animation: introIn 3.2s cubic-bezier(.2,.9,.3,1) both; }
+.intro-card .hand { font-size: 30px; }
+.intro-card h1 { font-size: clamp(40px, 7vw, 84px); }
+.intro-card .intro-goal { font-family: var(--serif); font-weight: 700; font-size: 20px; margin-top: 6px; opacity: 0.95; }
+@keyframes introIn { 0% { opacity: 0; transform: translate(-50%, -40%) scale(0.96); } 15%, 75% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -56%) scale(1.02); } }

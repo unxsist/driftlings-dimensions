@@ -630,7 +630,7 @@ export class PathSim {
     const opened: number[] = [];
     lv.edges.forEach((E, k) => {
       if (E.kind !== "blast" || this.open[k]) return;
-      const m = edgePoint(E, Math.trunc(edgeLen(E) / 2));
+      const m = blastPoint(E);
       const dx = m[0] - p[0], dy = m[1] - p[1], dz = m[2] - p[2];
       if (dx * dx + dy * dy + dz * dz <= BOMB_R * BOMB_R) {
         this.open[k] = 1;
@@ -692,4 +692,10 @@ function norm(x: number, z: number): [number, number] {
 export function departDirOf(e: PathEdge): [number, number, number] {
   const a = e.pts[0]!, b = e.pts[Math.min(e.pts.length - 1, 4)]!;
   return [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+}
+
+/** Where a blast edge's crumbly wall stands: a little way in from its `a` end (where the
+ * lemmings can reach it), or its middle if it's short. */
+export function blastPoint(e: PathEdge): QVec {
+  return edgePoint(e, Math.min(1229, Math.trunc(edgeLen(e) / 2)));
 }

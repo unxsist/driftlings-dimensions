@@ -181,7 +181,8 @@ export class TerrainGen {
           break;
         }
         case "blast": {
-          const m = e.pts[Math.floor(e.pts.length / 2)]!;
+          // The wall stands just in from the start (as the sim's blastPoint).
+          const m = e.pts[Math.min(Math.floor(e.pts.length / 2), 5)]!;
           const len = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) || 1;
           this.walls.push({ c: m, dir: [(p1[0] - p0[0]) / len, (p1[2] - p0[2]) / len], half: e.width / 2 + 2.2 });
           break;

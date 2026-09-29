@@ -18,7 +18,8 @@ export interface PlanStep {
   /** Only once this node is within `within` units (along its path) ahead. */
   near?: string;
   within?: number;
-  after?: { tick?: number; saved?: number };
+  /** Wait: until a tick, until so many are home, or until this lemming stands as a guide. */
+  after?: { tick?: number; saved?: number; guiding?: boolean };
 }
 
 export function runPlan(c: Compiled, steps: PlanStep[], seed = 1, until = c.level.timeLimit) {
@@ -43,6 +44,7 @@ export function runPlan(c: Compiled, steps: PlanStep[], seed = 1, until = c.leve
       if (st.after?.tick !== undefined && sim.tick < st.after.tick) return;
       if (st.after?.saved !== undefined && sim.stats.saved < st.after.saved) return;
       const i = st.lemming, L = sim.lem;
+      if (st.after?.guiding && L.state[i] !== LState.GUIDE) return;
       if (st.release) {
         if (L.state[i] === LState.GUIDE) {
           push({ tick: sim.tick, kind: "release", lemming: i });

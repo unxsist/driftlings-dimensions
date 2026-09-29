@@ -1,0 +1,85 @@
+// Three Hollows — the crowd arrives on a high plateau and the path splits three ways:
+//   north: the long, easy way down — but a rock hill blocks it (a basher can tunnel through)
+//   middle: a sheer drop to the valley — quickest by far, and a treasure lies below (floaters only!)
+//   south: down the terraces to a second fork (the lookout is a dead drop) and a ravine to bridge
+// Left alone they wander north, bump the hill, turn back… and take the drop.
+{
+  id: "v3-three-hollows",
+  name: "Three Hollows",
+  world: "meadow",
+  hint: "Three ways down. The quick one is a long way to fall.",
+  lemmings: 20, quota: 14, release: 1.6, time: 300, par: 130, stars: [21000, 26000],
+  skills: { guide: 3, basher: 1, builder: 1, floater: 3 },
+  nodes: {
+    start: { at: [10, 30], h: 6, entrance: true },
+    j1:    { at: [20, 30], h: 6 },
+    // North: the long way round, through the hill.
+    n1:    { at: [27, 19], h: 5.2 },
+    hillW: { at: [35.5, 14.5], h: 4.2 },
+    hillE: { at: [41.5, 14.5], h: 4.2 },
+    n2:    { at: [52, 18], h: 2 },
+    // Middle: the drop.
+    lip:   { at: [28.5, 33.5], h: 6 },
+    land:  { at: [32.5, 36.5], h: 0 },
+    m2:    { at: [45, 35.5], h: 0 },
+    // South: down the terraces.
+    s1:    { at: [23, 43], h: 4.5 },
+    j3:    { at: [31, 48], h: 3 },
+    look:  { at: [30, 55.5], h: 3 },
+    sky:   { at: [30.5, 60], h: -8, void: true },
+    s2:    { at: [41, 51], h: 2 },
+    gW:    { at: [47.5, 48.5], h: 1.5 },
+    gE:    { at: [52, 48.5], h: 1.5 },
+    // The valley and home.
+    v:     { at: [57, 35], h: 0 },
+    home:  { at: [67, 30.5], h: 0.5, exit: true },
+  },
+  edges: [
+    { from: "start", to: "j1", via: [[15, 29]] },
+    { from: "j1", to: "n1", via: [[22, 25]] },
+    { from: "n1", to: "hillW", via: [[31, 15.5]] },
+    { from: "hillW", to: "hillE", kind: "tunnel" },
+    { from: "hillE", to: "n2", via: [[47, 15]] },
+    { from: "n2", to: "v", via: [[55, 24], [57, 29]], route: "easy" },
+    { from: "j1", to: "lip", via: [[25, 32.5]] },
+    { from: "lip", to: "land", kind: "drop", route: "hard" },
+    { name: "treasure-path", from: "land", to: "m2", via: [[38, 38.5], [42, 36.5]], route: "hard" },
+    { from: "m2", to: "v", via: [[51, 35.5]] },
+    { from: "j1", to: "s1", via: [[21, 37]] },
+    { from: "s1", to: "j3", via: [[27, 46.5]] },
+    { from: "j3", to: "look", via: [[31, 52]] },
+    { from: "look", to: "sky", kind: "drop" },
+    { from: "j3", to: "s2", via: [[36, 51]] },
+    { from: "s2", to: "gW", via: [[44.5, 50.5]] },
+    { from: "gW", to: "gE", kind: "bridge" },
+    { from: "gE", to: "v", via: [[56, 44], [57.5, 40]] },
+    { from: "v", to: "home", via: [[62, 33]] },
+  ],
+  defaults: [
+    { node: "j1", from: "start", to: "n1" },
+    { node: "j1", from: "n1", to: "lip" },
+    { node: "j1", from: "s1", to: "lip" },
+    { node: "j3", from: "s1", to: "look" },
+    { node: "j3", from: "s2", to: "s1" },
+    { node: "v", from: "n2", to: "home" },
+    { node: "v", from: "m2", to: "home" },
+    { node: "v", from: "gE", to: "home" },
+  ],
+  collectibles: [{ edge: "treasure-path", at: 0.5 }],
+  lands: [
+    { at: [12, 40], r: 5, h: 6 },
+    { at: [14, 20], r: 5, h: 6.3 },
+    { at: [62, 42], r: 5, h: 0.2 },
+    { at: [45, 26], r: 5, h: 1.5 },
+  ],
+  decor: { bigTrees: [[15, 19, 10], [62, 41, 8]], tod: 0.5 },
+  solution: [
+    // A basher sets off north to open the hill.
+    { lemming: 0, skill: "basher" },
+    // A guide at the first fork sends the next three — floaters — down the quick way first…
+    { lemming: 1, guide: "j1", point: "lip" },
+    { lemming: 2, skill: "floater" }, { lemming: 3, skill: "floater" }, { lemming: 4, skill: "floater" },
+    // …then swings north for everyone else (they wait at the hill until it's open).
+    { lemming: 1, guide: "j1", point: "n1", after: { tick: 1040 } },
+  ],
+}

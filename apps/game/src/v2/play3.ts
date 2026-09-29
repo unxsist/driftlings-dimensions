@@ -1,6 +1,6 @@
 import { Vector2, Vector3 } from "three/webgpu";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
-import { Cause, LState, PathSim, departDirOf, edgeLen, edgePoint, score3, type Input, type SimEvent, type Skill } from "@lr/pathsim";
+import { Cause, LState, PathSim, blastPoint, departDirOf, edgeLen, edgePoint, score3, type Input, type SimEvent, type Skill } from "@lr/pathsim";
 import { runPlan } from "@lr/levels3";
 import { createRenderer } from "./gfx/renderer";
 import { buildWorld } from "./world/world";
@@ -226,8 +226,7 @@ function terrainFor(e: SimEvent, brushes: unknown[], quiet: boolean) {
     const p = wv(e.pos);
     brushes.push(sphere(p.clone().add(new Vector3(0, 0.5, 0)), 1.7));
     for (const k of e.opened) {
-      const E = level.edges[k]!;
-      const m = wv(edgePoint(E, Math.trunc(edgeLen(E) / 2)));
+      const m = wv(blastPoint(level.edges[k]!));
       brushes.push(sphere(m.clone().add(new Vector3(0, 1.1, 0)), 2.3));
     }
     world.grass.addHole(p, 1.8);

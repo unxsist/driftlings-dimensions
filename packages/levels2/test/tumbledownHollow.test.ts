@@ -47,7 +47,8 @@ describe("tumbledown hollow (v2, physics)", () => {
     const { inputs } = runRules(TUMBLEDOWN_HOLLOW, f, TUMBLEDOWN_HOLLOW_SOLUTION);
     const sim = new Sim2(TUMBLEDOWN_HOLLOW, f.clone());
     for (const i of inputs) sim.push(i);
-    while (sim.tick < 800) sim.step();
+    while (sim.bodies.state[BOULDER] !== BodyState.MOVING && sim.tick < 4000) sim.step();
+    for (let t = 0; t < 60; t++) sim.step();
     expect(sim.bodies.state[BOULDER]).toBe(BodyState.MOVING);
     const snap = sim.snapshot();
     for (let t = 0; t < 400; t++) sim.step();

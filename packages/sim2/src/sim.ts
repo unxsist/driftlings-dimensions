@@ -1,6 +1,6 @@
 import { DensityField, Mat, addPlank, carveSphere, cutPlank, icos, isHard, isin, isqrt } from "@lr/field";
 import { GROUND_BLOCKED, GROUND_NONE, groundBetween, materialAt, solid, wallNormal } from "./sample";
-import { Bodies, BodyKind } from "./bodies";
+import { Bodies, BodyKind, BodyState } from "./bodies";
 import { Cause, LState, type Brush, type Input, type Level2, type QVec, type SimEvent, type Skill } from "./types";
 
 // ─── Tuning (Q10 units; 60 ticks per second) ────────────────────────────────
@@ -15,6 +15,8 @@ const HEAD_HIGH = 780;
 const GRAVITY = 3;
 const FALL_MAX = 110;
 const FLOAT_MAX = 16;
+/** Lemmings drift down from the sky portal in a bubble at this pace (Q/tick). */
+const BUBBLE_MAX = 18;
 export const SPLAT_HEIGHT = 5 * 1024;
 const BUILD_TICKS = 16;
 export const PLANKS = 14;
@@ -36,6 +38,8 @@ const FIRST_SPAWN = 45;
 
 export const FLAG_CLIMBER = 1;
 export const FLAG_FLOATER = 2;
+/** Riding a bubble down from the sky portal: slow fall, pops on landing, never splats. */
+export const FLAG_BUBBLE = 4;
 /** `count` value marking a BLOCK-state lemming as a signpost. */
 export const SIGNPOST = -1;
 
@@ -258,6 +262,17 @@ export class Sim2 {
         visit(L.x[i]!, L.y[i]!, L.z[i]!, (dy) => (L.y[i] = L.y[i]! + dy));
       }
     });
+    // The exit swallows any boulder or log that rolls into it.
+    for (let b = 0; b < B.n; b++) {
+      if (B.state[b]! >= BodyState.GONE || (B.kind[b] !== BodyKind.BOULDER && B.kind[b] !== BodyKind.LOG)) continue;
+      for (const e of this.level.exits) {
+        const dx = B.x(b) - e.pos[0], dy = B.y(b) - e.pos[1], dz = B.z(b) - e.pos[2], rr = e.radius + B.r[b]!;
+        if (dx * dx + dz * dz < rr * rr && dy > -1200 && dy < 2000) {
+          B.state[b] = BodyState.GONE;
+          hits.push({ body: b, pos: [e.pos[0], e.pos[1], e.pos[2]], strength: 0, kind: "swallow" });
+        }
+      }
+    }
     for (const hit of hits) {
       if (hit.kind === "smash") {
         // A hurtling boulder bursts through crumble (and any soil in the way).
@@ -347,6 +362,7 @@ export class Sim2 {
     L.speed[i] = WALK_SPEED - 1 + ((i * 7) % 3);
     L.state[i] = LState.FALL;
     L.fallStart[i] = e.pos[1];
+    L.flags[i] = FLAG_BUBBLE;
     this.emit({ t: "spawn", id: i });
   }
 
@@ -464,7 +480,8 @@ export class Sim2 {
   private fall(i: number) {
     const L = this.lem, f = this.field;
     const floater = (L.flags[i]! & FLAG_FLOATER) !== 0;
-    const vmax = floater && L.fallStart[i]! - L.y[i]! > 600 ? FLOAT_MAX : FALL_MAX;
+    const bubble = (L.flags[i]! & FLAG_BUBBLE) !== 0;
+    const vmax = bubble ? BUBBLE_MAX : floater && L.fallStart[i]! - L.y[i]! > 600 ? FLOAT_MAX : FALL_MAX;
     L.vy[i] = Math.min(vmax, L.vy[i]! + GRAVITY);
     let nx = L.x[i]! + L.driftX[i]!, nz = L.z[i]! + L.driftZ[i]!;
     if (solid(f, nx, L.y[i]! + 300, nz)) {
@@ -482,7 +499,10 @@ export class Sim2 {
       const height = L.fallStart[i]! - land;
       L.y[i] = land;
       L.vy[i] = 0;
-      if (height > SPLAT_HEIGHT && !floater) return this.kill(i, Cause.SPLAT);
+      if (bubble) {
+        L.flags[i] = L.flags[i]! & ~FLAG_BUBBLE;
+        this.emit({ t: "pop", id: i });
+      } else if (height > SPLAT_HEIGHT && !floater) return this.kill(i, Cause.SPLAT);
       this.emit({ t: "land", id: i, height });
       this.set(i, LState.WALK, 0);
       return;

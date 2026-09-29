@@ -18,6 +18,9 @@ function streamWater(): Water[] {
   return out;
 }
 
+/** The sky portal hangs this far above the ground; lemmings drift down in bubbles. */
+export const PORTAL_UP = 5.5;
+
 const EX = 22;
 /**
  * Meadow Brook (Gate 2): lemmings drop from a hatch in the south meadow and walk north.
@@ -27,7 +30,7 @@ export const MEADOW_BROOK: Level2 = {
   id: "v2-meadow-brook",
   name: "Meadow Brook",
   hint: "The brook is too wide to wade. Builders lay planks; the ridge beyond is soft earth.",
-  entrances: [{ pos: q3(EX, groundHeight(EX, 35.5) + 1.6, 35.5), heading: headingOf(0, -1) }],
+  entrances: [{ pos: q3(EX, groundHeight(EX, 35.5) + PORTAL_UP, 35.5), heading: headingOf(0, -1) }],
   exits: [{ pos: q3(EX, groundHeight(EX, 20.6), 20.6), radius: toQ(0.7) }],
   water: streamWater(),
   lemmings: 10,
@@ -48,7 +51,7 @@ export const TUMBLEDOWN_HOLLOW: Level2 = {
   id: "v2-tumbledown-hollow",
   name: "Tumbledown Hollow",
   hint: "A boulder blocks the gully and the sandstone below won't budge for picks or bombs. Something heavier, then…",
-  entrances: [{ pos: q3(HOLLOW.entranceX, HOLLOW.plateau + 1.6, HZ), heading: headingOf(1, 0) }],
+  entrances: [{ pos: q3(HOLLOW.entranceX, HOLLOW.plateau + PORTAL_UP, HZ), heading: headingOf(1, 0) }],
   exits: [{ pos: q3(HOLLOW.exitX, pathHeight(HOLLOW.exitX), HZ), radius: toQ(0.7) }],
   water: [],
   lemmings: 10,

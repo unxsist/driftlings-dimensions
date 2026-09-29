@@ -4,7 +4,8 @@ import {
 } from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { FLAG_CLIMBER, FLAG_FLOATER, LState, SIGNPOST, type Sim2 } from "@lr/sim2";
+import { FLAG_BUBBLE, FLAG_CLIMBER, FLAG_FLOATER, LState, SIGNPOST, type Sim2 } from "@lr/sim2";
+import { bubbleMaterial } from "../world/portals";
 import { LemmingParade } from "./lemmings";
 
 interface Actor {
@@ -17,6 +18,9 @@ interface Actor {
   umbrella: Object3D;
   /** Kit that shows a lemming's skills at a glance. */
   kit: { umbrellaBack: Object3D; rope: Object3D; planks: Object3D[]; sign: Object3D; spark: Mesh };
+  bubble: Mesh;
+  /** Where it stood when it reached the exit (the whisk-up starts there). */
+  exitFrom: Vector3 | null;
   yaw: number;
   pos: Vector3;
   shown: boolean;
@@ -45,6 +49,9 @@ export class SimLemmings {
   private prevZ = new Int32Array(0);
   readonly ring: Mesh;
   hovered = -1;
+  /** The exit whirligig's hub: lemmings that make it are whisked up into it. */
+  exitHub: Vector3 | null = null;
+  private bubbleMat = bubbleMaterial();
   private stride = 0.1;
 
   static async create(modelUrl: string): Promise<SimLemmings> {
@@ -89,8 +96,12 @@ export class SimLemmings {
       prop.add(kit.sign);
       root.visible = false;
       this.group.add(root);
+      const bubble = new Mesh(new SphereGeometry(0.62, 24, 16), this.bubbleMat);
+      bubble.visible = false;
+      bubble.renderOrder = 6;
+      this.group.add(bubble);
       actions.walk!.play();
-      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0 });
+      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, exitFrom: null, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0 });
     }
     return this.actors[i]!;
   }
@@ -165,6 +176,8 @@ export class SimLemmings {
   reset() {
     for (const a of this.actors) {
       a.root.visible = a.shown = false;
+      a.bubble.visible = false;
+      a.exitFrom = null;
       a.scale = 1;
       a.landUntil = 0;
     }
@@ -212,6 +225,7 @@ export class SimLemmings {
       const s = L.state[i]! as LState;
       if (s === LState.DEAD || s === LState.SAVED) {
         a.root.visible = a.shown = false;
+        a.bubble.visible = false;
         continue;
       }
       const px = i < this.prevX.length ? this.prevX[i]! : L.x[i]!;
@@ -264,8 +278,26 @@ export class SimLemmings {
         const rate = 10 + (1 - fuse / 300) * 30;
         k.spark.scale.setScalar(0.8 + 0.5 * Math.abs(Math.sin(now * rate)) + (fuse < 60 ? 0.5 : 0));
       }
-      // Home: shrink into the door.
-      const target2 = s === LState.EXITING ? Math.max(0, L.timer[i]! / 30) : 1;
+      // Arriving: a soap bubble around it until it touches down (the sim pops it).
+      const inBubble = (L.flags[i]! & FLAG_BUBBLE) !== 0;
+      a.bubble.visible = inBubble;
+      if (inBubble) {
+        a.bubble.position.set(a.pos.x, a.pos.y + 0.5, a.pos.z);
+        const wob = 1 + Math.sin(now * 5 + i) * 0.03;
+        a.bubble.scale.set(wob, 2 - wob, wob);
+      }
+      // Home: whisked up in a spiral into the whirligig's hub, shrinking as it goes.
+      let target2 = 1;
+      if (s === LState.EXITING && this.exitHub) {
+        if (!a.exitFrom) a.exitFrom = a.pos.clone();
+        const p = 1 - Math.max(0, L.timer[i]! / 30);
+        const e = p * p * (3 - 2 * p);
+        const swirl = (1 - e) * 0.45, ang = p * Math.PI * 5 + i;
+        a.root.position.copy(a.exitFrom).lerp(this.exitHub, e).add(new Vector3(Math.cos(ang) * swirl, Math.sin(p * Math.PI) * 0.6, Math.sin(ang) * swirl));
+        a.root.rotation.y += dt * 14;
+        target2 = Math.max(0.05, 1 - e * 0.95);
+      } else if (s === LState.EXITING) target2 = Math.max(0, L.timer[i]! / 30);
+      else a.exitFrom = null;
       a.scale += (target2 - a.scale) * Math.min(1, dt * 12);
       // A bomber in its last second swells and trembles.
       const swell = fuse >= 0 && fuse < 60 ? 1 + 0.07 * Math.abs(Math.sin(now * 28)) : 1;

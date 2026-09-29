@@ -42,7 +42,7 @@ export interface BodyHit {
   pos: QVec;
   /** Rough impact speed in Q10 per tick. */
   strength: number;
-  kind: "bounce" | "wall" | "land" | "settle" | "tip" | "gone" | "smash";
+  kind: "bounce" | "wall" | "land" | "settle" | "tip" | "gone" | "smash" | "swallow";
 }
 
 const S = 16; // Q10 → Q14

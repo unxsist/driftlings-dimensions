@@ -6,9 +6,14 @@ import { LState, Sim2, forecastBash, forecastBuild, forecastDig } from "@lr/sim2
 import { MEADOW_BROOK, MEADOW_BROOK_SOLUTION, runRules } from "../src";
 
 const field = () => deserializeField(readFileSync(new URL("../baked/meadow-brook.lrf", import.meta.url)));
+/** Lemming 0 has drifted down, landed and walked on for a while (tick ≥ `tick`). */
 const simAt = (tick: number) => {
   const sim = new Sim2(MEADOW_BROOK, field());
-  while (sim.tick < tick) sim.step();
+  let walking = 0;
+  while (walking < 60 || sim.tick < tick) {
+    sim.step();
+    walking = sim.lem.state[0] === LState.WALK ? walking + 1 : 0;
+  }
   return sim;
 };
 
@@ -38,7 +43,7 @@ describe("skill forecasts agree with the sim", () => {
     const fc = forecastBuild(sim.field, L.x[0]!, L.y[0]!, L.z[0]!, L.heading[0]!);
     sim.push({ tick: sim.tick, kind: "assign", lemming: 0, skill: "builder" });
     const laid: [number, number, number][] = [];
-    while (L.state[0] === LState.BUILD || sim.tick < 262) for (const e of sim.step()) if (e.t === "plank" && e.id === 0) laid.push(e.pos);
+    for (let t = 0; L.state[0] === LState.BUILD || t < 2; t++) for (const e of sim.step()) if (e.t === "plank" && e.id === 0) laid.push(e.pos);
     expect(laid).toEqual(fc.planks);
   });
 

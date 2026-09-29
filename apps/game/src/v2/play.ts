@@ -11,7 +11,8 @@ import { WORLD_DEFS } from "./world/worldDefs";
 import { BodyViews } from "./actors/bodyViews";
 import { FreeCam } from "./gfx/freeCam";
 import { SimLemmings } from "./actors/simLemmings";
-import { Entrance, ExitHouse, Planks } from "./world/levelProps";
+import { Planks } from "./world/levelProps";
+import { SkySwirl, Whirligig } from "./world/portals";
 import { loadBridge } from "./world/decor";
 import { FeltHud, SKILL_COLOR, SKILL_NAME } from "./hud/feltHud";
 import { SkillGhost } from "./actors/skillGhost";
@@ -61,10 +62,12 @@ rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? view.zoom);
 
 const lemmings = await SimLemmings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
 world.scene.add(lemmings.group);
-const entrance = new Entrance(new Vector3(ent.pos[0] / Q, ent.pos[1] / Q - 0.9, ent.pos[2] / Q), ent.heading);
+// The sky portal lemmings drift down from, and the whirligig that whisks them home.
+const entrance = new SkySwirl(new Vector3(ent.pos[0] / Q, ent.pos[1] / Q + 0.6, ent.pos[2] / Q), ent.heading);
 world.scene.add(entrance.group);
-const exitHouse = new ExitHouse(exP, ent.heading);
+const exitHouse = new Whirligig(exP, ent.heading);
 world.scene.add(exitHouse.group);
+lemmings.exitHub = exitHouse.hub;
 const { plank } = await loadBridge();
 const planks = new Planks(plank);
 world.scene.add(planks.group);
@@ -89,7 +92,6 @@ let focus = 1;
 const SLOWMO = Number(q.get("slowmo") ?? 0.4);
 const mousePx = { x: -100, y: -100 };
 let chain = 0, lastExit = -999;
-let exitGlow = 0;
 let finishedShown = false;
 const REWINDS = 3;
 const REWIND_TICKS = 5 * 60;
@@ -119,7 +121,6 @@ function start() {
   chain = 0;
   lastExit = -999;
   finishedShown = false;
-  entrance.open = 0;
   planks.clear();
   world.grass.clearHoles();
   lemmings.reset();
@@ -214,18 +215,20 @@ function handle(events: ReturnType<Sim2["step"]>) {
   for (const e of events) {
     switch (e.t) {
       case "spawn":
-        entrance.open = 1;
+        entrance.spawn();
         if (e.id === 0) audio.sfx("spawnDoor");
         audio.voice(e.id % 3 === 0 ? "letsgo" : "hup", { pos: at(lemWorld(e.id)), seed: e.id });
         break;
       case "saved": {
         chain = e.tick - lastExit <= 40 ? chain + 1 : 1;
         lastExit = e.tick;
-        exitGlow = 1;
+        exitHouse.cheer();
         audio.sfx("exitSaved", { pos: at(exP), pitch: 1 + Math.min(10, chain - 1) * 0.06 });
         if (e.id % 3 === 0) audio.voice("yay", { pos: at(exP), seed: e.id });
         if (chain >= 3) hud.banner(`${["", "", "", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][Math.min(10, chain)]} in a row!`);
-        world.dirt.burst(exP.clone().add(new Vector3(0, 0.6, 0)), 14, 0.6, [1.0, 0.85, 0.4]);
+        // A spiral of petals where they vanish into the hub.
+        world.dirt.burst(exitHouse.hub.clone(), 18, 0.7, [1.0, 0.7, 0.8]);
+        world.dirt.burst(exitHouse.hub.clone(), 10, 0.5, [1.0, 0.9, 0.45]);
         break;
       }
       case "death": {
@@ -277,9 +280,23 @@ function handle(events: ReturnType<Sim2["step"]>) {
         audio.sfx("explode", { pos: at(p) });
         break;
       }
+      case "pop": {
+        // The arrival bubble bursts as it touches down.
+        const p = lemWorld(e.id).add(new Vector3(0, 0.5, 0));
+        world.dirt.burst(p, 16, 0.55, [0.8, 0.92, 1.0]);
+        audio.sfx("collectGem", { pos: at(p), pitch: 1.6 });
+        break;
+      }
       case "body": {
         const h = e.hit, p = wp(h.pos);
-        if (h.kind === "smash") {
+        if (h.kind === "swallow") {
+          // The whirligig gulps it down: a burst of petals and a mighty spin.
+          world.dirt.burst(exitHouse.hub.clone(), 70, 1.4, [1.0, 0.75, 0.85]);
+          exitHouse.cheer(4);
+          rig.shake(0.2);
+          audio.sfx("teleport", { pos: at(p) });
+          hud.banner("gulp!", "#e98fa0");
+        } else if (h.kind === "smash") {
           // Cracked sandstone bursts apart.
           world.dirt.burst(p, 110, 1.8, [0.86, 0.78, 0.62]);
           world.dirt.burst(p, 40, 1.1, [0.62, 0.55, 0.45]);
@@ -580,9 +597,8 @@ renderer.setAnimationLoop(() => {
   cam.update(dt);
   hud.markers(lemmings.markers(sim, rig.camera));
   world.update(t, dt, lemmings.positions(), mouse);
-  entrance.update(t, dt);
-  exitGlow *= Math.exp(-dt * 3);
-  exitHouse.update(t, exitGlow);
+  entrance.update(t, dt, rig.camera.position);
+  exitHouse.update(dt);
   planks.update(dt);
   const pl = hovered >= 0 && selected ? plan(hovered, selected) : null;
   updateGhost(pl);

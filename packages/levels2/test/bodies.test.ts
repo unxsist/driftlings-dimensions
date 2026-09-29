@@ -134,11 +134,13 @@ describe("physics bodies", () => {
   it("a seesaw tips toward the side the lemmings walk onto", () => {
     const sim = new Sim2(level([{ kind: "seesaw", pos: [q(31), q(2) + 900, q(6)], halfLen: q(3), axis: 1024, maxTilt: 300, tilt: 300 }], { lemmings: 3, releaseInterval: 40 }), playground());
     expect(sim.bodies.tilt[0]).toBe(300);
-    run(sim, 480);
-    // Lemmings came from the west, climbed the low (west) end and walked past the pivot.
+    // Lemmings come from the west, climb the low (west) end and walk past the pivot…
+    let t = 0;
+    while (sim.bodies.tilt[0] !== -300 && t++ < 2000) run(sim, 1);
     expect(sim.bodies.tilt[0]).toBe(-300);
-    // They turn at the far wall and walk back over: it tips back.
-    run(sim, 900);
+    // …then turn at the far wall and walk back over: it tips back.
+    t = 0;
+    while (sim.bodies.tilt[0] !== 300 && t++ < 2000) run(sim, 1);
     expect(sim.bodies.tilt[0]).toBe(300);
   });
 });

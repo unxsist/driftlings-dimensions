@@ -90,4 +90,5 @@ export type SimEvent =
   | { t: "explode"; id: number; pos: QVec }
   | { t: "land"; id: number; height: number }
   | { t: "turn"; id: number }
+  | { t: "pop"; id: number }
   | { t: "body"; hit: BodyHit };

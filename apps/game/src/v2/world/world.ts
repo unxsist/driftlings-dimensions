@@ -15,7 +15,7 @@ import { Birds } from "./birds";
 import { BloomFlowers, Butterflies, loadBridge, makeFlowers, makeMushrooms } from "./decor";
 import { Grass, scatterGrass } from "./grass";
 import { Dirt } from "./dirt";
-import { MEADOW_DEF, type WorldDef } from "./worldDefs";
+import type { WorldDef } from "./worldDefs";
 
 export interface WorldOptions {
   renderer: WebGPURenderer;
@@ -27,9 +27,6 @@ export interface WorldOptions {
   overview: Vector3;
   grassDensity?: number;
 }
-
-/** The Meadow Brook world (the beauty scene and the first level). */
-export const buildMeadowWorld = (o: WorldOptions) => buildWorld(o, MEADOW_DEF);
 
 /**
  * A floating-island world: sky, lights, haze, baked sculpted terrain, grass, flowers, trees,
@@ -284,4 +281,4 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   return api;
 }
 
-export type MeadowWorld = Awaited<ReturnType<typeof buildMeadowWorld>>;
+export type World = Awaited<ReturnType<typeof buildWorld>>;

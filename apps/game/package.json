@@ -18,7 +18,6 @@
     "@lr/audio": "workspace:*",
     "@lr/net": "workspace:*",
     "@lr/field": "workspace:*",
-    "@lr/levels2": "workspace:*",
     "@lr/sim2": "workspace:*",
     "@lr/pathsim": "workspace:*",
     "@lr/levels3": "workspace:*"

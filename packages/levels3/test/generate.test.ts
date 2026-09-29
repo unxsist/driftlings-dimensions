@@ -18,3 +18,14 @@ describe("generator", () => {
     expect(g.decor.trees.length).toBeGreaterThan(3);
   });
 });
+
+describe("the title island", () => {
+  it("generates, and its lemmings stroll home on their own", async () => {
+    const { PathSim } = await import("@lr/pathsim");
+    const g = load("title-island");
+    const sim = new PathSim(g.level, 1);
+    while (!sim.finished && sim.tick < 60 * 60 * 3) sim.step();
+    expect(sim.stats.saved).toBeGreaterThan(20);
+    expect(sim.stats.dead).toBe(0);
+  });
+});

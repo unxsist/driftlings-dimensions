@@ -33,6 +33,6 @@ export default defineConfig({
   plugins: [solid(), levelSaver()],
   server: { port: 5173 },
   resolve: { dedupe: ["three"] },
-  build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", v1: "v1.html", galaxy: "galaxy.html", beauty: "beauty.html", mockups: "mockups.html", play: "play.html", graph: "graph.html" } } },
+  build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", v1: "v1.html", galaxy: "galaxy.html", play: "play.html", graph: "graph.html" } } },
   worker: { format: "es" },
 });

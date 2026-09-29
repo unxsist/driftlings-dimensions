@@ -29,9 +29,6 @@ importers:
       '@lr/levels':
         specifier: workspace:*
         version: link:../../packages/levels
-      '@lr/levels2':
-        specifier: workspace:*
-        version: link:../../packages/levels2
       '@lr/levels3':
         specifier: workspace:*
         version: link:../../packages/levels3

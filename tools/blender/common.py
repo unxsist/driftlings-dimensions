@@ -179,6 +179,7 @@ def pbr(name, color, rough=0.9, metal=0.0, emissive=None):
         bsdf.inputs["Emission Color"].default_value = (*emissive, 1)
         bsdf.inputs["Emission Strength"].default_value = 1.0
     m.diffuse_color = (*color, 1.0)
+    m.use_backface_culling = True  # exported as doubleSided: false
     return m
 
 
@@ -289,6 +290,14 @@ def export_glb(path, objects=None, animations=False, meshopt=False, extra=None):
     if objects:
         for o in objects:
             o.select_set(True)
+            if o.type == 'MESH':
+                # tidy glTF mesh names (node names == object names) and drop stray colour layers
+                if o.data.users == 1:
+                    o.data.name = o.name
+                keep_uv = any(n.type == 'TEX_IMAGE' for m in o.data.materials if m and m.use_nodes
+                              for n in m.node_tree.nodes)
+                clean_attrs(o, keep_uv=keep_uv,
+                            keep_colors=("COLOR_0",) if "COLOR_0" in o.data.color_attributes else ())
     kw = dict(
         filepath=path,
         export_format='GLB',
@@ -324,8 +333,8 @@ def tri_count(objs):
 
 
 # ---------------------------------------------------------------- preview rendering
-def preview_scene(floor_color=(0.78, 0.74, 0.68), world=(0.62, 0.62, 0.64), res=720, engine='BLENDER_EEVEE',
-                  samples=48, floor=True):
+def preview_scene(floor_color=(0.4, 0.37, 0.32), world=(0.5, 0.52, 0.56), res=720, engine='BLENDER_EEVEE',
+                  samples=48, floor=True, scale=1.0):
     sc = bpy.context.scene
     sc.render.engine = engine
     sc.render.resolution_x = res
@@ -339,6 +348,7 @@ def preview_scene(floor_color=(0.78, 0.74, 0.68), world=(0.62, 0.62, 0.64), res=
     except Exception:
         pass
     sc.view_settings.view_transform = 'AgX'
+    sc.view_settings.exposure = -0.55
     try:
         sc.view_settings.look = 'AgX - Medium High Contrast'
     except Exception:
@@ -352,10 +362,12 @@ def preview_scene(floor_color=(0.78, 0.74, 0.68), world=(0.62, 0.62, 0.64), res=
 
     def area(name, loc, energy, color, size, target=(0, 0, 0.4)):
         ld = bpy.data.lights.new(name, 'AREA')
-        ld.energy = energy
+        ld.energy = energy * scale * scale
         ld.color = color
-        ld.size = size
+        ld.size = size * scale
         lo = bpy.data.objects.new(name, ld)
+        loc = [c * scale for c in loc]
+        target = [c * scale for c in target]
         lo.location = loc
         d = Vector(target) - Vector(loc)
         lo.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
@@ -434,3 +446,201 @@ def clean_attrs(ob, keep_uv=False, keep_colors=("COLOR_0",)):
     if me.color_attributes:
         me.color_attributes.active_color = me.color_attributes[0]
         me.color_attributes.render_color_index = 0
+
+
+def frame_camera(objs, direction=(1.0, -1.7, 0.75), lens=50, margin=1.15, name="frame_cam", res=None):
+    pts = []
+    dg = bpy.context.evaluated_depsgraph_get()
+    for o in objs:
+        pts += [o.matrix_world @ Vector(c) for c in o.bound_box]
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    c = (lo + hi) / 2
+    r = (hi - lo).length / 2
+    fov = 2 * math.atan(18.0 / lens)
+    d = Vector(direction).normalized() * (r * margin / math.sin(fov / 2))
+    return camera(name, c + d, c, lens=lens)
+
+
+def mask_preview_materials(mask_color=None, emit=False, skip=(), textured=(), sheen=0.3):
+    """preview: base * COLOR_0.rgb, and COLOR_0.a mixes toward mask_color (moss) or emits (glow)."""
+    for m in bpy.data.materials:
+        if not m.use_nodes or m.name in skip or m.name.startswith("preview_"):
+            continue
+        nt = m.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        if bsdf is None:
+            continue
+        if bsdf.inputs["Base Color"].is_linked and m.name not in textured:
+            continue
+        ca = nt.nodes.new("ShaderNodeVertexColor")
+        ca.layer_name = "COLOR_0"
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = 'RGBA'
+        mix.blend_type = 'MULTIPLY'
+        mix.inputs[0].default_value = 1.0
+        if bsdf.inputs["Base Color"].is_linked:
+            src = bsdf.inputs["Base Color"].links[0].from_socket
+            nt.links.new(src, mix.inputs[6])
+        else:
+            mix.inputs[6].default_value = tuple(bsdf.inputs["Base Color"].default_value)
+        nt.links.new(ca.outputs["Color"], mix.inputs[7])
+        out = mix.outputs[2]
+        if mask_color is not None and not emit:
+            mm = nt.nodes.new("ShaderNodeMix")
+            mm.data_type = 'RGBA'
+            nt.links.new(ca.outputs["Alpha"], mm.inputs[0])
+            nt.links.new(out, mm.inputs[6])
+            mm.inputs[7].default_value = (*mask_color, 1)
+            out = mm.outputs[2]
+        nt.links.new(out, bsdf.inputs["Base Color"])
+        if emit and mask_color is not None:
+            em = nt.nodes.new("ShaderNodeMath")
+            em.operation = 'MULTIPLY'
+            nt.links.new(ca.outputs["Alpha"], em.inputs[0])
+            em.inputs[1].default_value = 2.0
+            bsdf.inputs["Emission Color"].default_value = (*mask_color, 1)
+            nt.links.new(em.outputs[0], bsdf.inputs["Emission Strength"])
+        bsdf.inputs["Sheen Weight"].default_value = 0.0 if m.name in textured else sheen
+
+
+def uvsphere(name, r=1.0, seg=(16, 10), loc=(0, 0, 0), scale=(1, 1, 1), mat=None):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=seg[0], v_segments=seg[1], radius=r)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * scale[0], v.co.y * scale[1], v.co.z * scale[2])) + Vector(loc)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    if mat:
+        me.materials.append(mat)
+    ob = mesh_object(name, me)
+    shade_smooth(ob)
+    return ob
+
+
+def lathe(name, profile, seg=24, mat=None, radial_fn=None):
+    """revolve [(r, z), ...] around Z. radial_fn(r, z, phi) -> (r, z) lets you add ridges/wobble."""
+    bm = bmesh.new()
+    rings = []
+    for (r, z) in profile:
+        ring = []
+        for j in range(seg):
+            phi = 2 * math.pi * j / seg
+            rr, zz = (radial_fn(r, z, phi) if radial_fn else (r, z))
+            if r < 1e-6:
+                ring = [bm.verts.new((0, 0, zz))]
+                break
+            ring.append(bm.verts.new((rr * math.cos(phi), rr * math.sin(phi), zz)))
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        if len(a) == 1 and len(b) == 1:
+            continue
+        if len(a) == 1:
+            for j in range(seg):
+                bm.faces.new((a[0], b[(j + 1) % seg], b[j]))
+        elif len(b) == 1:
+            for j in range(seg):
+                bm.faces.new((a[j], a[(j + 1) % seg], b[0]))
+        else:
+            for j in range(seg):
+                bm.faces.new((a[j], a[(j + 1) % seg], b[(j + 1) % seg], b[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    if mat:
+        me.materials.append(mat)
+    ob = mesh_object(name, me)
+    shade_smooth(ob)
+    return ob
+
+
+def bake_ao(ob, rays=16, dist=0.3, strength=0.6, others=()):
+    """per-vertex ambient occlusion factor (1 = open) using a BVH of ob (+ others)."""
+    from mathutils.bvhtree import BVHTree
+    import random
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    for o in others:
+        me = o.data.copy()
+        me.transform(ob.matrix_world.inverted() @ o.matrix_world)
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+    bvh = BVHTree.FromBMesh(bm)
+    bm.free()
+    rnd = random.Random(7)
+    dirs = []
+    while len(dirs) < rays * 2:
+        v = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1)))
+        if 0.1 < v.length <= 1:
+            dirs.append(v.normalized())
+    ao = []
+    for v in ob.data.vertices:
+        n = v.normal
+        occ, cnt = 0.0, 0
+        for d in dirs:
+            if d.dot(n) <= 0.05:
+                continue
+            cnt += 1
+            h = bvh.ray_cast(v.co + n * dist * 0.02, d, dist)
+            if h[0] is not None:
+                occ += 1 - h[3] / dist
+        ao.append(1 - strength * occ / max(cnt, 1))
+    return ao
+
+
+def preview_row(objs, path, gap=0.2, direction=(0.9, -1.7, 0.8), lens=50, margin=1.1, res=900, light_scale=None):
+    """lay objects out side by side along X (temporarily), frame them and render."""
+    saved = [o.location.copy() for o in objs]
+    x = 0.0
+    widths = []
+    for o in objs:
+        xs = [(o.matrix_world @ Vector(c)).x - o.location.x for c in o.bound_box]
+        widths.append((min(xs), max(xs)))
+    total = sum(b - a for a, b in widths) + gap * (len(objs) - 1)
+    x = -total / 2
+    for o, (a, b) in zip(objs, widths):
+        o.location.x = x - a
+        x += (b - a) + gap
+    bpy.context.view_layer.update()
+    sc = bpy.context.scene
+    sc.render.resolution_x = res
+    sc.render.resolution_y = int(res * 0.62)
+    cam = frame_camera(objs, direction=direction, lens=lens, margin=margin)
+    cam.data.sensor_fit = 'HORIZONTAL'
+    render_to(path, cam)
+    bpy.data.objects.remove(cam)
+    for o, l in zip(objs, saved):
+        o.location = l
+
+
+def tube(name, pts, radius, mat=None, res=8, taper=None, bevel_res=2):
+    """bezier tube through pts (auto handles). taper: (start_scale, end_scale)."""
+    cu = bpy.data.curves.new(name, 'CURVE')
+    cu.dimensions = '3D'
+    cu.bevel_depth = radius
+    cu.bevel_resolution = bevel_res
+    cu.use_fill_caps = True
+    cu.resolution_u = res
+    sp = cu.splines.new('BEZIER')
+    sp.bezier_points.add(len(pts) - 1)
+    for i, p in enumerate(pts):
+        bp = sp.bezier_points[i]
+        bp.co = p
+        bp.handle_left_type = bp.handle_right_type = 'AUTO'
+        if taper:
+            bp.radius = taper[0] + (taper[1] - taper[0]) * i / max(len(pts) - 1, 1)
+    co = bpy.data.objects.new(name, cu)
+    link(co)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(co.evaluated_get(dg))
+    bpy.data.objects.remove(co)
+    me.name = name
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    if mat:
+        me.materials.append(mat)
+    ob = mesh_object(name, me)
+    shade_smooth(ob)
+    return ob

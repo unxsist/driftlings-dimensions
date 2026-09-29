@@ -47,7 +47,9 @@ export function makeStream(points: Vector3[], halfWidth: (t: number) => number, 
 
   const deep = color("#1f6f86"), shallow = color("#63c7c4"), foamCol = color("#f4fbf7");
   const body = mix(deep, shallow, pow(edge, float(1.6)).add(n1.mul(0.15)));
-  const foam = smoothstep(0.78, 1.0, edge.add(n2.mul(0.2))).add(fall.mul(streaks.mul(0.9))).add(smoothstep(0.55, 0.9, n2).mul(0.25));
+  // On the fall the water turns white and ropy: streaks + a foamy lip + mist fading at the bottom.
+  const lip = smoothstep(edgeT - 0.015, edgeT + 0.01, flow.div(along)).mul(fade(edgeT + 0.06, edgeT + 0.01, flow.div(along)));
+  const foam = smoothstep(0.78, 1.0, edge.add(n2.mul(0.2))).add(fall.mul(streaks.mul(0.7).add(0.35))).add(lip.mul(0.9)).add(smoothstep(0.55, 0.9, n2).mul(0.25));
   m.colorNode = mix(body, foamCol, foam.clamp(0, 1));
   m.opacityNode = mix(float(0.82), float(0.95), foam.clamp(0, 1)).mul(fade(1.0, 0.8, flow.div(along)));
   m.normalNode = transformNormalToView(normalize(vec3(n1.mul(0.18), 1, n2.mul(0.18))));

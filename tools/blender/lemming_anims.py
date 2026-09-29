@@ -60,6 +60,10 @@ def body(p, bob=0.0, sq=1.0, x=0.0, y=0.0, lean=0.0, roll=0.0, yaw=0.0, scale=1.
     add(p, "hips", "r", (lean * 0.3, roll, yaw * 0.5))
     add(p, "spine", "r", (lean * 0.35, roll * 0.25, yaw * 0.25))
     add(p, "chest", "r", (lean * 0.35, roll * 0.1, yaw * 0.25))
+    # plush squash lives mostly in the soft body: the head only takes ~40% of it
+    if abs(sq - 1.0) > 1e-4:
+        hw = w / scale
+        add(p, "head", "s", (hw ** -0.6, hw ** -0.6, sq ** -0.6))
     if spine:
         add(p, "spine", "r", spine)
     if chest:
@@ -195,7 +199,7 @@ def land(ph):
     sq = track(ph, [(0, 0.8), (0.14, 0.77), (0.38, 1.08), (0.58, 0.96), (0.78, 1.02), (1, 1)])
     k = track(ph, [(0, 1), (0.14, 1), (0.45, 0), (1, 0)])
     body(p, bob=-0.02 * k, sq=sq, lean=8 * k)
-    head(p, nod=10 * k - 4 * bump(ph, 0.45, 0.2))
+    head(p, nod=-4 * k - 4 * bump(ph, 0.45, 0.2))
     for sd in ("L", "R"):
         arm(p, sd, raise_=track(ph, [(0, 70), (0.2, 75), (0.5, 20), (0.75, 5), (1, 0)]), bend=20 * k + 10,
             swing=10 * k)
@@ -207,8 +211,8 @@ def land(ph):
 def dig(ph):
     p = {}
     c = cs(ph)                     # +1 hands up at chest, -1 scooping low
-    body(p, bob=-0.03 + 0.01 * c, sq=1.0 - 0.03 * c, lean=20 - 6 * c)
-    head(p, nod=6 - 4 * c, tilt=3 * sn(ph))
+    body(p, bob=-0.03 + 0.01 * c, sq=1.0 - 0.03 * c, lean=15 - 5 * c)
+    head(p, nod=-4 - 3 * c, tilt=3 * sn(ph))
     for sd, o in (("L", 0.0), ("R", 0.04)):
         cc = cs(ph - o)
         arm(p, sd, swing=48 - 30 * cc, raise_=10 + 8 * cc, bend=46 + 44 * cc, hand=-15 * cc)
@@ -240,7 +244,7 @@ def build(ph):
     bend = track(ph, [(0, 20), (0.22, 40), (0.38, 60), (0.52, 18), (0.62, 20), (0.82, 22), (1, 20)])
     pat = sn(ph * 4) * bump(ph, 0.72, 0.1)
     body(p, bob=-0.02 * ss(lean / 20), lean=lean, yaw=yaw, sq=1.0 - 0.02 * pat)
-    head(p, nod=lean * 0.2 + 2, turn=yaw * 0.5, tilt=4 * bump(ph, 0.72, 0.12))
+    head(p, nod=-lean * 0.25, turn=yaw * 0.5, tilt=4 * bump(ph, 0.72, 0.12))
     for sd in ("L", "R"):
         arm(p, sd, swing=swing + 10 * pat, raise_=18 - 6 * ss(lean / 20), bend=bend - 12 * pat)
         leg(p, sd, swing=10 * ss(lean / 20), knee=24 * ss(lean / 20), foot=-8 * ss(lean / 20))

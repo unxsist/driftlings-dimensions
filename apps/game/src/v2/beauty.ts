@@ -1,5 +1,5 @@
 import { Color, DirectionalLight, HemisphereLight, PMREMGenerator, Scene, Vector3 } from "three/webgpu";
-import { color, exponentialHeightFogFactor, fog, float, rangeFogFactor } from "three/tsl";
+import { color, exponentialHeightFogFactor, fog, float, rangeFogFactor, uniform } from "three/tsl";
 import { makeSky } from "./world/sky";
 import { createRenderer } from "./gfx/renderer";
 import { buildPipeline, look } from "./gfx/pipeline";
@@ -14,6 +14,9 @@ import { debugPanel } from "./debugPanel";
 import { heightOf, loadRocks, loadTree, placeTree, swayTrees, type Tree } from "./world/props";
 import { Raycaster, Vector2, Color as C3 } from "three/webgpu";
 import { GlowParticles } from "./world/particles";
+import { Birds } from "./world/birds";
+import { Butterflies, loadBridge, makeFlowers, makeMushrooms } from "./world/decor";
+import { fbm } from "@lr/field";
 import { Grass, scatterGrass } from "./world/grass";
 
 const canvas = document.getElementById("c") as HTMLCanvasElement;
@@ -59,20 +62,31 @@ scene.add(sun, sun.target);
 // Golden haze: distance fog plus low-lying height fog so the island floats in warm air.
 const haze = color("#f3dcc4");
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-scene.fogNode = fog(haze, (rangeFogFactor(float(140), float(520)) as any).mul(0.85).max(exponentialHeightFogFactor(float(0.0035), float(3))));
+const hazeAmt = uniform(0.85);
+scene.fogNode = fog(haze, (rangeFogFactor(float(140), float(520)) as any).mul(hazeAmt).max((exponentialHeightFogFactor(float(0.0035), float(3)) as any).mul(hazeAmt)));
 
 const terrain = new Terrain();
 scene.add(terrain.group);
 
 const rig = new CameraRig();
-rig.setOverview(center.clone().setY(12));
+terrain.onUpdate = () => (rig.occluders = terrain.chunks);
+rig.setOverview(new Vector3(32, 11, 22));
 
 await terrain.ready;
 
-// Felt lemmings strolling a loop (through the stone arch) until the real sim arrives.
+// A little wooden footbridge over the brook.
+const { bridge } = await loadBridge();
+const bc = new Vector3(29, 0, 24.6);
+bridge.position.set(bc.x, groundHeight(bc.x, bc.z) - 0.12, bc.z);
+bridge.rotation.y = -1.21;
+bridge.scale.setScalar(1.15);
+scene.add(bridge);
+
+// Felt lemmings strolling a loop: over the bridge, round the north meadow, back across the
+// stepping stones and under the stone arch. (A stand-in until the real sim arrives.)
 const model = await LemmingParade.load("/assets/lemming.glb");
-const loop = [[20, 33], [28, 31], [35.3, 30.6], [36.6, 33.4], [37, 36.3], [32, 37.6], [24, 37.3], [17, 36.4], [14.5, 34.5]].map(([x, z]) => new Vector3(x, 14, z));
-const parade = new LemmingParade(model, loop, terrain.chunks, Number(q.get("lemmings") ?? 9), groundHeight);
+const loop = [[20, 33], [26.8, 30.4], [30.2, 27.6], [29, 24.6], [27.6, 21.2], [27.2, 19.2], [30.5, 17.4], [36, 16.4], [40, 18.6], [40.6, 20.5], [41.1, 22.2], [40.6, 24.8], [37.2, 28.6], [36.6, 33.4], [37, 36.3], [32, 37.6], [24, 37.3], [17, 36.4], [14.5, 34.5]].map(([x, z]) => new Vector3(x, 14, z));
+const parade = new LemmingParade(model, loop, [...terrain.chunks, bridge], Number(q.get("lemmings") ?? 10), groundHeight);
 scene.add(parade.group);
 
 // Props: the hero tree on the hill (god rays through its crown), a smaller one by the falls, pebbles.
@@ -107,6 +121,37 @@ const pathDist = (x: number, z: number) => {
 };
 const scattered = scatterGrass(terrain.initial, Number(q.get("grass") ?? 150), (x, _y, z) => streamDist(x, z).d < 1.6 || Math.hypot(x - 17, z - 13) < 0.9, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)));
 const grass = new Grass(scattered.blades, scattered.shapes);
+
+// Flower drifts: noise-shaped patches of daisies, buttercups and bells, thicker along the path.
+const flowerSpots: { p: Vector3; s: number; kind: number }[] = [];
+for (let i = 0; i < scattered.blades.length; i += 4 * 7) {
+  const x = scattered.blades[i]!, y = scattered.blades[i + 1]!, z = scattered.blades[i + 2]!;
+  const drift = fbm(x * 0.13, 0, z * 0.13, 3);
+  const nearPath = pathDist(x, z);
+  const chance = (drift > 0.56 ? (drift - 0.56) * 5 : 0) + (nearPath > 0.7 && nearPath < 1.8 ? 0.35 : 0);
+  if (((x * 928.37 + z * 311.9) % 1 + 1) % 1 < chance) flowerSpots.push({ p: new Vector3(x, y, z), s: 1.1 + ((x * 17.3) % 1 + 1) % 1 * 0.9, kind: Math.floor((drift * 97) % 3) });
+}
+scene.add(await makeFlowers(flowerSpots));
+console.log(`[decor] ${flowerSpots.length} flowers`);
+
+// Mushroom clusters around the tree roots, the arch and the rocks.
+const mushSpots: { p: Vector3; s: number; kind: number; rot: number }[] = [];
+for (const [cx, cz, n] of [[17.8, 14.2, 7], [16, 12.3, 5], [33.8, 31.2, 6], [39.9, 32.5, 4], [12.5, 30.3, 5], [45.4, 28, 5]] as const) {
+  for (let k = 0; k < n; k++) {
+    const a = k * 2.4 + cx, r = 0.4 + (k % 3) * 0.35;
+    const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    mushSpots.push({ p: new Vector3(x, groundHeight(x, z) - 0.03, z), s: 1.4 + (k % 4) * 0.35, kind: k % 3, rot: a });
+  }
+}
+const mushrooms = await makeMushrooms(mushSpots);
+scene.add(mushrooms.group);
+
+// Butterflies, big enough to notice.
+const butterflies = await Butterflies.create(Array.from({ length: 14 }, (_, i) => {
+  const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
+  return sp.clone().setY(sp.y + 1.1);
+}));
+scene.add(butterflies.group);
 grass.sunDir.value.copy(sunDir);
 scene.add(grass.mesh);
 console.log(`[grass] ${scattered.blades.length / 4} blades`);
@@ -119,9 +164,9 @@ const streamPts: Vector3[] = [];
 for (const [x, z] of STREAM.slice(0, -1)) streamPts.push(new Vector3(x, waterLevel(x, z), z));
 const lip = STREAM[STREAM.length - 2]!;
 const lipY = waterLevel(lip[0], lip[1]);
-for (let k = 1; k <= 7; k++) streamPts.push(new Vector3(lip[0] + 1.2 + k * 0.55, lipY - Math.pow(k, 1.9) * 0.55, lip[1] - 0.2 - k * 0.05));
+for (let k = 1; k <= 9; k++) streamPts.push(new Vector3(lip[0] + 1.0 + Math.sqrt(k) * 1.1, lipY - Math.pow(k, 1.8) * 0.5, lip[1] - 0.2 - k * 0.04));
 const edgeT = 0.82;
-const stream = makeStream(streamPts, (t) => (t < edgeT ? 1.15 + 0.3 * Math.sin(t * 17) : 1.0 + (t - edgeT) * 2.5), edgeT);
+const stream = makeStream(streamPts, (t) => (t < edgeT ? 1.15 + 0.3 * Math.sin(t * 17) : 1.15 + (t - edgeT) * 6), edgeT);
 scene.add(stream.mesh);
 
 // Glowing life: fireflies (follow the cursor), sunlit pollen, and waterfall mist.
@@ -135,7 +180,7 @@ const fireflies = new Fireflies(140, onIsland);
 scene.add(fireflies.fx.mesh);
 const motes = new Motes(420, center.clone().setY(14), new Vector3(60, 10, 46));
 scene.add(motes.fx.mesh);
-const mist = new Mist(90, () => {
+const mist = new Mist(160, () => {
   const k = Math.random();
   return new Vector3(lip[0] + 2 + k * 3, lipY - k * 16, lip[1] - 0.5);
 });
@@ -166,6 +211,7 @@ addEventListener("pointerup", (e: PointerEvent) => {
       terrain.carve(hit.x, hit.y, hit.z, 1.3);
       grass.addHole(hit, 1.3);
       dirt.burst(hit);
+      birds.scatter(hit);
     }
   }
   drag = null;
@@ -230,6 +276,8 @@ class Dirt {
 }
 const dirt = new Dirt();
 scene.add(dirt.fx.mesh);
+const birds = new Birds(center);
+scene.add(birds.group);
 
 // ─── Time of day ─────────────────────────────────────────────────────────────
 const dayCols = { zen: new C3("#6f9fd8"), mid: new C3("#f2b98f"), hor: new C3("#ffd9a8") };
@@ -250,6 +298,7 @@ function setTimeOfDay(tod: number) {
   hemi.intensity = 0.35 + 0.45 * k;
   hemi.color.lerpColors(new C3("#8a7ab8"), new C3("#ffe2c2"), k);
   fireflies.fx.intensity.value = 0.3 + (1 - k) * 2.5;
+  mushrooms.setGlow((1 - k) * 1.6);
   grass.sunDir.value.copy(d);
 }
 
@@ -270,7 +319,7 @@ debugPanel(
 setTimeOfDay(Number(q.get("tod") ?? 0.53));
 
 const w = window as unknown as Record<string, unknown>;
-w.__v2 = { setTimeOfDay, carve: (x: number, y: number, z: number, r: number) => { terrain.carve(x, y, z, r); grass.addHole(new Vector3(x, y, z), r); dirt.burst(new Vector3(x, y, z)); }, rig, look, terrain, scene, renderer, sun, sky, grass, get parade() { return parade; } };
+w.__v2 = { sunDir, lowHaze: () => (hazeAmt.value = 0.35), walkerYaw: (i: number) => parade.yawOf(i), freezeParade: (on: boolean) => (parade.frozen = on), setTimeOfDay, carve: (x: number, y: number, z: number, r: number) => { terrain.carve(x, y, z, r); grass.addHole(new Vector3(x, y, z), r); dirt.burst(new Vector3(x, y, z)); birds.scatter(new Vector3(x, y, z)); }, rig, look, terrain, scene, renderer, sun, sky, grass, get parade() { return parade; } };
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -286,6 +335,8 @@ renderer.setAnimationLoop(() => {
   swayTrees(trees, t, grass.wind.value);
   grass.setTramplers(parade.positions());
   dirt.update(dt);
+  birds.update(t, dt);
+  butterflies.update(t, dt, parade.positions());
   if (Math.floor(t * 20) !== Math.floor((t - dt) * 20)) fireflies.attract = pick();
   if (follow >= 0) rig.focusOn(parade.positions()[follow]!.clone().setY(parade.positions()[follow]!.y + 0.4));
   // The tilt-shift band follows the focus: the followed lemming or screen centre.

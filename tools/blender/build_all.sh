@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Rebuild every Driftlings v2 GLB asset headlessly.
+#
+#   tools/blender/build_all.sh              # export all GLBs
+#   PREVIEWS=1 tools/blender/build_all.sh   # also render preview stills into tools/blender/previews/
+#   MESHOPT=1 tools/blender/build_all.sh    # lemming.glb with EXT_meshopt_compression (needs MeshoptDecoder)
+#   BLENDER=/path/to/Blender tools/blender/build_all.sh
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"
+BLENDER="${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}"
+
+if [[ ! -x "$BLENDER" ]]; then
+  BLENDER="$(command -v blender || true)"
+fi
+if [[ -z "$BLENDER" ]]; then
+  echo "Blender not found; set BLENDER=/path/to/blender" >&2
+  exit 1
+fi
+
+run() {
+  local script="$1"
+  shift
+  echo "==> $script $*"
+  local log
+  log="$(mktemp)"
+  if ! "$BLENDER" -b --factory-startup -P "$HERE/$script" -- "$@" >"$log" 2>&1; then
+    cat "$log" >&2
+    exit 1
+  fi
+  if grep -q "Traceback" "$log"; then
+    cat "$log" >&2
+    exit 1
+  fi
+  grep -E "^(TRIS|ANIM|EXPORTED|SHEET|RENDERED)" "$log" || true
+  rm -f "$log"
+}
+
+lem_args=()
+prop_args=()
+if [[ "${PREVIEWS:-0}" == "1" ]]; then
+  lem_args+=(--previews --sheet --closeups --strip=walk,cheer)
+  prop_args+=(--previews)
+fi
+if [[ "${MESHOPT:-0}" == "1" ]]; then
+  lem_args+=(--meshopt)
+fi
+
+run lemming.py ${lem_args[@]+"${lem_args[@]}"}
+for s in props_tree.py props_rocks.py props_mushrooms.py props_flowers.py props_bridge.py; do
+  run "$s" ${prop_args[@]+"${prop_args[@]}"}
+done
+
+echo "==> verifying GLBs"
+node "$HERE/inspect_glb.mjs" "$REPO"/apps/game/public/assets/*.glb
+du -ch "$REPO"/apps/game/public/assets/*.glb "$REPO"/apps/game/public/assets/tex/* | tail -1

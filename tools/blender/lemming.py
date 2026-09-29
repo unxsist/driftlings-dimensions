@@ -201,7 +201,7 @@ def build_hair_cap(bvh):
     return ob
 
 
-def petal_mesh(name, length, width, thick, bend, seg=(12, 8), taper_tip=0.45):
+def petal_mesh(name, length, width, thick, bend, seg=(14, 10), taper_tip=0.45):
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=seg[0], v_segments=seg[1], radius=1.0)
     for v in bm.verts:
@@ -414,14 +414,11 @@ def bake_colors(ob, bvhs):
                 continue
             if name == "tuft" or k == "tuft":
                 continue
-            loc = bv.find_nearest(co, 0.03)
+            loc = bv.find_nearest(co, 0.04)
             if loc[0] is not None:
-                seam = max(seam, 1.0 - smoothstep(0.003, 0.016, loc[3]))
+                seam = max(seam, 1.0 - smoothstep(0.004, 0.024, loc[3]))
         if name == "body" and co.z > 0.1:
-            seam = max(seam, 1.0 - smoothstep(0.003, 0.011, abs(co.y - 0.005)))
-        if name == "hair":
-            # rim of the cap
-            rim = me.attributes.get("rim")
+            seam = max(seam, 1.0 - smoothstep(0.004, 0.024, abs(co.y - 0.005)))
         return (r * ao, g * ao, b * ao, seam)
 
     set_point_colors(ob, col, "COLOR_0")
@@ -762,31 +759,6 @@ WOOD = srgb('#9a6a42')
 WOOD_L = srgb('#c79a64')
 
 
-def tube(name, pts, radius, mat, res=8):
-    cu = bpy.data.curves.new(name, 'CURVE')
-    cu.dimensions = '3D'
-    cu.bevel_depth = radius
-    cu.bevel_resolution = 2
-    cu.use_fill_caps = True
-    cu.resolution_u = res
-    sp = cu.splines.new('BEZIER')
-    sp.bezier_points.add(len(pts) - 1)
-    for i, p in enumerate(pts):
-        bp = sp.bezier_points[i]
-        bp.co = p
-        bp.handle_left_type = bp.handle_right_type = 'AUTO'
-    co = bpy.data.objects.new(name, cu)
-    link(co)
-    dg = bpy.context.evaluated_depsgraph_get()
-    me = bpy.data.meshes.new_from_object(co.evaluated_get(dg))
-    bpy.data.objects.remove(co)
-    me.name = name
-    me.materials.append(mat)
-    ob = mesh_object(name, me)
-    shade_smooth(ob)
-    return ob
-
-
 def white_colors(ob, mask_fn=None):
     set_point_colors(ob, lambda i, co, n: (1, 1, 1, mask_fn(co) if mask_fn else 0.0))
 
@@ -898,14 +870,13 @@ def build_tools():
 
 # ---------------------------------------------------------------- previews with poses
 def attach_tool_preview(arm, tool, name, frame):
-    """place a tool on the prop bone for preview renders."""
+    """place a tool on the prop bone for preview renders (mirrors what the game does: the tool node
+    becomes a child of the prop joint with an identity local transform)."""
     pb = arm.pose.bones["prop"]
     rest = arm.data.bones["prop"].matrix_local
-    M = arm.matrix_world @ pb.matrix @ rest.inverted()
-    tool.matrix_world = M @ Matrix.Translation(rest.translation) @ Matrix.Identity(4)
-    # tool geometry is modelled around the origin; move origin to the bone head
-    tool.matrix_world = Matrix.Translation((arm.matrix_world @ pb.matrix).translation) @ \
-        (arm.matrix_world @ pb.matrix @ rest.inverted()).to_3x3().to_4x4()
+    posed = arm.matrix_world @ pb.matrix
+    rot = (posed @ rest.inverted()).to_3x3().to_4x4()
+    tool.matrix_world = Matrix.Translation(posed.translation) @ rot
 
 
 def label(cam, text, size=0.07):
@@ -927,10 +898,11 @@ POSE_SHEET = [("walk", 7), ("walk", 22), ("idle", 20), ("idle_look", 30), ("idle
               ("climb", 8), ("cheer", 16), ("wave", 22), ("shrug", 14), ("poof", 10)]
 
 
-def preview_poses(arm, actions, props, sheet=POSE_SHEET, tag="poses", res=420):
+def preview_poses(arm, actions, props, sheet=POSE_SHEET, tag="poses", res=420,
+                  cam_loc=(1.35, -2.75, 1.25), lens=55):
     sc = bpy.context.scene
     sc.render.resolution_x = sc.render.resolution_y = res
-    cam = camera("pose_cam", (1.35, -2.75, 1.25), (0, 0, 0.5), lens=55)
+    cam = camera("pose_cam", cam_loc, (0, 0, 0.5), lens=lens)
     out = []
     for i, (name, f) in enumerate(sheet):
         act = actions[name]
@@ -982,6 +954,17 @@ def main():
     reset()
     body, eyes, mouth = build_model()
     print("TRIS body", tri_count([body]), "eyes", tri_count(eyes), "mouth", tri_count([mouth]))
+    if "--seam-debug" in ARGS:
+        for m in body.data.materials:
+            nt = m.node_tree
+            ca = nt.nodes.new("ShaderNodeVertexColor")
+            ca.layer_name = "COLOR_0"
+            em = nt.nodes.new("ShaderNodeEmission")
+            nt.links.new(ca.outputs["Alpha"], em.inputs["Color"])
+            nt.links.new(em.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
+        preview_scene()
+        preview_static("seams")
+        return
     if "--model-preview" in ARGS:
         felt_preview_materials()
         preview_scene()
@@ -1014,7 +997,6 @@ def main():
                               export_influence_nb=4, export_morph=False,
                               export_optimize_animation_keep_anim_armature=False,
                               export_meshopt_compression_enable="--meshopt" in ARGS))
-        umbrella.location = tools_loc = (0, 0, 0)
         export_glb(os.path.join(ASSETS, "umbrella.glb"), [umbrella])
         export_glb(os.path.join(ASSETS, "tools.glb"), [shovel, mallet])
     if "--previews" in ARGS or "--sheet" in ARGS:
@@ -1025,6 +1007,11 @@ def main():
             preview_static("rest")
         if actions:
             preview_poses(arm, actions, {"umbrella": umbrella, "shovel": shovel, "mallet": mallet})
+            if "--closeups" in ARGS:
+                preview_poses(arm, actions, {"umbrella": umbrella, "shovel": shovel, "mallet": mallet},
+                              sheet=[("walk", 7), ("bash", 5), ("cheer", 16), ("block", 15), ("climb", 8),
+                                     ("float", 15), ("dig", 0), ("idle_yawn", 35)],
+                              tag="closeups", res=500, cam_loc=(2.3, -1.2, 0.75), lens=60)
             for a in ARGS:
                 if a.startswith("--strip="):
                     for nm in a.split("=", 1)[1].split(","):

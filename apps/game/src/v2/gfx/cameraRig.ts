@@ -1,4 +1,4 @@
-import { MathUtils, PerspectiveCamera, Vector3 } from "three/webgpu";
+import { MathUtils, PerspectiveCamera, Raycaster, Vector3, type Object3D } from "three/webgpu";
 
 /**
  * One zoom scalar (0 = overview, 1 = down among the lemmings) drives distance, pitch,
@@ -8,11 +8,15 @@ export class CameraRig {
   readonly camera = new PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 2000);
   target = new Vector3();
   goal = new Vector3();
-  yaw = 0.75;
+  yaw = 1.15;
   pitchBias = 0;
-  zoom = 0.25;
-  zoomGoal = 0.25;
+  zoom = 0.2;
+  zoomGoal = 0.2;
   private overview = new Vector3();
+  /** Terrain to keep the camera out of (pulled in along the view ray when occluded). */
+  occluders: Object3D[] = [];
+  private ray = new Raycaster();
+  private pull = 1;
 
   setOverview(p: Vector3) {
     this.overview.copy(p);
@@ -39,6 +43,17 @@ export class CameraRig {
       this.target.y + Math.sin(pitch) * dist,
       this.target.z + Math.cos(this.yaw) * Math.cos(pitch) * dist,
     );
+    // Occlusion: if terrain sits between the focus and the camera, slide the camera in front of it.
+    if (this.occluders.length && z > 0.35) {
+      const dir = c.position.clone().sub(this.target);
+      const len = dir.length();
+      this.ray.set(this.target, dir.normalize());
+      this.ray.far = len;
+      const hit = this.ray.intersectObjects(this.occluders, false)[0];
+      const want = hit ? Math.max(0.15, (hit.distance - 0.6) / len) : 1;
+      this.pull += (want - this.pull) * (want < this.pull ? 0.5 : 1 - Math.exp(-dt * 2));
+      c.position.copy(this.target).addScaledVector(dir, len * this.pull);
+    } else this.pull = 1;
     c.lookAt(this.target.x, this.target.y + MathUtils.lerp(0, 0.5, z), this.target.z);
   }
 }

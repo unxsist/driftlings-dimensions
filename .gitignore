@@ -2,3 +2,6 @@ node_modules
 dist
 .DS_Store
 *.log
+docs/gate1/*.gif
+docs/gate1/*.webm
+docs/gate1/flythrough.mp4

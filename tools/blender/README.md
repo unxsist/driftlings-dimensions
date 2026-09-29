@@ -1,0 +1,117 @@
+# Blender asset pipeline (Driftlings v2)
+
+Everything here is procedural Python run headless in **Blender 5.2 LTS**: no hand-edited `.blend` files.
+The GLBs are written to `apps/game/public/assets/`.
+
+## Rebuild
+
+```bash
+tools/blender/build_all.sh                 # all GLBs (~25 s), then prints a verification summary
+PREVIEWS=1 tools/blender/build_all.sh      # also renders EEVEE preview stills to tools/blender/previews/
+MESHOPT=1 tools/blender/build_all.sh       # lemming.glb with EXT_meshopt_compression (474 KB -> 284 KB)
+BLENDER=/path/to/blender tools/blender/build_all.sh
+
+# single scripts
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/lemming.py -- [flags]
+#   --sheet            pose contact sheet          --previews     rest-pose stills (3/4, side, face, back)
+#   --closeups         side close-up pose sheet    --strip=walk,cheer   frame strips of those clips
+#   --only=walk,idle   bake only some clips        --no-anim / --no-export / --model-preview / --seam-debug
+node tools/blender/inspect_glb.mjs apps/game/public/assets/*.glb   # names, tris, bones, clips, bytes
+```
+
+| file | what |
+| --- | --- |
+| `common.py` | shared helpers: metaball→voxel-remesh→smooth→decimate, lathe, tubes, vertex colours, AO bake, export, preview lighting and contact sheets |
+| `lemming.py` + `lemming_anims.py` | lemming model, rig, skin weights, 16 clips, umbrella and tools |
+| `props_tree.py` | tree + `tex/leaf.png` |
+| `props_rocks.py`, `props_mushrooms.py`, `props_flowers.py` (flowers + butterfly), `props_bridge.py` | props |
+| `inspect_glb.mjs` | GLB verifier (plain Node, no deps) |
+
+## Conventions
+
+* **Units:** 1 unit = 1 lemming height. **Orientation (glTF):** +Y up, models face **+Z**, origin at the base/feet.
+  (In Blender they are authored Z-up facing -Y; the exporter converts.)
+* **Materials** are plain glTF PBR (`baseColorFactor` + roughness). The game swaps in its own felt shader.
+* **`COLOR_0` (vec4)** is on every mesh except the lemming's eyes and mouth.
+  `rgb` is a *multiplicative tint* (glTF rule: `albedo = baseColorFactor * COLOR_0.rgb`). It carries the baked
+  soft occlusion, blush and per-part variation. `a` is an **asset-specific mask**:
+
+| asset | `COLOR_0.rgb` | `COLOR_0.a` |
+| --- | --- | --- |
+| lemming | per-part tint, baked crevice occlusion, cheek **blush** (pink), darker feet | **seam mask**: 1 at stitch seams (face/hair rim, neck, shoulders, wrists, ankles, body side seams), soft ~2 cm falloff |
+| umbrella | white | seam mask along the ribs |
+| tools | white (mallet: darker bands) | mallet head bands (0 elsewhere) |
+| tree `trunk`/`canopy`/`leaves` | canopy darker inside and lighter/warmer at the tips; bark darker at the roots | **wind weight**: 0 at the trunk base up to 1 at the canopy rim (for vertex sway) |
+| rocks | mottling + contact darkening | **moss mask** (tops) |
+| mushrooms | tint | **emissive mask**: 1 on the gills, 0.35 on the cap dots (glow at dusk) |
+| flowers | tint | **wind weight**: 0 at the root up to 1 at the head |
+| bridge / plank | per-plank tint, grain | **edge mask**: 1 at plank edges and ends |
+| butterfly wings | the full wing pattern (the wing material is white) | 0 |
+
+Three.js: `GLTFLoader` enables `vertexColors` automatically. `COLOR_0` has 4 components, so a stock
+material would also multiply opacity by `a`. Harmless while opaque, but custom shaders should read `.a` as the mask.
+
+## lemming.glb (474 KB, 8.0k tris)
+
+Meshes: `lemming` (skinned body, 6.7k tris, materials `felt_blue`, `felt_peach`, `felt_green`), `eye_L`/`eye_R`
+(glossy button domes, `eye_black` + `eye_shine` catch-lights), `mouth` (embroidered smile, `thread`).
+The eyes and mouth are **rigid meshes parented to bones** (child nodes of `eye_L`, `eye_R` and `mouth`, which are children of `head`).
+Bounds: x ±0.30, y 0 … 1.05 (the head/hair top is ~0.93 and the tuft reaches 1.05), z ±0.26.
+
+**Bones (23):** `root` → `hips` → `spine` → `chest` → `head` → {`tuft`, `hat`, `eye_L`, `eye_R`, `mouth`};
+`chest` → `upperarm_L/R` → `forearm_L/R` → `hand_L/R`; `hand_R` → `prop`;
+`hips` → `thigh_L/R` → `shin_L/R` → `foot_L/R`. (`_L` = the lemming's own left = glTF +X.)
+
+* `prop` sits in the right mitten. Its **rest world rotation is identity**, so a tool node added as a child of the
+  `prop` bone with an identity transform is held correctly. Tools are modelled with the grip at the origin and the shaft along +Y.
+  Clips re-aim the prop where needed: `float` keeps the umbrella upright, `dig` points the shovel down and forward,
+  and `bash` swings the mallet forward.
+* `hat` is on top of the hair (y ≈ 0.93) with an identity rest rotation. Parent hats to it.
+* `eye_L/R` and `mouth` are scaled by the clips (blinks, squints, yawns). Local Z = up.
+* Squash & stretch is baked as scale on `root` (pivot at the feet). The head counter-scales so it keeps ~60% of its shape.
+* Skin: procedural part-aware weights (distance to bone segments per sewn part, smoothed), max 4 influences.
+  This deforms more cleanly than bone-heat for plush parts.
+
+**Animations** (30 fps, in place: no XZ root motion, only vertical bob; loops are seamless, first key == last key):
+
+| clip | len | loop | notes |
+| --- | --- | --- | --- |
+| `walk` | 1.0 s | ✓ | one full stride cycle (two steps) per second, waddle rock, bounce, arm swing |
+| `idle` | 2.0 s | ✓ | breathing, sway, blink |
+| `idle_look` | 3.0 s | ✓ | looks left, then right, blinks |
+| `idle_yawn` | 2.5 s | once | big stretch, eyes shut, mouth stretches, head shake |
+| `fall` | 0.67 s | ✓ | arms flailing, legs kicking, eyes wide, hair streaming |
+| `float` | 2.0 s | ✓ | right arm up holding the umbrella (via `prop`), legs dangle, pendulum sway |
+| `land` | 0.6 s | once | squash and recover |
+| `dig` | 1.0 s | ✓ | two-handed scooping, crouched |
+| `bash` | 0.8 s | ✓ | alternating punches with a body twist |
+| `build` | 1.33 s | ✓ | reach to the side, lay a plank in front, pat it, straighten |
+| `block` | 2.0 s | ✓ | arms out wide, stern squint, right foot tapping |
+| `climb` | 1.0 s | ✓ | alternating reach and pull |
+| `cheer` | 1.33 s | once | anticipation, jump (~0.2 up), arms up, happy squint, land |
+| `wave` | 1.5 s | once | right-hand wave |
+| `shrug` | 1.2 s | once | shoulders and palms up, head tilt |
+| `poof` | 0.67 s | once | squish, stretch, shrink to ~0 (hide the mesh afterwards) |
+
+The tuft has spring-simulated follow-through baked into every clip.
+Walk speed: at `timeScale = 1`, one cycle covers two footfalls of roughly 0.1 units each. Match `timeScale` to the move speed.
+
+## Props
+
+| file | nodes / meshes | tris | size / notes |
+| --- | --- | --- | --- |
+| `umbrella.glb` | `umbrella` | 2.1k | canopy Ø 0.76, grip at the origin, shaft +Y, top at y 0.68, J-hook below. Red/cream felt panels |
+| `tools.glb` | `shovel`, `mallet` | 0.8k / 0.6k | grip at the origin, working end +Y (shovel 0.36 long, blade faces +Z; mallet 0.27, head axis along Z) |
+| `tree.glb` | `trunk`, `canopy`, `leaves` | 2.6k / 3.4k / 0.85k | ~6.9 tall, canopy ~5.3 wide. Roots dip ~0.5 below y=0 (sink them into terrain). `leaves` = alpha-card clusters, material `leaves` (alphaMode MASK, double-sided, embedded copy of `tex/leaf.png`) |
+| `rocks.glb` | `rock_a` … `rock_d` | 700 / 520 / 360 / 640 | a: 1.4×1.05 boulder, b: 0.8, c: 0.5 pebble, d: 1.7×0.47 slab; flat-ish bottoms at y=0 |
+| `mushrooms.glb` | `mush_a` (red toadstool), `mush_b` (tall cream, red dots), `mush_c` (wide squat red) | 1.1–1.5k | 0.26–0.45 tall |
+| `flowers.glb` | `flower_a` daisy, `flower_b` buttercup, `flower_c` bluebells | 0.8–1.3k | 0.2–0.24 tall, for instancing |
+| `butterfly.glb` | `butterfly` → `body`, `wing_l`, `wing_r` | 1.6k | span ~0.2, faces +Z. The wing nodes pivot at the wing roots: flap by rotating each wing about its local **Z** (opposite signs) |
+| `bridge.glb` | `bridge`, `plank` | 7.0k / 76 | bridge 4.1 (X) × 1.35 (Z). Walkable deck top `y = 0.32·(1-(x/2)²)` for \|x\| ≤ 2. `plank`: 0.5 × 0.11 × 0.36, bowed, origin at the bottom centre |
+
+Total: ~1.3 MB for all GLBs plus the texture.
+
+## Look-dev notes
+
+Preview renders use a felt-ish preview shader: sheen, fibre noise and seam grooves driven by `COLOR_0.a`.
+They show the intended look for the game's felt shader, which should add sheen/fuzz and stitch dashes where the seam mask is above ~0.5.

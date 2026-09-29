@@ -30,6 +30,7 @@ export class LemmingParade {
   private samples: Vector3[] = [];
   private length = 0;
   speedScale = 1;
+  frozen = false;
 
   static async load(url: string): Promise<{ scene: Object3D; clips: AnimationClip[] }> {
     const gltf = await new GLTFLoader().loadAsync(url);
@@ -52,9 +53,13 @@ export class LemmingParade {
     const N = 1200;
     for (let i = 0; i < N; i++) {
       const p = curve.getPointAt(i / N);
-      // Cast from just above the true ground so overhangs (the arch) don't catch the ray.
+      // Cast from just above the true ground so overhangs (the arch) don't catch the ray;
+      // extra walkables (the bridge deck) are cast from higher up so they always win over the brook.
       rc.set(new Vector3(p.x, groundGuess(p.x, p.z) + 1.2, p.z), new Vector3(0, -1, 0));
-      const hit = rc.intersectObjects(ground, false)[0];
+      const terrainHit = rc.intersectObjects(ground.slice(0, -1), false)[0];
+      rc.set(new Vector3(p.x, groundGuess(p.x, p.z) + 3, p.z), new Vector3(0, -1, 0));
+      const deckHit = rc.intersectObjects(ground.slice(-1), true)[0];
+      const hit = deckHit && (!terrainHit || deckHit.point.y > terrainHit.point.y) ? deckHit : terrainHit;
       this.samples.push(new Vector3(p.x, hit ? hit.point.y : p.y, p.z));
     }
     for (let i = 0; i < N; i++) this.length += this.samples[i]!.distanceTo(this.samples[(i + 1) % N]!);
@@ -95,7 +100,7 @@ export class LemmingParade {
   update(t: number, dt: number) {
     const ahead = new Vector3(), q = new Quaternion(), up = new Vector3(0, 1, 0);
     for (const w of this.walkers) {
-      const walking = t >= w.pauseUntil;
+      const walking = t >= w.pauseUntil && !this.frozen;
       if (walking) {
         if (t > w.nextPause) {
           // Personality: stop to look around, yawn, or wave.
@@ -126,6 +131,13 @@ export class LemmingParade {
   /** The ground-snapped loop, for mowing a footpath through the grass. */
   get pathSamples(): Vector3[] {
     return this.samples;
+  }
+
+  /** World yaw the lemming faces (radians, 0 = +Z). */
+  yawOf(i: number): number {
+    const w = this.walkers[i]!;
+    const d = new Vector3(0, 0, 1).applyQuaternion(w.root.quaternion);
+    return Math.atan2(d.x, d.z);
   }
 
   positions(): Vector3[] {

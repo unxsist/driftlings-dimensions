@@ -176,7 +176,7 @@ export class Mist {
       C[i * 4] = 1.0;
       C[i * 4 + 1] = 0.96;
       C[i * 4 + 2] = 0.92;
-      C[i * 4 + 3] = Math.sin(l * Math.PI) * 0.22;
+      C[i * 4 + 3] = Math.sin(l * Math.PI) * 0.35;
     }
     this.fx.commit();
   }

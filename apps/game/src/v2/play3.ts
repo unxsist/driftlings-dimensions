@@ -509,8 +509,8 @@ function finish() {
       {
         passed: sc.passed, saved: sim.stats.saved, quota: level.saveQuota, total: level.lemmings, stars: sc.stars, score: sc.total,
         timeText: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`,
-        rows: sc.lines.filter((l) => l.points !== 0 || l.label.endsWith("home")).map((l) => [l.label, `${l.points > 0 ? "+" : ""}${l.points.toLocaleString()}`]),
-        note: sc.stars < 3 && sc.passed ? `3 stars at ${level.stars[1].toLocaleString()}` : sc.passed ? "a perfect run" : `${level.saveQuota} needed`,
+        rows: sc.lines.filter((l, k) => l.points !== 0 || k === 0).map((l) => [l.label, `${l.points > 0 ? "+" : ""}${l.points.toLocaleString()}`]),
+        note: !sc.passed ? `${level.saveQuota} needed` : sc.stars < 3 ? `3 stars at ${level.stars[1].toLocaleString()}` : sim.stats.saved === level.lemmings ? "everyone home — perfect!" : "three stars!",
       },
       {
         retry: () => start(),

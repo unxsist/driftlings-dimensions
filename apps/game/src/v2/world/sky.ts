@@ -11,7 +11,7 @@ export function makeSky(sunDir: Vector3) {
   const zenith = uniform(color("#6f9fd8"));
   const mid = uniform(color("#f2b98f"));
   const horizon = uniform(color("#ffd9a8"));
-  const below = uniform(color("#e9a98f"));
+  const below = uniform(color("#b9a7d6"));
   const mat = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
   const d = normalize(positionLocal);
   const y = d.y;
@@ -30,5 +30,5 @@ export function makeSky(sunDir: Vector3) {
   const mesh = new Mesh(new SphereGeometry(900, 48, 24), mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
-  return { mesh, sun, zenith, mid, horizon };
+  return { mesh, sun, zenith, mid, horizon, below };
 }

@@ -1,9 +1,9 @@
 import { fade } from "../gfx/tslUtil";
 import {
-  BufferAttribute, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, Vector3, type Vector4,
+  BufferAttribute, DataTexture, DoubleSide, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, Vector3,
 } from "three/webgpu";
 import {
-  attribute, color, cos, dot, float, max, mix, mx_noise_float, normalize, positionGeometry, pow, transformNormalToView, sin, smoothstep, time, uniform, uniformArray, vec3, Loop, int, length, clamp,
+  Fn, attribute, vec4, color, cos, dot, float, max, mix, mx_noise_float, normalize, positionGeometry, pow, transformNormalToView, texture, vec2, sin, smoothstep, time, uniform, vec3, Loop, int, length, clamp,
 } from "three/tsl";
 
 const SEGMENTS = 5;
@@ -35,11 +35,19 @@ function bladeGeometry(): InstancedBufferGeometry {
  */
 export class Grass {
   readonly mesh: Mesh;
-  readonly tramplers = uniformArray(Array.from({ length: MAX_TRAMPLERS }, () => new Vector3(0, -999, 0)), "vec3");
+  /** Row 0: lemming positions (tramplers). Row 1: carved craters (xyz + radius). Float texture = reliable per-frame upload. */
+  private data = new Float32Array(MAX_TRAMPLERS * 2 * 4);
+  private tex = new DataTexture(this.data, MAX_TRAMPLERS, 2, RGBAFormat, FloatType);
   readonly sunDir = uniform(new Vector3(0, 1, 0));
   readonly wind = uniform(1);
+  private holeN = 0;
 
   constructor(blades: Float32Array, shapes: Float32Array) {
+    for (let i = 0; i < MAX_TRAMPLERS * 2; i++) this.data.set([0, -999, 0, 0], i * 4);
+    this.tex.magFilter = this.tex.minFilter = NearestFilter;
+    this.tex.needsUpdate = true;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const tap = (i: any, row: number) => texture(this.tex, vec2(float(i).add(0.5).div(MAX_TRAMPLERS), (row + 0.5) / 2));
     const geo = bladeGeometry();
     geo.setAttribute("aBlade", new InstancedBufferAttribute(blades, 4));
     geo.setAttribute("aShape", new InstancedBufferAttribute(shapes, 4));
@@ -58,23 +66,33 @@ export class Grass {
     const bendAmt = shape.z.add(gust.mul(0.5).mul(this.wind));
     const windDir = vec3(0.8, 0, 0.6);
 
-    // Trampling: bend away from nearby lemmings.
-    const push = vec3(0).toVar();
-    Loop(int(MAX_TRAMPLERS), ({ i }) => {
-      const p = this.tramplers.element(i) as unknown as ReturnType<typeof vec3>;
-      const dxz = vec3(root.x.sub(p.x), 0, root.z.sub(p.z));
-      const d = length(dxz);
-      const f = fade(0.55, 0.0, d).mul(fade(1.2, 0.2, root.y.sub(p.y).abs()));
-      push.addAssign(normalize(dxz.add(vec3(0.0001, 0, 0))).mul(f));
+    // Trampling (bend away from lemmings) and crater removal: loops must live inside Fn().
+    const holetest = new URLSearchParams(location.search).has("holetest");
+    const effects = Fn(() => {
+      const push = vec3(0).toVar();
+      const alive = float(1).toVar();
+      Loop(int(MAX_TRAMPLERS), ({ i }) => {
+        const p = tap(i, 0);
+        const dxz = vec3(root.x.sub(p.x), 0, root.z.sub(p.z));
+        const d = length(dxz);
+        const f = fade(0.55, 0.0, d).mul(fade(1.2, 0.2, root.y.sub(p.y).abs()));
+        push.addAssign(normalize(dxz.add(vec3(0.0001, 0, 0))).mul(f));
+        const hsph = holetest ? vec4(30, 15, 23, 100) : tap(i, 1);
+        const dd = length(root.sub(vec3(hsph.x, hsph.y, hsph.z)));
+        alive.mulAssign(fade(0.0, 0.3, dd.sub(hsph.w)));
+      });
+      return vec4(push, alive);
     });
-
+    const fx = effects();
+    const push = fx.xyz;
+    const alive = fx.w;
     const yaw = blade.w;
-    const local = vec3(positionGeometry.x.mul(shape.y), 0, 0);
+    const local = vec3(positionGeometry.x.mul(shape.y).mul(alive), 0, 0);
     const rotated = vec3(local.x.mul(cos(yaw)), 0, local.x.mul(sin(yaw)));
     const curve = pow(t, float(1.8));
     const bend = windDir.mul(bendAmt).add(push.mul(1.3)).mul(curve).mul(h);
     const flatten = float(1).sub(clamp(length(push), 0, 1).mul(0.55));
-    mat.positionNode = root.add(rotated).add(vec3(0, t.mul(h).mul(flatten), 0)).add(bend);
+    mat.positionNode = root.add(rotated).add(vec3(0, t.mul(h).mul(flatten).mul(alive), 0)).add(bend.mul(alive));
 
     // Colour: dark rich roots to sunlit yellow-green tips, per-blade hue variation.
     const seed = shape.w;
@@ -94,13 +112,17 @@ export class Grass {
     this.mesh.receiveShadow = true;
   }
 
+  addHole(p: Vector3, r: number) {
+    this.data.set([p.x, p.y, p.z, r], (MAX_TRAMPLERS + (this.holeN++ % MAX_TRAMPLERS)) * 4);
+    this.tex.needsUpdate = true;
+  }
+
   setTramplers(list: Vector3[]) {
-    const arr = this.tramplers.array as Vector3[];
     for (let i = 0; i < MAX_TRAMPLERS; i++) {
       const p = list[i];
-      if (p) arr[i]!.copy(p);
-      else arr[i]!.set(0, -999, 0);
+      this.data.set(p ? [p.x, p.y, p.z, 1] : [0, -999, 0, 0], i * 4);
     }
+    this.tex.needsUpdate = true;
   }
 }
 
@@ -150,4 +172,3 @@ function smoothstepJS(a: number, b: number, x: number) {
   return t * t * (3 - 2 * t);
 }
 
-export type { Vector4 };

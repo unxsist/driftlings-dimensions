@@ -30,7 +30,9 @@ self.onmessage = (ev: MessageEvent) => {
     (self as unknown as Worker).postMessage({ type: "baked", ms: [t1 - t0, performance.now() - t1] });
   } else if (msg.type === "carve" && field) {
     const s = CELLS_PER_UNIT * SUB;
-    carveSphere(field, Math.round(msg.x * s), Math.round(msg.y * s), Math.round(msg.z * s), Math.round(msg.r * s), 2);
-    meshAndPost(field.takeDirty());
+    const n = carveSphere(field, Math.round(msg.x * s), Math.round(msg.y * s), Math.round(msg.z * s), Math.round(msg.r * s), 2);
+    const dirty = field.takeDirty();
+    (self as unknown as Worker).postMessage({ type: "carved", cells: n, chunks: dirty.length });
+    meshAndPost(dirty);
   }
 };

@@ -14,11 +14,11 @@ export function makeCloudSea(cx: number, cz: number, y: number) {
   const small = mx_fractal_noise_float(p.mul(0.05).add(drift.mul(0.05)), 3, 2.0, 0.5);
   const dens = smoothstep(-0.1, 0.45, big.add(small.mul(0.35)));
   const lit = mix(color("#f0b99a"), color("#fff0d6"), smoothstep(0.2, 0.9, small.mul(0.5).add(big)));
-  const shade = mix(color("#c99bb0"), lit, dens);
+  const shade = mix(color("#b89ac8"), lit, dens);
   const r = length(vec2(p.x.sub(cx), p.z.sub(cz)));
   const edgeFade = fade(900, 250, r);
   m.colorNode = shade;
-  m.opacityNode = dens.mul(0.95).add(0.05).mul(edgeFade);
+  m.opacityNode = dens.mul(0.97).add(0.25).clamp(0, 1).mul(edgeFade);
   const mesh = new Mesh(new PlaneGeometry(2200, 2200, 1, 1), m);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(cx, y, cz);

@@ -10,6 +10,9 @@ import { makeStream } from "./world/water";
 import { makeCloudSea } from "./world/cloudSea";
 import { Fireflies, Mist, Motes } from "./world/particles";
 import { LemmingParade } from "./actors/lemmings";
+import { debugPanel } from "./debugPanel";
+import { Raycaster, Vector2, Color as C3 } from "three/webgpu";
+import { GlowParticles } from "./world/particles";
 import { Grass, scatterGrass } from "./world/grass";
 
 const canvas = document.getElementById("c") as HTMLCanvasElement;
@@ -85,7 +88,7 @@ scene.add(grass.mesh);
 console.log(`[grass] ${scattered.blades.length / 4} blades`);
 
 // A sea of golden clouds below, and a second, higher wisp layer far out.
-scene.add(makeCloudSea(center.x, center.z, -38));
+scene.add(makeCloudSea(center.x, center.z, -18));
 
 // The brook: follows the channel, then tips over the edge as a waterfall.
 const streamPts: Vector3[] = [];
@@ -125,23 +128,125 @@ addEventListener("resize", () => {
   rig.camera.updateProjectionMatrix();
 });
 
-// Minimal controls for now: drag to orbit, wheel to zoom.
-let drag: { x: number; y: number } | null = null;
-canvas.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY }));
-addEventListener("pointerup", () => (drag = null));
+// ─── Interaction ───────────────────────────────────────────────────────────
+const ray = new Raycaster();
+const mouse = new Vector2(2, 2);
+let carveMode = false;
+let follow = -1;
+let drag: { x: number; y: number; moved: number } | null = null;
+canvas.addEventListener("pointerdown", (e) => (drag = { x: e.clientX, y: e.clientY, moved: 0 }));
+addEventListener("pointerup", (e: PointerEvent) => {
+  if (drag && drag.moved < 5 && carveMode) {
+    const hit = pick(e);
+    if (hit) {
+      terrain.carve(hit.x, hit.y, hit.z, 1.3);
+      grass.addHole(hit, 1.3);
+      dirt.burst(hit);
+    }
+  }
+  drag = null;
+});
 addEventListener("pointermove", (e: PointerEvent) => {
+  mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   if (!drag) return;
+  drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y);
   rig.yaw -= (e.clientX - drag.x) * 0.005;
   rig.pitchBias = Math.max(-0.3, Math.min(0.6, rig.pitchBias + (e.clientY - drag.y) * 0.003));
-  drag = { x: e.clientX, y: e.clientY };
+  drag = { x: e.clientX, y: e.clientY, moved: drag.moved };
 });
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   rig.zoomGoal = Math.max(0, Math.min(1, rig.zoomGoal - e.deltaY * 0.0008));
 }, { passive: false });
+canvas.addEventListener("dblclick", (e) => {
+  const ps = parade.positions();
+  let best = -1, bd = 60 ** 2;
+  ps.forEach((p, i) => {
+    const v = p.clone().setY(p.y + 0.5).project(rig.camera);
+    const d = ((v.x * 0.5 + 0.5) * innerWidth - e.clientX) ** 2 + ((-v.y * 0.5 + 0.5) * innerHeight - e.clientY) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = i;
+    }
+  });
+  follow = best === follow ? -1 : best;
+  if (follow >= 0) rig.zoomGoal = Math.max(rig.zoomGoal, 0.85);
+  else rig.focusOn(null);
+});
+function pick(e?: { clientX: number; clientY: number }): Vector3 | null {
+  const m = e ? new Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1) : mouse;
+  ray.setFromCamera(m, rig.camera);
+  return ray.intersectObjects(terrain.chunks, false)[0]?.point ?? null;
+}
+
+// Dirt clumps for carving.
+class Dirt {
+  fx = new GlowParticles(160, false);
+  vel = new Float32Array(160 * 3);
+  life = new Float32Array(160).fill(9);
+  n = 0;
+  burst(at: Vector3) {
+    for (let k = 0; k < 40; k++) {
+      const i = this.n++ % 160;
+      this.fx.pos.set([at.x, at.y + 0.3, at.z, 0.25], i * 4);
+      this.vel.set([(Math.random() - 0.5) * 5, Math.random() * 5 + 2, (Math.random() - 0.5) * 5], i * 3);
+      this.life[i] = 0;
+    }
+  }
+  update(dt: number) {
+    for (let i = 0; i < 160; i++) {
+      this.life[i]! += dt;
+      const l = this.life[i]!;
+      this.vel[i * 3 + 1]! -= 12 * dt;
+      for (let a = 0; a < 3; a++) this.fx.pos[i * 4 + a]! += this.vel[i * 3 + a]! * dt;
+      this.fx.col.set([0.45, 0.3, 0.2, l < 1.2 ? 1 - l / 1.2 : 0], i * 4);
+    }
+    this.fx.commit();
+  }
+}
+const dirt = new Dirt();
+scene.add(dirt.fx.mesh);
+
+// ─── Time of day ─────────────────────────────────────────────────────────────
+const dayCols = { zen: new C3("#6f9fd8"), mid: new C3("#f2b98f"), hor: new C3("#ffd9a8") };
+const duskCols = { zen: new C3("#1d2458"), mid: new C3("#7a4f9a"), hor: new C3("#f08a7a") };
+function setTimeOfDay(tod: number) {
+  // tod: 0 = dusk/blue hour, 0.5 = golden hour, 1 = afternoon
+  const el = -0.06 + tod * 0.9;
+  const d = new Vector3(Math.sin(sunAz) * Math.cos(el), Math.sin(el), Math.cos(sunAz) * Math.cos(el)).normalize();
+  sunDir.copy(d);
+  sky.sun.value.copy(d);
+  sun.position.copy(center).addScaledVector(d, 60);
+  const k = Math.min(1, Math.max(0, (tod - 0.05) / 0.5));
+  sky.zenith.value.lerpColors(duskCols.zen, dayCols.zen, k);
+  sky.mid.value.lerpColors(duskCols.mid, dayCols.mid, k);
+  sky.horizon.value.lerpColors(duskCols.hor, dayCols.hor, k);
+  sun.intensity = 0.4 + 5.1 * k;
+  sun.color.setHSL(0.07 + 0.03 * k, 0.9 - 0.3 * Math.max(0, tod - 0.5), 0.6 + 0.15 * k);
+  hemi.intensity = 0.35 + 0.45 * k;
+  hemi.color.lerpColors(new C3("#8a7ab8"), new C3("#ffe2c2"), k);
+  fireflies.fx.intensity.value = 0.3 + (1 - k) * 2.5;
+  grass.sunDir.value.copy(d);
+}
+
+debugPanel(
+  [
+    { key: "speed", label: "Walk speed", min: 0.2, max: 2.5, step: 0.05, value: 1, onInput: (v) => (parade.speedScale = v) },
+    { key: "tod", label: "Time of day", min: 0, max: 1, step: 0.01, value: 0.53, onInput: setTimeOfDay },
+    { key: "zoom", label: "Zoom", min: 0, max: 1, step: 0.01, value: rig.zoomGoal, onInput: (v) => (rig.zoomGoal = v) },
+    { key: "tilt", label: "Tilt-shift", min: 0, max: 1.5, step: 0.05, value: look.tilt.value, onInput: (v) => (look.tilt.value = v) },
+    { key: "bloom", label: "Bloom", min: 0, max: 2.5, step: 0.05, value: look.bloomStrength.value, onInput: (v) => (look.bloomStrength.value = v) },
+    { key: "rays", label: "God rays", min: 0, max: 2, step: 0.05, value: look.godrays.value, onInput: (v) => (look.godrays.value = v) },
+  ],
+  [
+    { label: "Carve", onClick: (b) => { carveMode = !carveMode; b.classList.toggle("on", carveMode); canvas.style.cursor = carveMode ? "crosshair" : "default"; } },
+    { label: "Wind", onClick: (b) => { grass.wind.value = grass.wind.value > 1 ? 1 : 2.5; b.classList.toggle("on", grass.wind.value > 1); } },
+  ],
+);
+setTimeOfDay(Number(q.get("tod") ?? 0.53));
 
 const w = window as unknown as Record<string, unknown>;
-w.__v2 = { rig, look, terrain, scene, renderer, sun, sky, grass, get parade() { return parade; } };
+w.__v2 = { setTimeOfDay, carve: (x: number, y: number, z: number, r: number) => { terrain.carve(x, y, z, r); grass.addHole(new Vector3(x, y, z), r); dirt.burst(new Vector3(x, y, z)); }, rig, look, terrain, scene, renderer, sun, sky, grass, get parade() { return parade; } };
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -155,6 +260,11 @@ renderer.setAnimationLoop(() => {
   mist.update(dt);
   parade.update(t, dt);
   grass.setTramplers(parade.positions());
+  dirt.update(dt);
+  if (Math.floor(t * 20) !== Math.floor((t - dt) * 20)) fireflies.attract = pick();
+  if (follow >= 0) rig.focusOn(parade.positions()[follow]!.clone().setY(parade.positions()[follow]!.y + 0.4));
+  // The tilt-shift band follows the focus: the followed lemming or screen centre.
+  look.focusY.value = 0.5;
   pipeline.render();
 });
 void Color;

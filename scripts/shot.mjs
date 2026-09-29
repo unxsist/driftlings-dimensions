@@ -20,5 +20,5 @@ if (js) {
 await page.screenshot({ path: out });
 const backend = await page.evaluate(() => window.__backend ?? "n/a").catch(() => "n/a");
 console.log("backend:", backend);
-console.log(logs.slice(0, 25).join("\n") || "no errors");
+console.log(logs.filter((l) => !l.includes("rtt()") && !l.includes("[vite]")).slice(0, 40).join("\n") || "no errors");
 await browser.close();

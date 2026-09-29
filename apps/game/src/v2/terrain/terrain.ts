@@ -29,12 +29,15 @@ export class Terrain {
           if (!this.initial.length) this.initial = (msg.meshes as ChunkMesh[]).map((m) => ({ ...m, positions: m.positions.slice(), normals: m.normals.slice(), mats: m.mats.slice(), indices: m.indices.slice() }));
           this.apply(msg.meshes as ChunkMesh[]);
         }
+        if (msg.type === "carved") console.log(`[terrain] carved ${msg.cells} cells, remeshing ${msg.chunks} chunks`);
         if (msg.type === "baked") {
           console.log(`[terrain] bake ${Math.round(msg.ms[0])} ms, mesh ${Math.round(msg.ms[1])} ms`);
           res();
         }
       };
     });
+    this.worker.onerror = (e) => console.error("[terrain] worker error", e.message);
+    this.worker.onmessageerror = () => console.error("[terrain] worker message error");
     this.worker.postMessage({ type: "bake" });
   }
 
@@ -67,6 +70,7 @@ export class Terrain {
   }
 
   carve(x: number, y: number, z: number, r: number) {
+    console.log(`[terrain] carve request ${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)} r${r}`);
     this.worker.postMessage({ type: "carve", x, y, z, r });
   }
 

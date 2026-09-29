@@ -9,6 +9,7 @@ import { createRenderer } from "./gfx/renderer";
 import { buildWorld } from "./world/world";
 import { WORLD_DEFS } from "./world/worldDefs";
 import { BodyViews } from "./actors/bodyViews";
+import { FreeCam } from "./gfx/freeCam";
 import { SimLemmings } from "./actors/simLemmings";
 import { Entrance, ExitHouse, Planks } from "./world/levelProps";
 import { loadBridge } from "./world/decor";
@@ -55,6 +56,7 @@ const world = await buildWorld({ renderer, webgpu, bridge: false, paths: [path],
 const { rig } = world;
 rig.yaw = view.yaw;
 rig.pitchBias = view.pitch ?? 0;
+const cam = new FreeCam(rig, { heightAt: def.heightAt, bounds: { x0: 2, x1: def.size[0] - 2, z0: 2, z1: def.size[2] - 2 } });
 rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? view.zoom);
 
 const lemmings = await SimLemmings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
@@ -320,10 +322,12 @@ canvas.addEventListener("pointerdown", (e) => {
     audio.setWorld("meadow");
     audio.setVolumes({ master: muted ? 0 : 0.8 });
   });
+  cam.pointerDown(e);
   drag = { x: e.clientX, y: e.clientY, moved: 0, button: e.button };
 });
 addEventListener("pointerup", () => {
-  if (drag && drag.moved < 6 && hovered >= 0) assign(hovered, drag.button === 2);
+  const click = cam.pointerUp();
+  if (click && hovered >= 0) assign(hovered, click.button === 2);
   drag = null;
 });
 addEventListener("pointermove", (e: PointerEvent) => {
@@ -332,16 +336,23 @@ addEventListener("pointermove", (e: PointerEvent) => {
   mousePx.y = e.clientY;
   if (!drag) return;
   drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y);
-  if (drag.moved > 6) {
-    rig.yaw -= (e.clientX - drag.x) * 0.005;
-    rig.pitchBias = Math.max(-0.3, Math.min(0.6, rig.pitchBias + (e.clientY - drag.y) * 0.003));
-  }
   drag = { ...drag, x: e.clientX, y: e.clientY };
+  cam.pointerMove(e);
 });
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
-  rig.zoomGoal = Math.max(0, Math.min(1, rig.zoomGoal - e.deltaY * 0.0008));
+  cam.wheel(e.deltaY, world.pickGround(toNdc(e)));
 }, { passive: false });
+// Double-click a lemming to follow it; pan to let go.
+canvas.addEventListener("dblclick", () => {
+  const i = hovered;
+  if (i < 0) return;
+  cam.follow = () => {
+    const p = lemmings.positionOf(i);
+    return p ? p.clone().setY(p.y + 0.4) : null;
+  };
+  rig.zoomGoal = Math.max(rig.zoomGoal, 0.7);
+});
 addEventListener("keydown", (e: KeyboardEvent) => {
   const k = e.key.toLowerCase();
   if (/^[1-8]$/.test(k)) {
@@ -354,8 +365,7 @@ addEventListener("keydown", (e: KeyboardEvent) => {
   else if (k === "n") nuke();
   else if (k === "r") start();
   else if (k === "backspace" || k === "z") rewind();
-  else if (k === "a" || k === "arrowleft") rig.yaw += 0.25;
-  else if (k === "d" || k === "arrowright") rig.yaw -= 0.25;
+  else if (k.startsWith("arrow")) e.preventDefault();
 });
 
 /**
@@ -567,6 +577,7 @@ renderer.setAnimationLoop(() => {
   bodyViews.update(sim, alpha);
   // The meadow notices: buds open as lemmings pass, with a little puff of petals.
   for (const p of world.buds.update(lemmings.positions(), dt)) world.dirt.burst(p.clone().setY(p.y + 0.3), 6, 0.25, [1.0, 0.85, 0.9]);
+  cam.update(dt);
   world.update(t, dt, lemmings.positions(), mouse);
   entrance.update(t, dt);
   exitGlow *= Math.exp(-dt * 3);

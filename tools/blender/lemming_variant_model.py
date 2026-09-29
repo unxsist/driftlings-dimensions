@@ -246,6 +246,9 @@ def lock_mesh(bvh, hc, spec, name, seg=24, ring=12, base_off=0.003):
             base = 1.0 if spec.get("round_start") else 0.66 + 0.34 * smoothstep(0.0, 0.2, t)
             w = w0 * base * math.sqrt(max(0.02, 1 - e * e))
             th = th0 * (1 - 0.2 * t) * math.sqrt(max(0.08, 1 - e ** 2.5))
+            if spec.get("soft"):
+                # v4: a flatter, petal-like felt tip instead of a round bulb
+                th *= 1.0 - 0.55 * smoothstep(0.45, 1.0, t)
         else:
             w = w0 * (0.6 + 0.4 * smoothstep(0.0, 0.22, t)) * max(0.04, (1 - t ** 2.2)) ** 0.75
             th = th0 * (1 - 0.55 * t)

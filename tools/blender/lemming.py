@@ -6,7 +6,8 @@ apps/game/public/assets/lemming.glb (+ umbrella.glb, tools.glb).
 
 Run:  Blender -b --factory-startup -P tools/blender/lemming.py -- [--variant v1|v2|v3] [--previews] [--no-anim] [--sheet]
   --variant v0 (default) = the original lemming.glb (+ umbrella.glb, tools.glb);
-  --variant vN builds lemming_vN.glb from lemming_variants.py (same bones, clips and materials).
+  --variant vN builds lemming_vN.glb from lemming_variants.py (same bones, clips and materials);
+  --variant v4 delegates to lemming_v4.py.
 Blender coords: Z up, lemming faces -Y (becomes +Z in glTF). Origin at the feet. Height ~1.0.
 """
 import bpy
@@ -1031,6 +1032,9 @@ def main_variant():
 
 
 def main():
+    if VARIANT == "v4":
+        import lemming_v4  # V4 "crafted plush" has its own builder (face morphs, stitches, collar)
+        return lemming_v4.main()
     ensure_dirs()
     reset()
     if VARIANT != "v0":
@@ -1101,4 +1105,5 @@ def main():
                         preview_strip(arm, actions, nm)
 
 
-main()
+if __name__ == "__main__":  # lemming_v4.py imports this file as a library
+    main()

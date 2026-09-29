@@ -26,7 +26,7 @@ const Q = 1024;
  * Half the distance each model's feet cover per walk cycle. Tying the clip rate to this keeps
  * the feet planted instead of sliding (the "clumsy" look at Gate 1).
  */
-export const STRIDE_BY_MODEL: Record<string, number> = { lemming: 0.1, lemming_v1: 0.21, lemming_v2: 0.14, lemming_v3: 0.2 };
+export const STRIDE_BY_MODEL: Record<string, number> = { lemming: 0.1, lemming_v1: 0.21, lemming_v2: 0.14, lemming_v3: 0.2, lemming_v4: 0.21 };
 
 /**
  * Draws the simulation's lemmings as felt plush characters: positions interpolated between

@@ -25,6 +25,7 @@ node tools/blender/inspect_glb.mjs apps/game/public/assets/*.glb   # names, tris
 | `lemming.py` + `lemming_anims.py` | lemming model, rig, skin weights, 16 clips, umbrella and tools; `--variant vN` builds a design variant |
 | `lemming_variants.py` + `lemming_variant_model.py` | variant design data (v1/v2/v3) and their generic builder (shape, hair locks, face, skin, colours) |
 | `compare_variants.py` | renders the variant comparison sheet + walk strip from the exported GLBs |
+| `lemming_v4.py` + `compare_v4.py` | V4 "crafted plush" (V1 + fluff, stitches, collar/cuffs, face morph targets) and its V1-vs-V4 sheet |
 | `props_tree.py` | tree + `tex/leaf.png` |
 | `props_rocks.py`, `props_mushrooms.py`, `props_flowers.py` (flowers + butterfly), `props_bridge.py` | props |
 | `inspect_glb.mjs` | GLB verifier (plain Node, no deps) |
@@ -132,6 +133,44 @@ Notes
   `("s", u, s, lift)` sagittal bands that stay parallel over the crown (the v3 crest). Blunt fingertip ends, then
   voxel-unioned with a thin scalp cap. Arms/legs use stiff metaball fields (`kfac(stiffness)`) so they don't web
   into the torso; skin weights come from the per-group field share (`group_fractions`).
+
+## lemming_v4.glb: V4 "Crafted plush" (V1, fluffier, more detailed, expressive)
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/lemming_v4.py -- [--previews --sheet --strip=walk --faces --model-preview --look=cx,cy,cz,tx,ty,tz,lens]
+#   (lemming.py -- --variant v4 delegates to it; build_all.sh builds it by default)
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/compare_v4.py   # previews/v4_sheet.png
+```
+
+V1's proportions, joints and palette with:
+* **Fluff:** hair as 4 shingled rows of short felt tufts (50 locks, flat "soft" tips that flick out at the hem),
+  morphologically closed (grow, re-voxelise, shrink) so there are no dark pockets under the tips; a curled cowlick
+  on the `tuft` bone; low-frequency stuffing lumps on every felt part; plumper mitten hands (with a thumb) and feet.
+* **Craft:** the suit pillows between stitch grooves (centre front/back, sides, shoulders, collar edge, cuffs);
+  rolled cuffs at wrists and ankles and a two-lobe collar (both unioned into the body); ~73 tone-on-tone
+  running-stitch dashes (part of the body mesh, `felt_blue`); felt blush patches (`felt_peach`, `COLOR_0` pink
+  gradient); embroidered brows, a satin-stitch 3-strand eye highlight (`eye_shine`, matte) and satin button eyes.
+  Seams also darken `COLOR_0.rgb` slightly, so they read without a seam-aware shader.
+* **Face:** one rigid mesh **`face`** (child node of the `head` bone; materials `eye_black`, `eye_shine`, `thread`)
+  replaces `eye_L`/`eye_R`/`mouth` (those bones remain, with nothing attached). **10 morph targets**
+  (`mesh.extras.targetNames`, in this order): `eye_blink eye_happy eye_wide brow_worried brow_determined brow_raised
+  mouth_smile mouth_oh mouth_line mouth_frown`. The keys are built parametrically on the head surface, so they
+  combine sensibly (e.g. `mouth_smile` + `mouth_oh` = open grin, a partial `eye_blink` = focused squint).
+* **Morph animation:** every clip keys the face; each glTF animation has a `weights` channel on the `face`
+  node next to the bone channels (Blender: the KEY slot of the clip's action, pushed to an NLA track on the
+  shape keys, which is how the exporter's ACTIONS mode picks them up). three.js `AnimationMixer` plays them with
+  the clip. Rest weights are all 0. Expressions: walk content + an occasional blink, fall wide/"oh!", float
+  relieved smile, dig/bash/build determined, block stern, climb effort, cheer happy squint + grin, shrug raised
+  brows + small frown, land surprised, poof scared, idle blinks/glances, wave friendly smile.
+* **Acting:** a gentler walk (bob 4 mm, softer heel/toe, arm follow-through, a contented head sway, a glance with
+  raised brows). **`walk` is 4 identical stride cycles (4.0 s)**, so the blink only happens every 4th stride.
+  One stride cycle is still 1 s, so the game's `timeScale = v / STRIDE * 0.5` is unchanged.
+  Head acting was added to float, fall, shrug, climb, block, wave, dig and build.
+* **Stride:** planted-foot travel D = 0.42 per cycle, so **STRIDE = 0.21** (same as V1). `compare_v4.py` measures it
+  from the exported GLB (`GAIT ... planted-foot travel`).
+* **Budget:** 5.9k tris (body 5.3k incl. hair 1.9k, face 0.54k), 574 KB. The head faces buried under the hair are
+  culled, and decimation keeps the face region ~2.5x denser. No fuzz shell: the silhouette comes from geometry,
+  and sheen/rim/fibre noise comes from the game's felt shader.
 
 ## Props
 

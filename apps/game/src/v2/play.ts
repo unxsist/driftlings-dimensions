@@ -37,7 +37,7 @@ const { rig } = world;
 rig.yaw = 0.95;
 rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? 0.42);
 
-const lemmings = await SimLemmings.create(q.get("model") ? `/assets/${q.get("model")}.glb` : "/assets/lemming.glb");
+const lemmings = await SimLemmings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
 world.scene.add(lemmings.group);
 const entrance = new Entrance(new Vector3(ent.pos[0] / Q, ent.pos[1] / Q - 0.9, ent.pos[2] / Q), ent.heading);
 world.scene.add(entrance.group);

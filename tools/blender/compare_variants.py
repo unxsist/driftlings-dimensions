@@ -393,4 +393,5 @@ def main():
     os.rmdir(TMP)
 
 
-main()
+if __name__ == "__main__":  # compare_v4.py imports the helpers
+    main()

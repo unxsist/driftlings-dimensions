@@ -37,6 +37,10 @@ The game works without the server. Scores queue offline and sync when it comes b
 | `P` | Photo mode (Space to snap, H to hide the panel) |
 | Signpost | Right-click, or tap the selected Signpost button, to point left |
 
+## Level editor & community
+
+From the title screen, the **Level Editor** lets you place/erase/paint/box-fill voxels, paint phases (A/B), and place entrances, exits, gems, golden statues, water/lava, gravity pads, phase gates, teleporter pairs and perspective links. It has undo/redo, drafts and JSON import/export. **Publishing requires a passing playtest of the exact current version**, and the server re-simulates that replay before accepting the level. **Community Levels** lists Featured/Top/New, with likes, plays and per-level leaderboards.
+
 ## Repo layout
 
 ```

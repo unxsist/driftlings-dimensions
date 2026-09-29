@@ -62,7 +62,7 @@ fi
 for v in ${VARIANTS-v1 v2 v3 v4}; do
   run lemming.py --variant "$v" ${var_args[@]+"${var_args[@]}"}
 done
-for s in props_tree.py props_rocks.py props_mushrooms.py props_flowers.py props_bridge.py props_home.py props_portal.py; do
+for s in props_tree.py props_rocks.py props_mushrooms.py props_flowers.py props_bridge.py props_home.py props_portal.py props_galaxy.py; do
   run "$s" ${prop_args[@]+"${prop_args[@]}"}
 done
 

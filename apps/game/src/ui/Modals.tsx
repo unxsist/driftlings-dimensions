@@ -39,7 +39,7 @@ export function Settings() {
       <input class="slider" type="range" min="0" max="1" step="0.05" value={s()[key]} onInput={(e) => updateSettings({ [key]: Number(e.currentTarget.value) })} />
     </label>
   );
-  const check = (key: "reducedMotion" | "calm" | "showFps" | "followGravity", label: string) => (
+  const check = (key: "reducedMotion" | "calm" | "showFps" | "followGravity" | "accessiblePhases", label: string) => (
     <label class="setting">
       <span>{label}</span>
       <input type="checkbox" checked={s()[key]} onChange={(e) => updateSettings({ [key]: e.currentTarget.checked })} />
@@ -66,6 +66,7 @@ export function Settings() {
         {check("reducedMotion", "Reduced motion")}
         {check("calm", "Calm mode (no shake)")}
         {check("followGravity", "Camera follows gravity")}
+        {check("accessiblePhases", "High-contrast other world")}
         {check("showFps", "Show FPS")}
       </div>
       <Show when={s().showFps}><p class="small faint">Rendering at {stage.fps} fps.</p></Show>

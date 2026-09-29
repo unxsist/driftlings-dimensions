@@ -18,7 +18,7 @@ export function watercolorMaterial(): ShaderMaterial {
   return new ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uTime: { value: 0 }, uTint: { value: new Color("#9aa7e0") }, uReveal: { value: 1 } },
+    uniforms: { uTime: { value: 0 }, uTint: { value: new Color("#9aa7e0") }, uReveal: { value: 1 }, uHatch: { value: 0 } },
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
       varying vec3 vNormal;
@@ -40,6 +40,7 @@ export function watercolorMaterial(): ShaderMaterial {
       uniform float uTime;
       uniform vec3 uTint;
       uniform float uReveal;
+      uniform float uHatch;
       varying vec3 vWorld;
       varying vec3 vNormal;
       varying vec3 vColor;
@@ -61,6 +62,10 @@ export function watercolorMaterial(): ShaderMaterial {
         col *= 1.0 - 0.28 * fres;
         float a = 0.18 + 0.32 * wash + 0.25 * fres;
         a *= smoothstep(0.15, 0.55, wash + 0.25 * grain) * uReveal;
+        // Accessible mode: diagonal hatching so the other world never relies on colour alone.
+        float hatch = step(0.5, fract((vWorld.x + vWorld.y + vWorld.z) * 3.0));
+        col = mix(col, col * 0.55, hatch * uHatch);
+        a = mix(a, max(a, 0.45), uHatch);
         if (a < 0.04) discard;
         gl_FragColor = vec4(col, a);
       }`,
@@ -185,6 +190,11 @@ export class Terrain {
     }
     for (const [key, b] of this.buckets) if (!used.has(key)) b.mesh.count = 0;
     this.applyPhase();
+  }
+
+  setAccessible(on: boolean): void {
+    this.ghost.uniforms.uHatch!.value = on ? 1 : 0;
+    this.ghost.uniforms.uTint!.value.set(on ? "#ffb347" : "#9aa7e0");
   }
 
   setViewPhase(p: number): void {

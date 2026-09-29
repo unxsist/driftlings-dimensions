@@ -125,6 +125,7 @@ export function updateSettings(patch: Partial<SaveData["settings"]>) {
   persist();
   const needsRebuild = before.quality !== save.settings.quality || (before.dof > 0.02) !== (save.settings.dof > 0.02);
   applySettings();
+  diorama?.setAccessible(save.settings.accessiblePhases);
   if (needsRebuild && diorama) stage.setView(diorama);
 }
 
@@ -226,7 +227,7 @@ export function playLevel(level: Level, opts: PlayOpts = {}) {
     ? { inputs: decodeInputs(Uint8Array.from(atob(best.inputs), (c) => c.charCodeAt(0))), mods: [...new Set([...(best.mods as never[]), ...perkEffects(best.perks).mods])] }
     : undefined;
   const session = new Session(level, { perks, upgrades, ...(opts.spectate ? { ghostInputs: opts.spectate.inputs } : {}), ...(race ? { race } : {}) });
-  const d = new Diorama(session, { hat: save.hat, reducedMotion: save.settings.reducedMotion, calm: save.settings.calm });
+  const d = new Diorama(session, { hat: save.hat, reducedMotion: save.settings.reducedMotion, calm: save.settings.calm, accessiblePhases: save.settings.accessiblePhases });
   if (save.settings.followGravity) d.toggleFollowGravity();
   if (!save.settings.reducedMotion) d.rig.flyIn();
   d.onWorldEvent = (label) => {

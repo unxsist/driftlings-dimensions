@@ -25,6 +25,8 @@ export interface Settings {
   calm: boolean;
   showFps: boolean;
   followGravity: boolean;
+  /** High-contrast hatched ghost for the other world. */
+  accessiblePhases: boolean;
 }
 
 export interface Lifetime {
@@ -74,7 +76,7 @@ const KEY = "driftlings:save:v1";
 export function defaultSave(): SaveData {
   return {
     v: 1, levels: {}, gems: 0, upgrades: [], perks: ["secondWind", "steadyHands"], equipped: [], achievements: {}, hats: [], hat: null, seenSkills: [],
-    settings: { master: 0.8, music: 0.6, sfx: 0.8, voice: 0.7, quality: "auto", dof: 0.6, reducedMotion: false, calm: false, showFps: false, followGravity: false },
+    settings: { master: 0.8, music: 0.6, sfx: 0.8, voice: 0.7, quality: "auto", dof: 0.6, reducedMotion: false, calm: false, showFps: false, followGravity: false, accessiblePhases: false },
     stats: {
       saved: 0, lost: 0, dug: 0, built: 0, exploded: 0, cleared: 0, secrets: 0, gems: 0, golden: 0, rewinds: 0, perfect: 0, bestChain: 0, nukes: 0,
       shifts: 0, flips: 0, links: 0, photos: 0, pokes: 0, playSeconds: 0, noBlockerClears: 0, glassCannonClears: 0, dailies: 0,

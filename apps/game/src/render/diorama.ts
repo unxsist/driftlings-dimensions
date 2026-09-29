@@ -23,6 +23,7 @@ export interface DioramaOptions {
   reducedMotion?: boolean;
   calm?: boolean;
   tod?: Level["tod"];
+  accessiblePhases?: boolean;
 }
 
 /** A playable level rendered as a tilt-shift diorama. Implements the stage's View. */
@@ -101,6 +102,7 @@ export class Diorama implements View {
     s.add(this.root);
 
     this.terrain = new Terrain(this.pal);
+    this.terrain.setAccessible(!!opts.accessiblePhases);
     this.lemmings = new LemmingView(opts.hat ?? null);
     this.entities = new Entities(level, this.pal, this.light, this.lemmings.geo);
     this.foliage = new Foliage(level, this.pal);
@@ -144,6 +146,10 @@ export class Diorama implements View {
     this.terrain.setViewPhase(p);
     this.lemmings.viewPhase = p;
     audio.sfx("shift", { pitch: p ? 1.2 : 0.9 });
+  }
+
+  setAccessible(on: boolean) {
+    this.terrain.setAccessible(on);
   }
 
   toggleFollowGravity() {

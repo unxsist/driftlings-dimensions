@@ -1,0 +1,10 @@
+{
+  "name": "@lr/levels2",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": { "bake": "bun scripts/bake.ts" },
+  "dependencies": { "@lr/field": "workspace:*", "@lr/sim2": "workspace:*" }
+}

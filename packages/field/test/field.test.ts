@@ -45,3 +45,13 @@ describe("field", () => {
     expect(f.get(50, 5, 5)).toBe(-127);
   });
 });
+
+import { deserializeField, serializeField } from "../src";
+describe("serialize", () => {
+  it("round-trips a baked field byte-identically", () => {
+    const f = bake({ size: [12, 8, 12], sdf: (x, y, z) => sdSphere(x, y, z, 6, 3, 6, 3), material: () => Mat.SOIL });
+    const g = deserializeField(serializeField(f));
+    expect(g.hash()).toBe(f.hash());
+    expect(g.get(24, 12, 24)).toBe(f.get(24, 12, 24));
+  });
+});

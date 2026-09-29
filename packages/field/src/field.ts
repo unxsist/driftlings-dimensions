@@ -159,6 +159,26 @@ export class DensityField {
     return { d, m, origin: [ox, oy, oz], size: S };
   }
 
+  /** Raw chunk access for serialization (not for gameplay code). */
+  rawChunks(): readonly { d: Int8Array | null; m: Uint8Array | null; fill: number; fillMat: number }[] {
+    return this.chunks;
+  }
+
+  setRawChunk(i: number, d: Int8Array | null, m: Uint8Array | null, fill: number, fillMat: number): void {
+    const c = this.chunks[i]!;
+    c.d = d;
+    c.m = m;
+    c.fill = fill;
+    c.fillMat = fillMat;
+    c.version++;
+  }
+
+  clone(): DensityField {
+    const f = new DensityField(this.nx, this.ny, this.nz);
+    this.chunks.forEach((c, i) => f.setRawChunk(i, c.d ? c.d.slice() : null, c.m ? c.m.slice() : null, c.fill, c.fillMat));
+    return f;
+  }
+
   /** Stable hash of all density + material data (for determinism tests / server checks). */
   hash(): number {
     let h = 0x811c9dc5;

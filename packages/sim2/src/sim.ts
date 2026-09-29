@@ -1,0 +1,552 @@
+import { DensityField, Mat, addPlank, carveSphere, icos, isin, isqrt } from "@lr/field";
+import { GROUND_BLOCKED, GROUND_NONE, groundBetween, materialAt, solid, wallNormal } from "./sample";
+import { Cause, LState, type Brush, type Input, type Level2, type QVec, type SimEvent, type Skill } from "./types";
+
+// ─── Tuning (Q10 units; 60 ticks per second) ────────────────────────────────
+export const TPS = 60;
+/** ~1.15 lemming heights per second, the speed picked at Gate 1. */
+export const WALK_SPEED = 20;
+const LOOK = 256;
+const STEP_UP = 300;
+const SCAN_DOWN = 560;
+const HEAD_LOW = 560;
+const HEAD_HIGH = 780;
+const GRAVITY = 3;
+const FALL_MAX = 110;
+const FLOAT_MAX = 16;
+export const SPLAT_HEIGHT = 5 * 1024;
+const BUILD_TICKS = 16;
+export const PLANKS = 14;
+const PLANK_RUN = 300;
+const PLANK_RISE = 120;
+const DIG_TICKS = 10;
+const DIG_R = 400;
+const DIG_STEP = 100;
+const BASH_TICKS = 8;
+const BASH_R = 500;
+const BASH_STEP = 100;
+export const BOMB_FUSE = 5 * TPS;
+const BOMB_R = 1536;
+const CLIMB_SPEED = 12;
+const BLOCK_R = 360;
+const EXIT_TICKS = 30;
+const SHRUG_TICKS = 40;
+const FIRST_SPAWN = 45;
+
+export const FLAG_CLIMBER = 1;
+export const FLAG_FLOATER = 2;
+/** `count` value marking a BLOCK-state lemming as a signpost. */
+export const SIGNPOST = -1;
+
+const Q14 = 16384;
+const fwdX = (h: number, d: number) => Math.trunc((isin(h) * d) / Q14);
+const fwdZ = (h: number, d: number) => Math.trunc((icos(h) * d) / Q14);
+/** Q10 → brush units (cell16: one 0.25-unit cell = 16). */
+const b16 = (q: number) => q >> 4;
+
+export class Lemmings {
+  readonly n: number;
+  x: Int32Array; y: Int32Array; z: Int32Array;
+  heading: Int16Array;
+  state: Uint8Array;
+  timer: Int32Array;
+  vy: Int32Array;
+  driftX: Int32Array; driftZ: Int32Array;
+  fallStart: Int32Array;
+  flags: Uint8Array;
+  fuse: Int16Array;
+  count: Int16Array;
+  speed: Uint8Array;
+  cause: Uint8Array;
+  constructor(n: number) {
+    this.n = n;
+    this.x = new Int32Array(n); this.y = new Int32Array(n); this.z = new Int32Array(n);
+    this.heading = new Int16Array(n);
+    this.state = new Uint8Array(n);
+    this.timer = new Int32Array(n);
+    this.vy = new Int32Array(n);
+    this.driftX = new Int32Array(n); this.driftZ = new Int32Array(n);
+    this.fallStart = new Int32Array(n);
+    this.flags = new Uint8Array(n);
+    this.fuse = new Int16Array(n).fill(-1);
+    this.count = new Int16Array(n);
+    this.speed = new Uint8Array(n);
+    this.cause = new Uint8Array(n);
+  }
+  clone(): Lemmings {
+    const c = new Lemmings(this.n);
+    for (const k of FIELDS) (c[k] as { set(a: ArrayLike<number>): void }).set(this[k]);
+    return c;
+  }
+}
+const FIELDS = ["x", "y", "z", "heading", "state", "timer", "vy", "driftX", "driftZ", "fallStart", "flags", "fuse", "count", "speed", "cause"] as const;
+
+export interface Stats {
+  spawned: number;
+  saved: number;
+  dead: number;
+  skillsUsed: number;
+  exitTicks: number[];
+}
+
+export interface Snapshot {
+  tick: number;
+  field: DensityField;
+  lem: Lemmings;
+  skills: Partial<Record<Skill, number>>;
+  stats: Stats;
+  nuked: boolean;
+  finished: boolean;
+}
+
+/**
+ * Deterministic continuous Lemmings on a smooth density field. Lemmings walk in straight
+ * lines over curved ground, slide along grazing walls, turn around at head-on ones, and
+ * reshape the terrain with integer brushes that the renderer replays identically.
+ */
+export class Sim2 {
+  readonly level: Level2;
+  field: DensityField;
+  lem: Lemmings;
+  tick = 0;
+  skills: Partial<Record<Skill, number>>;
+  stats: Stats = { spawned: 0, saved: 0, dead: 0, skillsUsed: 0, exitTicks: [] };
+  nuked = false;
+  finished = false;
+  events: SimEvent[] = [];
+  private inputs: Input[] = [];
+
+  constructor(level: Level2, field: DensityField) {
+    this.level = level;
+    this.field = field;
+    this.lem = new Lemmings(level.lemmings);
+    this.skills = { ...level.skills };
+  }
+
+  get alive(): number {
+    return this.stats.spawned - this.stats.saved - this.stats.dead;
+  }
+
+  /** Lemmings still in play, not counting blockers/signposts that will never leave. */
+  active(): number {
+    let n = 0;
+    const L = this.lem;
+    for (let i = 0; i < this.stats.spawned; i++) {
+      const s = L.state[i]!;
+      if (s !== LState.DEAD && s !== LState.SAVED && (s !== LState.BLOCK || L.fuse[i]! >= 0)) n++;
+    }
+    return n;
+  }
+
+  push(inp: Input) {
+    this.inputs.push(inp);
+  }
+
+  canAssign(i: number, skill: Skill): boolean {
+    if (i < 0 || i >= this.stats.spawned || (this.skills[skill] ?? 0) <= 0) return false;
+    const L = this.lem;
+    const s = L.state[i]!;
+    if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING) return false;
+    switch (skill) {
+      case "climber": return (L.flags[i]! & FLAG_CLIMBER) === 0;
+      case "floater": return (L.flags[i]! & FLAG_FLOATER) === 0;
+      case "bomber": return L.fuse[i]! < 0;
+      case "blocker":
+      case "turner": return s === LState.WALK;
+      case "builder": return s === LState.WALK || s === LState.BASH || s === LState.DIG || s === LState.SHRUG;
+      case "basher":
+      case "digger": return s === LState.WALK || s === LState.BUILD || s === LState.BASH || s === LState.DIG || s === LState.SHRUG;
+    }
+  }
+
+  step(): SimEvent[] {
+    this.events = [];
+    if (this.finished) return this.events;
+    if (this.inputs.length) {
+      const now = this.inputs.filter((i) => i.tick <= this.tick);
+      this.inputs = this.inputs.filter((i) => i.tick > this.tick);
+      for (const inp of now) this.apply(inp);
+    }
+    this.spawn();
+    const L = this.lem;
+    for (let i = 0; i < this.stats.spawned; i++) {
+      const s = L.state[i]!;
+      if (s === LState.DEAD || s === LState.SAVED) continue;
+      this.update(i);
+      const s2 = L.state[i]!;
+      if (s2 !== LState.DEAD && s2 !== LState.SAVED && s2 !== LState.EXITING) this.checkWorld(i);
+    }
+    this.tick++;
+    const allOut = this.stats.spawned === this.level.lemmings || this.nuked;
+    if ((allOut && this.active() === 0) || this.tick >= this.level.timeLimit) this.finished = true;
+    return this.events;
+  }
+
+  snapshot(): Snapshot {
+    return { tick: this.tick, field: this.field.clone(), lem: this.lem.clone(), skills: { ...this.skills }, stats: { ...this.stats, exitTicks: [...this.stats.exitTicks] }, nuked: this.nuked, finished: this.finished };
+  }
+
+  restore(s: Snapshot) {
+    this.tick = s.tick;
+    this.field = s.field.clone();
+    this.lem = s.lem.clone();
+    this.skills = { ...s.skills };
+    this.stats = { ...s.stats, exitTicks: [...s.stats.exitTicks] };
+    this.nuked = s.nuked;
+    this.finished = s.finished;
+    this.inputs = [];
+  }
+
+  /** FNV-1a over lemming state (and optionally the full terrain). */
+  hash(withField = true): number {
+    let h = 0x811c9dc5;
+    const mix = (v: number) => {
+      h = Math.imul(h ^ (v & 0xffff), 0x01000193);
+      h = Math.imul(h ^ ((v >>> 16) & 0xffff), 0x01000193);
+    };
+    const L = this.lem;
+    for (let i = 0; i < this.stats.spawned; i++) {
+      mix(L.x[i]!); mix(L.y[i]!); mix(L.z[i]!);
+      mix(L.heading[i]! | (L.state[i]! << 12));
+      mix(L.timer[i]!); mix(L.vy[i]!); mix(L.fuse[i]!); mix(L.count[i]!);
+    }
+    mix(this.tick); mix(this.stats.saved); mix(this.stats.dead);
+    if (withField) mix(this.field.hash());
+    return h >>> 0;
+  }
+
+  // ─── internals ─────────────────────────────────────────────────────────────
+
+  private emit(e: SimEvent) {
+    this.events.push(e);
+  }
+
+  private brush(id: number, b: Brush) {
+    if (b.op === "sphere") carveSphere(this.field, b.x, b.y, b.z, b.r, b.rough);
+    else addPlank(this.field, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, Mat.WOOD);
+    this.emit({ t: "brush", id, brush: b });
+  }
+
+  private apply(inp: Input) {
+    const L = this.lem;
+    if (inp.kind === "nuke") {
+      if (this.nuked) return;
+      this.nuked = true;
+      for (let i = 0; i < this.stats.spawned; i++) {
+        const s = L.state[i]!;
+        if (s !== LState.DEAD && s !== LState.SAVED && s !== LState.EXITING && L.fuse[i]! < 0) L.fuse[i] = 60 + ((i * 7) % 30);
+      }
+      return;
+    }
+    const { lemming: i, skill } = inp;
+    if (!this.canAssign(i, skill)) return;
+    this.skills[skill] = (this.skills[skill] ?? 0) - 1;
+    this.stats.skillsUsed++;
+    this.emit({ t: "assign", id: i, skill });
+    switch (skill) {
+      case "climber": L.flags[i] = L.flags[i]! | FLAG_CLIMBER; break;
+      case "floater": L.flags[i] = L.flags[i]! | FLAG_FLOATER; break;
+      case "bomber": L.fuse[i] = BOMB_FUSE; break;
+      case "blocker": this.set(i, LState.BLOCK, 1); L.count[i] = 0; break;
+      case "turner":
+        L.heading[i] = (L.heading[i]! + ((inp.param ?? 1) !== 0 ? 1024 : 3072)) & 4095;
+        L.count[i] = SIGNPOST;
+        this.set(i, LState.BLOCK, 1);
+        this.emit({ t: "turn", id: i });
+        break;
+      case "builder": L.count[i] = PLANKS; this.set(i, LState.BUILD, 1); break;
+      case "basher": this.set(i, LState.BASH, 1); break;
+      case "digger": this.set(i, LState.DIG, 1); break;
+    }
+  }
+
+  private set(i: number, s: LState, timer: number) {
+    this.lem.state[i] = s;
+    this.lem.timer[i] = timer;
+  }
+
+  private spawn() {
+    const lv = this.level;
+    if (this.nuked || this.stats.spawned >= lv.lemmings) return;
+    const since = this.tick - FIRST_SPAWN;
+    if (since < 0 || since % lv.releaseInterval !== 0) return;
+    const i = this.stats.spawned++;
+    const e = lv.entrances[i % lv.entrances.length]!;
+    const L = this.lem;
+    L.x[i] = e.pos[0]; L.y[i] = e.pos[1]; L.z[i] = e.pos[2];
+    L.heading[i] = e.heading;
+    L.speed[i] = WALK_SPEED - 1 + ((i * 7) % 3);
+    L.state[i] = LState.FALL;
+    L.fallStart[i] = e.pos[1];
+    this.emit({ t: "spawn", id: i });
+  }
+
+  private kill(i: number, cause: Cause) {
+    this.lem.state[i] = LState.DEAD;
+    this.lem.cause[i] = cause;
+    this.stats.dead++;
+    this.emit({ t: "death", id: i, cause });
+  }
+
+  private startFall(i: number) {
+    const L = this.lem;
+    L.state[i] = LState.FALL;
+    L.vy[i] = 0;
+    L.fallStart[i] = L.y[i]!;
+  }
+
+  private update(i: number) {
+    const L = this.lem;
+    if (L.fuse[i]! >= 0 && L.state[i] !== LState.EXITING) {
+      if (L.fuse[i] === 0) return this.explode(i);
+      L.fuse[i] = L.fuse[i]! - 1;
+    }
+    const s = L.state[i]! as LState;
+    // Anything standing on nothing (the ground was dug away) starts to fall.
+    if (s === LState.WALK || s === LState.BLOCK || s === LState.SHRUG || s === LState.BUILD || s === LState.BASH) {
+      if (groundBetween(this.field, L.x[i]!, L.y[i]! + 64, L.y[i]! - 180, L.z[i]!) === GROUND_NONE) return this.startFall(i);
+    }
+    switch (s) {
+      case LState.WALK: return this.walk(i);
+      case LState.FALL: return this.fall(i);
+      case LState.CLIMB: return this.climb(i);
+      case LState.BUILD: if (--L.timer[i]! <= 0) this.build(i); return;
+      case LState.DIG: if (--L.timer[i]! <= 0) this.dig(i); return;
+      case LState.BASH: if (--L.timer[i]! <= 0) this.bash(i); return;
+      case LState.SHRUG: if (--L.timer[i]! <= 0) this.set(i, LState.WALK, 0); return;
+      case LState.EXITING: if (--L.timer[i]! <= 0) L.state[i] = LState.SAVED; return;
+      default: return;
+    }
+  }
+
+  /** Blockers/signposts in front of lemming i: returns true if it turned. */
+  private blocked(i: number, nx: number, nz: number): boolean {
+    const L = this.lem;
+    const h = L.heading[i]!;
+    for (let j = 0; j < this.stats.spawned; j++) {
+      if (j === i || L.state[j] !== LState.BLOCK) continue;
+      const dy = L.y[j]! - L.y[i]!;
+      if (dy > 700 || dy < -700) continue;
+      const bx = L.x[j]! - nx, bz = L.z[j]! - nz;
+      if (bx * bx + bz * bz >= BLOCK_R * BLOCK_R) continue;
+      const tx = L.x[j]! - L.x[i]!, tz = L.z[j]! - L.z[i]!;
+      if (tx * isin(h) + tz * icos(h) <= 0) continue; // moving away from it
+      if (L.count[j] === SIGNPOST) {
+        if (L.heading[j] === h) continue;
+        L.heading[i] = L.heading[j]!;
+      } else L.heading[i] = (h + 2048) & 4095;
+      this.emit({ t: "turn", id: i });
+      return true;
+    }
+    return false;
+  }
+
+  private walk(i: number) {
+    const L = this.lem, f = this.field;
+    if (L.timer[i]! > 0) L.timer[i] = L.timer[i]! - 1;
+    const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!, h = L.heading[i]!, sp = L.speed[i]!;
+    const nx = x + fwdX(h, sp), nz = z + fwdZ(h, sp);
+    if (this.blocked(i, nx, nz)) return;
+    const lx = x + fwdX(h, LOOK), lz = z + fwdZ(h, LOOK);
+    const ahead = groundBetween(f, lx, y + STEP_UP, y - SCAN_DOWN, lz);
+    if (ahead === GROUND_BLOCKED || solid(f, lx, y + HEAD_LOW, lz) || solid(f, lx, y + HEAD_HIGH, lz)) return this.wall(i, lx, lz);
+    const g = groundBetween(f, nx, y + STEP_UP, y - SCAN_DOWN, nz);
+    if (g === GROUND_BLOCKED) return this.wall(i, lx, lz);
+    L.x[i] = nx;
+    L.z[i] = nz;
+    if (g === GROUND_NONE) {
+      L.driftX[i] = fwdX(h, sp);
+      L.driftZ[i] = fwdZ(h, sp);
+      return this.startFall(i);
+    }
+    const dy = g - y;
+    L.y[i] = dy > -3 && dy < 3 ? g : y + Math.trunc(dy / 2);
+  }
+
+  private wall(i: number, lx: number, lz: number) {
+    const L = this.lem;
+    if (L.flags[i]! & FLAG_CLIMBER) {
+      this.set(i, LState.CLIMB, 0);
+      return;
+    }
+    const h = L.heading[i]!;
+    const [gx, gz] = wallNormal(this.field, lx, L.y[i]! + 300, lz);
+    const nx = Math.trunc(gx / 65536), nz = Math.trunc(gz / 65536);
+    const nl = isqrt(nx * nx + nz * nz);
+    const fx = isin(h), fz = icos(h);
+    const dot = fx * nx + fz * nz;
+    // Grazing a wall: slide along it (steer toward the tangent) instead of turning back.
+    if (nl > 0 && Math.abs(dot) * 100 < 35 * Q14 * nl) {
+      let tx = -nz, tz = nx;
+      if (tx * fx + tz * fz < 0) { tx = -tx; tz = -tz; }
+      const s = fz * tx - fx * tz >= 0 ? 1 : -1;
+      L.heading[i] = (h + s * 96) & 4095;
+      return;
+    }
+    // Turn cooldown: a lemming boxed in on both sides waits instead of flip-flopping every tick.
+    if (L.timer[i]! > 0) return;
+    L.heading[i] = (h + 2048) & 4095;
+    L.timer[i] = 10;
+    this.emit({ t: "turn", id: i });
+  }
+
+  private fall(i: number) {
+    const L = this.lem, f = this.field;
+    const floater = (L.flags[i]! & FLAG_FLOATER) !== 0;
+    const vmax = floater && L.fallStart[i]! - L.y[i]! > 600 ? FLOAT_MAX : FALL_MAX;
+    L.vy[i] = Math.min(vmax, L.vy[i]! + GRAVITY);
+    let nx = L.x[i]! + L.driftX[i]!, nz = L.z[i]! + L.driftZ[i]!;
+    if (solid(f, nx, L.y[i]! + 300, nz)) {
+      nx = L.x[i]!; nz = L.z[i]!;
+      L.driftX[i] = 0; L.driftZ[i] = 0;
+    }
+    L.driftX[i] = Math.trunc((L.driftX[i]! * 15) / 16);
+    L.driftZ[i] = Math.trunc((L.driftZ[i]! * 15) / 16);
+    const ny = L.y[i]! - L.vy[i]!;
+    const g = groundBetween(f, nx, L.y[i]! + 64, ny - 1, nz);
+    L.x[i] = nx;
+    L.z[i] = nz;
+    if (g !== GROUND_NONE) {
+      const land = g === GROUND_BLOCKED ? L.y[i]! : g;
+      const height = L.fallStart[i]! - land;
+      L.y[i] = land;
+      L.vy[i] = 0;
+      if (height > SPLAT_HEIGHT && !floater) return this.kill(i, Cause.SPLAT);
+      this.emit({ t: "land", id: i, height });
+      this.set(i, LState.WALK, 0);
+      return;
+    }
+    L.y[i] = ny;
+    if (ny < -1024) this.kill(i, Cause.FELL_OUT);
+  }
+
+  private climb(i: number) {
+    const L = this.lem, f = this.field;
+    const h = L.heading[i]!, x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
+    if (solid(f, x, y + 1000, z)) {
+      L.heading[i] = (h + 2048) & 4095;
+      return this.startFall(i);
+    }
+    const ax = x + fwdX(h, 300), az = z + fwdZ(h, 300);
+    if (solid(f, ax, y + 150, az) || solid(f, ax, y + 500, az)) {
+      L.y[i] = y + CLIMB_SPEED;
+      return;
+    }
+    L.x[i] = ax;
+    L.z[i] = az;
+    L.y[i] = y + 150;
+    this.set(i, LState.WALK, 0);
+  }
+
+  private build(i: number) {
+    const L = this.lem, f = this.field;
+    const h = L.heading[i]!, x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
+    const ax = x + fwdX(h, PLANK_RUN), az = z + fwdZ(h, PLANK_RUN);
+    if (L.count[i]! <= 0 || solid(f, ax, y + PLANK_RISE + HEAD_LOW, az) || solid(f, ax, y + PLANK_RISE + 200, az)) {
+      L.heading[i] = (h + 2048) & 4095;
+      this.set(i, LState.SHRUG, SHRUG_TICKS);
+      return;
+    }
+    const cx = x + fwdX(h, 180), cz = z + fwdZ(h, 180);
+    // The terrain slab is thicker and longer than the visible plank so consecutive planks
+    // overlap into one solid ramp at the field's 0.25-unit resolution.
+    this.brush(i, { op: "plank", x: b16(cx), y: b16(y + PLANK_RISE - 200), z: b16(cz), fx: isin(h), fz: icos(h), hl: b16(380), hw: b16(300), hh: b16(200) });
+    this.emit({ t: "plank", id: i, pos: [cx, y + PLANK_RISE, cz], heading: h, rise: PLANK_RISE });
+    L.count[i] = L.count[i]! - 1;
+    L.x[i] = ax;
+    L.z[i] = az;
+    L.y[i] = y + PLANK_RISE;
+    if (L.count[i]! <= 0) this.set(i, LState.SHRUG, SHRUG_TICKS);
+    else L.timer[i] = BUILD_TICKS;
+  }
+
+  private dig(i: number) {
+    const L = this.lem, f = this.field;
+    const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
+    if (materialAt(f, x, y - 120, z) === Mat.STONE) {
+      this.set(i, LState.SHRUG, SHRUG_TICKS);
+      return;
+    }
+    // Sphere centred above the foot so each scoop only lowers the floor by DIG_STEP.
+    this.brush(i, { op: "sphere", x: b16(x), y: b16(y + DIG_R - DIG_STEP), z: b16(z), r: b16(DIG_R), rough: 1 });
+    const g = groundBetween(f, x, y + 64, y - 700, z);
+    if (g === GROUND_NONE) return this.startFall(i);
+    L.y[i] = g === GROUND_BLOCKED ? y - DIG_STEP : g;
+    L.timer[i] = DIG_TICKS;
+  }
+
+  private bash(i: number) {
+    const L = this.lem, f = this.field;
+    const h = L.heading[i]!, x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
+    const px = x + fwdX(h, 380), pz = z + fwdZ(h, 380);
+    const high = solid(f, px, y + 450, pz), low = solid(f, px, y + 200, pz);
+    if (!high && !low) {
+      // Nothing to bash yet: keep walking toward a wall that's close, otherwise give up.
+      const fx2 = x + fwdX(h, 750), fz2 = z + fwdZ(h, 750);
+      if (solid(f, fx2, y + 450, fz2) || solid(f, fx2, y + 200, fz2)) {
+        const nx = x + fwdX(h, BASH_STEP), nz = z + fwdZ(h, BASH_STEP);
+        const g = groundBetween(f, nx, y + STEP_UP, y - 300, nz);
+        if (g !== GROUND_NONE && g !== GROUND_BLOCKED) {
+          L.x[i] = nx;
+          L.z[i] = nz;
+          L.y[i] = g;
+          L.timer[i] = BASH_TICKS;
+          return;
+        }
+      }
+      this.set(i, LState.WALK, 0);
+      return;
+    }
+    if (materialAt(f, px, high ? y + 450 : y + 200, pz) === Mat.STONE) {
+      L.heading[i] = (h + 2048) & 4095;
+      this.set(i, LState.SHRUG, SHRUG_TICKS);
+      return;
+    }
+    this.brush(i, { op: "sphere", x: b16(x + fwdX(h, 260)), y: b16(y + BASH_R - 20), z: b16(z + fwdZ(h, 260)), r: b16(BASH_R), rough: 1 });
+    const nx = x + fwdX(h, BASH_STEP), nz = z + fwdZ(h, BASH_STEP);
+    const g = groundBetween(f, nx, y + 200, y - 300, nz);
+    L.x[i] = nx;
+    L.z[i] = nz;
+    if (g !== GROUND_NONE && g !== GROUND_BLOCKED) L.y[i] = g;
+    L.timer[i] = BASH_TICKS;
+  }
+
+  private explode(i: number) {
+    const L = this.lem;
+    const x = L.x[i]!, y = L.y[i]! + 300, z = L.z[i]!;
+    this.brush(i, { op: "sphere", x: b16(x), y: b16(y), z: b16(z), r: b16(BOMB_R), rough: 3 });
+    this.emit({ t: "explode", id: i, pos: [x, y, z] });
+    this.kill(i, Cause.EXPLODED);
+  }
+
+  /** Exits and water. */
+  private checkWorld(i: number) {
+    const L = this.lem;
+    const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
+    for (const e of this.level.exits) {
+      const dx = x - e.pos[0], dy = y - e.pos[1], dz = z - e.pos[2];
+      if (dx * dx + dz * dz < e.radius * e.radius && dy > -900 && dy < 900) {
+        this.set(i, LState.EXITING, EXIT_TICKS);
+        L.fuse[i] = -1;
+        this.stats.saved++;
+        this.stats.exitTicks.push(this.tick);
+        this.emit({ t: "saved", id: i, tick: this.tick });
+        return;
+      }
+    }
+    for (const w of this.level.water) {
+      if (y >= w.top) continue;
+      const vx = w.bx - w.ax, vz = w.bz - w.az;
+      const len2 = vx * vx + vz * vz;
+      let t = len2 ? Math.trunc(((x - w.ax) * vx + (z - w.az) * vz) * 1024 / len2) : 0;
+      t = t < 0 ? 0 : t > 1024 ? 1024 : t;
+      const cx = w.ax + Math.trunc((vx * t) / 1024), cz = w.az + Math.trunc((vz * t) / 1024);
+      const dx = x - cx, dz = z - cz;
+      if (dx * dx + dz * dz < w.r * w.r) return this.kill(i, Cause.DROWNED);
+    }
+  }
+}
+
+export function lemPos(sim: Sim2, i: number): QVec {
+  return [sim.lem.x[i]!, sim.lem.y[i]!, sim.lem.z[i]!];
+}

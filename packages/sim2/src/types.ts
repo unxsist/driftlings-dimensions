@@ -1,0 +1,83 @@
+/** All positions are Q10 fixed point: 1024 = one lemming height (one world unit). */
+export type QVec = [number, number, number];
+
+export const SKILLS = ["climber", "floater", "bomber", "blocker", "builder", "basher", "digger", "turner"] as const;
+export type Skill = (typeof SKILLS)[number];
+
+export const enum LState {
+  WALK = 0,
+  FALL = 1,
+  CLIMB = 2,
+  BLOCK = 3,
+  BUILD = 4,
+  BASH = 5,
+  DIG = 6,
+  SHRUG = 7,
+  EXITING = 8,
+  SAVED = 9,
+  DEAD = 10,
+}
+
+export const enum Cause {
+  NONE = 0,
+  SPLAT = 1,
+  FELL_OUT = 2,
+  EXPLODED = 3,
+  DROWNED = 4,
+}
+
+export interface Entrance {
+  pos: QVec;
+  /** 0..4095, 0 = +Z, 1024 = +X. */
+  heading: number;
+}
+
+export interface Exit {
+  pos: QVec;
+  radius: number;
+}
+
+/** A stretch of water: capsule around segment a→b in XZ, deadly below `top`. */
+export interface Water {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  r: number;
+  top: number;
+}
+
+export interface Level2 {
+  id: string;
+  name: string;
+  hint?: string;
+  entrances: Entrance[];
+  exits: Exit[];
+  water: Water[];
+  lemmings: number;
+  saveQuota: number;
+  releaseInterval: number;
+  skills: Partial<Record<Skill, number>>;
+  timeLimit: number;
+  parTime: number;
+}
+
+export type Input =
+  | { tick: number; kind: "assign"; lemming: number; skill: Skill; param?: number }
+  | { tick: number; kind: "nuke" };
+
+/** Terrain edits, replayed identically by the renderer's mesher worker. Units: cell16 (1 cell = 16). */
+export type Brush =
+  | { op: "sphere"; x: number; y: number; z: number; r: number; rough: number }
+  | { op: "plank"; x: number; y: number; z: number; fx: number; fz: number; hl: number; hw: number; hh: number };
+
+export type SimEvent =
+  | { t: "spawn"; id: number }
+  | { t: "saved"; id: number; tick: number }
+  | { t: "death"; id: number; cause: Cause }
+  | { t: "assign"; id: number; skill: Skill }
+  | { t: "brush"; id: number; brush: Brush }
+  | { t: "plank"; id: number; pos: QVec; heading: number; rise: number }
+  | { t: "explode"; id: number; pos: QVec }
+  | { t: "land"; id: number; height: number }
+  | { t: "turn"; id: number };

@@ -95,6 +95,24 @@ function rocksSdf(x: number, y: number, z: number): number {
   return d + (fbm(x * 0.8, y * 0.8, z * 0.8, 2) - 0.5) * 0.25;
 }
 
+/**
+ * The puzzle ridge: a soft grassy earth bank north of the brook, too high to step over
+ * (lemmings turn around at it) but made of soil, so it can be built over, bashed through
+ * or climbed. It sits between the brook and the exit.
+ */
+export const RIDGE = { ax: 17, bx: 27, z: 23.2, r: 0.85, lift: 0.3 };
+function ridgeSdf(x: number, y: number, z: number): number {
+  const h = groundHeight(x, RIDGE.z);
+  return sdCapsule(x, y, z, RIDGE.ax, h + RIDGE.lift, RIDGE.z, RIDGE.bx, h + RIDGE.lift, RIDGE.z, RIDGE.r) + (fbm(x * 0.7, y * 0.7, z * 0.7, 2) - 0.5) * 0.2;
+}
+
+/** A low mossy stone wall behind the entrance so lemmings don't wander off the south edge. */
+const BACKWALL = { ax: 17.5, bx: 27.5, z: 38.6, r: 0.75 };
+function backwallSdf(x: number, y: number, z: number): number {
+  const h = groundHeight(x, BACKWALL.z);
+  return sdCapsule(x, y, z, BACKWALL.ax, h + 0.35, BACKWALL.z, BACKWALL.bx, h + 0.35, BACKWALL.z, BACKWALL.r) + (fbm(x * 0.9, y * 0.9, z * 0.9, 2) - 0.5) * 0.3;
+}
+
 export const meadowBrook: SdfScene = {
   size: SIZE,
   sdf(x, y, z) {
@@ -102,10 +120,12 @@ export const meadowBrook: SdfScene = {
     d = smax(d, -streamCarve(x, y, z), 1.1);
     d = smin(d, rocksSdf(x, y, z), 0.5);
     d = smin(d, archSdf(x, y, z), 0.9);
+    d = smin(d, ridgeSdf(x, y, z), 0.7);
+    d = smin(d, backwallSdf(x, y, z), 0.5);
     return d;
   },
   material(x, y, z) {
-    if (rocksSdf(x, y, z) < 0.15 || archSdf(x, y, z) < 0.2) return Mat.STONE;
+    if (rocksSdf(x, y, z) < 0.15 || archSdf(x, y, z) < 0.2 || backwallSdf(x, y, z) < 0.2) return Mat.STONE;
     const h = groundHeight(x, z);
     if (y < h - 2.2) return Mat.STONE;
     const { d } = streamDist(x, z);

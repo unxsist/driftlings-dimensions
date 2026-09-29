@@ -92,13 +92,26 @@ importers:
         specifier: ^8.3.1
         version: 8.3.1(@types/node@26.6.3)
 
-  packages/field: {}
+  packages/field:
+    dependencies:
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
 
   packages/levels:
     dependencies:
       '@lr/sim':
         specifier: workspace:*
         version: link:../sim
+
+  packages/levels2:
+    dependencies:
+      '@lr/field':
+        specifier: workspace:*
+        version: link:../field
+      '@lr/sim2':
+        specifier: workspace:*
+        version: link:../sim2
 
   packages/net:
     dependencies:
@@ -107,6 +120,12 @@ importers:
         version: link:../sim
 
   packages/sim: {}
+
+  packages/sim2:
+    dependencies:
+      '@lr/field':
+        specifier: workspace:*
+        version: link:../field
 
 packages:
 

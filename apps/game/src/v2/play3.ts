@@ -16,6 +16,7 @@ import { PORTAL_UP, PathView, departHeading, headingOf } from "./path/pathView";
 import { BranchArrows } from "./path/branchArrows";
 import { LinkProps } from "./path/linkProps";
 import { levelNames, loadLevel } from "./path/levelWorld";
+import { mountCamPanel } from "./path/camPanel";
 
 const Q = 1024;
 const DT = 1 / 60;
@@ -47,6 +48,7 @@ rig.yaw = 0.8;
 rig.pitchBias = 0.12;
 const cam = new FreeCam(rig, { heightAt: def.heightAt, bounds: { x0: 2, x1: def.size[0] - 2, z0: 2, z1: def.size[2] - 2 } });
 rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? 0.28);
+if (q.get("camtest")) mountCamPanel(cam);
 
 const lemmings = await SimLemmings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
 world.scene.add(lemmings.group);
@@ -354,6 +356,10 @@ addEventListener("pointerup", () => {
     const a = arrowUnderMouse();
     if (a) send({ tick: sim.tick, kind: "point", lemming: a.lemming, edge: a.edge });
     else if (hovered >= 0) clickLemming(hovered);
+    else if (cam.scheme === "orbit") {
+      const g = world.pickGround(mouse);
+      if (g) cam.centreOn(g);
+    }
   }
   drag = null;
 });
@@ -386,14 +392,29 @@ addEventListener("keydown", (e: KeyboardEvent) => {
     if (s) selectSkill(s as Skill);
   } else if (k === " ") {
     e.preventDefault();
-    togglePause();
-  } else if (k === "f") cycleSpeed();
+    if (!e.repeat) {
+      spaceDown = true;
+      spaceDragged = false;
+    }
+  } else if (k === "p") togglePause();
+  else if (k === "f") cycleSpeed();
   else if (k === "n") nuke();
   else if (k === "r") start();
   else if (k === "backspace" || k === "z") rewind();
   else if (k === "-" || k === "_") setRate(Math.max(1, sim.rate - 10));
   else if (k === "=" || k === "+") setRate(Math.min(99, sim.rate + 10));
   else if (k.startsWith("arrow")) e.preventDefault();
+});
+
+// Space pauses — unless it was held to drag the camera around.
+let spaceDown = false, spaceDragged = false;
+addEventListener("keyup", (e: KeyboardEvent) => {
+  if (e.key !== " ") return;
+  if (spaceDown && !spaceDragged) togglePause();
+  spaceDown = false;
+});
+addEventListener("pointermove", () => {
+  if (spaceDown && drag && drag.moved > 6) spaceDragged = true;
 });
 
 function arrowUnderMouse() {

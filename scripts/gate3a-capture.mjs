@@ -88,12 +88,12 @@ const look = (x, y, z, yaw, zoom, pitch = 0.2) => cam(`v.rig.goal.set(${x},${y},
       const sim = v.sim, B = sim.bodies, L = sim.lem;
       let tx = 24, ty = 16.5, tz = 20, tzoom = 0.46, tyaw = 0.2 - s * 0.01;
       if (s > 3) {
-        if (B.state[1] === 1) {
+        if (B.state[1] === 1 && B.y(1) / Q > 12.5) {
           // The boulder is loose: ride along with it.
-          tx = B.x(1) / Q + 1.5; ty = B.y(1) / Q; tzoom = 0.6; tyaw = -0.3;
+          tx = B.x(1) / Q + 1.5; ty = B.y(1) / Q; tzoom = 0.56; tyaw = -0.25;
         } else if (sim.tick < 640) {
           // Follow the bomber to the boulder.
-          tx = (L.x[0] / Q + 19.6) / 2; ty = 16.4; tzoom = 0.62; tyaw = -0.15;
+          tx = (L.x[0] / Q + 19.6) / 2; ty = 16.4; tzoom = 0.58; tyaw = -0.1;
         } else {
           // Afterwards: the lead walker on its way home.
           let lead = -1;
@@ -107,7 +107,7 @@ const look = (x, y, z, yaw, zoom, pitch = 0.2) => cam(`v.rig.goal.set(${x},${y},
       v.rig.goal.set(fx, fy, fz);
       v.rig.zoomGoal = zoom;
       v.rig.yaw = yaw;
-      v.rig.pitchBias = 0.22;
+      v.rig.pitchBias = 0.48;
       if (!sim.finished) requestAnimationFrame(tick);
     };
     tick();

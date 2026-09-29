@@ -1,5 +1,5 @@
 import {
-  Sprite, SpriteMaterial,
+  ShaderMaterial, Sprite, SpriteMaterial,
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Group,
   IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   PlaneGeometry, Points, PointsMaterial, Quaternion, TorusGeometry, Vector3,
@@ -78,12 +78,14 @@ export class Ambient {
   flash = 0;
   private nextFlash = 6;
   readonly world: string;
+  private night: boolean;
   private m = new Matrix4();
   private q = new Quaternion();
   private s = new Vector3();
 
   constructor(level: Level, pal: Palette, light: Lighting, reduced: boolean) {
     this.world = level.world ?? "meadow";
+    this.night = light.night;
     const [sx, sy, sz] = level.size;
     this.center = new Vector3(sx / 2, sy / 3, sz / 2);
     this.extent = Math.max(sx, sz);
@@ -136,9 +138,13 @@ export class Ambient {
     const mg = new BufferGeometry();
     mg.setAttribute("position", new BufferAttribute(pos, 3).setUsage(DynamicDrawUsage));
     const moteColor = light.night ? "#fff2a0" : this.world === "clockwork" ? "#ffc070" : this.world === "void" ? "#ffffff" : "#fff8e0";
-    this.motes = new Points(mg, new PointsMaterial({
-      map: softDot(), color: moteColor, size: light.night ? 0.28 : 0.14, transparent: true, depthWrite: false,
-      blending: AdditiveBlending, opacity: light.night ? 0.95 : 0.6, toneMapped: false,
+    this.motes = new Points(mg, new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      uniforms: { uColor: { value: new Color(moteColor) }, uSize: { value: (light.night ? 0.3 : 0.14) * innerHeight * 0.9 }, uOpacity: { value: light.night ? 0.95 : 0.6 } },
+      vertexShader: `uniform float uSize; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = uSize / -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uOpacity; void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d); gl_FragColor = vec4(uColor * a, a * uOpacity); }`,
     }));
     this.motes.frustumCulled = false;
     this.group.add(this.motes);
@@ -266,7 +272,8 @@ export class Ambient {
       if (arr[k + 1]! < -2) arr[k + 1] = this.center.y * 3;
     }
     pa.needsUpdate = true;
-    (this.motes.material as PointsMaterial).opacity = (this.motes.material as PointsMaterial).size > 0.2 ? 0.6 + 0.4 * Math.sin(t * 3) : 0.6;
+    const mm = this.motes.material as ShaderMaterial;
+    if (this.night) mm.uniforms.uOpacity!.value = 0.6 + 0.4 * Math.sin(t * 3);
 
     if (this.rain) {
       const ra = this.rain.geometry.getAttribute("position") as BufferAttribute;

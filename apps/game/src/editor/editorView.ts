@@ -209,7 +209,9 @@ export class EditorView implements View {
     bb.translate(sx / 2, sy / 2, sz / 2);
     this.bounds = new LineSegments(bb, new LineBasicMaterial({ color: INK, transparent: true, opacity: 0.35, toneMapped: false }));
     this.aids.add(this.gridLines, this.gridFill, this.bounds);
+    const y = this.layerY;
     this.layerY = -1;
+    if (y >= 0) this.setLayer(y);
     this.rig.bounds.min.set(-4, -4, -4);
     this.rig.bounds.max.set(sx + 4, sy + 4, sz + 4);
     this.rig.maxDist = Math.max(sx, sy * 1.3, sz) * 4 + 20;

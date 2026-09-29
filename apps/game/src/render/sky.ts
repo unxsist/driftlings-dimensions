@@ -43,10 +43,12 @@ export class Sky {
           float s = max(dot(d, uSun), 0.0);
           col += uSunColor * (pow(s, 64.0) * 0.6 + pow(s, 6.0) * 0.18);
           if (uStars > 0.0) {
-            vec2 g = floor(vec2(atan(d.z, d.x) * 160.0, d.y * 160.0));
+            vec2 cell = vec2(atan(d.z, d.x) * 160.0, d.y * 160.0);
+            vec2 g = floor(cell);
             float r = h(g);
             float tw = 0.6 + 0.4 * sin(uTime * 2.0 + r * 40.0);
-            col += vec3(step(0.996, r) * tw * smoothstep(-0.1, 0.3, y));
+            float dotShape = smoothstep(0.3, 0.0, length(fract(cell) - 0.5));
+            col += vec3(step(0.994, r) * dotShape * tw * 0.9);
           }
           col += uFlash * vec3(0.8, 0.85, 1.0);
           gl_FragColor = vec4(col, 1.0);

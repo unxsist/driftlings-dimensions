@@ -1,12 +1,13 @@
 /// <reference lib="webworker" />
-import { CELLS_PER_UNIT, DensityField, SUB, bake, carveSphere, meshChunk } from "@lr/field";
-import { meadowBrook } from "../scenes/meadowBrook";
+import { CELLS_PER_UNIT, DensityField, Mat, SUB, addPlank, carveSphere, deserializeField, meshChunk } from "@lr/field";
 
 /**
- * Terrain worker: owns the density field, bakes the scene, meshes chunks with surface nets,
- * and applies carve requests (so digging never stalls the render thread).
+ * Terrain worker: owns a copy of the density field, loaded from the same baked bytes as
+ * the simulation, and applies the sim's brush edits with the same integer code, so the
+ * mesh always matches the terrain the lemmings walk on.
  */
 let field: DensityField | null = null;
+const post = (m: unknown, t: Transferable[] = []) => (self as unknown as Worker).postMessage(m, t);
 
 function meshAndPost(chunks: number[]) {
   const out = [];
@@ -17,22 +18,32 @@ function meshAndPost(chunks: number[]) {
     out.push({ ci, ...m });
     transfer.push(m.positions.buffer, m.normals.buffer, m.mats.buffer, m.indices.buffer);
   }
-  (self as unknown as Worker).postMessage({ type: "meshes", meshes: out }, transfer);
+  post({ type: "meshes", meshes: out }, transfer);
 }
+
+type Brush =
+  | { op: "sphere"; x: number; y: number; z: number; r: number; rough: number }
+  | { op: "plank"; x: number; y: number; z: number; fx: number; fz: number; hl: number; hw: number; hh: number };
 
 self.onmessage = (ev: MessageEvent) => {
   const msg = ev.data;
-  if (msg.type === "bake") {
+  if (msg.type === "load") {
     const t0 = performance.now();
-    field = bake(meadowBrook);
+    field = deserializeField(new Uint8Array(msg.bytes));
     const t1 = performance.now();
     meshAndPost(field.allChunks());
-    (self as unknown as Worker).postMessage({ type: "baked", ms: [t1 - t0, performance.now() - t1] });
+    post({ type: "baked", ms: [t1 - t0, performance.now() - t1] });
+  } else if (msg.type === "brushes" && field) {
+    for (const b of msg.brushes as Brush[]) {
+      if (b.op === "sphere") carveSphere(field, b.x, b.y, b.z, b.r, b.rough);
+      else addPlank(field, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, Mat.WOOD);
+    }
+    meshAndPost(field.takeDirty());
   } else if (msg.type === "carve" && field) {
     const s = CELLS_PER_UNIT * SUB;
     const n = carveSphere(field, Math.round(msg.x * s), Math.round(msg.y * s), Math.round(msg.z * s), Math.round(msg.r * s), 2);
     const dirty = field.takeDirty();
-    (self as unknown as Worker).postMessage({ type: "carved", cells: n, chunks: dirty.length });
+    post({ type: "carved", cells: n, chunks: dirty.length });
     meshAndPost(dirty);
   }
 };

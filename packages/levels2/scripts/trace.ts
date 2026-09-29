@@ -5,7 +5,7 @@ import { MEADOW_BROOK } from "../src/levels";
 
 export type Rule = { skill: Input extends { skill: infer S } ? S : never; near: [number, number]; r?: number; max?: number; param?: number; heading?: number };
 export function run(rules: Rule[], opts: { trace?: number; ticks?: number } = {}) {
-  const field = deserializeField(readFileSync(new URL("../baked/meadow-brook.field.gz", import.meta.url)));
+  const field = deserializeField(readFileSync(new URL("../baked/meadow-brook.lrf", import.meta.url)));
   const sim = new Sim2(MEADOW_BROOK, field);
   const fired = rules.map(() => 0);
   const used = new Set<string>();

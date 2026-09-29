@@ -4,7 +4,9 @@ Builds the model (metaball shells -> voxel remesh -> smooth -> decimate), the ri
 procedural part-aware skin weights, all animations, and exports
 apps/game/public/assets/lemming.glb (+ umbrella.glb, tools.glb).
 
-Run:  Blender -b --factory-startup -P tools/blender/lemming.py -- [--previews] [--no-anim] [--sheet]
+Run:  Blender -b --factory-startup -P tools/blender/lemming.py -- [--variant v1|v2|v3] [--previews] [--no-anim] [--sheet]
+  --variant v0 (default) = the original lemming.glb (+ umbrella.glb, tools.glb);
+  --variant vN builds lemming_vN.glb from lemming_variants.py (same bones, clips and materials).
 Blender coords: Z up, lemming faces -Y (becomes +Z in glTF). Origin at the feet. Height ~1.0.
 """
 import bpy
@@ -20,6 +22,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa
 
 ARGS = args()
+
+
+def _variant():
+    for i, a in enumerate(ARGS):
+        if a.startswith("--variant="):
+            return a.split("=", 1)[1]
+        if a == "--variant" and i + 1 < len(ARGS):
+            return ARGS[i + 1]
+    return "v0"
+
+
+VARIANT = _variant()
+FACE_Z = 0.66  # face preview camera target (variants: their head centre)
 K = 1.0 / 0.575  # metaball radius factor (stiffness 2, threshold 0.6)
 
 # ---------------------------------------------------------------- palette (linear)
@@ -435,10 +450,12 @@ def bake_colors(ob, bvhs):
 
 # ---------------------------------------------------------------- previews
 def preview_static(tag):
+    if VARIANT != "v0":
+        tag = VARIANT + "_" + tag
     cams = [
         ("front34", camera("c1", (1.25, -2.5, 1.05), (0, 0, 0.48), lens=62)),
         ("side", camera("c2", (2.9, -0.05, 0.62), (0, 0, 0.48), lens=62)),
-        ("face", camera("c3", (0.45, -1.35, 0.78), (0, 0, 0.66), lens=75)),
+        ("face", camera("c3", (0.45, -1.35, FACE_Z + 0.12), (0, 0, FACE_Z), lens=75)),
         ("back34", camera("c4", (-1.6, 2.2, 1.35), (0, 0, 0.5), lens=62)),
     ]
     out = []
@@ -483,14 +500,14 @@ def bone_specs(eyes, mouth):
     return B
 
 
-def build_rig(eyes, mouth):
+def build_rig(eyes, mouth, specs=None):
     ad = bpy.data.armatures.new("lemming_rig")
     arm = bpy.data.objects.new("lemming_rig", ad)
     link(arm)
     bpy.context.view_layer.objects.active = arm
     arm.select_set(True)
     bpy.ops.object.mode_set(mode='EDIT')
-    for name, h, t, parent, deform, roll_up in bone_specs(eyes, mouth):
+    for name, h, t, parent, deform, roll_up in (specs or bone_specs(eyes, mouth)):
         eb = ad.edit_bones.new(name)
         eb.head, eb.tail = h, t
         if parent:
@@ -721,7 +738,8 @@ def bake_animations(arm, only=None):
     RQ = rest_quats(arm)
     arm.animation_data_create()
     actions = {}
-    for name, (fn, n, loop) in LA.ANIMS.items():
+    LA.IK_STATS["stretch"] = 0.0
+    for name, (fn, n, loop) in LA.anim_table().items():
         if only and name not in only:
             continue
         act = bpy.data.actions.new(name)
@@ -743,7 +761,8 @@ def bake_animations(arm, only=None):
         act.frame_start, act.frame_end = 0, n
         act.use_cyclic = loop
         actions[name] = act
-        print("ANIM", name, n + 1, "frames", "loop" if loop else "once")
+        print("ANIM", name, n + 1, "frames", "loop" if loop else "once",
+              ("ik-stretch %.3f" % LA.IK_STATS["stretch"]) if (name == "walk" and LA.WALK) else "")
     arm.animation_data.action = None
     for pb in arm.pose.bones:
         pb.rotation_quaternion = (1, 0, 0, 0)
@@ -920,6 +939,8 @@ def preview_poses(arm, actions, props, sheet=POSE_SHEET, tag="poses", res=420,
         render_to(p, cam)
         bpy.data.objects.remove(lb)
         out.append(p)
+    if VARIANT != "v0":
+        tag = VARIANT + "_" + tag
     contact_sheet(out, os.path.join(PREVIEWS, "lemming_%s_sheet.png" % tag), 5 if len(out) > 12 else 4)
     for p in out:
         os.remove(p)
@@ -943,15 +964,77 @@ def preview_strip(arm, actions, name, n=8, tag=None, res=320):
         render_to(p, cam)
         bpy.data.objects.remove(lb)
         out.append(p)
-    contact_sheet(out, os.path.join(PREVIEWS, "lemming_strip_%s.png" % (tag or name)), 4)
+    tag = tag or name
+    if VARIANT != "v0":
+        tag = VARIANT + "_" + tag
+    contact_sheet(out, os.path.join(PREVIEWS, "lemming_strip_%s.png" % tag), 4)
     for p in out:
         os.remove(p)
 
 
 # ---------------------------------------------------------------- main
+EXPORT_KW = dict(export_animation_mode='ACTIONS', export_frame_step=1,
+                 export_optimize_animation_size=True, export_def_bones=False,
+                 export_influence_nb=4, export_morph=False,
+                 export_optimize_animation_keep_anim_armature=False)
+
+
+def only_clips():
+    for a in ARGS:
+        if a.startswith("--only="):
+            return a.split("=", 1)[1].split(",")
+    return None
+
+
+def main_variant():
+    """lemming_vN.glb: same contract as lemming.glb (bones, clip names, materials, COLOR_0)."""
+    import lemming_variants as LV
+    import lemming_variant_model as VM
+    C = LV.VARIANTS[VARIANT]
+    global FACE_Z
+    FACE_Z = C["head_c"][2] - 0.02
+    body, eyes, mouth = VM.build_model(C)
+    print("TRIS body", tri_count([body]), "eyes", tri_count(eyes), "mouth", tri_count([mouth]))
+    if "--model-preview" in ARGS:
+        felt_preview_materials(skip=("eye_black", "eye_shine"))
+        preview_scene()
+        preview_static("model")
+        return
+    arm = build_rig(eyes, mouth, VM.rig_joints(C, eyes, mouth))
+    VM.skin(body, arm, C)
+    for e in eyes:
+        bone_parent(e, arm, "eye_" + e.name[-1])
+    bone_parent(mouth, arm, "mouth")
+    clean_attrs(mouth, keep_colors=())
+    clean_attrs(body)
+    body.data.attributes.remove(body.data.attributes["part"])
+    LA.configure(squash=C["squash"], walk=C["walk"], rig=VM.ik_rig(C))
+    actions = {} if "--no-anim" in ARGS else bake_animations(arm, only_clips())
+    total = tri_count([body] + eyes + [mouth])
+    print("TRIS lemming total", total)
+    if "--no-export" not in ARGS:
+        export_glb(os.path.join(ASSETS, "lemming_%s.glb" % VARIANT), [arm, body] + eyes + [mouth],
+                   animations=bool(actions),
+                   extra=dict(EXPORT_KW, export_meshopt_compression_enable="--meshopt" in ARGS))
+    if "--previews" in ARGS or "--sheet" in ARGS or any(a.startswith("--strip=") for a in ARGS):
+        felt_preview_materials(skip=("eye_black", "eye_shine"))
+        preview_scene()
+        if "--previews" in ARGS:
+            preview_static("rest")
+        if actions:
+            if "--sheet" in ARGS:
+                preview_poses(arm, actions, {})
+            for a in ARGS:
+                if a.startswith("--strip="):
+                    for nm in a.split("=", 1)[1].split(","):
+                        preview_strip(arm, actions, nm)
+
+
 def main():
     ensure_dirs()
     reset()
+    if VARIANT != "v0":
+        return main_variant()
     body, eyes, mouth = build_model()
     print("TRIS body", tri_count([body]), "eyes", tri_count(eyes), "mouth", tri_count([mouth]))
     if "--seam-debug" in ARGS:

@@ -12,6 +12,17 @@ import math
 
 TAU = 2 * math.pi
 
+# variant styling (set by configure(); the defaults reproduce the original v0 clips exactly)
+SQUASH = 1.0      # multiplier on every squash & stretch amount
+WALK = None       # dict of walk-style parameters -> the IK walk replaces the legacy walk
+IKR = None        # rest geometry for the IK walk (see lemming_variant_model.ik_rig)
+IK_STATS = {"stretch": 0.0}
+
+
+def configure(squash=1.0, walk=None, rig=None):
+    global SQUASH, WALK, IKR
+    SQUASH, WALK, IKR = squash, walk, rig
+
 
 def sn(x):
     return math.sin(TAU * x)
@@ -54,6 +65,7 @@ def add(p, bone, key, v):
 
 def body(p, bob=0.0, sq=1.0, x=0.0, y=0.0, lean=0.0, roll=0.0, yaw=0.0, scale=1.0,
          spine=None, chest=None):
+    sq = 1.0 + (sq - 1.0) * SQUASH
     w = scale / math.sqrt(max(sq, 1e-3))
     add(p, "root", "t", (x, y, bob))
     add(p, "root", "s", (w, w, scale * sq))
@@ -336,6 +348,101 @@ def poof(ph):
     eyes(p, track(ph, [(0, 1), (0.28, 0.1), (0.48, 1.2), (1, 1.2)]), 1.1)
     mouth(p, 0.7, 2.0)
     return p
+
+
+# ---------------------------------------------------------------- IK walk (variants)
+def _foot_track(phi, W):
+    """foot path in the (in-place) body frame for one leg. phi 0 = heel strike.
+    returns (y offset, lift, pitch deg (+ = toes down)). y: -Y is forward."""
+    D, beta = W["D"], W["duty"]
+    S = D * beta                                   # stance sweep: body travels D per cycle
+    hs, to = W["heel"], W["toe"]
+    if phi < beta:
+        u = phi / beta
+        y = -S / 2 + S * u                         # planted: slides back at exactly the travel speed
+        fp = -hs * (1 - ss(u / (0.2 if hs >= 0 else 0.28))) + to * ss((u - 0.62) / 0.38)
+        return y, 0.0, fp
+    u = (phi - beta) / (1 - beta)
+    # ground-frame ease (zero speed at lift-off and touch-down) seen from the moving body
+    y = S / 2 + D * (1 - beta) * u - D * ss(u)
+    z = W["lift"] * math.sin(math.pi * u ** 0.85)
+    fp = to + (-hs - to) * ss(u * 1.1)
+    return y, z, fp
+
+
+def _leg_ik(p, side, W):
+    from mathutils import Vector, Euler, Matrix
+    R = IKR
+    s = 1 if side == "L" else -1
+    HIP, KNEE, ANK = (Vector((v[0] * s, v[1], v[2])) for v in (R["hip"], R["knee"], R["ankle"]))
+    phi = (p["_ph"] + (0.0 if side == "L" else 0.5)) % 1.0
+    y, z, fp = _foot_track(phi, W)
+    pivot = Vector((ANK.x, R["heel_y"] if fp < 0 else R["ball_y"], 0.0))
+    ank_w = pivot + Vector((0, y, z)) + Matrix.Rotation(math.radians(fp), 3, 'X') @ (ANK - pivot)
+    hr = p["hips"]["r"]
+    Rh = Euler([math.radians(a) for a in hr], 'XYZ').to_matrix()
+    t = Vector(p["root"]["t"])
+    sc = p["root"]["s"]
+    hh = Vector(R["hips_head"])
+    q = ank_w - t
+    q = Vector((q.x / sc[0], q.y / sc[1], q.z / sc[2]))
+    A = hh + Rh.transposed() @ (q - hh)
+    d = A - HIP
+    L1, L2 = (KNEE - HIP).length, (ANK - KNEE).length
+    dist = math.hypot(d.y, d.z)
+    IK_STATS["stretch"] = max(IK_STATS["stretch"], dist / (L1 + L2))
+    dist = max(abs(L1 - L2) + 1e-4, min(dist, (L1 + L2) * 0.9995))
+    phi_ = math.atan2(d.y, -d.z)
+    al = math.acos(max(-1, min(1, (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist))))
+    bk = math.acos(max(-1, min(1, (L1 * L1 + L2 * L2 - dist * dist) / (2 * L1 * L2))))
+    th_t = phi_ - al
+    th_s = th_t + (math.pi - bk)
+    th_t0 = math.atan2(KNEE.y - HIP.y, -(KNEE.z - HIP.z))
+    th_s0 = math.atan2(ANK.y - KNEE.y, -(ANK.z - KNEE.z))
+    a = th_t - th_t0
+    b = (th_s - th_s0) - a
+    c = fp - hr[0] - math.degrees(th_s - th_s0)
+    add(p, "thigh_" + side, "r", (math.degrees(a), 0, 0))
+    add(p, "shin_" + side, "r", (math.degrees(b), 0, 0))
+    add(p, "foot_" + side, "r", (c, 0, 0))
+
+
+def walk_ik(ph):
+    """planted-foot walk: feet stay put on the ground while the body travels W["D"] per cycle.
+    Calm pelvis (small bob at mid-stance, tiny weight shift), counter-twisting chest, gentle arm
+    swing with a little follow-through, head stabilised so the gaze stays level."""
+    W = WALK
+    p = {"_ph": ph}
+    beta = W["duty"]
+    mid = beta / 2
+    bob = -W["crouch"] + W["bob"] * cs(2 * (ph - mid - W["bob_lag"]))
+    side = cs(ph - mid)                            # +1: weight over the left foot
+    yaw = -W["yaw"] * cs(ph)                       # left hip leads while the left foot is forward
+    roll = W["roll"] * cs(ph - mid - 0.04)
+    body(p, bob=bob, sq=1.0 + W["sq"] * cs(2 * (ph - mid)), x=W["sway"] * side, lean=W["lean"], roll=roll,
+         yaw=yaw, chest=(0, 0, W["chest_yaw"] * cs(ph)))
+    tot_yaw = yaw + W["chest_yaw"] * cs(ph)
+    head(p, nod=-0.45 * W["lean"] + W["nod"] * cs(2 * (ph - mid - W["head_lag"])),
+         tilt=-roll * 0.8, turn=-0.75 * tot_yaw)
+    for sd, o in (("L", 0.0), ("R", 0.5)):
+        sw = -cs(ph + o - W["arm_lag"])            # left arm forward while the right foot is forward
+        e0, e1 = W["elbow"]
+        arm(p, sd, swing=W["arm_fwd"] + W["arm"] * sw, raise_=W["raise_"], bend=e0 + e1 * max(0.0, sw),
+            hand=4 * max(0.0, sw))
+    _leg_ik(p, "L", W)
+    _leg_ik(p, "R", W)
+    eyes(p)
+    del p["_ph"]
+    return p
+
+
+def anim_table():
+    """ANIMS with the variant walk swapped in when configure(walk=...) was called."""
+    if WALK is None:
+        return ANIMS
+    t = dict(ANIMS)
+    t["walk"] = (walk_ik, 30, True)
+    return t
 
 
 # name: (fn, frames, loop, extras)

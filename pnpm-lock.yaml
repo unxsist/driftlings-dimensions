@@ -29,12 +29,18 @@ importers:
       '@lr/levels':
         specifier: workspace:*
         version: link:../../packages/levels
+      '@lr/levels2':
+        specifier: workspace:*
+        version: link:../../packages/levels2
       '@lr/net':
         specifier: workspace:*
         version: link:../../packages/net
       '@lr/sim':
         specifier: workspace:*
         version: link:../../packages/sim
+      '@lr/sim2':
+        specifier: workspace:*
+        version: link:../../packages/sim2
       n8ao:
         specifier: ^2.0.1
         version: 2.0.1(postprocessing@6.39.5(three@0.186.1))(three@0.186.1)
@@ -63,15 +69,24 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.5.8
         version: 0.5.8
+      '@lr/field':
+        specifier: workspace:*
+        version: link:../../packages/field
       '@lr/levels':
         specifier: workspace:*
         version: link:../../packages/levels
+      '@lr/levels2':
+        specifier: workspace:*
+        version: link:../../packages/levels2
       '@lr/net':
         specifier: workspace:*
         version: link:../../packages/net
       '@lr/sim':
         specifier: workspace:*
         version: link:../../packages/sim
+      '@lr/sim2':
+        specifier: workspace:*
+        version: link:../../packages/sim2
       drizzle-orm:
         specifier: ^0.45.3
         version: 0.45.3(@electric-sql/pglite@0.5.8)(bun-types@1.4.2)(postgres@3.4.9)

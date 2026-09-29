@@ -17,6 +17,11 @@ export class CameraRig {
   occluders: Object3D[] = [];
   private ray = new Raycaster();
   private pull = 1;
+  private shakeAmt = 0;
+
+  shake(a: number) {
+    this.shakeAmt = Math.max(this.shakeAmt, a);
+  }
 
   setOverview(p: Vector3) {
     this.overview.copy(p);
@@ -54,6 +59,11 @@ export class CameraRig {
       this.pull += (want - this.pull) * (want < this.pull ? 0.5 : 1 - Math.exp(-dt * 2));
       c.position.copy(this.target).addScaledVector(dir, len * this.pull);
     } else this.pull = 1;
+    if (this.shakeAmt > 0.002) {
+      c.position.x += (Math.random() - 0.5) * this.shakeAmt;
+      c.position.y += (Math.random() - 0.5) * this.shakeAmt;
+      this.shakeAmt *= Math.exp(-dt * 9);
+    }
     c.lookAt(this.target.x, this.target.y + MathUtils.lerp(0, 0.5, z), this.target.z);
   }
 }

@@ -100,10 +100,20 @@ function rocksSdf(x: number, y: number, z: number): number {
  * (lemmings turn around at it) but made of soil, so it can be built over, bashed through
  * or climbed. It sits between the brook and the exit.
  */
-export const RIDGE = { ax: 17, bx: 27, z: 23.2, r: 0.85, lift: 0.3 };
+export const RIDGE = { ax: 16.5, bx: 27.5, z: 23.2, r: 0.85, lift: 0.3 };
+/** The ridge is a chain of overlapping turf mounds, so it reads as a natural bank, not a kerb. */
+const RIDGE_BLOBS: [number, number, number, number][] = [];
+for (let k = 0; k <= 14; k++) {
+  const x = RIDGE.ax + ((RIDGE.bx - RIDGE.ax) * k) / 14;
+  const wob = Math.sin(k * 1.9) * 0.5 + Math.sin(k * 0.7 + 1) * 0.3;
+  RIDGE_BLOBS.push([x, RIDGE.lift + 0.12 * wob, RIDGE.z + 0.25 * Math.sin(k * 1.3), 0.95 + 0.18 * wob]);
+}
 function ridgeSdf(x: number, y: number, z: number): number {
+  if (Math.abs(z - RIDGE.z) > 3 || x < RIDGE.ax - 3 || x > RIDGE.bx + 3) return 9;
   const h = groundHeight(x, RIDGE.z);
-  return sdCapsule(x, y, z, RIDGE.ax, h + RIDGE.lift, RIDGE.z, RIDGE.bx, h + RIDGE.lift, RIDGE.z, RIDGE.r) + (fbm(x * 0.7, y * 0.7, z * 0.7, 2) - 0.5) * 0.2;
+  let d = Infinity;
+  for (const [bx, by, bz, r] of RIDGE_BLOBS) d = smin(d, sdEllipsoid(x, y, z, bx, h + by, bz, r * 0.9, r, r * 0.8), 0.45);
+  return d + (fbm(x * 0.8, y * 0.8, z * 0.8, 3) - 0.5) * 0.3;
 }
 
 /** A low mossy stone wall behind the entrance so lemmings don't wander off the south edge. */

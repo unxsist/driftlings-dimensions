@@ -11,6 +11,7 @@ import { defaultRateLimits } from "./ratelimit";
 import { authRoutes } from "./routes/auth";
 import { leaderboardRoutes } from "./routes/leaderboards";
 import { runRoutes } from "./routes/runs";
+import { runV2Routes } from "./routes/runsV2";
 import { socialRoutes } from "./routes/social";
 import { ugcRoutes } from "./routes/ugc";
 
@@ -70,6 +71,7 @@ export function createApp(deps: AppDeps): App {
 
   authRoutes(app, ctx);
   runRoutes(app, ctx);
+  runV2Routes(app, ctx);
   leaderboardRoutes(app, ctx);
   socialRoutes(app, ctx);
   ugcRoutes(app, ctx);

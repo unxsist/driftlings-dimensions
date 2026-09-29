@@ -4,7 +4,7 @@ import { bake, deserializeField } from "@lr/field";
 import { Sim2, SIM2_VERSION, runReplay2 } from "@lr/sim2";
 import { MEADOW_BROOK, MEADOW_BROOK_SOLUTION, meadowBrook, runRules } from "../src";
 
-const field = () => deserializeField(readFileSync(new URL("../baked/meadow-brook.field.gz", import.meta.url)));
+const field = () => deserializeField(readFileSync(new URL("../baked/meadow-brook.lrf", import.meta.url)));
 
 describe("meadow brook (v2)", () => {
   it("baked terrain matches the current SDF scene (re-run `pnpm --filter @lr/levels2 bake` if not)", () => {

@@ -129,7 +129,7 @@ export class Grass {
 /**
  * Scatter blades over grassy terrain triangles (up-facing, soil material), area-weighted.
  */
-export function scatterGrass(meshes: { positions: Float32Array; normals: Float32Array; mats: Float32Array; indices: Uint32Array }[], density: number, exclude: (x: number, y: number, z: number) => boolean, heightScale: (x: number, z: number) => number = () => 1) {
+export function scatterGrass(meshes: { positions: Float32Array; normals: Float32Array; mats: Float32Array; indices: Uint32Array }[], density: number, exclude: (x: number, y: number, z: number) => boolean, heightScale: (x: number, z: number) => number = () => 1, steepOk: (x: number, y: number, z: number) => boolean = () => false) {
   const blades: number[] = [];
   const shapes: number[] = [];
   let seed = 12345;
@@ -140,12 +140,14 @@ export function scatterGrass(meshes: { positions: Float32Array; normals: Float32
       const a = I[k]!, b = I[k + 1]!, c = I[k + 2]!;
       const ny = (N[a * 3 + 1]! + N[b * 3 + 1]! + N[c * 3 + 1]!) / 3;
       const soil = (M[a * 4]! + M[b * 4]! + M[c * 4]!) / 3;
-      if (ny < 0.72 || soil < 0.7) continue;
+      if (soil < 0.7 || ny < 0.25) continue;
+      const steep = ny < 0.72;
+      if (steep && !steepOk(P[a * 3]!, P[a * 3 + 1]!, P[a * 3 + 2]!)) continue;
       const ax = P[a * 3]!, ay = P[a * 3 + 1]!, az = P[a * 3 + 2]!;
       const ux = P[b * 3]! - ax, uy = P[b * 3 + 1]! - ay, uz = P[b * 3 + 2]! - az;
       const vx = P[c * 3]! - ax, vy = P[c * 3 + 1]! - ay, vz = P[c * 3 + 2]! - az;
       const area = 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
-      let n = area * density * smoothstepJS(0.72, 0.9, ny);
+      let n = area * density * (steep ? 0.8 : smoothstepJS(0.72, 0.9, ny));
       while (n > 0) {
         if (n < 1 && rnd() > n) break;
         n -= 1;
@@ -160,7 +162,7 @@ export function scatterGrass(meshes: { positions: Float32Array; normals: Float32
         const hs = heightScale(x, z);
         if (hs < 0.08 && rnd() < 0.7) continue;
         blades.push(x, y - 0.02, z, rnd() * Math.PI * 2);
-        shapes.push((0.14 + rnd() * 0.14 + clump * 0.16) * Math.max(0.2, hs), 0.08 + rnd() * 0.05, 0.1 + rnd() * 0.3, rnd());
+        shapes.push((0.14 + rnd() * 0.14 + clump * 0.16) * Math.max(0.2, hs) * (steep ? 0.7 : 1), 0.08 + rnd() * 0.05, 0.1 + rnd() * 0.3, rnd());
       }
     }
   }

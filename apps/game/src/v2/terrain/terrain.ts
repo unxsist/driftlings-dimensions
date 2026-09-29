@@ -20,7 +20,7 @@ export class Terrain {
   initial: ChunkMesh[] = [];
   ready: Promise<void>;
 
-  constructor() {
+  constructor(fieldBytes: Uint8Array) {
     this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     this.ready = new Promise((res) => {
       this.worker.onmessage = (ev) => {
@@ -38,7 +38,7 @@ export class Terrain {
     });
     this.worker.onerror = (e) => console.error("[terrain] worker error", e.message);
     this.worker.onmessageerror = () => console.error("[terrain] worker message error");
-    this.worker.postMessage({ type: "bake" });
+    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer }, [fieldBytes.buffer]);
   }
 
   private apply(list: ChunkMesh[]) {
@@ -67,6 +67,16 @@ export class Terrain {
       changed.push(mesh);
     }
     this.onUpdate(changed);
+  }
+
+  /** Reset to pristine baked terrain (restart the level). */
+  reload(fieldBytes: Uint8Array) {
+    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer }, [fieldBytes.buffer]);
+  }
+
+  /** Replay the simulation's terrain edits (identical integer brushes → identical mesh). */
+  applyBrushes(brushes: unknown[]) {
+    if (brushes.length) this.worker.postMessage({ type: "brushes", brushes });
   }
 
   carve(x: number, y: number, z: number, r: number) {

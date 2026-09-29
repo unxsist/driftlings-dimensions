@@ -37,5 +37,9 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
   const bounce = mix(vec3(1), vec3(1.08, 0.95, 0.85), fade(0.0, -0.8, up));
   m.colorNode = col.mul(cavity).mul(bounce);
   m.roughnessNode = mix(float(0.95), float(0.55), w.w.mul(0.6));
+  // Builder planks exist in the field as thick wooden slabs (so lemmings can walk them) but
+  // are drawn as crafted plank props instead: cut the wood-dominant surface out of the mesh.
+  m.opacityNode = float(1).sub(smoothstep(0.35, 0.55, w.z));
+  m.alphaTest = 0.5;
   return m;
 }

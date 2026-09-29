@@ -1,0 +1,23 @@
+import { encodeInputs, type Input as InputV1 } from "@lr/sim";
+import type { Replay2 } from "@lr/sim2";
+import { api } from "../net";
+
+const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? `${location.protocol}//${location.hostname}:8787`;
+
+/** Submit a v2 run for server-side re-simulation. Returns a short line for the results card. */
+export async function submitReplay2(r: Replay2, claimedScore: number): Promise<string> {
+  try {
+    const token = api.getToken() ?? (await api.createAnon()).token;
+    const bytes = encodeInputs(r.inputs as unknown as InputV1[]);
+    const res = await fetch(`${BASE}/api/v2/runs`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ levelId: r.levelId, simVersion: r.simVersion, inputs: btoa(String.fromCharCode(...bytes)), ticks: r.ticks, claimedScore }),
+    });
+    const j = (await res.json()) as { rank?: number; personalBest?: boolean; message?: string; verifyMs?: number };
+    if (!res.ok) return `the leaderboard said no: ${j.message ?? res.status}`;
+    return `verified by the server ✓ · rank #${j.rank}${j.personalBest ? " · personal best!" : ""}`;
+  } catch {
+    return "leaderboard is offline. Your score is still yours ✿";
+  }
+}

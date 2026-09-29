@@ -17,7 +17,9 @@
     "three": "^0.186.1",
     "@lr/audio": "workspace:*",
     "@lr/net": "workspace:*",
-    "@lr/field": "workspace:*"
+    "@lr/field": "workspace:*",
+    "@lr/levels2": "workspace:*",
+    "@lr/sim2": "workspace:*"
   },
   "devDependencies": {
     "@types/three": "^0.186.0",

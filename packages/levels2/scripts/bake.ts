@@ -6,5 +6,5 @@ import { meadowBrook } from "../src/meadowBrook";
 const t0 = performance.now();
 const f = bake(meadowBrook);
 const bytes = serializeField(f);
-writeFileSync(new URL("../baked/meadow-brook.field.gz", import.meta.url), bytes);
+writeFileSync(new URL("../baked/meadow-brook.lrf", import.meta.url), bytes);
 console.log(`meadow-brook: ${(bytes.length / 1024).toFixed(0)} KB, hash ${f.hash().toString(16)}, ${Math.round(performance.now() - t0)} ms`);

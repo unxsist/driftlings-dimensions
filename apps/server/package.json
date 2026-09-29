@@ -16,7 +16,10 @@
     "@lr/sim": "workspace:*",
     "drizzle-orm": "^0.45.3",
     "hono": "^4.13.10",
-    "postgres": "^3.4.9"
+    "postgres": "^3.4.9",
+    "@lr/field": "workspace:*",
+    "@lr/sim2": "workspace:*",
+    "@lr/levels2": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.4.2"

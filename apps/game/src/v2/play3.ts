@@ -7,12 +7,11 @@ import { buildWorld } from "./world/world";
 import { FreeCam } from "./gfx/freeCam";
 import { SimLemmings } from "./actors/simLemmings";
 import { Planks } from "./world/levelProps";
-import { LanternTree, MagicWhirl } from "./world/portals";
-import { heightOf, loadTree } from "./world/props";
+import { HomeTree, StonePortal } from "./world/home3d";
 import { loadBridge } from "./world/decor";
 import { FeltHud, SKILL_COLOR, SKILL_NAME } from "./hud/feltHud";
 import { audio, initAudio } from "../audio";
-import { PORTAL_UP, PathView, departHeading, headingOf } from "./path/pathView";
+import { PathView, departHeading, headingOf } from "./path/pathView";
 import { BranchArrows } from "./path/branchArrows";
 import { LinkProps } from "./path/linkProps";
 import { levelNames, loadLevel } from "./path/levelWorld";
@@ -54,16 +53,19 @@ if (q.get("camtest")) mountCamPanel(cam);
 
 const lemmings = await SimLemmings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
 world.scene.add(lemmings.group);
-// The portal hangs above the entrance; a lantern tree stands at each way home.
+// The stone portal stands just behind the entrance; the lantern-tree home at each way home.
 const entNode = level.nodes[level.entrance.node]!;
-const entrance = new MagicWhirl(wv(entNode.pos).add(new Vector3(0, PORTAL_UP + 0.7, 0)));
+const entYaw = (departHeading(level, level.entrance.edge, level.entrance.node) / 4096) * Math.PI * 2;
+const entFwd = new Vector3(Math.sin(entYaw), 0, Math.cos(entYaw));
+const portalSrc = await StonePortal.load();
+const entrance = new StonePortal(portalSrc, wv(entNode.pos).addScaledVector(entFwd, -1.3), entYaw);
 world.scene.add(entrance.group);
-const treeSrc = await loadTree();
+const homeSrc = await HomeTree.load();
 const homes = level.nodes.flatMap((n, k) => {
   if (!n.exit) return [];
   const e = level.edges.findIndex((E) => E.a === k || E.b === k);
-  const heading = e >= 0 ? (departHeading(level, e, k) + 2048) & 4095 : 0;
-  const tree = new LanternTree(treeSrc, heightOf(treeSrc), wv(n.pos), heading);
+  const yaw = e >= 0 ? (departHeading(level, e, k) / 4096) * Math.PI * 2 : 0;
+  const tree = new HomeTree(homeSrc, wv(n.pos), yaw);
   world.scene.add(tree.group);
   return [{ node: k, tree }];
 });
@@ -120,6 +122,7 @@ function start() {
   autoQueue = null;
   sim = newSim();
   view = new PathView(sim);
+  view.arriveFrom = [entrance.core.x * Q, entrance.core.y * Q, entrance.core.z * Q].map(Math.round) as [number, number, number];
   inputs = [];
   acc = 0;
   speed = 1;
@@ -154,6 +157,7 @@ function rewind() {
   while (sim.tick < target) for (const e of sim.step()) terrainFor(e, brushes, true);
   world.terrain.reload(fieldBytes.slice(), brushes);
   view = new PathView(sim);
+  view.arriveFrom = [entrance.core.x * Q, entrance.core.y * Q, entrance.core.z * Q].map(Math.round) as [number, number, number];
   lemmings.reset();
   acc = 0;
   chain = 0;

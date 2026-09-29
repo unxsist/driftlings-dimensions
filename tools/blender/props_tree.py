@@ -307,4 +307,5 @@ def main():
 
 
 TAU = 2 * math.pi
-main()
+if __name__ == "__main__":
+    main()

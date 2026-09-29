@@ -22,6 +22,8 @@ export class PathView {
   stats = { spawned: 0 };
   tick = 0;
   private sway: Float32Array;
+  /** Where arriving lemmings come out of (the portal's core, Q); they drift down to the path. */
+  arriveFrom: [number, number, number] | null = null;
 
   constructor(public sim: PathSim) {
     const n = sim.level.lemmings;
@@ -74,11 +76,16 @@ export class PathView {
       if (L.flags[i]! & FLAG_CLIMBER) flags |= C2;
       switch (st) {
         case LState.ARRIVE: {
-          // Drifting down from the portal in a bubble.
+          // Drifting out of the portal's core in a bubble, down onto the path.
           state = S2.FALL;
           flags |= FLAG_BUBBLE;
           const t = L.timer[i]! / ARRIVE_TICKS;
-          y += Math.round(PORTAL_UP * Q * t * t);
+          if (this.arriveFrom) {
+            const f = this.arriveFrom, k = t * t;
+            V.x[i] = f[0] + Math.round((x - f[0]) * (1 - t));
+            V.z[i] = f[2] + Math.round((z - f[2]) * (1 - t));
+            y = y + Math.round((f[1] - y) * k);
+          } else y += Math.round(PORTAL_UP * Q * t * t);
           fallStart = y;
           break;
         }
@@ -95,7 +102,11 @@ export class PathView {
         case LState.DEAD: state = S2.DEAD; break;
         default: state = S2.WALK;
       }
-      V.x[i] = x; V.y[i] = y; V.z[i] = z;
+      if (st !== LState.ARRIVE || !this.arriveFrom) {
+        V.x[i] = x;
+        V.z[i] = z;
+      }
+      V.y[i] = y;
       V.heading[i] = heading; V.face[i] = heading;
       V.state[i] = state; V.flags[i] = flags; V.fuse[i] = L.fuse[i]!; V.count[i] = count; V.timer[i] = timer;
       V.speed[i] = L.speed[i]!; V.fallStart[i] = fallStart;

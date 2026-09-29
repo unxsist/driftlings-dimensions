@@ -75,7 +75,18 @@ export class TerrainGen {
     }
     // Nodes carry land too (the ends of links, landings, lips).
     this.c.nodePos.forEach((p, k) => {
-      if (!this.c.spec.nodes[this.c.nodeNames[k]!]!.void) samples.push({ x: p[0], z: p[2], y: p[1], reach: 2.2, half: 0.8, path: true });
+      const spec = this.c.spec.nodes[this.c.nodeNames[k]!]!;
+      if (spec.void) return;
+      samples.push({ x: p[0], z: p[2], y: p[1], reach: 2.2, half: 0.8, path: true });
+      // Room for the portal (behind the entrance) and the lantern-tree home (behind the exit).
+      if (spec.entrance || spec.exit) {
+        const e = this.c.edges.find((g) => g.from === this.c.nodeNames[k] || g.to === this.c.nodeNames[k]);
+        if (!e) return;
+        const q = e.from === this.c.nodeNames[k] ? e.pts[Math.min(4, e.pts.length - 1)]! : e.pts[Math.max(0, e.pts.length - 5)]!;
+        const dx = p[0] - q[0], dz = p[2] - q[2], l = Math.hypot(dx, dz) || 1;
+        const back = spec.exit ? 2.6 : 1.4, r = spec.exit ? 5 : 3.2;
+        for (const f of [0.3, 1]) samples.push({ x: p[0] + (dx / l) * back * f, z: p[2] + (dz / l) * back * f, y: p[1], reach: r, half: 0, path: false });
+      }
     });
     for (const l of this.c.spec.lands ?? []) {
       for (let a = 0; a < Math.PI * 2; a += 0.5) for (const f of [0, 0.5]) {
@@ -195,12 +206,7 @@ export class TerrainGen {
     }
     // Caves also run under dig shafts (the floor above is dug through at play time).
     for (const b of this.c.spec.brooks ?? []) this.brooks.push({ pts: b, w: 1.2 });
-    // The portal's outcrop: a mossy rock beside the entrance.
-    const ent = this.c.nodeNames.findIndex((n) => this.c.spec.nodes[n]!.entrance);
-    if (ent >= 0) {
-      const p = this.c.nodePos[ent]!;
-      this.outcrops.push({ c: [p[0] - 2.2, p[1] + 0.3, p[2] - 1.2], r: 1.6 });
-    }
+
   }
 
   /** Where the land stops, and its underside (rough rock tapering to a root). */

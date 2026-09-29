@@ -1,0 +1,91 @@
+import type { EdgeKind, Route, Skill } from "@lr/pathsim";
+
+/**
+ * A level, as we write it (`levels/*.level.json5`). Everything in world units (1 = one
+ * lemming height); x runs east, z runs south, `h` is height above the world's base.
+ *
+ *   nodes:   named points on the paths (junctions, ends, cliff lips, landings, exits)
+ *   edges:   paths between nodes, bending through `via` points; links are edges with a kind
+ *   defaults: which way each junction sends people when nobody guides them
+ *
+ * The generator grows islands around the paths (a cliff wherever tiers meet), carves chasms
+ * under bridges, piles rock over tunnels, hollows caves under dig floors, and dresses it all.
+ */
+export interface LevelSpec {
+  id: string;
+  name: string;
+  world: "meadow" | "crystal" | "cloud" | "mushroom";
+  hint?: string;
+  lemmings: number;
+  quota: number;
+  /** Saves for the perfect bonus (default: all). */
+  perfect?: number;
+  /** Seconds between releases at the default rate. */
+  release: number;
+  /** Seconds. */
+  time: number;
+  par: number;
+  /** Score for two and three stars. */
+  stars: [number, number];
+  skills: Partial<Record<Skill, number>>;
+  nodes: Record<string, NodeSpec>;
+  edges: EdgeSpec[];
+  /** At junction `node`: arriving from `from` (a node or edge name), go on to `to`. */
+  defaults?: { node: string; from: string; to: string }[];
+  collectibles?: { edge: string; at: number }[];
+  /** Extra land (meadows, glades) where there's no path: `at`, radius, height. */
+  lands?: { at: [number, number]; r: number; h: number }[];
+  /** Brooks: a line of points; they carve a channel, and spill off the island as waterfalls. */
+  brooks?: [number, number][][];
+  decor?: DecorSpec;
+}
+
+export interface NodeSpec {
+  at: [number, number];
+  h: number;
+  /** The portal hangs above this node; lemmings drift down onto it. */
+  entrance?: boolean;
+  exit?: boolean;
+  /** A lantern post (junctions get one automatically). */
+  lantern?: boolean;
+  /** Out in the open sky (the end of a fall off the island): no land here. */
+  void?: boolean;
+}
+
+export interface EdgeSpec {
+  /** Optional name (for defaults and collectibles when two nodes share several edges). */
+  name?: string;
+  from: string;
+  to: string;
+  kind?: EdgeKind;
+  /** Bends: [x, z] or [x, z, h] (height defaults to a smooth blend of the ends). */
+  via?: ([number, number] | [number, number, number])[];
+  /** Path width (walkable look), default 1.6. */
+  width?: number;
+  /** Land either side of the path, default 3.5. */
+  margin?: number;
+  route?: Route;
+  /** Lifts: powered by a float stone (anyone floats up) rather than needing a wisp. */
+  stone?: boolean;
+  /** Paths through the inside of the island (under a dig floor, through a hill). */
+  cave?: boolean;
+  /** Walk edges over a brook: a little plank bridge. */
+  deck?: boolean;
+}
+
+export interface DecorSpec {
+  /** Roughly how many trees (default: by island size). */
+  trees?: number;
+  /** Mushroom clusters. */
+  mushrooms?: number;
+  /** Specific big trees: [x, z, height]. */
+  bigTrees?: [number, number, number][];
+  /** Time of day 0 (dusk) … 1 (noon). */
+  tod?: number;
+}
+
+/** The world's base height (y of h = 0). */
+export const BASE_Y = 14;
+
+export const DEFAULT_WIDTH = 1.6;
+export const DEFAULT_MARGIN = 3.5;

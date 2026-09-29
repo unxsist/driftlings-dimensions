@@ -1,0 +1,42 @@
+// Brookside Stroll — the first level. Two ways home: a short one over a ravine (it needs a
+// bridge) and a long, safe one along the ridge — except the ridge path forks, and by default
+// they wander off to the cliff lookout and over the edge.
+{
+  id: "v3-brookside-stroll",
+  name: "Brookside Stroll",
+  world: "meadow",
+  hint: "Lemmings go the way the path leads them. A guide at a junction can point them elsewhere.",
+  lemmings: 12, quota: 8, release: 2.0, time: 240, par: 75, stars: [11000, 13500],
+  skills: { guide: 2, builder: 1 },
+  nodes: {
+    start:  { at: [9, 22], h: 0, entrance: true },
+    fork:   { at: [19, 22], h: 0 },
+    bank:   { at: [29.5, 28.5], h: 0 },
+    far:    { at: [33.5, 28.5], h: 0 },
+    home:   { at: [51, 22], h: 1, exit: true },
+    ridge:  { at: [29, 12], h: 2.5 },
+    lookout:{ at: [34, 6.5], h: 2.5 },
+    sky:    { at: [35.5, 3], h: -9, void: true },
+  },
+  edges: [
+    { from: "start", to: "fork", via: [[14, 21.5]] },
+    { from: "fork", to: "bank", via: [[23, 26], [26.5, 28.5]] },
+    { from: "bank", to: "far", kind: "bridge" },
+    { from: "far", to: "home", via: [[39, 28.5], [45, 25.5]] },
+    { from: "fork", to: "ridge", via: [[21.5, 17], [24.5, 13]] },
+    { from: "ridge", to: "lookout", via: [[31.5, 9]] },
+    { from: "lookout", to: "sky", kind: "drop" },
+    { from: "ridge", to: "home", via: [[34, 13.5], [40, 15], [46, 18.5]], route: "easy" },
+  ],
+  defaults: [
+    { node: "fork", from: "start", to: "bank" },
+    { node: "fork", from: "bank", to: "ridge" },
+    { node: "ridge", from: "fork", to: "lookout" },
+  ],
+  lands: [
+    { at: [15, 31], r: 5, h: 0 },
+    { at: [12, 13], r: 4.5, h: 0.4 },
+    { at: [44, 30], r: 4, h: 0.6 },
+  ],
+  decor: { bigTrees: [[13, 12, 9]], tod: 0.55 },
+}

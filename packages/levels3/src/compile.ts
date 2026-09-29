@@ -1,0 +1,138 @@
+import { TPS, bakeEdge, type EdgeKind, type PathLevel } from "@lr/pathsim";
+import { BASE_Y, DEFAULT_MARGIN, DEFAULT_WIDTH, type EdgeSpec, type LevelSpec } from "./spec";
+
+type V3 = [number, number, number];
+
+/** An edge's shape for the terrain generator (world units). */
+export interface EdgeGeo {
+  kind: EdgeKind;
+  name: string;
+  from: string;
+  to: string;
+  /** Points along it, about a quarter unit apart. */
+  pts: V3[];
+  width: number;
+  margin: number;
+  cave: boolean;
+  deck: boolean;
+}
+
+export interface Compiled {
+  spec: LevelSpec;
+  level: PathLevel;
+  nodeNames: string[];
+  nodePos: V3[];
+  edges: EdgeGeo[];
+}
+
+const ONE_WAY: EdgeKind[] = ["drop", "dig", "climb", "lift"];
+
+/** Turn a written level into the path graph the sim walks (and shapes for the generator). */
+export function compile(spec: LevelSpec): Compiled {
+  const nodeNames = Object.keys(spec.nodes);
+  const idx = (n: string) => {
+    const k = nodeNames.indexOf(n);
+    if (k < 0) throw new Error(`${spec.id}: unknown node "${n}"`);
+    return k;
+  };
+  const nodePos: V3[] = nodeNames.map((n) => {
+    const s = spec.nodes[n]!;
+    return [s.at[0], BASE_Y + s.h, s.at[1]];
+  });
+  const edgeName = (e: EdgeSpec) => e.name ?? `${e.from}-${e.to}`;
+  const geos: EdgeGeo[] = [];
+  const pathEdges = spec.edges.map((e) => {
+    const kind = e.kind ?? "walk";
+    const a = idx(e.from), b = idx(e.to);
+    const ctrl = shape(kind, nodePos[a]!, nodePos[b]!, e.via ?? []);
+    const drop = kind === "drop" ? nodePos[a]![1] - nodePos[b]![1] : undefined;
+    const pe = bakeEdge(a, b, kind, ctrl, { oneWay: ONE_WAY.includes(kind), route: e.route, stone: e.stone, drop });
+    geos.push({
+      kind, name: edgeName(e), from: e.from, to: e.to, pts: pe.pts.map((p) => [p[0] / 1024, p[1] / 1024, p[2] / 1024] as V3),
+      width: e.width ?? DEFAULT_WIDTH, margin: e.margin ?? DEFAULT_MARGIN, cave: !!e.cave, deck: !!e.deck,
+    });
+    return pe;
+  });
+  // An edge by name, or the edge between node n and neighbour m.
+  const edgeRef = (ref: string, at?: string): number => {
+    const byName = spec.edges.findIndex((e) => e.name === ref);
+    if (byName >= 0) return byName;
+    if (at !== undefined) {
+      const k = spec.edges.findIndex((e) => (e.from === at && e.to === ref) || (e.to === at && e.from === ref));
+      if (k >= 0) return k;
+    }
+    const k = spec.edges.findIndex((e) => edgeName(e) === ref);
+    if (k >= 0) return k;
+    throw new Error(`${spec.id}: unknown edge "${ref}"${at ? ` at ${at}` : ""}`);
+  };
+  const defaults: PathLevel["defaults"] = {};
+  for (const d of spec.defaults ?? []) {
+    const n = idx(d.node);
+    (defaults[n] ??= {})[edgeRef(d.from, d.node)] = edgeRef(d.to, d.node);
+  }
+  const entranceNode = nodeNames.findIndex((n) => spec.nodes[n]!.entrance);
+  if (entranceNode < 0) throw new Error(`${spec.id}: no entrance node`);
+  const entranceEdge = pathEdges.findIndex((e) => e.a === entranceNode || e.b === entranceNode);
+  const level: PathLevel = {
+    id: spec.id,
+    name: spec.name,
+    hint: spec.hint,
+    nodes: nodeNames.map((n, k) => ({ pos: nodePos[k]!.map((v) => Math.round(v * 1024)) as [number, number, number], ...(spec.nodes[n]!.exit ? { exit: true } : {}) })),
+    edges: pathEdges,
+    defaults,
+    entrance: { node: entranceNode, edge: entranceEdge },
+    collectibles: (spec.collectibles ?? []).map((c) => {
+      const e = edgeRef(c.edge);
+      const cum = pathEdges[e]!.cum;
+      return { edge: e, s: Math.round(cum[cum.length - 1]! * c.at) };
+    }),
+    lemmings: spec.lemmings,
+    saveQuota: spec.quota,
+    perfect: spec.perfect,
+    releaseInterval: Math.round(spec.release * TPS),
+    skills: spec.skills,
+    timeLimit: Math.round(spec.time * TPS),
+    parTime: Math.round(spec.par * TPS),
+    stars: spec.stars,
+  };
+  return { spec, level, nodeNames, nodePos, edges: geos };
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/**
+ * Control points for an edge from a to b. Walks bend through `via` (heights blended along the
+ * way unless given); links take the shape of what happens on them.
+ */
+function shape(kind: EdgeKind, a: V3, b: V3, via: ([number, number] | [number, number, number])[]): V3[] {
+  const at = (t: number, y: number): V3 => [lerp(a[0], b[0], t), y, lerp(a[2], b[2], t)];
+  switch (kind) {
+    case "drop": {
+      // Off the lip, a little out, then down in a ballistic curve onto the landing.
+      const out: V3[] = [];
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8;
+        out.push(at(Math.min(1, t * 1.15), a[1] + (b[1] - a[1]) * t * t));
+      }
+      out[8] = b;
+      return out;
+    }
+    case "climb":
+      // Across to the foot of the face, straight up it, over the top.
+      return [a, at(0.4, a[1]), at(0.46, lerp(a[1], b[1], 0.5)), at(0.52, b[1]), b];
+    case "lift":
+      // Up a column of light, drifting forward as it rises.
+      return [a, at(0.25, lerp(a[1], b[1], 0.2)), at(0.5, lerp(a[1], b[1], 0.6)), at(0.75, lerp(a[1], b[1], 0.92)), b];
+    case "dig":
+      return [a, at(0.5, lerp(a[1], b[1], 0.5)), b];
+    default: {
+      // Walks, bridges, tunnels: through the bends; heights blend smoothly by distance.
+      const xz: [number, number, number | undefined][] = [[a[0], a[2], a[1]], ...via.map((v) => [v[0], v[1], v[2] === undefined ? undefined : v[2] + BASE_Y] as [number, number, number | undefined]), [b[0], b[2], b[1]]];
+      const d = [0];
+      for (let k = 1; k < xz.length; k++) d.push(d[k - 1]! + Math.hypot(xz[k]![0] - xz[k - 1]![0], xz[k]![1] - xz[k - 1]![1]));
+      const total = d[d.length - 1]! || 1;
+      return xz.map(([x, z, y], k) => [x, y ?? lerp(a[1], b[1], smooth(d[k]! / total)), z]);
+    }
+  }
+}

@@ -1,0 +1,305 @@
+import { Mat, fbm, sdBox, sdCapsule, sdEllipsoid, smax, smin, type SdfScene } from "@lr/field";
+import type { Compiled, EdgeGeo } from "./compile";
+import { BASE_Y } from "./spec";
+
+type V3 = [number, number, number];
+
+/** Grid cell size (world units) for the generator's maps. */
+const G = 0.25;
+/** Kinds whose path runs on the ground (the land grows around them). */
+const GROUND = new Set(["walk", "tunnel", "blast"]);
+
+/**
+ * The island around a level's paths.
+ *
+ * A 2D map (a quarter-unit grid) gives every spot the height of the path it belongs to: the
+ * nearest path, allowing for each path's reach (width + margin). Where land of two tiers
+ * meets, the higher one ends in a cliff; along a path that rises, the land rises with it.
+ * Away from the paths the land rolls gently and rounds off at the island's edge, and below,
+ * rough rock tapers into a root. Then the level's features are shaped in: chasms under
+ * bridges, rock heaped over tunnels, crumbly walls for bombs, caves under dig floors, brook
+ * channels, and a rock outcrop for the portal.
+ */
+export class TerrainGen {
+  readonly size: [number, number, number];
+  readonly nx: number;
+  readonly nz: number;
+  /** Height of the land (world y) per cell; NaN outside the island. */
+  readonly h: Float32Array;
+  /** Signed distance to the island's edge (negative inside). */
+  readonly edge: Float32Array;
+  /** Distance to the nearest ground path's centre line. */
+  readonly pathD: Float32Array;
+  private chasms: { a: [number, number]; b: [number, number]; half: number; y0: number; y1: number }[] = [];
+  private caves: { pts: V3[]; r: number }[] = [];
+  private mounds: { a: V3; b: V3; r: number }[] = [];
+  private walls: { c: V3; dir: [number, number]; half: number }[] = [];
+  private brooks: { pts: [number, number][]; w: number }[] = [];
+  private outcrops: { c: V3; r: number }[] = [];
+
+  constructor(readonly c: Compiled) {
+    // Bounds: everything written, with room around.
+    let x1 = 0, z1 = 0, y1 = 0;
+    for (const e of c.edges) for (const p of e.pts) {
+      x1 = Math.max(x1, p[0]);
+      z1 = Math.max(z1, p[2]);
+      y1 = Math.max(y1, p[1]);
+    }
+    for (const l of c.spec.lands ?? []) {
+      x1 = Math.max(x1, l.at[0] + l.r);
+      z1 = Math.max(z1, l.at[1] + l.r);
+    }
+    this.size = [Math.ceil(x1 + 10), Math.ceil(y1 + 9), Math.ceil(z1 + 10)];
+    this.nx = Math.round(this.size[0] / G);
+    this.nz = Math.round(this.size[2] / G);
+    const N = this.nx * this.nz;
+    this.h = new Float32Array(N).fill(NaN);
+    this.edge = new Float32Array(N).fill(99);
+    this.pathD = new Float32Array(N).fill(99);
+    this.buildMaps();
+    this.buildFeatures();
+  }
+
+  // ─── The 2D maps ───────────────────────────────────────────────────────────
+
+  private buildMaps() {
+    // Ground samples: points along ground paths (and extra lands), each with its reach.
+    type S = { x: number; z: number; y: number; reach: number; half: number; path: boolean };
+    const samples: S[] = [];
+    for (const e of this.c.edges) {
+      if (!GROUND.has(e.kind) || e.cave) continue;
+      e.pts.forEach((p, k) => {
+        if (k % 2) return;
+        samples.push({ x: p[0], z: p[2], y: p[1], reach: e.width / 2 + e.margin, half: e.width / 2, path: true });
+      });
+    }
+    // Nodes carry land too (the ends of links, landings, lips).
+    this.c.nodePos.forEach((p, k) => {
+      if (!this.c.spec.nodes[this.c.nodeNames[k]!]!.void) samples.push({ x: p[0], z: p[2], y: p[1], reach: 2.2, half: 0.8, path: true });
+    });
+    for (const l of this.c.spec.lands ?? []) {
+      for (let a = 0; a < Math.PI * 2; a += 0.5) for (const f of [0, 0.5]) {
+        samples.push({ x: l.at[0] + Math.cos(a) * l.r * f, z: l.at[1] + Math.sin(a) * l.r * f, y: BASE_Y + l.h, reach: l.r * (1 - f) + 1.5, half: 0, path: false });
+      }
+    }
+    // Bucket them (2-unit cells) so each map cell only looks nearby.
+    const B = 2, bw = Math.ceil(this.size[0] / B) + 1, bh = Math.ceil(this.size[2] / B) + 1;
+    const buckets: S[][] = Array.from({ length: bw * bh }, () => []);
+    let maxReach = 0;
+    for (const s of samples) {
+      buckets[Math.floor(s.z / B) * bw + Math.floor(s.x / B)]?.push(s);
+      maxReach = Math.max(maxReach, s.reach);
+    }
+    const R = Math.ceil((maxReach * 1.3 + 1) / B);
+    for (let iz = 0; iz < this.nz; iz++) {
+      const z = (iz + 0.5) * G;
+      for (let ix = 0; ix < this.nx; ix++) {
+        const x = (ix + 0.5) * G;
+        const bx = Math.floor(x / B), bz = Math.floor(z / B);
+        // Wobbly, organic shore: each spot's reach is scaled by noise.
+        const wob = 1 + (fbm(x * 0.12, 0, z * 0.12, 3) - 0.5) * 0.55;
+        let best = Infinity, by = 0, pd = 99;
+        for (let dz = -R; dz <= R; dz++) {
+          const row = bz + dz;
+          if (row < 0 || row >= bh) continue;
+          for (let dx = -R; dx <= R; dx++) {
+            const col = bx + dx;
+            if (col < 0 || col >= bw) continue;
+            for (const s of buckets[row * bw + col]!) {
+              const d = Math.hypot(x - s.x, z - s.z);
+              const score = d - Math.max(s.half + 0.4, s.reach * wob);
+              if (score < best) {
+                best = score;
+                by = s.y;
+              }
+              if (s.path && d < pd) pd = d;
+            }
+          }
+        }
+        const k = iz * this.nx + ix;
+        this.edge[k] = best;
+        this.pathD[k] = pd;
+        if (best < 0) this.h[k] = by;
+      }
+    }
+    // Rolling ground away from the paths (flat on the paths themselves).
+    for (let iz = 0; iz < this.nz; iz++) for (let ix = 0; ix < this.nx; ix++) {
+      const k = iz * this.nx + ix;
+      if (Number.isNaN(this.h[k]!)) continue;
+      const x = (ix + 0.5) * G, z = (iz + 0.5) * G;
+      const away = smooth01(1.2, 4, this.pathD[k]!);
+      this.h[k] = this.h[k]! + (fbm(x * 0.09, 3, z * 0.09, 3) - 0.45) * 1.1 * away;
+    }
+  }
+
+  /** Map lookups (nearest cell). */
+  private cell(x: number, z: number) {
+    const ix = Math.min(this.nx - 1, Math.max(0, Math.floor(x / G)));
+    const iz = Math.min(this.nz - 1, Math.max(0, Math.floor(z / G)));
+    return iz * this.nx + ix;
+  }
+
+  /** Land height at (x, z), smoothly blended within a tier (NaN off the island). */
+  heightAt(x: number, z: number): number {
+    const fx = x / G - 0.5, fz = z / G - 0.5;
+    const ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
+    const at = (i: number, j: number) => this.h[Math.min(this.nz - 1, Math.max(0, j)) * this.nx + Math.min(this.nx - 1, Math.max(0, i))]!;
+    const a = at(ix, iz), b = at(ix + 1, iz), c = at(ix, iz + 1), d = at(ix + 1, iz + 1);
+    const vals = [a, b, c, d];
+    if (vals.some((v) => Number.isNaN(v))) return this.h[this.cell(x, z)]!;
+    // Across a cliff (tiers a step apart), don't smear: take the nearest.
+    if (Math.max(...vals) - Math.min(...vals) > 1) return this.h[this.cell(x, z)]!;
+    return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+  }
+  /** Distance to the island's edge (negative inside). */
+  edgeAt(x: number, z: number) {
+    return this.edge[this.cell(x, z)]!;
+  }
+  /** Distance to the nearest ground path. */
+  pathDist(x: number, z: number) {
+    return this.pathD[this.cell(x, z)]!;
+  }
+
+  // ─── Features ──────────────────────────────────────────────────────────────
+
+  private buildFeatures() {
+    for (const e of this.c.edges) {
+      const p0 = e.pts[0]!, p1 = e.pts[e.pts.length - 1]!;
+      switch (e.kind) {
+        case "bridge": {
+          // A chasm across the land between the two banks, all the way down.
+          const len = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
+          const ux = (p1[0] - p0[0]) / len, uz = (p1[2] - p0[2]) / len;
+          const inset = Math.min(0.9, len * 0.2);
+          this.chasms.push({ a: [p0[0] + ux * inset, p0[2] + uz * inset], b: [p1[0] - ux * inset, p1[2] - uz * inset], half: e.width / 2 + e.margin + 1.5, y0: -10, y1: 60 });
+          break;
+        }
+        case "tunnel": {
+          // A mossy rock hill heaped over the path: the basher tunnels through it.
+          const m = e.pts[Math.floor(e.pts.length / 2)]!;
+          this.mounds.push({ a: [p0[0], m[1], p0[2]], b: [p1[0], m[1], p1[2]], r: 2.4 });
+          break;
+        }
+        case "blast": {
+          const m = e.pts[Math.floor(e.pts.length / 2)]!;
+          const len = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) || 1;
+          this.walls.push({ c: m, dir: [(p1[0] - p0[0]) / len, (p1[2] - p0[2]) / len], half: e.width / 2 + 2.2 });
+          break;
+        }
+        case "walk":
+          if (e.cave) this.caves.push({ pts: e.pts, r: Math.max(1.1, e.width * 0.75) });
+          break;
+      }
+    }
+    // Caves also run under dig shafts (the floor above is dug through at play time).
+    for (const b of this.c.spec.brooks ?? []) this.brooks.push({ pts: b, w: 1.2 });
+    // The portal's outcrop: a mossy rock beside the entrance.
+    const ent = this.c.nodeNames.findIndex((n) => this.c.spec.nodes[n]!.entrance);
+    if (ent >= 0) {
+      const p = this.c.nodePos[ent]!;
+      this.outcrops.push({ c: [p[0] - 2.2, p[1] + 0.3, p[2] - 1.2], r: 1.6 });
+    }
+  }
+
+  /** Where the land stops, and its underside (rough rock tapering to a root). */
+  private islandSdf(x: number, y: number, z: number): number {
+    const k = this.cell(x, z);
+    const e = this.edge[k]!;
+    const hTop = this.h[k]!;
+    if (Number.isNaN(hTop)) {
+      // Off the island: distance to the shore, roughly (upper bound is fine for baking).
+      return Math.max(e, 0.5);
+    }
+    const top = y - this.heightAt(x, z);
+    // Depth below the rim: deeper towards the island's middle, for a hanging rocky root.
+    const inside = Math.max(0, -e);
+    const depth = 2.6 + 7 * smooth01(0, 9, inside) + (fbm(x * 0.2, 7, z * 0.2, 3) - 0.5) * 2.2;
+    const under = hTop - depth - y;
+    let d = smax(top, e, 0.7);
+    d = Math.max(d, under);
+    if (y < hTop - 1.5) d += (fbm(x * 0.35, y * 0.35, z * 0.35, 3) - 0.5) * 0.9;
+    return d;
+  }
+
+  readonly scene: SdfScene = {
+    size: [0, 0, 0],
+    sdf: (x, y, z) => this.sdf(x, y, z),
+    material: (x, y, z) => this.material(x, y, z),
+  };
+
+  sdf(x: number, y: number, z: number): number {
+    let d = this.islandSdf(x, y, z);
+    for (const m of this.mounds) d = smin(d, sdCapsule(x, y, z, m.a[0], m.a[1] + 0.2, m.a[2], m.b[0], m.b[1] + 0.2, m.b[2], m.r) + (fbm(x * 0.7, y * 0.7, z * 0.7, 2) - 0.5) * 0.5, 0.8);
+    for (const w of this.walls) d = Math.min(d, this.wallSdf(w, x, y, z));
+    for (const o of this.outcrops) d = smin(d, sdEllipsoid(x, y, z, o.c[0], o.c[1], o.c[2], o.r, o.r * 0.9, o.r * 1.1) + (fbm(x * 0.9, y * 0.9, z * 0.9, 2) - 0.5) * 0.4, 0.6);
+    for (const c of this.chasms) d = Math.max(d, -this.chasmSdf(c, x, y, z));
+    for (const c of this.caves) d = Math.max(d, -this.caveSdf(c, x, y, z));
+    for (const b of this.brooks) d = smax(d, -this.brookSdf(b, x, y, z), 0.5);
+    return d;
+  }
+
+  material(x: number, y: number, z: number): number {
+    for (const w of this.walls) if (this.wallSdf(w, x, y, z) < 0.2) return Mat.CRUMBLE;
+    const h = this.h[this.cell(x, z)]!;
+    if (Number.isNaN(h)) return Mat.STONE;
+    if (this.brooks.some((b) => this.brookSdf(b, x, y, z) < 0.35)) return Mat.SAND;
+    return y > h - 1.6 ? Mat.SOIL : Mat.STONE;
+  }
+
+  private wallSdf(w: { c: V3; dir: [number, number]; half: number }, x: number, y: number, z: number) {
+    // A slab across the path: thin along it, wide across it.
+    const dx = x - w.c[0], dz = z - w.c[2];
+    const along = dx * w.dir[0] + dz * w.dir[1], across = -dx * w.dir[1] + dz * w.dir[0];
+    return sdBox(along, y, across, 0, w.c[1] + 1.1, 0, 0.45, 1.3, w.half, 0.1) + (fbm(x * 1.4, y * 1.4, z * 1.4, 2) - 0.5) * 0.18;
+  }
+
+  private chasmSdf(c: { a: [number, number]; b: [number, number]; half: number }, x: number, _y: number, z: number) {
+    // A slot along the bridge's middle stretch (negative inside the gap), ragged at the sides.
+    const vx = c.b[0] - c.a[0], vz = c.b[1] - c.a[1], len = Math.hypot(vx, vz) || 1;
+    const ux = vx / len, uz = vz / len;
+    const dx = x - (c.a[0] + c.b[0]) / 2, dz = z - (c.a[1] + c.b[1]) / 2;
+    const along = Math.abs(dx * ux + dz * uz) - len / 2, across = Math.abs(-dx * uz + dz * ux) - c.half;
+    const wob = (fbm(x * 0.5, 1, z * 0.5, 2) - 0.5) * 0.5;
+    return Math.max(along + wob, across);
+  }
+
+  private caveSdf(c: { pts: V3[]; r: number }, x: number, y: number, z: number) {
+    let d = Infinity;
+    for (let k = 0; k < c.pts.length - 1; k += 2) {
+      const a = c.pts[k]!, b = c.pts[Math.min(c.pts.length - 1, k + 2)]!;
+      // A rounded tunnel whose floor is the path.
+      d = Math.min(d, sdCapsule(x, y, z, a[0], a[1] + c.r - 0.1, a[2], b[0], b[1] + c.r - 0.1, b[2], c.r));
+    }
+    return d + (fbm(x * 0.8, y * 0.8, z * 0.8, 2) - 0.5) * 0.25;
+  }
+
+  private brookSdf(b: { pts: [number, number][]; w: number }, x: number, y: number, z: number) {
+    let best = Infinity;
+    for (let k = 0; k < b.pts.length - 1; k++) {
+      const [ax, az] = b.pts[k]!, [bx, bz] = b.pts[k + 1]!;
+      const vx = bx - ax, vz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+      best = Math.min(best, Math.hypot(x - ax - vx * t, z - az - vz * t));
+    }
+    const h = this.heightAt(x, z);
+    if (Number.isNaN(h)) return 9;
+    return Math.hypot(best / b.w, (y - (h + 0.35)) / 1.1) - 1;
+  }
+
+  /** The water surface height along a brook (for the renderer). */
+  waterLevel(x: number, z: number) {
+    return this.heightAt(x, z) - 0.42;
+  }
+}
+
+function smooth01(a: number, b: number, x: number) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Convenience: the scene with its size filled in. */
+export function sceneOf(t: TerrainGen): SdfScene {
+  return { size: t.size, sdf: (x, y, z) => t.sdf(x, y, z), material: (x, y, z) => t.material(x, y, z) };
+}
+
+export type { EdgeGeo };

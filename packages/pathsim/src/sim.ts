@@ -213,11 +213,13 @@ export class PathSim {
     return out;
   }
 
+  /** Lemmings still on their way (guides standing at their posts don't count: once only
+   * they are left, the level is over — release a guide in time to bring it home too). */
   get active() {
     let n = 0;
     for (let i = 0; i < this.stats.spawned; i++) {
       const s = this.lem.state[i]!;
-      if (s !== LState.DEAD && s !== LState.SAVED) n++;
+      if (s !== LState.DEAD && s !== LState.SAVED && s !== LState.GUIDE) n++;
     }
     return n;
   }

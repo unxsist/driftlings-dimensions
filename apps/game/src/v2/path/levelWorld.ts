@@ -1,0 +1,105 @@
+import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, SphereGeometry, Vector3, type Object3D } from "three/webgpu";
+import { color, sin, time, uniform } from "three/tsl";
+import { bake, serializeField } from "@lr/field";
+import { BASE_Y, CAMPAIGN3, generate, parseSpec, type Generated } from "@lr/levels3";
+import type { WorldDef } from "../world/worldDefs";
+import { makeStream } from "../world/water";
+import { Mist } from "../world/particles";
+
+/** Every written level, by file name (the dev server reloads when one changes). */
+const FILES = import.meta.glob("../../../../../packages/levels3/levels/*.level.json5", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+
+export function levelText(name: string): string {
+  const k = Object.keys(FILES).find((f) => f.endsWith(`/${name}.level.json5`));
+  if (!k) throw new Error(`no level "${name}"`);
+  return FILES[k]!;
+}
+
+export const levelNames = (): string[] => [...CAMPAIGN3];
+
+/** A level, ready to play: generated, its island baked right here (a second or so). */
+export function loadLevel(name: string): { gen: Generated; fieldBytes: Uint8Array; def: WorldDef } {
+  const gen = generate(parseSpec(levelText(name)));
+  const fieldBytes = serializeField(bake(gen.scene));
+  const url = URL.createObjectURL(new Blob([fieldBytes as BlobPart]));
+  return { gen, fieldBytes, def: worldDefOf(gen, url) };
+}
+
+/** How a generated level looks: its heights, scenery, brooks and lanterns. */
+export function worldDefOf(gen: Generated, fieldUrl: string): WorldDef {
+  const t = gen.terrain, d = gen.decor;
+  const heightAt = (x: number, z: number) => {
+    const h = t.heightAt(x, z);
+    return Number.isNaN(h) ? BASE_Y - 3 : h;
+  };
+  return {
+    fieldUrl,
+    size: t.size,
+    heightAt,
+    sun: { az: 0.3, el: 0.42, tod: gen.spec.decor?.tod ?? 0.55 },
+    trees: d.trees,
+    rocks: () => d.rocks,
+    mushrooms: d.mushrooms,
+    // No grass in the brooks or on the cliff faces' very lips.
+    grassExclude: (x, _y, z) => d.brooks.some((b) => b.some((p) => Math.hypot(p[0] - x, p[2] - z) < 1.5)),
+    steepGrass: () => false,
+    island: d.island,
+    extras(scene) {
+      const parts: { update(dt: number, t: number): void }[] = [];
+      for (const b of d.brooks) {
+        if (b.length < 2) continue;
+        const pts = b.map((p) => new Vector3(p[0], p[1], p[2]));
+        // Spill over the edge: a falling ribbon off the island's rim.
+        const last = pts[pts.length - 1]!, prev = pts[pts.length - 2]!;
+        const dir = last.clone().sub(prev).setY(0).normalize();
+        for (let k = 1; k <= 8; k++) pts.push(last.clone().addScaledVector(dir, 0.6 + Math.sqrt(k) * 0.9).setY(last.y - Math.pow(k, 1.8) * 0.45));
+        const edgeT = b.length / pts.length;
+        scene.add(makeStream(pts, (tt) => (tt < edgeT ? 0.95 : 0.95 + (tt - edgeT) * 5), edgeT).mesh);
+        const mist = new Mist(90, () => {
+          const k = Math.random();
+          return last.clone().addScaledVector(dir, 1.5 + k * 2).setY(last.y - k * 12);
+        });
+        scene.add(mist.fx.mesh);
+        parts.push({ update: (dt) => mist.update(dt) });
+      }
+      const posts = new LanternPosts(d.lanterns);
+      scene.add(posts.group);
+      parts.push(posts);
+      return { update: (dt: number) => parts.forEach((p) => p.update(dt, performance.now() / 1000)) };
+    },
+  };
+}
+
+/** Wooden lantern posts at the junctions: a warm paper lantern swaying on a hook. */
+class LanternPosts {
+  readonly group = new Group();
+  private lanterns: Object3D[] = [];
+  constructor(spots: [number, number, number][]) {
+    const wood = new MeshStandardNodeMaterial({ roughness: 0.9 });
+    wood.colorNode = color("#6b4a32");
+    const paper = new MeshBasicNodeMaterial();
+    const glow = uniform(1);
+    paper.colorNode = color("#ffc978").mul(glow.add(sin(time.mul(2.3)).mul(0.05)));
+    spots.forEach(([x, y, z], k) => {
+      const post = new Mesh(new CylinderGeometry(0.07, 0.09, 1.9, 7), wood);
+      post.position.set(x, y + 0.95, z);
+      const arm = new Mesh(new CylinderGeometry(0.04, 0.04, 0.55, 5), wood);
+      arm.rotation.z = Math.PI / 2;
+      arm.position.set(x + 0.25, y + 1.82, z);
+      const lantern = new Group();
+      lantern.position.set(x + 0.48, y + 1.62, z);
+      const body = new Mesh(new SphereGeometry(0.16, 12, 10), paper);
+      body.scale.set(1, 1.3, 1);
+      lantern.add(body);
+      if (k < 6) {
+        const l = new PointLight("#ffbf72", 2.2, 5, 1.6);
+        lantern.add(l);
+      }
+      this.lanterns.push(lantern);
+      this.group.add(post, arm, lantern);
+    });
+  }
+  update(_dt: number, t: number) {
+    this.lanterns.forEach((l, k) => (l.rotation.z = Math.sin(t * 1.1 + k) * 0.08));
+  }
+}

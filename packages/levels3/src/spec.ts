@@ -1,4 +1,5 @@
 import type { EdgeKind, Route, Skill } from "@lr/pathsim";
+import type { PlanStep } from "./plan";
 
 /**
  * A level, as we write it (`levels/*.level.json5`). Everything in world units (1 = one
@@ -38,6 +39,8 @@ export interface LevelSpec {
   /** Brooks: a line of points; they carve a channel, and spill off the island as waterfalls. */
   brooks?: [number, number][][];
   decor?: DecorSpec;
+  /** A reference way to play it (tests, demos): see PlanStep. */
+  solution?: PlanStep[];
 }
 
 export interface NodeSpec {

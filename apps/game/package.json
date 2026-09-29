@@ -19,7 +19,9 @@
     "@lr/net": "workspace:*",
     "@lr/field": "workspace:*",
     "@lr/levels2": "workspace:*",
-    "@lr/sim2": "workspace:*"
+    "@lr/sim2": "workspace:*",
+    "@lr/pathsim": "workspace:*",
+    "@lr/levels3": "workspace:*"
   },
   "devDependencies": {
     "@types/three": "^0.186.0",

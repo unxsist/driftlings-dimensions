@@ -1,0 +1,120 @@
+import { FLAG_BUBBLE, FLAG_CLIMBER as C2, FLAG_FLOATER as F2, LState as S2, SIGNPOST, type Sim2 } from "@lr/sim2";
+import { FLAG_CLIMBER, FLAG_FLOATER, LState, edgePoint, h32, type PathLevel, type PathSim } from "@lr/pathsim";
+
+const Q = 1024;
+/** How far above its node the portal hangs (lemmings drift down from it). */
+export const PORTAL_UP = 5.5;
+const ARRIVE_TICKS = 50;
+
+/**
+ * The path sim, seen the way the lemming renderer (SimLemmings) reads a sim: world positions,
+ * a heading, and an animation state per lemming. Walkers sway gently either side of their
+ * path so the crowd reads as a loose, living single file rather than beads on a wire.
+ */
+export class PathView {
+  lem: {
+    n: number;
+    x: Int32Array; y: Int32Array; z: Int32Array;
+    heading: Int16Array; face: Int16Array;
+    state: Uint8Array; flags: Uint8Array; fuse: Int16Array; count: Int16Array; timer: Int32Array;
+    speed: Uint8Array; pause: Int16Array; grav: Uint8Array; fallStart: Int32Array;
+  };
+  stats = { spawned: 0 };
+  tick = 0;
+  private sway: Float32Array;
+
+  constructor(public sim: PathSim) {
+    const n = sim.level.lemmings;
+    this.lem = {
+      n,
+      x: new Int32Array(n), y: new Int32Array(n), z: new Int32Array(n),
+      heading: new Int16Array(n), face: new Int16Array(n),
+      state: new Uint8Array(n), flags: new Uint8Array(n), fuse: new Int16Array(n).fill(-1), count: new Int16Array(n), timer: new Int32Array(n),
+      speed: new Uint8Array(n), pause: new Int16Array(n), grav: new Uint8Array(n), fallStart: new Int32Array(n),
+    };
+    this.sway = new Float32Array(n);
+    this.sync();
+  }
+
+  /** As SimLemmings expects a Sim2. */
+  get asSim2(): Sim2 {
+    return this as unknown as Sim2;
+  }
+
+  /** Refresh from the path sim (call after every step, and after a restore). */
+  sync() {
+    const P = this.sim, L = P.lem, V = this.lem, lv = P.level;
+    this.stats.spawned = P.stats.spawned;
+    this.tick = P.tick;
+    for (let i = 0; i < P.stats.spawned; i++) {
+      const E = lv.edges[L.edge[i]!]!;
+      const st = L.state[i]! as LState;
+      let p = edgePoint(E, L.s[i]!);
+      // Heading: along the path the way it's going (kept when climbing straight up).
+      const ahead = edgePoint(E, L.s[i]! + L.dir[i]! * 200), behind = edgePoint(E, L.s[i]! - L.dir[i]! * 200);
+      const dx = ahead[0] - behind[0], dz = ahead[2] - behind[2];
+      let heading = V.heading[i]!;
+      if (Math.abs(dx) + Math.abs(dz) > 40) heading = headingOf(dx, dz);
+      if (st === LState.GUIDE && L.gNode[i]! >= 0) {
+        // A guide stands at its junction facing the way it points.
+        p = lv.nodes[L.gNode[i]!]!.pos;
+        const g = L.gEdge[i]!;
+        if (g >= 0) heading = departHeading(lv, g, L.gNode[i]!);
+      }
+      // Loose single file: a personal offset from the line, drifting slowly as they go.
+      const walking = st === LState.WALK || st === LState.GUIDE;
+      const want = walking ? (((h32(P.seed, i, 11) % 1000) / 1000 - 0.5) * 0.55 + Math.sin(L.s[i]! / 1400 + i * 1.7) * 0.12) : 0;
+      this.sway[i] = this.sway[i]! + (want - this.sway[i]!) * 0.08;
+      const a = (heading / 4096) * Math.PI * 2;
+      const x = p[0] + Math.round(Math.cos(a) * this.sway[i]! * Q);
+      let y = p[1];
+      const z = p[2] - Math.round(Math.sin(a) * this.sway[i]! * Q);
+      let state: number = S2.WALK, flags = 0, count = 0, timer = 0, fallStart = y;
+      if (L.flags[i]! & FLAG_FLOATER) flags |= F2;
+      if (L.flags[i]! & FLAG_CLIMBER) flags |= C2;
+      switch (st) {
+        case LState.ARRIVE: {
+          // Drifting down from the portal in a bubble.
+          state = S2.FALL;
+          flags |= FLAG_BUBBLE;
+          const t = L.timer[i]! / ARRIVE_TICKS;
+          y += Math.round(PORTAL_UP * Q * t * t);
+          fallStart = y;
+          break;
+        }
+        case LState.GUIDE: state = S2.BLOCK; count = SIGNPOST; break;
+        case LState.BUILD: state = S2.BUILD; count = (L.workN[i]! - L.work[i]!) * 3; break;
+        case LState.BASH: state = S2.BASH; break;
+        case LState.DIG: state = S2.DIG; break;
+        case LState.FALL: state = S2.FALL; fallStart = y + 5000; break;
+        case LState.FLOAT: state = S2.FALL; flags |= F2; fallStart = y + 5000; break;
+        case LState.LIFT: state = S2.FALL; flags |= F2; fallStart = y + 5000; break;
+        case LState.CLIMB: state = S2.CLIMB; break;
+        case LState.EXITING: state = S2.EXITING; timer = L.timer[i]!; break;
+        case LState.SAVED: state = S2.SAVED; break;
+        case LState.DEAD: state = S2.DEAD; break;
+        default: state = S2.WALK;
+      }
+      V.x[i] = x; V.y[i] = y; V.z[i] = z;
+      V.heading[i] = heading; V.face[i] = heading;
+      V.state[i] = state; V.flags[i] = flags; V.fuse[i] = L.fuse[i]!; V.count[i] = count; V.timer[i] = timer;
+      V.speed[i] = L.speed[i]!; V.fallStart[i] = fallStart;
+    }
+  }
+
+  /** World position (units) of lemming i, from the view. */
+  pos(i: number): [number, number, number] {
+    return [this.lem.x[i]! / Q, this.lem.y[i]! / Q, this.lem.z[i]! / Q];
+  }
+}
+
+export function headingOf(dx: number, dz: number): number {
+  return ((Math.round((Math.atan2(dx, dz) / (Math.PI * 2)) * 4096) % 4096) + 4096) % 4096;
+}
+
+/** Heading leaving node n along edge e. */
+export function departHeading(lv: PathLevel, e: number, n: number): number {
+  const E = lv.edges[e]!, p = E.pts, k = p.length;
+  const [a, b] = E.a === n ? [p[0]!, p[Math.min(k - 1, 4)]!] : [p[k - 1]!, p[Math.max(0, k - 5)]!];
+  return headingOf(b[0] - a[0], b[2] - a[2]);
+}

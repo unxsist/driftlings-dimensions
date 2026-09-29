@@ -687,3 +687,9 @@ function norm(x: number, z: number): [number, number] {
   const l = Math.max(Math.abs(x), Math.abs(z), 1);
   return [Math.trunc((x * 1024) / l), Math.trunc((z * 1024) / l)];
 }
+
+/** The direction (Q, unnormalised) edge e sets off in from its `a` end. */
+export function departDirOf(e: PathEdge): [number, number, number] {
+  const a = e.pts[0]!, b = e.pts[Math.min(e.pts.length - 1, 4)]!;
+  return [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+}

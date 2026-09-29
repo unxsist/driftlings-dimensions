@@ -39,4 +39,9 @@
     { at: [44, 30], r: 4, h: 0.6 },
   ],
   decor: { bigTrees: [[13, 12, 9]], tod: 0.55 },
+  // Fast and clean: bridge the ravine, and hold the fork pointing at it.
+  solution: [
+    { lemming: 0, skill: "builder" },
+    { lemming: 1, guide: "fork", point: "bank" },
+  ],
 }

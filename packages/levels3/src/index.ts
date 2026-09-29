@@ -31,3 +31,6 @@ export function generate(spec: LevelSpec): Generated {
   return { spec, compiled, level: compiled.level, terrain, scene: sceneOf(terrain), decor: placeDecor(compiled, terrain) };
 }
 export * from "./plan";
+
+/** The meadow world's levels, in play order (file names under levels/). */
+export const CAMPAIGN3 = ["brookside-stroll", "three-hollows", "lantern-terraces"] as const;

@@ -1,5 +1,9 @@
 import "./felt.css";
-import type { Skill } from "@lr/sim2";
+import type { Skill as Skill2 } from "@lr/sim2";
+import type { Skill as Skill3 } from "@lr/pathsim";
+
+/** Skills of both sims (the path sim adds the guide and the wisp). */
+type Skill = Skill2 | Skill3;
 
 const ICON: Record<Skill, string> = {
   climber: '<path d="M16 3v18"/><path d="M6 19l3-4 3 2 2-5"/><circle cx="9" cy="7" r="2.2"/>',
@@ -11,14 +15,16 @@ const ICON: Record<Skill, string> = {
   digger: '<path d="M12 3v11"/><path d="M8 11l4 4 4-4"/><path d="M4 20c3-1.5 5 1 8-.5s5 1 8-.5"/>',
   turner: '<path d="M12 21V9"/><path d="M5 5h11l3 3-3 3H5z"/>',
   lantern: '<path d="M12 3v2"/><path d="M8.5 7h7l-1 10h-5z"/><path d="M8 17h8"/><path d="M12 10.5v3"/>',
+  guide: '<path d="M12 21V4"/><path d="M12 6h7l2 2.5-2 2.5h-7"/><path d="M12 12H6l-2 2.5L6 17h6"/>',
+  wisp: '<path d="M12 20c-4 0-6-3-5-6 1 1.5 2.5 1.5 3 0-1-3 1-6 4-8-1 3 1 4 2 6 1 3-1 8-4 8z"/><path d="M12 3v2M5 6l1.4 1.4M19 6l-1.4 1.4"/>',
 };
 export const SKILL_NAME: Record<Skill, string> = {
-  climber: "climber", floater: "floater", bomber: "bomber", blocker: "blocker", builder: "builder", basher: "basher", digger: "digger", turner: "signpost", lantern: "lantern",
+  climber: "climber", floater: "floater", bomber: "bomber", blocker: "blocker", builder: "builder", basher: "basher", digger: "digger", turner: "signpost", lantern: "lantern", guide: "guide", wisp: "wisp",
 };
 export const SKILL_COLOR: Record<Skill, string> = {
-  climber: "#6fbf8a", floater: "#e98fa0", bomber: "#e0685a", blocker: "#d9a441", builder: "#c9814f", basher: "#8f7fd0", digger: "#6fa8d8", turner: "#b58be0", lantern: "#e9a23b",
+  climber: "#6fbf8a", floater: "#e98fa0", bomber: "#e0685a", blocker: "#d9a441", builder: "#c9814f", basher: "#8f7fd0", digger: "#6fa8d8", turner: "#b58be0", lantern: "#e9a23b", guide: "#d9a441", wisp: "#9ad7e6",
 };
-const ORDER: Skill[] = ["lantern", "builder", "basher", "digger", "blocker", "climber", "floater", "bomber", "turner"];
+const ORDER: Skill[] = ["guide", "lantern", "builder", "basher", "digger", "blocker", "climber", "floater", "wisp", "bomber", "turner"];
 
 const svg = (inner: string, stroke = "#fff", w = 2) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-dasharray="3 1.6" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;

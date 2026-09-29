@@ -41,11 +41,13 @@ export function streamDist(x: number, z: number): { d: number; t: number } {
 
 const ROCKS: [number, number, number, number, number, number][] = [
   // x, y, z, rx, ry, rz
+  // The spring: the brook wells up from a mossy rock pile at the island's west rim.
+  [9.8, 13.8, 31.2, 2.6, 1.7, 2.7],
   [12, 13.6, 32.5, 2.2, 1.7, 1.9],
   [9.5, 13.2, 29.5, 1.4, 1.1, 1.3],
   [47, 13.1, 16.4, 1.9, 1.5, 1.6],
   [48.5, 13.4, 22.8, 1.6, 1.8, 1.5],
-  [24, 14.2, 34, 1.2, 0.9, 1.1],
+  [29.5, 14.2, 36.2, 1.2, 0.9, 1.1],
   [38, 13.6, 12.5, 1.5, 1.1, 1.3],
 ];
 
@@ -70,10 +72,24 @@ function islandSdf(x: number, y: number, z: number): number {
   return d;
 }
 
+/**
+ * The brook's half-width at (x, z): it swells and narrows along its length, and pinches in
+ * at the two fords so a builder's bridge lands on the far bank.
+ */
+export function streamWidth(x: number, z: number): number {
+  const { t } = streamDist(x, z);
+  let pinch = 0;
+  for (const [a, b] of FORDS) {
+    const k = Math.max(0, Math.min(1, (2.4 - Math.abs(x - (a + b) / 2)) / 1.6));
+    pinch = Math.max(pinch, k * k * (3 - 2 * k));
+  }
+  return (1.5 + 0.4 * Math.sin(t * 17)) * (1 - 0.35 * pinch);
+}
+
 function streamCarve(x: number, y: number, z: number): number {
-  const { d, t } = streamDist(x, z);
+  const { d } = streamDist(x, z);
   const h = groundHeight(x, z);
-  const width = 1.5 + 0.4 * Math.sin(t * 17);
+  const width = streamWidth(x, z);
   // A rounded channel: carve an ellipse cross-section sunk below the local ground.
   return Math.hypot(d / width, (y - (h + 0.35)) / 1.2) - 1;
 }
@@ -116,6 +132,58 @@ function ridgeSdf(x: number, y: number, z: number): number {
   return d + (fbm(x * 0.8, y * 0.8, z * 0.8, 3) - 0.5) * 0.3;
 }
 
+/** The two fords where the hedges along the brook open (x ranges). */
+export const FORDS: [number, number][] = [[14.4, 16.6], [23.6, 25.8]];
+
+/** Signed side of the brook: + south (toward the entrance), − north. */
+function brookSide(x: number, z: number): number {
+  let best = Infinity, side = 1;
+  for (let i = 0; i < STREAM.length - 1; i++) {
+    const [ax, az] = STREAM[i]!, [bx, bz] = STREAM[i + 1]!;
+    const vx = bx - ax, vz = bz - az;
+    const h = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+    const d = Math.hypot(x - ax - vx * h, z - az - vz * h);
+    if (d < best) {
+      best = d;
+      side = vx * (z - az) - vz * (x - ax) >= 0 ? 1 : -1;
+    }
+  }
+  return side;
+}
+
+/** The hedge line's z at x on the brook's south (+1) or north (−1) side. */
+export function hedgeZ(x: number, side: 1 | -1): number {
+  let z = side > 0 ? 39.9 : 6.1;
+  while (z > 6 && z < 40 && streamDist(x, z).d > 2.15) z -= side * 0.05;
+  return z;
+}
+
+
+/** Distance from (x, z) to a 2D segment. */
+function sdSeg2(x: number, z: number, ax: number, az: number, bx: number, bz: number): number {
+  const vx = bx - ax, vz = bz - az;
+  const h = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+  return Math.hypot(x - ax - vx * h, z - az - vz * h);
+}
+
+/**
+ * Hedge-banks: a grassy bank round the island's rim (open where the brook spills over), and
+ * along both sides of the brook, open at the two fords. Wanderers turn back at them.
+ */
+export function hedgeSdf(x: number, y: number, z: number): number {
+  const h = groundHeight(x, z);
+  const ht = 1.25 + (fbm(x * 0.6, 0, z * 0.6, 2) - 0.5) * 0.35;
+  const vertical = Math.max(y - (h + ht), h - 1.5 - y);
+  let rimD = Math.abs(Math.hypot((x - CX) / RX, (z - CZ) / RZ) - 0.86) * Math.min(RX, RZ) - 0.45;
+  // The brook's outlet over the edge stays open.
+  if (x > 45 && Math.abs(z - 19.5) < 3) rimD = 9;
+  const { d } = streamDist(x, z);
+  let bank = Math.abs(d - 2.15) - 0.38;
+  if (x > 52 || FORDS.some(([a, b]) => x > a && x < b)) bank = 9;
+  void brookSide;
+  return Math.max(Math.min(rimD, bank), vertical) + (fbm(x * 1.3, y * 1.3, z * 1.3, 2) - 0.5) * 0.18;
+}
+
 /** A low mossy stone wall behind the entrance so lemmings don't wander off the south edge. */
 const BACKWALL = { ax: 17.5, bx: 27.5, z: 38.6, r: 0.75 };
 function backwallSdf(x: number, y: number, z: number): number {
@@ -130,12 +198,11 @@ export const meadowBrook: SdfScene = {
     d = smax(d, -streamCarve(x, y, z), 1.1);
     d = smin(d, rocksSdf(x, y, z), 0.5);
     d = smin(d, archSdf(x, y, z), 0.9);
-    d = smin(d, ridgeSdf(x, y, z), 0.7);
-    d = smin(d, backwallSdf(x, y, z), 0.5);
+    d = smin(d, hedgeSdf(x, y, z), 0.4);
     return d;
   },
   material(x, y, z) {
-    if (rocksSdf(x, y, z) < 0.15 || archSdf(x, y, z) < 0.2 || backwallSdf(x, y, z) < 0.2) return Mat.STONE;
+    if (rocksSdf(x, y, z) < 0.15 || archSdf(x, y, z) < 0.2) return Mat.STONE;
     const h = groundHeight(x, z);
     if (y < h - 2.2) return Mat.STONE;
     const { d } = streamDist(x, z);

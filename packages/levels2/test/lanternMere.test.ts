@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { bake, deserializeField } from "@lr/field";
-import { FLAG_LANTERN, LState, SIM2_VERSION, Sim2, runReplay2 } from "@lr/sim2";
+import { FLAG_LANTERN, LState, Sim2 } from "@lr/sim2";
 import { LANTERN_MERE, LANTERN_MERE_SOLUTION, lanternMere, lanternMereSpirit, runRules } from "../src";
 
 const world = () => deserializeField(readFileSync(new URL("../baked/lantern-mere.lrf", import.meta.url)));
@@ -19,11 +19,11 @@ describe("lantern mere (spirit bridges, wandering crowd)", () => {
     expect(sim.stats.saved).toBe(0);
   });
 
-  it("two lantern bearers holding the bridges lit bring the crowd home", () => {
-    const { sim, inputs } = runRules(LANTERN_MERE, world(), LANTERN_MERE_SOLUTION, undefined, spirit(), 1);
-    expect(sim.stats.saved).toBeGreaterThanOrEqual(LANTERN_MERE.saveQuota);
-    const r = runReplay2(LANTERN_MERE, world(), { simVersion: SIM2_VERSION, levelId: LANTERN_MERE.id, inputs, ticks: sim.tick, seed: 1 }, spirit());
-    expect(r.hash).toBe(sim.hash());
+  it("two lantern bearers holding the bridges lit bring the crowd home, whichever way they wander", () => {
+    for (const seed of [1, 2, 3]) {
+      const { sim } = runRules(LANTERN_MERE, world(), LANTERN_MERE_SOLUTION, undefined, spirit(), seed);
+      expect(sim.stats.saved, `seed ${seed}`).toBeGreaterThanOrEqual(LANTERN_MERE.saveQuota);
+    }
   });
 
   it("different seeds wander differently; the same seed replays exactly", () => {

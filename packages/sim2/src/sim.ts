@@ -34,7 +34,9 @@ const CLIMB_SPEED = 12;
 export const BLOCK_R = 360;
 const EXIT_TICKS = 30;
 const SHRUG_TICKS = 40;
-/** Lemmings this close to an exit (Q) head straight for it. */
+/** After landing, a fall that starts again within this many ticks still counts from the top. */
+const LAND_GRACE = 20;
+/** Lemmings this close to an exit (Q) head straight for it (unless the level says otherwise). */
 const HOME_PULL = 6 * 1024;
 const FIRST_SPAWN = 45;
 
@@ -99,6 +101,8 @@ export class Lemmings {
   pause: Int16Array;
   /** Bitmask: curiosities (bits 0–15) and forks (bits 16–30) already visited. */
   seen: Int32Array;
+  /** Ticks since landing still counted as part of that fall (a tumble down a rough cliff). */
+  landT: Uint8Array;
   constructor(n: number) {
     this.n = n;
     this.x = new Int32Array(n); this.y = new Int32Array(n); this.z = new Int32Array(n);
@@ -117,6 +121,7 @@ export class Lemmings {
     this.pers = new Uint8Array(n);
     this.pause = new Int16Array(n);
     this.seen = new Int32Array(n);
+    this.landT = new Uint8Array(n);
   }
   clone(): Lemmings {
     const c = new Lemmings(this.n);
@@ -124,7 +129,7 @@ export class Lemmings {
     return c;
   }
 }
-const FIELDS = ["x", "y", "z", "heading", "state", "timer", "vy", "driftX", "driftZ", "fallStart", "flags", "fuse", "count", "speed", "cause", "face", "pers", "pause", "seen"] as const;
+const FIELDS = ["x", "y", "z", "heading", "state", "timer", "vy", "driftX", "driftZ", "fallStart", "flags", "fuse", "count", "speed", "cause", "face", "pers", "pause", "seen", "landT"] as const;
 
 /** Personalities: how fast, how curious, how often they stop to look around. */
 export const enum Pers {
@@ -563,11 +568,13 @@ export class Sim2 {
     const L = this.lem;
     L.state[i] = LState.FALL;
     L.vy[i] = 0;
-    L.fallStart[i] = L.y[i]!;
+    // Tumbling off again right after a landing (a ledge on a cliff face) is the same fall.
+    if (L.landT[i]! === 0 || L.fallStart[i]! < L.y[i]!) L.fallStart[i] = L.y[i]!;
   }
 
   private update(i: number) {
     const L = this.lem;
+    if (L.landT[i]! > 0) L.landT[i] = L.landT[i]! - 1;
     if (L.fuse[i]! >= 0 && L.state[i] !== LState.EXITING) {
       if (L.fuse[i] === 0) return this.explode(i);
       L.fuse[i] = L.fuse[i]! - 1;
@@ -645,20 +652,28 @@ export class Sim2 {
     let steer = 0;
     (lv.forks ?? []).forEach((fk, k) => {
       const dx = x - fk.pos[0], dz = z - fk.pos[2];
-      if (dx * dx + dz * dz > fk.r * fk.r) return;
+      const bit = k < 15 ? 1 << (16 + k) : 0;
+      if (dx * dx + dz * dz > fk.r * fk.r) {
+        L.seen[i] = L.seen[i]! & ~bit;
+        return;
+      }
       const off = (d: number) => Math.abs(((d - L.heading[i]! + 6144) & 4095) - 2048);
-      // Already on one of the ways: carry on. Otherwise pick one that doesn't double back
-      // (brave ones take the first; the rest by the seed, afresh on each visit).
-      if (fk.dirs.some((d) => off(d) < 300)) return;
-      const ok = fk.dirs.filter((d) => off(d) < 1100);
+      // A real fork decides afresh as each lemming walks in; after that (and for one-way
+      // guides) anyone already on one of the ways carries on. Otherwise pick one that doesn't
+      // double back (brave ones take the first; the rest by the seed).
+      const arriving = fk.dirs.length > 1 && bit !== 0 && (L.seen[i]! & bit) === 0;
+      L.seen[i] = L.seen[i]! | bit;
+      if (!arriving && fk.dirs.some((d) => off(d) < 300)) return;
+      const ok = fk.back ? fk.dirs : fk.dirs.filter((d) => off(d) < 1100);
       if (!ok.length) return;
       const pick = L.pers[i] === Pers.BRAVE ? 0 : h32(this.seed, i, 500 + k + Math.floor(this.tick / 600)) % ok.length;
       L.heading[i] = ok[pick]! & 4095;
     });
     // Home in sight: an exit within a few steps draws them in.
+    const reach = lv.homeReach ?? HOME_PULL;
     for (const e of lv.exits) {
       const dx = e.pos[0] - x, dz = e.pos[2] - z, d2 = dx * dx + dz * dz;
-      if (d2 > HOME_PULL * HOME_PULL) continue;
+      if (d2 > reach * reach) continue;
       const dy = e.pos[1] - L.y[i]!;
       if (dy > 1500 || dy < -1500) continue;
       const diff = ((headingTo(dx, dz) - h + 6144) & 4095) - 2048;
@@ -738,7 +753,7 @@ export class Sim2 {
     const fx = isin(h), fz = icos(h);
     const dot = fx * nx + fz * nz;
     // Grazing a wall: slide along it (steer toward the tangent) instead of turning back.
-    if (nl > 0 && Math.abs(dot) * 100 < 35 * Q14 * nl) {
+    if (nl > 0 && Math.abs(dot) * 100 < 60 * Q14 * nl) {
       let tx = -nz, tz = nx;
       if (tx * fx + tz * fz < 0) { tx = -tx; tz = -tz; }
       const s = fz * tx - fx * tz >= 0 ? 1 : -1;
@@ -747,7 +762,15 @@ export class Sim2 {
     }
     // Turn cooldown: a lemming boxed in on both sides waits instead of flip-flopping every tick.
     if (L.timer[i]! > 0) return;
-    L.heading[i] = (h + 2048) & 4095;
+    // Turn back — bouncing off the way a ball would (head-on: straight back; at an angle:
+    // glancing away), with a little seeded wobble, so wanderers zigzag on along a corridor
+    // instead of pacing between two walls or into a corner forever.
+    let back = (h + 2048) & 4095;
+    if (nl > 0) {
+      const rx = fx - Math.trunc((2 * dot * nx) / (nl * nl)), rz = fz - Math.trunc((2 * dot * nz) / (nl * nl));
+      back = headingTo(rx, rz);
+    }
+    L.heading[i] = (back + (h32(this.seed, i, 40000 + this.tick) % 161) - 80) & 4095;
     L.timer[i] = 10;
     this.emit({ t: "turn", id: i });
   }
@@ -766,7 +789,18 @@ export class Sim2 {
     L.driftX[i] = Math.trunc((L.driftX[i]! * 15) / 16);
     L.driftZ[i] = Math.trunc((L.driftZ[i]! * 15) / 16);
     const ny = L.y[i]! - L.vy[i]!;
-    const g = groundBetween(f, nx, L.y[i]! + 64, ny - 1, nz);
+    let g = groundBetween(f, nx, L.y[i]! + 64, ny - 1, nz);
+    if (g === GROUND_BLOCKED) {
+      // Scraping down a cliff face: push off it and keep falling (a fall that grazes the
+      // face all the way down still counts from the top). Only wedged solid does it stop.
+      const h = L.heading[i]!, px = nx + fwdX(h, 96), pz = nz + fwdZ(h, 96);
+      const pg = groundBetween(f, px, L.y[i]! + 64, ny - 1, pz);
+      if (pg !== GROUND_BLOCKED) {
+        nx = px;
+        nz = pz;
+        g = pg;
+      }
+    }
     L.x[i] = nx;
     L.z[i] = nz;
     if (g !== GROUND_NONE) {
@@ -779,6 +813,7 @@ export class Sim2 {
         this.emit({ t: "pop", id: i });
       } else if (height > SPLAT_HEIGHT && !floater) return this.kill(i, Cause.SPLAT);
       this.emit({ t: "land", id: i, height });
+      L.landT[i] = bubble ? 0 : LAND_GRACE;
       this.set(i, LState.WALK, 0);
       return;
     }
@@ -816,7 +851,7 @@ export class Sim2 {
     const cx = x + fwdX(h, 180), cz = z + fwdZ(h, 180);
     // The terrain slab is thicker and longer than the visible plank so consecutive planks
     // overlap into one solid ramp at the field's 0.25-unit resolution.
-    this.brush(i, { op: "plank", x: b16(cx), y: b16(y + PLANK_RISE - 200), z: b16(cz), fx: isin(h), fz: icos(h), hl: b16(380), hw: b16(300), hh: b16(200) });
+    this.brush(i, { op: "plank", x: b16(cx), y: b16(y + PLANK_RISE - 200), z: b16(cz), fx: isin(h), fz: icos(h), hl: b16(380), hw: b16(660), hh: b16(200) });
     this.emit({ t: "plank", id: i, pos: [cx, y + PLANK_RISE, cz], heading: h, rise: PLANK_RISE });
     L.count[i] = L.count[i]! - 1;
     L.x[i] = ax;

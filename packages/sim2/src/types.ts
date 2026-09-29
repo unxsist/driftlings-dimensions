@@ -66,11 +66,16 @@ export interface Level2 {
   timeLimit: number;
   parTime: number;
   /** How far lemmings meander either side of their heading (0..4095 units; default 150 ≈ 13°). */
+  /** How far (Q, horizontal) an exit draws lemmings straight in; default 6 units. */
+  homeReach?: number;
   wander?: number;
   /** Things curious lemmings wander over to and stop to sniff (flower patches, mushrooms…). */
   curiosities?: { pos: QVec; r: number }[];
-  /** Where the way splits: each lemming picks one of `dirs` (headings) as it passes. */
-  forks?: { pos: QVec; r: number; dirs: number[] }[];
+  /**
+   * Where the way splits: each lemming picks one of `dirs` (headings) as it passes, never
+   * doubling back — unless `back` (a spot where they notice danger and turn round).
+   */
+  forks?: { pos: QVec; r: number; dirs: number[]; back?: boolean }[];
   /** A hedgehog that now and then trundles from a to b, turning back anyone it meets. */
   critters?: { a: QVec; b: QVec; every: [number, number]; speed: number }[];
   /** Gusts that push falling and floating lemmings along heading `dir`. */

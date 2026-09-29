@@ -114,7 +114,7 @@ export class Planks {
   /** `settled`: place it already at rest (rebuilding planks after a rewind). */
   add(pos: [number, number, number], heading: number, settled = false) {
     const m = this.src.clone();
-    m.scale.set(1.35, 1.2, 1.05);
+    m.scale.set(2.2, 1.2, 1.05);
     m.rotation.y = (heading / 4096) * Math.PI * 2;
     const y = pos[1] / Q - 0.13;
     m.position.set(pos[0] / Q, settled ? y : y + 0.35, pos[2] / Q);

@@ -1,5 +1,5 @@
 import { Vector3, type Object3D } from "three/webgpu";
-import { HOLLOW, MERE, MERE_SIZE, RIDGE, SIZE, STREAM, HOLLOW_SIZE, groundHeight, hollowGround, mereGround, onRim, streamDist, waterLevel } from "@lr/levels2";
+import { FORDS, HOLLOW, MERE, MERE_SIZE, SIZE, STREAM, HOLLOW_SIZE, groundHeight, hollowGround, mereGround, onHollowRim, onRim, streamDist, streamWidth, waterLevel } from "@lr/levels2";
 import meadowField from "@lr/levels2/baked/meadow-brook.lrf?url";
 import hollowField from "@lr/levels2/baked/tumbledown-hollow.lrf?url";
 import mereField from "@lr/levels2/baked/lantern-mere.lrf?url";
@@ -53,7 +53,8 @@ export const MEADOW_DEF: WorldDef = {
   },
   mushrooms: [[17.8, 14.2, 7], [16, 12.3, 5], [33.8, 31.2, 6], [39.9, 32.5, 4], [12.5, 30.3, 5], [45.4, 28, 5]],
   grassExclude: (x, _y, z) => streamDist(x, z).d < 1.6 || Math.hypot(x - 17, z - 13) < 0.9,
-  steepGrass: (x, _y, z) => Math.abs(z - RIDGE.z) < 2.2 && x > RIDGE.ax - 2 && x < RIDGE.bx + 2,
+  // The hedge-banks along the brook grow long grass (open at the two fords).
+  steepGrass: (x, _y, z) => Math.abs(streamDist(x, z).d - 2.15) < 0.7 && !FORDS.some(([a, b]) => x > a && x < b),
   island: { cx: 30, cz: 23, rx: 21, rz: 15 },
   extras(scene) {
     const streamPts: Vector3[] = [];
@@ -62,7 +63,7 @@ export const MEADOW_DEF: WorldDef = {
     const lipY = waterLevel(lip[0], lip[1]);
     for (let k = 1; k <= 9; k++) streamPts.push(new Vector3(lip[0] + 1.0 + Math.sqrt(k) * 1.1, lipY - Math.pow(k, 1.8) * 0.5, lip[1] - 0.2 - k * 0.04));
     const edgeT = 0.82;
-    scene.add(makeStream(streamPts, (t) => (t < edgeT ? 1.15 + 0.3 * Math.sin(t * 17) : 1.15 + (t - edgeT) * 6), edgeT).mesh);
+    scene.add(makeStream(streamPts, (t, p) => (t < edgeT ? streamWidth(p.x, p.z) * 0.8 : 1.15 + (t - edgeT) * 6), edgeT).mesh);
     const mist = new Mist(160, () => {
       const k = Math.random();
       return new Vector3(lip[0] + 2 + k * 3, lipY - k * 16, lip[1] - 0.5);
@@ -79,19 +80,20 @@ export const HOLLOW_DEF: WorldDef = {
   heightAt: hollowGround,
   // Later in the afternoon than the meadow: a lower, warmer sun raking along the gully.
   sun: { az: 1.75, el: 0.4, tod: 0.47 },
-  trees: [[21, 11.8, 9, 0.8, 4], [28.5, 12.6, 6.5, 2.4, 5], [9.5, 25.5, 5.2, 3.7, 6], [40.5, 14.2, 5.5, 1.3, 7]],
+  // Trees and rocks on the south shelf (out of everyone's way); the high path stays open.
+  trees: [[19.5, 25.6, 8, 0.8, 4], [29, 25.2, 6.5, 2.4, 5], [9.5, 25.5, 5.2, 3.7, 6], [41, 25.5, 5.5, 1.3, 7]],
   rocks(rr, pathDist) {
     const out: [number, number, number][] = [];
-    for (let k = 0; k < 34; k++) {
-      const x = 8 + rr() * 34, side = rr() < 0.5 ? -1 : 1, z = HZ + side * (2.6 + rr() * 3.5);
+    for (let k = 0; k < 26; k++) {
+      const x = 12 + rr() * 22, z = HZ + 2.8 + rr() * 3.5;
       if (pathDist(x, z) >= 1.6) out.push([x, z, 0.25 + rr() * 0.55]);
     }
     return out;
   },
-  mushrooms: [[20.5, 13.2, 6], [30, 26.6, 5], [11, 24.6, 4], [38.8, 15.2, 5]],
+  mushrooms: [[16.5, 24.6, 6], [30, 26.6, 5], [11, 24.6, 4], [38.8, 15.2, 5], [27, 12.2, 4]],
   // Bare rock where the gully runs; grass on the banks and plateau.
   grassExclude: (x, _y, z) => Math.abs(z - HZ) < 1.2 && x > HOLLOW.gullyStart && x < HOLLOW.wall.x1 + 0.5,
-  steepGrass: () => false,
+  steepGrass: (x, _y, z) => onHollowRim(x, z),
   // A bare, sun-warmed rock floor so the gully reads as the way through.
   stoneMoss: 0.2,
   island: { cx: 25.5, cz: 20, rx: 21, rz: 10.5 },

@@ -1,9 +1,9 @@
 /// <reference types="node" />
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { deserializeField } from "@lr/field";
-import { LState, Sim2, forecastBash, forecastBuild, forecastDig } from "@lr/sim2";
-import { MEADOW_BROOK, MEADOW_BROOK_SOLUTION, runRules } from "../src";
+import { Mat, bake, deserializeField, sdBox, toQ } from "@lr/field";
+import { LState, Sim2, forecastBash, forecastBuild, forecastDig, type Level2 } from "@lr/sim2";
+import { MEADOW_BROOK } from "../src";
 
 const field = () => deserializeField(readFileSync(new URL("../baked/meadow-brook.lrf", import.meta.url)));
 /** Lemming 0 has drifted down, landed and walked on for a while (tick ≥ `tick`). */
@@ -47,19 +47,27 @@ describe("skill forecasts agree with the sim", () => {
     expect(laid).toEqual(fc.planks);
   });
 
-  it("bash: the forecast tunnel goes through the ridge like the golden solution's basher", () => {
-    const inputs = runRules(MEADOW_BROOK, field(), MEADOW_BROOK_SOLUTION).inputs;
-    const b = inputs.find((i) => i.kind === "assign" && i.skill === "basher")! as { tick: number; lemming: number };
-    const sim = new Sim2(MEADOW_BROOK, field());
-    for (const i of inputs) sim.push(i);
-    while (sim.tick < b.tick) sim.step();
-    const L = sim.lem, id = b.lemming;
-    const fc = forecastBash(sim.field, L.x[id]!, L.y[id]!, L.z[id]!, L.heading[id]!);
+  it("bash: the forecast tunnel breaks out where the basher does", () => {
+    // A flat test strip with a 2-unit soil wall across it at x 16..18.
+    const wall = bake({
+      size: [32, 10, 8],
+      sdf: (x, y, z) => Math.min(y - 2, sdBox(x, y, z, 17, 4, 4, 1, 2, 4)),
+      material: () => Mat.SOIL,
+    });
+    const lv: Level2 = {
+      id: "bash-test", name: "bash", entrances: [{ pos: [toQ(8), toQ(2.2), toQ(4)], heading: 1024 }], exits: [], water: [],
+      lemmings: 1, saveQuota: 0, releaseInterval: 60, skills: { basher: 1 }, timeLimit: 3600, parTime: 3600, wander: 0,
+    };
+    const sim = new Sim2(lv, wall);
+    const L = sim.lem;
+    while (sim.stats.spawned < 1 || L.state[0] !== LState.WALK || L.x[0]! < toQ(15.4)) sim.step();
+    const fc = forecastBash(sim.field, L.x[0]!, L.y[0]!, L.z[0]!, L.heading[0]!);
     expect(fc.end).toBe("open");
-    const endZ = fc.path[fc.path.length - 1]![2];
-    // The ridge crest is at z≈23.2; the real basher breaks out (and walks home) around z≈21-22.
-    expect(endZ).toBeLessThan(23 * 1024);
-    while (L.state[id] === LState.BASH || sim.tick <= b.tick) sim.step();
-    expect(Math.abs(L.z[id]! - endZ)).toBeLessThan(1.5 * 1024);
+    const endX = fc.path[fc.path.length - 1]![0];
+    expect(endX).toBeGreaterThan(toQ(17));
+    const t0 = sim.tick;
+    sim.push({ tick: t0, kind: "assign", lemming: 0, skill: "basher" });
+    while ((L.state[0] as LState) === LState.BASH || sim.tick <= t0 + 1) sim.step();
+    expect(Math.abs(L.x[0]! - endX)).toBeLessThan(1.5 * 1024);
   });
 });

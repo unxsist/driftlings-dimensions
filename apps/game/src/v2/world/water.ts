@@ -7,7 +7,7 @@ import { color, float, mix, mx_noise_float, normalize, smoothstep, time, transfo
  * a waterfall. uv.x runs across (0..1), uv.y along the flow (in world units) so the
  * shader can scroll ripples and foam downstream.
  */
-export function makeStream(points: Vector3[], halfWidth: (t: number) => number, edgeT: number) {
+export function makeStream(points: Vector3[], halfWidth: (t: number, p: Vector3) => number, edgeT: number) {
   const curve = new CatmullRomCurve3(points, false, "centripetal");
   const N = 260;
   const pos: number[] = [], uvs: number[] = [], idx: number[] = [];
@@ -20,7 +20,7 @@ export function makeStream(points: Vector3[], halfWidth: (t: number) => number, 
     prev = p;
     const tan = curve.getTangentAt(t);
     const side = new Vector3(-tan.z, 0, tan.x).normalize();
-    const w = halfWidth(t);
+    const w = halfWidth(t, p);
     pos.push(p.x - side.x * w, p.y, p.z - side.z * w, p.x + side.x * w, p.y, p.z + side.z * w);
     uvs.push(0, along, 1, along);
     if (i < N) {

@@ -43,7 +43,8 @@ export class CameraRig {
     this.goalTarget.set(sx / 2, sy * 0.3, sz / 2);
     this.target.copy(this.goalTarget);
     const r = Math.max(sx, sz, sy * 1.3);
-    this.goalDistance = this.distance = r * 1.55 + 6;
+    const portrait = Math.max(1, 1 / Math.max(0.3, this.camera.aspect)) ** 0.8;
+    this.goalDistance = this.distance = (r * 1.55 + 6) * portrait;
     this.maxDist = this.goalDistance * 2.2;
     this.minDist = 5;
     this.bounds.min.set(-2, -2, -2);

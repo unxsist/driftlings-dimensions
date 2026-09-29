@@ -130,7 +130,11 @@ export class EditorInput {
   // ─── Pointer ──────────────────────────────────────────────────────────────
 
   private down(e: PointerEvent) {
-    this.el.setPointerCapture(e.pointerId);
+    try {
+      this.el.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic or already-released pointer */
+    }
     this.setMouse(e);
     if (e.button === 2) {
       this.drag = { mode: "orbit", x: e.clientX, y: e.clientY };

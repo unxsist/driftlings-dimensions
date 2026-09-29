@@ -86,7 +86,8 @@ export class EditorView implements View {
     this.aids.add(this.marker);
 
     this.rig.frame(level.size);
-    if (savedCam) {
+    if (!savedCam) this.rig.zoom(180);
+    else {
       this.rig.target.set(...savedCam.target);
       this.rig.focusOn(this.rig.target.clone());
       this.rig.azimuth = savedCam.azimuth;
@@ -121,8 +122,11 @@ export class EditorView implements View {
 
   /** Remember the pose so the next EditorView (after a playtest) starts where we left off. */
   saveCam() {
-    const t = this.rig.target;
-    setSavedCam({ target: [t.x, t.y, t.z], distance: this.rig.distance, azimuth: this.rig.azimuth, elevation: this.rig.elevation, snap: this.rig.snap });
+    // Read the actual angles off the camera: the rig's orbit offsets are private.
+    const t = this.rig.target, c = this.camera.position;
+    const dx = c.x - t.x, dy = c.y - t.y, dz = c.z - t.z;
+    const dist = Math.hypot(dx, dy, dz) || this.rig.distance;
+    setSavedCam({ target: [t.x, t.y, t.z], distance: dist, azimuth: Math.atan2(dx, dz), elevation: Math.asin(Math.max(-1, Math.min(1, dy / dist))), snap: this.rig.snap });
   }
 
   // ─── Building ─────────────────────────────────────────────────────────────
@@ -199,7 +203,7 @@ export class EditorView implements View {
     const fill = new PlaneGeometry(sx, sz);
     fill.rotateX(-Math.PI / 2);
     fill.translate(sx / 2, 0, sz / 2);
-    this.gridFill = new Mesh(fill, new MeshBasicMaterial({ color: "#fdf7ec", transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false }));
+    this.gridFill = new Mesh(fill, new MeshBasicMaterial({ color: "#fdf7ec", transparent: true, opacity: 0.1, depthWrite: false, toneMapped: false }));
     this.gridFill.renderOrder = 4;
     const bb = new EdgesGeometry(new BoxGeometry(sx, sy, sz));
     bb.translate(sx / 2, sy / 2, sz / 2);

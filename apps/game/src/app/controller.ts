@@ -88,6 +88,8 @@ export const [playInfo, setPlayInfo] = createSignal<{ level: Level; opts: PlayOp
 export const [followGravity, setFollowGravity] = createSignal(false);
 export const [nukeArmed, setNukeArmed] = createSignal(false);
 export const [raceGhost, setRaceGhost] = createSignal(true);
+/** Signposts point right by default; right-click, or tapping the selected Signpost button, flips to left. */
+export const [turnLeft, setTurnLeft] = createSignal(false);
 
 export let stage: Stage;
 let diorama: Diorama | null = null;
@@ -440,6 +442,10 @@ export function toggleFollow() {
 }
 
 export function selectSkill(s: Skill) {
+  if (s === "turner" && skill() === "turner") {
+    setTurnLeft(!turnLeft());
+    toast(turnLeft() ? "Signposts point left ←" : "Signposts point right →", "info", 1200);
+  }
   setSkill(s);
   audio.sfx("uiClick");
 }
@@ -657,7 +663,7 @@ function bindInput(canvas: HTMLCanvasElement) {
     }
     if (playInfo()?.opts.spectate) return;
     d.lemmings.selected = i;
-    if (sk && sess.assign(i, sk, sk === "turner" ? (btn === 2 ? 0 : 1) : undefined)) {
+    if (sk && sess.assign(i, sk, sk === "turner" ? (btn === 2 || turnLeft() ? 0 : 1) : undefined)) {
       refreshHud();
       if ((sess.sim.skills[sk] ?? 0) <= 0) {
         const next = SKILLS.find((s) => (sess.sim.skills[s] ?? 0) > 0);

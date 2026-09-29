@@ -4,7 +4,7 @@ import { Icon, SKILL_DESC, SKILL_ICONS, SKILL_NAMES } from "./icons";
 import { fmtTime } from "./common";
 import {
   cycleSpeed, doNuke, modal, doRewind, followGravity, getSave, hideUi, hud, nukeArmed, playInfo, rotateCam, selectSkill, setModal, setPhotoMode,
-  skill, toggleFollow, togglePause, togglePhaseView,
+  skill, toggleFollow, turnLeft, togglePause, togglePhaseView,
 } from "../app/controller";
 import { UPGRADES } from "../app/progression";
 
@@ -73,6 +73,7 @@ export function PlayHud() {
                   <Show when={upgraded(s)}><span class="upg" title="Upgraded" /></Show>
                   {SKILL_ICONS[s]!()}
                   <span class="count">{n()}</span>
+                  <Show when={s === "turner"}><span class="dir">{turnLeft() ? "←" : "→"}</span></Show>
                 </button>
               );
             }}

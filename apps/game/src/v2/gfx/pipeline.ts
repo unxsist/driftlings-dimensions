@@ -70,7 +70,7 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, camera: Pe
   const sat = mix(vec3(l), rgb, float(1).add(look.vibrance));
   let warm = sat.mul(vec3(float(1).add(look.warmth), 1, float(1).sub(look.warmth)));
   // The echo: desaturated, cooled toward violet, lifted like pigment on paper.
-  const echoTone = mix(vec3(l), rgb, 0.45).mul(vec3(0.82, 0.8, 1.08)).add(vec3(0.05, 0.03, 0.09));
+  const echoTone = mix(vec3(l), rgb, 0.72).mul(vec3(0.86, 0.88, 1.12)).add(vec3(0.03, 0.02, 0.07));
   warm = mix(warm, echoTone, look.echo) as never;
   const v = length(screenUV.sub(0.5).mul(vec2(1.2, 1)));
   const vig = smoothstep(0.35, 0.95, v).mul(look.vignette);

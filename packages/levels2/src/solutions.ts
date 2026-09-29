@@ -13,8 +13,8 @@ export interface Rule2 {
   after?: number;
 }
 
-export function runRules(level: Level2, field: DensityField, rules: Rule2[], maxTicks = level.timeLimit, echo: DensityField | null = null) {
-  const sim = new Sim2(level, field.clone(), echo?.clone() ?? null);
+export function runRules(level: Level2, field: DensityField, rules: Rule2[], maxTicks = level.timeLimit, echo: DensityField | null = null, seed = 1) {
+  const sim = new Sim2(level, field.clone(), echo?.clone() ?? null, seed);
   const fired = rules.map(() => 0);
   const used = new Set<string>();
   const log: Input[] = [];
@@ -23,7 +23,8 @@ export function runRules(level: Level2, field: DensityField, rules: Rule2[], max
       if (fired[k]! >= (r.max ?? 1) || sim.tick < (r.after ?? 0)) return;
       for (let i = 0; i < sim.stats.spawned; i++) {
         if (used.has(`${i}:${k}`) || sim.lem.state[i] !== LState.WALK) continue;
-        if (r.heading !== undefined && sim.lem.heading[i] !== r.heading) continue;
+        // Headings meander a little now: match within ~20°.
+        if (r.heading !== undefined && Math.abs(((sim.lem.heading[i]! - r.heading + 6144) & 4095) - 2048) > 230) continue;
         const dx = sim.lem.x[i]! / 1024 - r.near[0], dz = sim.lem.z[i]! / 1024 - r.near[1];
         if (dx * dx + dz * dz > (r.r ?? 0.25) ** 2 || !sim.canAssign(i, r.skill)) continue;
         const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: r.skill, ...(r.param !== undefined ? { param: r.param } : {}) };

@@ -248,7 +248,8 @@ export class SimLemmings {
       if (!a.shown) a.yaw = (L.heading[i]! / 4096) * Math.PI * 2;
       a.shown = a.root.visible = true;
       // Ease the yaw toward the sim heading along the short way round.
-      const target = (L.heading[i]! / 4096) * Math.PI * 2;
+      // Walkers face where they're actually going (heading plus their meander).
+      const target = ((s === LState.WALK ? L.face[i]! : L.heading[i]!) / 4096) * Math.PI * 2;
       let d = target - a.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       a.yaw += d * (1 - Math.exp(-dt * 10));
@@ -268,6 +269,8 @@ export class SimLemmings {
         case LState.EXITING: clip = "cheer"; break;
       }
       if (clip === "walk" && now < a.landUntil) clip = "land";
+      // Standing still a moment: looking about (dawdlers) or sniffing something (curious ones).
+      if (clip === "walk" && L.pause[i]! > 0) clip = (i + Math.floor(sim.tick / 200)) % 3 === 0 ? "idle_look" : "idle";
       if (clip === "wave" && a.clip === "wave" && !a.actions.wave!.isRunning()) a.actions.wave!.reset().play();
       this.play(a, clip, clip === "fall" ? 0.12 : 0.25);
       a.actions.walk!.timeScale = ((L.speed[i]! * 60) / Q / this.stride) * 0.5 * speedMul;

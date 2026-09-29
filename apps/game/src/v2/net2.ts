@@ -12,7 +12,7 @@ export async function submitReplay2(r: Replay2, claimedScore: number): Promise<s
     const res = await fetch(`${BASE}/api/v2/runs`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ levelId: r.levelId, simVersion: r.simVersion, inputs: btoa(String.fromCharCode(...bytes)), ticks: r.ticks, claimedScore }),
+      body: JSON.stringify({ levelId: r.levelId, simVersion: r.simVersion, inputs: btoa(String.fromCharCode(...bytes)), ticks: r.ticks, seed: r.seed ?? 1, claimedScore }),
     });
     const j = (await res.json()) as { rank?: number; personalBest?: boolean; message?: string; verifyMs?: number };
     if (!res.ok) return `the leaderboard said no: ${j.message ?? res.status}`;

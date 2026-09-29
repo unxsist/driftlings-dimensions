@@ -9,6 +9,8 @@ export interface Replay2 {
   levelId: string;
   inputs: Input[];
   ticks: number;
+  /** The run's seed (lemmings' meanders and personalities). */
+  seed?: number;
 }
 
 export interface Score2 {
@@ -55,7 +57,7 @@ export function score2(level: Level2, stats: Stats, ticks: number): Score2 {
 /** Re-simulate a replay from the baked terrain. This is what the server runs to verify. */
 export function runReplay2(level: Level2, field: DensityField, r: Replay2, echo: DensityField | null = null) {
   if (r.simVersion !== SIM2_VERSION) throw new Error(`Unsupported sim version ${r.simVersion}`);
-  const sim = new Sim2(level, field.clone(), echo?.clone() ?? null);
+  const sim = new Sim2(level, field.clone(), echo?.clone() ?? null, r.seed ?? 1);
   const inputs = [...r.inputs].sort((a, b) => a.tick - b.tick);
   let k = 0;
   const end = Math.min(level.timeLimit, r.ticks);

@@ -51,6 +51,24 @@ export type AssignBlock = "gone" | "none-left" | "already" | "busy" | "stone" | 
 const Q14 = 16384;
 const fwdX = (h: number, d: number) => Math.trunc((isin(h) * d) / Q14);
 const fwdZ = (h: number, d: number) => Math.trunc((icos(h) * d) / Q14);
+
+/** Heading (0..4095, 0 = +Z, 1024 = +X) of a direction, in integers: an octant search on sin/cos. */
+function headingTo(dx: number, dz: number): number {
+  if (dx === 0 && dz === 0) return 0;
+  // Coarse-to-fine search for the heading whose direction best matches (dx, dz).
+  let best = 0, bestDot = -Infinity;
+  for (let a = 0; a < 4096; a += 128) {
+    const d = isin(a) * dx + icos(a) * dz;
+    if (d > bestDot) { bestDot = d; best = a; }
+  }
+  for (let step = 64; step >= 1; step >>= 1) {
+    for (const a of [(best - step) & 4095, (best + step) & 4095]) {
+      const d = isin(a) * dx + icos(a) * dz;
+      if (d > bestDot) { bestDot = d; best = a; }
+    }
+  }
+  return best;
+}
 /** Q10 → brush units (cell16: one 0.25-unit cell = 16). */
 const b16 = (q: number) => q >> 4;
 
@@ -68,6 +86,14 @@ export class Lemmings {
   count: Int16Array;
   speed: Uint8Array;
   cause: Uint8Array;
+  /** The way it's actually facing: its heading plus a meander. */
+  face: Int16Array;
+  /** Personality (see Pers). */
+  pers: Uint8Array;
+  /** Ticks left standing still (dawdling, sniffing). */
+  pause: Int16Array;
+  /** Bitmask: curiosities (bits 0–15) and forks (bits 16–30) already visited. */
+  seen: Int32Array;
   constructor(n: number) {
     this.n = n;
     this.x = new Int32Array(n); this.y = new Int32Array(n); this.z = new Int32Array(n);
@@ -82,6 +108,10 @@ export class Lemmings {
     this.count = new Int16Array(n);
     this.speed = new Uint8Array(n);
     this.cause = new Uint8Array(n);
+    this.face = new Int16Array(n);
+    this.pers = new Uint8Array(n);
+    this.pause = new Int16Array(n);
+    this.seen = new Int32Array(n);
   }
   clone(): Lemmings {
     const c = new Lemmings(this.n);
@@ -89,7 +119,40 @@ export class Lemmings {
     return c;
   }
 }
-const FIELDS = ["x", "y", "z", "heading", "state", "timer", "vy", "driftX", "driftZ", "fallStart", "flags", "fuse", "count", "speed", "cause"] as const;
+const FIELDS = ["x", "y", "z", "heading", "state", "timer", "vy", "driftX", "driftZ", "fallStart", "flags", "fuse", "count", "speed", "cause", "face", "pers", "pause", "seen"] as const;
+
+/** Personalities: how fast, how curious, how often they stop to look around. */
+export const enum Pers {
+  STEADY = 0,
+  BRAVE = 1,
+  DAWDLER = 2,
+  SNIFFER = 3,
+}
+
+/** Integer hash of three ints: every engine gives the same answer (Math.imul is exact). */
+export function h32(a: number, b: number, c: number): number {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b + 0x632be5ab) | 0, 0xc2b2ae35) ^ Math.imul((c + 0x27d4eb2f) | 0, 0x165667b1);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  h ^= h >>> 12;
+  h = Math.imul(h, 0x297a2d39);
+  h ^= h >>> 15;
+  return h >>> 0;
+}
+
+/** Hedgehogs and other passers-by (world events), deterministic from the run's seed. */
+class Critters {
+  x: Int32Array; z: Int32Array; on: Uint8Array; next: Int32Array; t: Int32Array; cycle: Int32Array;
+  constructor(n: number) {
+    this.x = new Int32Array(n); this.z = new Int32Array(n); this.on = new Uint8Array(n);
+    this.next = new Int32Array(n); this.t = new Int32Array(n); this.cycle = new Int32Array(n);
+  }
+  clone(): Critters {
+    const c = new Critters(this.x.length);
+    c.x.set(this.x); c.z.set(this.z); c.on.set(this.on); c.next.set(this.next); c.t.set(this.t); c.cycle.set(this.cycle);
+    return c;
+  }
+}
 
 export interface Stats {
   spawned: number;
@@ -109,6 +172,8 @@ export interface Snapshot {
   finished: boolean;
   bodies: Bodies;
   echo: DensityField | null;
+  critters: Critters;
+  gust: { left: number; next: number };
 }
 
 /**
@@ -123,6 +188,11 @@ export class Sim2 {
   echo: DensityField | null;
   lem: Lemmings;
   bodies: Bodies;
+  /** The run's seed: every attempt meanders differently; the same seed replays exactly. */
+  readonly seed: number;
+  critters: Critters;
+  /** Gust: ticks left and when the next one comes. */
+  gust = { left: 0, next: 0 };
   tick = 0;
   skills: Partial<Record<Skill, number>>;
   stats: Stats = { spawned: 0, saved: 0, dead: 0, skillsUsed: 0, exitTicks: [] };
@@ -131,7 +201,11 @@ export class Sim2 {
   events: SimEvent[] = [];
   private inputs: Input[] = [];
 
-  constructor(level: Level2, field: DensityField, echo: DensityField | null = null) {
+  constructor(level: Level2, field: DensityField, echo: DensityField | null = null, seed = 1) {
+    this.seed = seed >>> 0;
+    this.critters = new Critters(level.critters?.length ?? 0);
+    (level.critters ?? []).forEach((c, k) => (this.critters.next[k] = 600 + (h32(this.seed, 900 + k, 0) % Math.max(1, c.every[1] - c.every[0]))));
+    if (level.gusts) this.gust.next = level.gusts.every[0] + (h32(this.seed, 800, 0) % Math.max(1, level.gusts.every[1] - level.gusts.every[0]));
     this.level = level;
     this.field = field;
     if (level.echo && !echo) throw new Error(`Level ${level.id} needs its echo terrain`);
@@ -224,6 +298,7 @@ export class Sim2 {
       for (const inp of now) this.apply(inp);
     }
     this.spawn();
+    this.worldEvents();
     const L = this.lem;
     if (this.bodies.n) this.stepBodies();
     for (let i = 0; i < this.stats.spawned; i++) {
@@ -240,13 +315,15 @@ export class Sim2 {
   }
 
   snapshot(): Snapshot {
-    return { tick: this.tick, field: this.field.clone(), echo: this.echo?.clone() ?? null, lem: this.lem.clone(), bodies: this.bodies.clone(), skills: { ...this.skills }, stats: { ...this.stats, exitTicks: [...this.stats.exitTicks] }, nuked: this.nuked, finished: this.finished };
+    return { tick: this.tick, field: this.field.clone(), echo: this.echo?.clone() ?? null, critters: this.critters.clone(), gust: { ...this.gust }, lem: this.lem.clone(), bodies: this.bodies.clone(), skills: { ...this.skills }, stats: { ...this.stats, exitTicks: [...this.stats.exitTicks] }, nuked: this.nuked, finished: this.finished };
   }
 
   restore(s: Snapshot) {
     this.tick = s.tick;
     this.field = s.field.clone();
     this.echo = s.echo?.clone() ?? null;
+    this.critters = s.critters.clone();
+    this.gust = { ...s.gust };
     this.lem = s.lem.clone();
     this.bodies = s.bodies.clone();
     this.attachBodies();
@@ -278,6 +355,55 @@ export class Sim2 {
   }
 
   // ─── internals ─────────────────────────────────────────────────────────────
+
+  /** Hedgehogs wandering across, gusts of wind: little things that happen on their own. */
+  private worldEvents() {
+    const lv = this.level, C = this.critters;
+    (lv.critters ?? []).forEach((c, k) => {
+      if (!C.on[k]) {
+        if (this.tick < C.next[k]!) return;
+        C.on[k] = 1;
+        C.t[k] = 0;
+        C.x[k] = c.a[0];
+        C.z[k] = c.a[2];
+        this.emit({ t: "critter", k, on: true });
+        return;
+      }
+      C.t[k] = C.t[k]! + 1;
+      const dx = c.b[0] - c.a[0], dz = c.b[2] - c.a[2];
+      const len = isqrt(dx * dx + dz * dz) || 1;
+      const travelled = C.t[k]! * c.speed;
+      if (travelled >= len) {
+        C.on[k] = 0;
+        C.cycle[k] = C.cycle[k]! + 1;
+        C.next[k] = this.tick + c.every[0] + (h32(this.seed, 900 + k, C.cycle[k]!) % Math.max(1, c.every[1] - c.every[0]));
+        this.emit({ t: "critter", k, on: false });
+        return;
+      }
+      C.x[k] = c.a[0] + Math.trunc((dx * travelled) / len);
+      C.z[k] = c.a[2] + Math.trunc((dz * travelled) / len);
+    });
+    const g = lv.gusts;
+    if (g) {
+      if (this.gust.left > 0) {
+        this.gust.left--;
+        if (this.gust.left === 0) this.emit({ t: "gust", on: false, dir: g.dir });
+        const L = this.lem;
+        for (let i = 0; i < this.stats.spawned; i++) {
+          if (L.state[i] !== LState.FALL) continue;
+          // Floaters and bubbles catch the wind; plain fallers barely.
+          const light = (L.flags[i]! & (FLAG_FLOATER | FLAG_BUBBLE)) !== 0;
+          const push = light ? g.strength : g.strength >> 3;
+          L.driftX[i] = Math.max(-40, Math.min(40, L.driftX[i]! + Math.trunc((isin(g.dir) * push) / 16384)));
+          L.driftZ[i] = Math.max(-40, Math.min(40, L.driftZ[i]! + Math.trunc((icos(g.dir) * push) / 16384)));
+        }
+      } else if (this.tick >= this.gust.next) {
+        this.gust.left = g.length;
+        this.gust.next = this.tick + g.length + g.every[0] + (h32(this.seed, 801, this.tick) % Math.max(1, g.every[1] - g.every[0]));
+        this.emit({ t: "gust", on: true, dir: g.dir });
+      }
+    }
+  }
 
   private stepBodies() {
     const L = this.lem, B = this.bodies;
@@ -392,7 +518,13 @@ export class Sim2 {
     const L = this.lem;
     L.x[i] = e.pos[0]; L.y[i] = e.pos[1]; L.z[i] = e.pos[2];
     L.heading[i] = e.heading;
-    L.speed[i] = WALK_SPEED - 1 + ((i * 7) % 3);
+    // Personality: mostly steady; some brave (quick), dawdlers (slow, stop to look about),
+    // sniffers (drawn to flowers and mushrooms).
+    const roll = h32(this.seed, i, 7) % 100;
+    const pers = roll < 50 ? Pers.STEADY : roll < 70 ? Pers.BRAVE : roll < 85 ? Pers.DAWDLER : Pers.SNIFFER;
+    L.pers[i] = pers;
+    L.speed[i] = WALK_SPEED - 1 + (h32(this.seed, i, 8) % 3) + (pers === Pers.BRAVE ? 3 : pers === Pers.DAWDLER ? -3 : 0);
+    L.face[i] = e.heading;
     L.state[i] = LState.FALL;
     L.fallStart[i] = e.pos[1];
     L.flags[i] = FLAG_BUBBLE;
@@ -441,6 +573,17 @@ export class Sim2 {
   private blocked(i: number, nx: number, nz: number): boolean {
     const L = this.lem;
     const h = L.heading[i]!;
+    // A hedgehog on the path: turn back politely.
+    const C = this.critters;
+    for (let k = 0; k < C.on.length; k++) {
+      if (!C.on[k]) continue;
+      const bx = C.x[k]! - nx, bz = C.z[k]! - nz;
+      if (bx * bx + bz * bz >= 520 * 520) continue;
+      if ((C.x[k]! - L.x[i]!) * isin(h) + (C.z[k]! - L.z[i]!) * icos(h) <= 0) continue;
+      L.heading[i] = (h + 2048) & 4095;
+      this.emit({ t: "turn", id: i });
+      return true;
+    }
     for (let j = 0; j < this.stats.spawned; j++) {
       if (j === i || L.state[j] !== LState.BLOCK || this.inEcho(j) !== this.inEcho(i)) continue;
       const dy = L.y[j]! - L.y[i]!;
@@ -459,10 +602,75 @@ export class Sim2 {
     return false;
   }
 
+  /** Seeded meander around the heading: a smooth drift that changes every couple of seconds. */
+  private wobble(i: number): number {
+    const L = this.lem;
+    const base = this.level.wander ?? 150;
+    const A = L.pers[i] === Pers.BRAVE ? (base * 2) / 3 : L.pers[i] === Pers.DAWDLER ? (base * 4) / 3 : base;
+    if (A <= 0) return 0;
+    const P = 120, t = this.tick + (h32(this.seed, i, 3) % P);
+    const seg = Math.floor(t / P), fr = t - seg * P;
+    const span = 2 * Math.trunc(A) + 1;
+    const v0 = (h32(this.seed, i, 1000 + seg) % span) - Math.trunc(A);
+    const v1 = (h32(this.seed, i, 1001 + seg) % span) - Math.trunc(A);
+    const sQ = Math.trunc((fr * fr * (3 * P - 2 * fr) * 1024) / (P * P * P));
+    return v0 + Math.trunc(((v1 - v0) * sQ) / 1024);
+  }
+
+  /** Curiosities pull curious lemmings over for a sniff; forks send each lemming one way. */
+  private wander(i: number): number {
+    const L = this.lem, lv = this.level;
+    const x = L.x[i]!, z = L.z[i]!, h = L.heading[i]!;
+    let steer = 0;
+    (lv.forks ?? []).forEach((fk, k) => {
+      const bit = 1 << (16 + k);
+      if (L.seen[i]! & bit) return;
+      const dx = x - fk.pos[0], dz = z - fk.pos[2];
+      if (dx * dx + dz * dz > fk.r * fk.r) return;
+      L.seen[i] = L.seen[i]! | bit;
+      // Ways that don't double back, picked by the seed (brave ones take the first).
+      const ok = fk.dirs.filter((d) => Math.abs(((d - h + 6144) & 4095) - 2048) < 1100);
+      if (!ok.length) return;
+      const pick = L.pers[i] === Pers.BRAVE ? 0 : h32(this.seed, i, 500 + k) % ok.length;
+      L.heading[i] = ok[pick]! & 4095;
+    });
+    const curious = L.pers[i] === Pers.SNIFFER ? 100 : L.pers[i] === Pers.DAWDLER ? 50 : L.pers[i] === Pers.STEADY ? 25 : 0;
+    (lv.curiosities ?? []).forEach((c, k) => {
+      const bit = 1 << k;
+      if (k > 15 || L.seen[i]! & bit) return;
+      const dx = c.pos[0] - x, dz = c.pos[2] - z, d2 = dx * dx + dz * dz;
+      const reach = c.r * 3;
+      if (d2 > reach * reach || h32(this.seed, i, 600 + k) % 100 >= curious) return;
+      if (d2 < c.r * c.r) {
+        L.seen[i] = L.seen[i]! | bit;
+        L.pause[i] = 70 + (h32(this.seed, i, 700 + k) % 60);
+        this.emit({ t: "sniff", id: i, at: k });
+        return;
+      }
+      // Turn toward it, but only if it's roughly ahead.
+      const want = headingTo(dx, dz);
+      const diff = ((want - h + 6144) & 4095) - 2048;
+      if (diff > -1100 && diff < 1100) steer = diff > 500 ? 500 : diff < -500 ? -500 : diff;
+    });
+    return steer;
+  }
+
   private walk(i: number) {
     const L = this.lem, f = this.fieldOf(i);
     if (L.timer[i]! > 0) L.timer[i] = L.timer[i]! - 1;
-    const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!, h = L.heading[i]!, sp = L.speed[i]!;
+    // Standing still for a moment: looking about, or sniffing something.
+    if (L.pause[i]! > 0) {
+      L.pause[i] = L.pause[i]! - 1;
+      return;
+    }
+    if (L.pers[i] === Pers.DAWDLER && h32(this.seed, i, 20000 + this.tick) % 420 === 0) {
+      L.pause[i] = 50 + (h32(this.seed, i, 30000 + this.tick) % 70);
+      return;
+    }
+    const steer = this.wander(i);
+    const face = (L.heading[i]! + this.wobble(i) + steer) & 4095;
+    L.face[i] = face;
+    const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!, h = face, sp = L.speed[i]!;
     const nx = x + fwdX(h, sp), nz = z + fwdZ(h, sp);
     if (this.blocked(i, nx, nz)) return;
     const lx = x + fwdX(h, LOOK), lz = z + fwdZ(h, LOOK);

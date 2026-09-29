@@ -65,6 +65,16 @@ export interface Level2 {
   skills: Partial<Record<Skill, number>>;
   timeLimit: number;
   parTime: number;
+  /** How far lemmings meander either side of their heading (0..4095 units; default 150 ≈ 13°). */
+  wander?: number;
+  /** Things curious lemmings wander over to and stop to sniff (flower patches, mushrooms…). */
+  curiosities?: { pos: QVec; r: number }[];
+  /** Where the way splits: each lemming picks one of `dirs` (headings) as it passes. */
+  forks?: { pos: QVec; r: number; dirs: number[] }[];
+  /** A hedgehog that now and then trundles from a to b, turning back anyone it meets. */
+  critters?: { a: QVec; b: QVec; every: [number, number]; speed: number }[];
+  /** Gusts that push falling and floating lemmings along heading `dir`. */
+  gusts?: { every: [number, number]; dir: number; strength: number; length: number };
   /** The level has an echo phase (a second terrain) that phasers slip into. */
   echo?: boolean;
   /** Physics bodies: boulders, logs, falling blocks, seesaws. */
@@ -94,4 +104,7 @@ export type SimEvent =
   | { t: "turn"; id: number }
   | { t: "pop"; id: number }
   | { t: "phase"; id: number; echo: boolean }
+  | { t: "sniff"; id: number; at: number }
+  | { t: "gust"; on: boolean; dir: number }
+  | { t: "critter"; k: number; on: boolean }
   | { t: "body"; hit: BodyHit };

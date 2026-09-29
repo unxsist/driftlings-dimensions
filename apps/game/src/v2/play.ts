@@ -9,6 +9,7 @@ import { createRenderer } from "./gfx/renderer";
 import { buildWorld } from "./world/world";
 import { WORLD_DEFS } from "./world/worldDefs";
 import { BodyViews } from "./actors/bodyViews";
+import { CritterViews } from "./actors/critters";
 import { FreeCam } from "./gfx/freeCam";
 import { SimLemmings } from "./actors/simLemmings";
 import { Planks } from "./world/levelProps";
@@ -83,7 +84,9 @@ const planks = new Planks(plankSrc(plank));
 world.scene.add(planks.group);
 // Echo levels carry a second terrain; the sim needs both.
 const echoBytes: Uint8Array | null = world.echoBytes;
-const newSim = () => new Sim2(level, deserializeField(fieldBytes), echoBytes ? deserializeField(echoBytes) : null);
+/** Each attempt gets its own seed: the lemmings wander differently every try (?seed= pins it). */
+let seed = 1;
+const newSim = () => new Sim2(level, deserializeField(fieldBytes), echoBytes ? deserializeField(echoBytes) : null, seed);
 // Planks laid in each phase; the phase you're not looking at shows them as ghosts.
 const planksEcho = new Planks(plankSrc(plank));
 world.scene.add(planksEcho.group);
@@ -97,6 +100,8 @@ function ghostPlanks(p: Planks, on: boolean) {
   });
 }
 const bodyViews = new BodyViews(newSim());
+const critters = new CritterViews(level, def.heightAt);
+world.scene.add(critters.group);
 world.scene.add(bodyViews.group);
 const ghost = new SkillGhost();
 world.scene.add(ghost.group);
@@ -147,6 +152,7 @@ const hud = new FeltHud({
 });
 
 function start() {
+  seed = q.get("seed") ? Number(q.get("seed")) : (Math.random() * 0xffffffff) >>> 0;
   autoQueue = null;
   sim = newSim();
   inputs = [];
@@ -371,6 +377,19 @@ function handle(events: ReturnType<Sim2["step"]>) {
         break;
       case "turn":
         break;
+      case "sniff":
+        if (sim.tick % 2 === 0) audio.voice("hmm", { pos: at(lemWorld(e.id)), seed: e.id });
+        break;
+      case "gust": {
+        // Wind: the grass bows, leaves fly.
+        world.grass.wind.value = e.on ? 3 : 1;
+        if (e.on) {
+          const c = new Vector3(def.size[0] / 2, def.heightAt(def.size[0] / 2, def.size[2] / 2) + 1.5, def.size[2] / 2);
+          for (let k = 0; k < 5; k++) world.dirt.burst(c.clone().add(new Vector3((k - 2) * 4, 0, (k % 2) * 3 - 1.5)), 12, 0.8, [0.55, 0.75, 0.35]);
+          audio.sfx("shift", { pitch: 0.6 });
+        }
+        break;
+      }
       case "phase": {
         // Slipping between phases: a shimmer of violet and teal where it stood.
         const p = lemWorld(e.id).add(new Vector3(0, 0.5, 0));
@@ -597,7 +616,7 @@ function finish() {
   finishedShown = true;
   const sc = score2(level, sim.stats, sim.tick);
   const secs = Math.ceil(sim.tick / 60);
-  const replay = { simVersion: SIM2_VERSION, levelId: level.id, inputs: [...inputs], ticks: sim.tick };
+  const replay = { simVersion: SIM2_VERSION, levelId: level.id, inputs: [...inputs], ticks: sim.tick, seed };
   audio.stinger(sc.passed ? "win" : "lose");
   if (sc.passed) world.dirt.burst(exP.clone().add(new Vector3(0, 1.2, 0)), 80, 1.3, [1.0, 0.8, 0.45]);
   setTimeout(() => {
@@ -637,7 +656,7 @@ function goToLevel(i: number) {
 // ─── Loop ───────────────────────────────────────────────────────────────────
 start();
 const w = window as unknown as Record<string, unknown>;
-w.__v2 = { ...world, isEcho: () => world.echoView, resimHash: () => { const r = newSim(); for (const i of inputs) r.push(i); while (r.tick < sim.tick) r.step(); return r.hash(); }, solve: (asPlayer = false, resume = false) => { const ins = runRules(level, deserializeField(fieldBytes), entry.solution, undefined, echoBytes ? deserializeField(echoBytes) : null).inputs; if (!resume) start(); autoQueue = ins.filter((i) => i.tick >= sim.tick); void asPlayer; }, get sim() { return sim; }, lemmings, start, get inputs() { return inputs; }, setSpeed: (s: number) => (speed = s), assign: (i: number, s: Skill, p?: number) => { const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: s, ...(p !== undefined ? { param: p } : {}) }; sim.push(inp); inputs.push(inp); } };
+w.__v2 = { ...world, isEcho: () => world.echoView, resimHash: () => { const r = newSim(); for (const i of inputs) r.push(i); while (r.tick < sim.tick) r.step(); return r.hash(); }, solve: (asPlayer = false, resume = false) => { const ins = runRules(level, deserializeField(fieldBytes), entry.solution, undefined, echoBytes ? deserializeField(echoBytes) : null, seed).inputs; if (!resume) start(); autoQueue = ins.filter((i) => i.tick >= sim.tick); void asPlayer; }, get sim() { return sim; }, lemmings, start, get inputs() { return inputs; }, setSpeed: (s: number) => (speed = s), assign: (i: number, s: Skill, p?: number) => { const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: s, ...(p !== undefined ? { param: p } : {}) }; sim.push(inp); inputs.push(inp); } };
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -664,6 +683,7 @@ renderer.setAnimationLoop(() => {
       }
       lemmings.beforeStep(sim);
       bodyViews.beforeStep(sim);
+      critters.beforeStep(sim);
       handle(sim.step());
       steps++;
       if (sim.finished) break;
@@ -675,6 +695,7 @@ renderer.setAnimationLoop(() => {
   const alpha = paused ? 1 : Math.min(1, acc / DT);
   lemmings.update(sim, alpha, t, paused ? 0 : dt, speed);
   bodyViews.update(sim, alpha);
+  critters.update(sim, alpha, t);
   // The meadow notices: buds open as lemmings pass, with a little puff of petals.
   for (const p of world.buds.update(lemmings.positions(), dt)) world.dirt.burst(p.clone().setY(p.y + 0.3), 6, 0.25, [1.0, 0.85, 0.9]);
   cam.update(dt);

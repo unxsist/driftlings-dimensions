@@ -42,7 +42,7 @@ export function runV2Routes(app: App, ctx: Ctx): void {
     }
 
     const t0 = performance.now();
-    const { saved, timeTicks, score: s } = await guardVerify(ctx.verifier.verify2({ v2: true, levelId: level.id, inputs, ticks }));
+    const { saved, timeTicks, score: s } = await guardVerify(ctx.verifier.verify2({ v2: true, levelId: level.id, inputs, ticks, seed: isInt(body.seed, 0, 0xffffffff) ? (body.seed as number) : 1 }));
     const verifyMs = Math.round(performance.now() - t0);
     if (Math.round(claimedScore) !== s.total) {
       return c.json({ error: "score_mismatch", message: `Claimed score ${claimedScore} does not match the verified score ${s.total}`, serverScore: s.total, breakdown: s }, 409);

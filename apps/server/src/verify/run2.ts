@@ -26,6 +26,6 @@ function load(file: string): DensityField {
 export function verifyJob2(job: VerifyJob2): VerifyResult2 {
   const entry = LEVELS2[job.levelId];
   if (!entry) throw new Error(`Unknown v2 level "${job.levelId}"`);
-  const { sim, score } = runReplay2(entry.level, load(entry.file), { simVersion: SIM2_VERSION, levelId: job.levelId, inputs: job.inputs, ticks: job.ticks }, entry.echoFile ? load(entry.echoFile) : null);
+  const { sim, score } = runReplay2(entry.level, load(entry.file), { simVersion: SIM2_VERSION, levelId: job.levelId, inputs: job.inputs, ticks: job.ticks, seed: job.seed ?? 1 }, entry.echoFile ? load(entry.echoFile) : null);
   return { saved: sim.stats.saved, timeTicks: sim.tick, score };
 }

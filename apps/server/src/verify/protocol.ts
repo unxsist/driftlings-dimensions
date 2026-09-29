@@ -25,6 +25,7 @@ export interface VerifyJob2 {
   levelId: string;
   inputs: Input2[];
   ticks: number;
+  seed?: number;
 }
 
 export interface VerifyResult2 {

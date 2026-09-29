@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HUD Directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..900,100&family=Inter:wght@300;400;500;600&family=Patrick+Hand&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2340; }
+  iframe.bg { position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0; }
+  .hud { position: fixed; inset: 0; pointer-events: none; display: none; }
+  .hud.on { display: block; }
+  .hud * { pointer-events: auto; }
+  svg { display: block; }
+
+  /* ── Switcher ───────────────────────────────────────────── */
+  .switch { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 50; display: flex; gap: 4px; padding: 5px;
+    border-radius: 999px; background: rgba(20,16,32,0.55); backdrop-filter: blur(10px); font: 500 13px Inter, sans-serif; }
+  .switch button { border: 0; border-radius: 999px; padding: 8px 16px; color: #e9e3f5; background: transparent; cursor: pointer; font: inherit; }
+  .switch button.on { background: #fff; color: #2a2340; }
+
+  /* ════════════════ A · Minimal glass ════════════════ */
+  .a { font-family: Inter, system-ui, sans-serif; color: #fff; }
+  .a .glass { background: rgba(255,255,255,0.14); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    border: 1px solid rgba(255,255,255,0.28); box-shadow: 0 8px 32px rgba(40,20,60,0.18); text-shadow: 0 1px 8px rgba(40,20,60,0.35); }
+  .a .top { position: absolute; top: 68px; left: 28px; display: flex; gap: 12px; align-items: stretch; }
+  .a .lvl { border-radius: 22px; padding: 14px 20px 14px 18px; }
+  .a .lvl .world { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.75; font-weight: 500; }
+  .a .lvl .name { font-weight: 300; font-size: 26px; letter-spacing: -0.01em; margin-top: 2px; }
+  .a .meter { margin-top: 10px; display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 500; }
+  .a .bar { width: 170px; height: 4px; border-radius: 3px; background: rgba(255,255,255,0.25); position: relative; overflow: visible; }
+  .a .bar i { position: absolute; inset: 0 auto 0 0; width: 38%; border-radius: 3px; background: linear-gradient(90deg, #fff, #ffe7a8); box-shadow: 0 0 12px rgba(255,230,160,0.9); }
+  .a .bar b { position: absolute; left: 70%; top: -4px; width: 2px; height: 12px; background: rgba(255,255,255,0.9); border-radius: 1px; }
+  .a .clock { border-radius: 22px; padding: 14px 18px; text-align: center; min-width: 96px; }
+  .a .clock .t { font-weight: 300; font-size: 30px; font-variant-numeric: tabular-nums; }
+  .a .clock .p { font-size: 11px; opacity: 0.75; letter-spacing: 0.06em; }
+  .a .tools { position: absolute; top: 68px; right: 28px; display: flex; gap: 8px; }
+  .a .round { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; }
+  .a .round svg { width: 20px; height: 20px; }
+  .a .round.on { background: rgba(255,255,255,0.9); color: #3b2f4f; text-shadow: none; }
+  .a .skills { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 8px; border-radius: 28px; }
+  .a .sk { width: 62px; height: 62px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; position: relative; transition: transform .25s; }
+  .a .sk svg { width: 24px; height: 24px; }
+  .a .sk span { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .a .sk.sel { background: rgba(255,255,255,0.92); color: #3b2f4f; text-shadow: none; transform: translateY(-6px); box-shadow: 0 10px 30px rgba(255,220,160,0.45); }
+  .a .sk.zero { opacity: 0.35; }
+  .a .sk kbd { position: absolute; top: 5px; left: 8px; font: 500 9px Inter; opacity: 0.6; }
+  .a .tip { position: absolute; left: 51%; top: 52%; border-radius: 14px; padding: 7px 12px; font-size: 12px; font-weight: 500; }
+  .a .toast { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); text-align: center; }
+  .a .toast .big { font-weight: 200; font-size: 44px; letter-spacing: -0.02em; text-shadow: 0 2px 30px rgba(60,30,80,0.45); }
+  .a .toast .small { font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.8; margin-top: 4px; }
+
+  /* ════════════════ B · Storybook illustrated ════════════════ */
+  .b { font-family: "Cormorant Garamond", Georgia, serif; color: #3d2a1f; }
+  .b .plate { position: relative; background:
+      radial-gradient(120% 90% at 30% 0%, #fffaf0 0%, #f8ecd4 60%, #efdcb8 100%);
+    border-radius: 14px; box-shadow: 0 1px 0 #fff inset, 0 0 0 1.5px #c9a96a, 0 0 0 5px #f6ead0, 0 0 0 6.5px #b8925a, 0 14px 30px rgba(60,35,20,0.28); }
+  .b .plate::after { content: ""; position: absolute; inset: 7px; border-radius: 9px; border: 1px solid rgba(160,120,70,0.35); pointer-events: none; }
+  .b .corner { position: absolute; width: 26px; height: 26px; color: #b8925a; }
+  .b .top { position: absolute; top: 74px; left: 34px; display: flex; gap: 18px; align-items: flex-start; }
+  .b .lvl { padding: 14px 26px 14px 24px; min-width: 300px; }
+  .b .lvl .world { font-style: italic; font-size: 17px; color: #8a6a3a; }
+  .b .lvl .name { font-family: Fraunces, serif; font-variation-settings: "SOFT" 100, "WONK" 1; font-weight: 700; font-size: 30px; line-height: 1; color: #3d2a1f; }
+  .b .meter { display: flex; gap: 6px; margin-top: 10px; align-items: center; }
+  .b .heads { display: flex; gap: 3px; }
+  .b .head { width: 17px; height: 17px; }
+  .b .meter .lbl { font-size: 16px; font-weight: 700; margin-left: 6px; }
+  .b .clock { width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; text-align: center; }
+  .b .clock::after { border-radius: 50%; }
+  .b .clock .t { font-family: Fraunces, serif; font-weight: 700; font-size: 28px; line-height: 1; }
+  .b .clock .p { font-style: italic; font-size: 14px; color: #8a6a3a; }
+  .b .tools { position: absolute; top: 76px; right: 34px; display: flex; gap: 12px; }
+  .b .medal { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, #fff7e0, #f0d9a6 60%, #d9b574); box-shadow: 0 0 0 2px #b8925a, 0 6px 14px rgba(60,35,20,0.3); color: #5a3d22; }
+  .b .medal svg { width: 22px; height: 22px; }
+  .b .skills { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; padding: 14px 18px; }
+  .b .sk { width: 72px; text-align: center; position: relative; }
+  .b .sk .art { width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 40% 35%, #fffdf6, #f1e2c2); box-shadow: 0 0 0 1.5px #c9a96a, 0 3px 8px rgba(60,35,20,0.2); transition: transform .25s; }
+  .b .sk .art svg { width: 44px; height: 44px; }
+  .b .sk .n { font-family: Fraunces, serif; font-weight: 700; font-size: 17px; margin-top: 3px; }
+  .b .sk .nm { font-style: italic; font-size: 13px; color: #8a6a3a; line-height: 1; }
+  .b .sk.sel .art { transform: translateY(-8px) scale(1.08); box-shadow: 0 0 0 2.5px #d9823f, 0 0 0 6px rgba(255,220,150,0.6), 0 10px 20px rgba(60,35,20,0.3); }
+  .b .sk.zero { opacity: 0.4; filter: grayscale(0.7); }
+  .b .ribbon { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); }
+  .b .ribbon .band { position: relative; padding: 12px 64px; background: linear-gradient(#e2875f, #c9674a); color: #fff8ec; font-family: Fraunces, serif; font-weight: 700; font-size: 28px;
+    box-shadow: 0 8px 20px rgba(60,35,20,0.3); text-shadow: 0 1px 0 rgba(0,0,0,0.2); }
+  .b .ribbon .band::before, .b .ribbon .band::after { content: ""; position: absolute; top: 12px; width: 40px; height: 100%; background: #a9533b; z-index: -1; }
+  .b .ribbon .band::before { left: -28px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 30% 50%); }
+  .b .ribbon .band::after { right: -28px; clip-path: polygon(0 0, 100% 0, 70% 50%, 100% 100%, 0 100%); }
+  .b .tip { position: absolute; left: 51%; top: 52%; padding: 6px 14px; font-size: 16px; font-weight: 700; }
+
+  /* ════════════════ C · Diegetic felt & wood ════════════════ */
+  .c { font-family: "Patrick Hand", cursive; color: #3a2a1e; }
+  .c .wood { background:
+      repeating-linear-gradient(92deg, rgba(0,0,0,0.05) 0 2px, transparent 2px 9px),
+      repeating-linear-gradient(88deg, rgba(255,255,255,0.06) 0 1px, transparent 1px 23px),
+      linear-gradient(180deg, #c98f58, #a86c3c);
+    border-radius: 12px; box-shadow: inset 0 2px 0 rgba(255,230,190,0.5), inset 0 -3px 0 rgba(60,30,10,0.35), 0 10px 22px rgba(40,20,10,0.35); }
+  .c .nail { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #e8e0d4, #7a6a5a); box-shadow: 0 1px 1px rgba(0,0,0,0.4); }
+  .c .felt { border-radius: 16px; box-shadow: 0 5px 0 rgba(0,0,0,0.12), 0 8px 18px rgba(40,20,10,0.25); position: relative; }
+  .c .felt::before { content: ""; position: absolute; inset: 5px; border-radius: 12px; border: 2px dashed rgba(255,255,255,0.55); pointer-events: none; }
+  .c .felt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0.35;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"); mix-blend-mode: soft-light; }
+  .c .sign { position: absolute; top: 66px; left: 30px; padding: 14px 28px 16px; transform: rotate(-1.5deg); color: #fff3df; text-shadow: 0 2px 0 rgba(60,30,10,0.45); }
+  .c .sign .world { font-size: 18px; opacity: 0.85; }
+  .c .sign .name { font-size: 34px; line-height: 1; }
+  .c .sign .count { margin-top: 8px; display: flex; gap: 10px; align-items: center; font-size: 20px; }
+  .c .jar { display: flex; gap: 3px; }
+  .c .bead { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #9fdaff, #3f7fd0); box-shadow: 0 1px 2px rgba(0,0,0,0.35); }
+  .c .bead.empty { background: rgba(255,255,255,0.18); box-shadow: inset 0 1px 2px rgba(0,0,0,0.35); }
+  .c .hour { position: absolute; top: 70px; left: 360px; width: 96px; text-align: center; }
+  .c .hour .tag { background: #f3e6cf; padding: 6px 10px 8px; border-radius: 6px; font-size: 26px; transform: rotate(3deg); box-shadow: 0 6px 14px rgba(40,20,10,0.3); position: relative; }
+  .c .hour .tag::before { content: ""; position: absolute; top: -9px; left: 50%; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #b08a5a; transform: translateX(-50%); background: transparent; }
+  .c .hour small { display: block; font-size: 15px; opacity: 0.7; }
+  .c .tools { position: absolute; top: 70px; right: 30px; display: flex; gap: 10px; }
+  .c .btn { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+  .c .btn::before { border-radius: 50%; }
+  .c .btn svg { width: 22px; height: 22px; position: relative; z-index: 1; }
+  .c .shelf { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 14px 20px 22px; display: flex; gap: 12px; }
+  .c .shelf .nail.l { left: 10px; top: 10px; }
+  .c .shelf .nail.r { right: 10px; top: 10px; }
+  .c .patch { width: 70px; height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; transition: transform .25s; }
+  .c .patch svg { width: 34px; height: 34px; position: relative; z-index: 1; }
+  .c .patch .n { font-size: 22px; line-height: 1; position: relative; z-index: 1; }
+  .c .patch.sel { transform: translateY(-12px) rotate(-3deg); }
+  .c .patch.zero { filter: saturate(0.2) brightness(0.9); opacity: 0.6; }
+  .c .tip { position: absolute; left: 51%; top: 52%; background: #f3e6cf; padding: 4px 12px 6px; border-radius: 6px; font-size: 18px; transform: rotate(-2deg); box-shadow: 0 6px 14px rgba(40,20,10,0.3); }
+  .c .banner { position: absolute; left: 50%; top: 21%; transform: translateX(-50%) rotate(-2deg); padding: 14px 34px 18px; font-size: 40px; color: #fff; background: #d9785a; }
+  .caption { position: fixed; left: 24px; bottom: 22px; z-index: 50; max-width: 360px; padding: 12px 16px; border-radius: 14px; background: rgba(20,16,32,0.6); color: #efe9f7;
+    font: 400 13px/1.45 Inter, sans-serif; backdrop-filter: blur(10px); }
+  .caption b { display: block; font-weight: 600; font-size: 14px; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<iframe class="bg" src="/beauty.html?nopanel&lemmings=9" title="Live scene"></iframe>
+
+<div class="switch">
+  <button data-k="a" class="on">A · Minimal glass</button>
+  <button data-k="b">B · Storybook</button>
+  <button data-k="c">C · Felt &amp; wood</button>
+</div>
+
+<!-- ═════════ A ═════════ -->
+<div class="hud a on" data-k="a">
+  <div class="top">
+    <div class="glass lvl">
+      <div class="world">Meadow · Level 3</div>
+      <div class="name">Meadow Brook</div>
+      <div class="meter"><span>4 home</span><div class="bar"><i></i><b></b></div><span style="opacity:.75">need 7 of 10</span></div>
+    </div>
+    <div class="glass clock"><div class="t">2:41</div><div class="p">par 0:47</div></div>
+  </div>
+  <div class="tools">
+    <div class="glass round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 3a9 9 0 0 1 0 18M12 3a9 9 0 0 0 0 18" stroke-dasharray="2 3"/><path d="M12 3v18"/></svg></div>
+    <div class="glass round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M19 12a7 7 0 1 1-2-5"/><path d="M17 3v4h-4"/></svg></div>
+    <div class="glass round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M9 7v10M15 7v10"/></svg></div>
+    <div class="glass round on"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 7l7 5-7 5zM12 7l7 5-7 5z"/></svg></div>
+    <div class="glass round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 12a6 6 0 1 0 2-4.5"/><path d="M5 4v4h4"/></svg></div>
+    <div class="glass round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></div>
+  </div>
+  <div class="glass tip">Walker · tap to dig</div>
+  <div class="toast"><div class="big">Combo ×4</div><div class="small">in a row</div></div>
+  <div class="glass skills" id="aSkills"></div>
+</div>
+
+<!-- ═════════ B ═════════ -->
+<div class="hud b" data-k="b">
+  <div class="top">
+    <div class="plate lvl">
+      <div class="world">Chapter One · The Meadow</div>
+      <div class="name">Meadow Brook</div>
+      <div class="meter"><div class="heads" id="bHeads"></div><span class="lbl">4 of 7 home</span></div>
+    </div>
+    <div class="plate clock"><div><div class="t">2:41</div><div class="p">par 0:47</div></div></div>
+  </div>
+  <div class="tools">
+    <div class="medal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 7v10M15 7v10"/></svg></div>
+    <div class="medal"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 7l7 5-7 5zM12 7l7 5-7 5z"/></svg></div>
+    <div class="medal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 12a6 6 0 1 0 2-4.5"/><path d="M5 4v4h4"/></svg></div>
+    <div class="medal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></div>
+  </div>
+  <div class="plate tip">Walker</div>
+  <div class="ribbon"><div class="band">Four in a row!</div></div>
+  <div class="plate skills" id="bSkills"></div>
+</div>
+
+<!-- ═════════ C ═════════ -->
+<div class="hud c" data-k="c">
+  <div class="wood sign">
+    <span class="nail" style="left:10px;top:10px"></span><span class="nail" style="right:10px;top:10px"></span>
+    <div class="world">~ the meadow ~</div>
+    <div class="name">Meadow Brook</div>
+    <div class="count"><div class="jar" id="cBeads"></div><span>4 / 7 home</span></div>
+  </div>
+  <div class="hour"><div class="tag">2:41<small>par 0:47</small></div></div>
+  <div class="tools">
+    <div class="felt btn" style="background:#6fa0d8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 7v10M15 7v10"/></svg></div>
+    <div class="felt btn" style="background:#e39a4f"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 7l7 5-7 5zM12 7l7 5-7 5z"/></svg></div>
+    <div class="felt btn" style="background:#9d86d4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12a6 6 0 1 0 2-4.5"/><path d="M5 4v4h4"/></svg></div>
+    <div class="felt btn" style="background:#8a7f76"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg></div>
+  </div>
+  <div class="tip">walker</div>
+  <div class="felt banner">four in a row!</div>
+  <div class="wood shelf" id="cShelf"><span class="nail l"></span><span class="nail r"></span></div>
+</div>
+
+<div class="caption" id="cap"></div>
+
+<script>
+  const skills = [
+    ["Climber", 2, "#6fbf8a"], ["Floater", 3, "#e98fa0"], ["Bomber", 1, "#e0685a"], ["Blocker", 2, "#d9a441"],
+    ["Builder", 4, "#c9814f"], ["Basher", 0, "#8f7fd0"], ["Digger", 3, "#6fa8d8"], ["Shifter", 2, "#b58be0"],
+  ];
+  // Line icons (A), painted icons (B), embroidered icons (C) share the same shapes.
+  const shape = {
+    Climber: '<path d="M16 3v18"/><path d="M6 19l3-4 3 2 2-5"/><circle cx="9" cy="7" r="2.2"/>',
+    Floater: '<path d="M3 11c0-5 4-7 9-7s9 2 9 7c-1.5-1.5-3-1.5-4.5 0-1.5-1.5-3-1.5-4.5 0-1.5-1.5-3-1.5-4.5 0-1.5-1.5-3-1.5-4.5 0z"/><path d="M12 11v8c0 1.5-2 1.5-2 0"/>',
+    Bomber: '<circle cx="11" cy="14" r="6"/><path d="M15 9l2-2"/><path d="M18 3l.8 1.5 1.5.8-1.5.8-.8 1.5-.8-1.5-1.5-.8 1.5-.8z"/>',
+    Blocker: '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M7 12h10"/>',
+    Builder: '<path d="M3 20h6v-4h4v-4h4V8h4"/>',
+    Basher: '<path d="M3 12h10"/><path d="M10 8l4 4-4 4"/><path d="M18 5v14"/>',
+    Digger: '<path d="M12 3v11"/><path d="M8 11l4 4 4-4"/><path d="M4 20c3-1.5 5 1 8-.5s5 1 8-.5"/>',
+    Shifter: '<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5" stroke-dasharray="2 2.5"/>',
+  };
+  const sel = 4;
+  document.getElementById("aSkills").innerHTML = skills.map(([n, c], i) =>
+    `<div class="sk ${i === sel ? "sel" : ""} ${c === 0 ? "zero" : ""}"><kbd>${i + 1}</kbd><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${shape[n]}</svg><span>${c}</span></div>`).join("");
+  document.getElementById("bSkills").innerHTML = '<svg class="corner" style="left:-6px;top:-6px" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 24V8a6 6 0 0 1 6-6h16M6 24V10a4 4 0 0 1 4-4h14"/><circle cx="4" cy="4" r="2" fill="currentColor"/></svg>' +
+    skills.map(([n, c, col], i) =>
+    `<div class="sk ${i === sel ? "sel" : ""} ${c === 0 ? "zero" : ""}"><div class="art"><svg viewBox="0 0 24 24" fill="${col}33" stroke="${col}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${shape[n]}</svg></div><div class="n">${c}</div><div class="nm">${n}</div></div>`).join("");
+  document.getElementById("cShelf").innerHTML += skills.map(([n, c, col], i) =>
+    `<div class="felt patch ${i === sel ? "sel" : ""} ${c === 0 ? "zero" : ""}" style="background:${col}; transform: ${i === sel ? "" : `rotate(${((i * 37) % 7) - 3}deg)`}"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 1.6" stroke-linecap="round" stroke-linejoin="round">${shape[n]}</svg><div class="n">${c}</div></div>`).join("");
+  const head = (on) => `<svg class="head" viewBox="0 0 20 20"><circle cx="10" cy="11" r="7" fill="${on ? "#6c8fe0" : "none"}" stroke="#8a6a3a" stroke-width="1.2"/><path d="M7 5c1-3 5-3 6 0" stroke="${on ? "#6fc46a" : "#c9b08a"}" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+  document.getElementById("bHeads").innerHTML = Array.from({ length: 10 }, (_, i) => head(i < 4)).join("");
+  document.getElementById("cBeads").innerHTML = Array.from({ length: 7 }, (_, i) => `<span class="bead ${i < 4 ? "" : "empty"}"></span>`).join("");
+
+  const captions = {
+    a: ["A · Minimal glass", "Almost invisible. Frosted pills, thin type, and the world does the talking. Calm, modern, Alba / Tiny Glade-like."],
+    b: ["B · Storybook illustrated", "A picture-book frame: engraved cream plates with gilt borders, painted skill medallions, and ribbon banners. Warm, Ghibli title-card feel."],
+    c: ["C · Felt & wood", "Diegetic: skills are stitched felt patches on a wooden shelf, the level name is a nailed sign, lemmings home are glass beads. Matches the plush lemmings."],
+  };
+  const setK = (k) => {
+    document.querySelectorAll(".hud").forEach((h) => h.classList.toggle("on", h.dataset.k === k));
+    document.querySelectorAll(".switch button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    document.getElementById("cap").innerHTML = `<b>${captions[k][0]}</b>${captions[k][1]}`;
+  };
+  document.querySelectorAll(".switch button").forEach((b) => (b.onclick = () => setK(b.dataset.k)));
+  setK(new URLSearchParams(location.search).get("k") || "a");
+</script>
+</body>
+</html>

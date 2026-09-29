@@ -11,6 +11,7 @@ import { makeCloudSea } from "./world/cloudSea";
 import { Fireflies, Mist, Motes } from "./world/particles";
 import { LemmingParade } from "./actors/lemmings";
 import { debugPanel } from "./debugPanel";
+import { heightOf, loadRocks, loadTree, placeTree, swayTrees, type Tree } from "./world/props";
 import { Raycaster, Vector2, Color as C3 } from "three/webgpu";
 import { GlowParticles } from "./world/particles";
 import { Grass, scatterGrass } from "./world/grass";
@@ -74,6 +75,29 @@ const loop = [[20, 33], [28, 31], [35.3, 30.6], [36.6, 33.4], [37, 36.3], [32, 3
 const parade = new LemmingParade(model, loop, terrain.chunks, Number(q.get("lemmings") ?? 9), groundHeight);
 scene.add(parade.group);
 
+// Props: the hero tree on the hill (god rays through its crown), a smaller one by the falls, pebbles.
+const treeSrc = await loadTree();
+const treeH = heightOf(treeSrc);
+const trees: Tree[] = [];
+for (const [x, z, h, rot, seed] of [[17, 13, 11, 0.4, 1], [44.5, 29, 6, 2.1, 2], [9, 21, 4.8, 4, 3]] as const) {
+  const tr = placeTree(treeSrc, new Vector3(x, groundHeight(x, z) - 0.15, z), h / treeH, rot, seed);
+  trees.push(tr);
+  scene.add(tr.group);
+}
+const rockSrc = await loadRocks();
+let rs = 7;
+const rr = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
+for (let k = 0; k < 26; k++) {
+  const [sx, sz] = STREAM[Math.floor(rr() * (STREAM.length - 2))]!;
+  const side = rr() < 0.5 ? -1 : 1;
+  const x = sx + (rr() - 0.5) * 4, z = sz + side * (1.7 + rr() * 1.2);
+  const r = rockSrc[Math.floor(rr() * rockSrc.length)]!.clone();
+  r.position.set(x, groundHeight(x, z) - 0.08, z);
+  r.scale.setScalar(0.25 + rr() * 0.45);
+  r.rotation.y = rr() * 6.28;
+  scene.add(r);
+}
+
 // Lush grass over every gentle soil slope, kept out of the stream, mown short along the footpath.
 const pathPts = parade.pathSamples.filter((_, i) => i % 6 === 0);
 const pathDist = (x: number, z: number) => {
@@ -81,7 +105,7 @@ const pathDist = (x: number, z: number) => {
   for (const p of pathPts) d = Math.min(d, (p.x - x) ** 2 + (p.z - z) ** 2);
   return Math.sqrt(d);
 };
-const scattered = scatterGrass(terrain.initial, Number(q.get("grass") ?? 150), (x, _y, z) => streamDist(x, z).d < 1.6, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)));
+const scattered = scatterGrass(terrain.initial, Number(q.get("grass") ?? 150), (x, _y, z) => streamDist(x, z).d < 1.6 || Math.hypot(x - 17, z - 13) < 0.9, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)));
 const grass = new Grass(scattered.blades, scattered.shapes);
 grass.sunDir.value.copy(sunDir);
 scene.add(grass.mesh);
@@ -259,6 +283,7 @@ renderer.setAnimationLoop(() => {
   motes.update(t);
   mist.update(dt);
   parade.update(t, dt);
+  swayTrees(trees, t, grass.wind.value);
   grass.setTramplers(parade.positions());
   dirt.update(dt);
   if (Math.floor(t * 20) !== Math.floor((t - dt) * 20)) fireflies.attract = pick();

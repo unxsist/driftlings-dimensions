@@ -14,7 +14,7 @@ const ICON: Record<Skill, string> = {
 export const SKILL_NAME: Record<Skill, string> = {
   climber: "climber", floater: "floater", bomber: "bomber", blocker: "blocker", builder: "builder", basher: "basher", digger: "digger", turner: "signpost",
 };
-const SKILL_COLOR: Record<Skill, string> = {
+export const SKILL_COLOR: Record<Skill, string> = {
   climber: "#6fbf8a", floater: "#e98fa0", bomber: "#e0685a", blocker: "#d9a441", builder: "#c9814f", basher: "#8f7fd0", digger: "#6fa8d8", turner: "#b58be0",
 };
 const ORDER: Skill[] = ["builder", "basher", "digger", "blocker", "climber", "floater", "bomber", "turner"];
@@ -49,6 +49,8 @@ export class FeltHud {
   private countLabel!: HTMLSpanElement;
   private time!: HTMLDivElement;
   private tipEl!: HTMLDivElement;
+  private curEl!: HTMLDivElement;
+  private curKey = "";
   private hintEl!: HTMLDivElement;
   private btnPause!: HTMLButtonElement;
   private btnSpeed!: HTMLButtonElement;
@@ -85,7 +87,8 @@ export class FeltHud {
         <button class="felt btn b-restart" style="background:#9d86d4" title="Restart (R)" aria-label="Restart">${svg(TOOL.restart, "#fff", 2.4)}</button>
         <button class="felt btn b-sound" style="background:#8a7f76" title="Sound" aria-label="Sound">${svg(TOOL.sound, "#fff", 2.4)}</button>
       </div>
-      <div class="paper tip" hidden></div>
+      <div class="paper tip" hidden><span class="who"></span><span class="what"></span></div>
+      <div class="felt cur" hidden></div>
       <div class="paper hint">${opts.hint ?? ""}</div>
       <div class="wood shelf"><span class="nail l"></span><span class="nail r"></span></div>`;
     const jar = this.el.querySelector(".jar")!;
@@ -98,6 +101,8 @@ export class FeltHud {
     this.countLabel = this.el.querySelector(".cl")!;
     this.time = this.el.querySelector(".hour .tag")!;
     this.tipEl = this.el.querySelector(".tip")!;
+    this.curEl = this.el.querySelector(".cur")!;
+    this.curKey = "";
     this.hintEl = this.el.querySelector(".hint")!;
     if (!opts.hint) this.hintEl.hidden = true;
     this.btnPause = this.el.querySelector(".b-pause")!;
@@ -117,7 +122,7 @@ export class FeltHud {
       p.style.transform = `rotate(${((i * 37) % 7) - 3}deg)`;
       p.title = SKILL_NAME[s];
       p.setAttribute("aria-label", SKILL_NAME[s]);
-      p.innerHTML = `<span class="key">${i + 1}</span>${svg(ICON[s])}<span class="n">0</span>${s === "turner" ? '<span class="dir">→</span>' : ""}`;
+      p.innerHTML = `<span class="key">${i + 1}</span>${svg(ICON[s])}<span class="n">0</span><span class="nm">${SKILL_NAME[s]}</span>${s === "turner" ? '<span class="dir">→</span>' : ""}`;
       p.onclick = () => this.cb.onSkill(s);
       shelf.appendChild(p);
       this.patches.set(s, p);
@@ -153,12 +158,49 @@ export class FeltHud {
     this.btnNuke.classList.toggle("on", st.nukeArmed);
   }
 
-  tip(x: number, y: number, text: string | null) {
-    this.tipEl.hidden = !text;
-    if (!text) return;
-    this.tipEl.textContent = text;
+  /** Tag over the hovered lemming: who it is, and what the armed skill will do (or why not). */
+  tip(x: number, y: number, info: { who: string; what?: string; tone?: "ok" | "warn" | "no" } | null) {
+    this.tipEl.hidden = !info;
+    if (!info) return;
+    (this.tipEl.firstElementChild as HTMLElement).textContent = info.who;
+    const what = this.tipEl.lastElementChild as HTMLElement;
+    what.textContent = info.what ?? "";
+    what.hidden = !info.what;
+    this.tipEl.className = `paper tip ${info.tone ?? ""}`;
     this.tipEl.style.left = `${x}px`;
     this.tipEl.style.top = `${y}px`;
+  }
+
+  /** The armed skill's patch following the cursor. */
+  cursor(x: number, y: number, skill: Skill | null, tone: "idle" | "ok" | "warn" | "no") {
+    this.curEl.hidden = !skill;
+    if (!skill) return;
+    const key = skill + (skill === "turner" ? String(this.turnLeft) : "");
+    if (key !== this.curKey) {
+      this.curKey = key;
+      this.curEl.style.background = SKILL_COLOR[skill];
+      this.curEl.innerHTML = svg(ICON[skill], "#fff", 2.4);
+    }
+    this.curEl.className = `felt cur ${tone === "warn" ? "ok" : tone}`;
+    this.curEl.style.translate = `${x + 16}px ${y + 14}px`;
+  }
+
+  /** A patch pops off a lemming as it takes a skill; the shelf patch gives a little squeeze. */
+  pop(x: number, y: number, skill: Skill) {
+    const p = document.createElement("div");
+    p.className = "felt pop";
+    p.style.background = SKILL_COLOR[skill];
+    p.style.left = `${x}px`;
+    p.style.top = `${y}px`;
+    p.innerHTML = svg(ICON[skill], "#fff", 2.4);
+    this.el.appendChild(p);
+    setTimeout(() => p.remove(), 950);
+    const patch = this.patches.get(skill);
+    if (patch) {
+      patch.classList.remove("bump");
+      void patch.offsetWidth;
+      patch.classList.add("bump");
+    }
   }
 
   banner(text: string, colorHex = "#d9785a") {

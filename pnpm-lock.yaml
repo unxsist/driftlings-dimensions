@@ -127,6 +127,10 @@ importers:
       '@lr/sim2':
         specifier: workspace:*
         version: link:../sim2
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.3
+        version: 26.6.3
 
   packages/net:
     dependencies:

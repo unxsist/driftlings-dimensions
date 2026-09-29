@@ -7,9 +7,9 @@ export const TPS = 60;
 /** ~1.15 lemming heights per second, the speed picked at Gate 1. */
 export const WALK_SPEED = 20;
 const LOOK = 256;
-const STEP_UP = 300;
+export const STEP_UP = 300;
 const SCAN_DOWN = 560;
-const HEAD_LOW = 560;
+export const HEAD_LOW = 560;
 const HEAD_HIGH = 780;
 const GRAVITY = 3;
 const FALL_MAX = 110;
@@ -17,18 +17,18 @@ const FLOAT_MAX = 16;
 export const SPLAT_HEIGHT = 5 * 1024;
 const BUILD_TICKS = 16;
 export const PLANKS = 14;
-const PLANK_RUN = 300;
-const PLANK_RISE = 120;
+export const PLANK_RUN = 300;
+export const PLANK_RISE = 120;
 const DIG_TICKS = 10;
-const DIG_R = 400;
-const DIG_STEP = 100;
+export const DIG_R = 400;
+export const DIG_STEP = 100;
 const BASH_TICKS = 8;
-const BASH_R = 500;
-const BASH_STEP = 100;
+export const BASH_R = 500;
+export const BASH_STEP = 100;
 export const BOMB_FUSE = 5 * TPS;
-const BOMB_R = 1536;
+export const BOMB_R = 1536;
 const CLIMB_SPEED = 12;
-const BLOCK_R = 360;
+export const BLOCK_R = 360;
 const EXIT_TICKS = 30;
 const SHRUG_TICKS = 40;
 const FIRST_SPAWN = 45;
@@ -37,6 +37,9 @@ export const FLAG_CLIMBER = 1;
 export const FLAG_FLOATER = 2;
 /** `count` value marking a BLOCK-state lemming as a signpost. */
 export const SIGNPOST = -1;
+
+/** Reasons a skill can't be assigned (see Sim2.whyNot). */
+export type AssignBlock = "gone" | "none-left" | "already" | "busy" | "stone";
 
 const Q14 = 16384;
 const fwdX = (h: number, d: number) => Math.trunc((isin(h) * d) / Q14);
@@ -143,19 +146,34 @@ export class Sim2 {
   }
 
   canAssign(i: number, skill: Skill): boolean {
-    if (i < 0 || i >= this.stats.spawned || (this.skills[skill] ?? 0) <= 0) return false;
+    return this.whyNot(i, skill) === null;
+  }
+
+  /** Why `skill` can't be given to lemming i right now, or null when it can. */
+  whyNot(i: number, skill: Skill): AssignBlock | null {
+    if (i < 0 || i >= this.stats.spawned) return "gone";
     const L = this.lem;
     const s = L.state[i]!;
-    if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING) return false;
+    if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING) return "gone";
+    // What the lemming is doing explains more than an empty shelf, so it goes first.
+    const r = this.stateBlock(i, skill, s);
+    return r ?? ((this.skills[skill] ?? 0) <= 0 ? "none-left" : null);
+  }
+
+  private stateBlock(i: number, skill: Skill, s: number): AssignBlock | null {
+    const L = this.lem;
     switch (skill) {
-      case "climber": return (L.flags[i]! & FLAG_CLIMBER) === 0;
-      case "floater": return (L.flags[i]! & FLAG_FLOATER) === 0;
-      case "bomber": return L.fuse[i]! < 0;
+      case "climber": return (L.flags[i]! & FLAG_CLIMBER) === 0 ? null : "already";
+      case "floater": return (L.flags[i]! & FLAG_FLOATER) === 0 ? null : "already";
+      case "bomber": return L.fuse[i]! < 0 ? null : "already";
       case "blocker":
-      case "turner": return s === LState.WALK;
-      case "builder": return s === LState.WALK || s === LState.BASH || s === LState.DIG || s === LState.SHRUG;
-      case "basher":
-      case "digger": return s === LState.WALK || s === LState.BUILD || s === LState.BASH || s === LState.DIG || s === LState.SHRUG;
+      case "turner": return s === LState.WALK ? null : s === LState.BLOCK ? "already" : "busy";
+      case "builder": return s === LState.WALK || s === LState.BASH || s === LState.DIG || s === LState.SHRUG ? null : s === LState.BUILD ? "already" : "busy";
+      case "basher": return s === LState.WALK || s === LState.BUILD || s === LState.DIG || s === LState.SHRUG ? null : s === LState.BASH ? "already" : "busy";
+      case "digger":
+        if (!(s === LState.WALK || s === LState.BUILD || s === LState.BASH || s === LState.SHRUG)) return s === LState.DIG ? "already" : "busy";
+        // Refuse rather than waste the skill on an instant shrug.
+        return materialAt(this.field, L.x[i]!, L.y[i]! - 120, L.z[i]!) === Mat.STONE ? "stone" : null;
     }
   }
 

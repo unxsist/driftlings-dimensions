@@ -1,6 +1,9 @@
 import { Vector2, Vector3 } from "three/webgpu";
 import { deserializeField } from "@lr/field";
-import { Cause, FLAG_CLIMBER, FLAG_FLOATER, LState, SIGNPOST, SIM2_VERSION, Sim2, score2, type Input, type Skill } from "@lr/sim2";
+import {
+  BOMB_R, Cause, FLAG_CLIMBER, FLAG_FLOATER, LState, PLANK_RISE, SIGNPOST, SIM2_VERSION, Sim2, forecastBash, forecastBuild, forecastDig, isSplat, score2,
+  type AssignBlock, type BashForecast, type BuildForecast, type DigForecast, type Input, type Skill,
+} from "@lr/sim2";
 import { MEADOW_BROOK, MEADOW_BROOK_SOLUTION, groundHeight, runRules } from "@lr/levels2";
 import fieldUrl from "@lr/levels2/baked/meadow-brook.lrf?url";
 import { createRenderer } from "./gfx/renderer";
@@ -8,7 +11,9 @@ import { buildMeadowWorld } from "./world/meadowWorld";
 import { SimLemmings } from "./actors/simLemmings";
 import { Entrance, ExitHouse, Planks } from "./world/levelProps";
 import { loadBridge } from "./world/decor";
-import { FeltHud, SKILL_NAME } from "./hud/feltHud";
+import { FeltHud, SKILL_COLOR, SKILL_NAME } from "./hud/feltHud";
+import { SkillGhost } from "./actors/skillGhost";
+import type { MeshBasicNodeMaterial } from "three/webgpu";
 import { audio, initAudio } from "../audio";
 import { submitReplay2 } from "./net2";
 
@@ -41,6 +46,8 @@ world.scene.add(exitHouse.group);
 const { plank } = await loadBridge();
 const planks = new Planks(plank);
 world.scene.add(planks.group);
+const ghost = new SkillGhost();
+world.scene.add(ghost.group);
 
 // ─── Game state ──────────────────────────────────────────────────────────────
 let sim: Sim2;
@@ -54,6 +61,10 @@ let paused = false;
 let nukeArmed = false;
 let selected: Skill | null = null;
 let hovered = -1;
+/** Time scale that eases down while a skill is armed over a lemming (render pacing only). */
+let focus = 1;
+const SLOWMO = Number(q.get("slowmo") ?? 0.4);
+const mousePx = { x: -100, y: -100 };
 let chain = 0, lastExit = -999;
 let exitGlow = 0;
 let finishedShown = false;
@@ -121,7 +132,8 @@ function assign(i: number, right: boolean) {
     audio.sfx("uiBack");
     return;
   }
-  const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: selected, ...(selected === "turner" ? { param: right || hud.turnLeft ? 0 : 1 } : {}) };
+  // Right-click assigns a signpost pointing the other way.
+  const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: selected, ...(selected === "turner" ? { param: hud.turnLeft !== right ? 0 : 1 } : {}) };
   sim.push(inp);
   inputs.push(inp);
 }
@@ -163,10 +175,16 @@ function handle(events: ReturnType<Sim2["step"]>) {
         audio.voice("ohno", { pos: at(p), seed: e.id });
         break;
       }
-      case "assign":
+      case "assign": {
         audio.sfx("assign", { pos: at(lemWorld(e.id)) });
+        const hp = lemmings.positionOf(e.id);
+        if (hp) {
+          const v = hp.clone().setY(hp.y + 0.6).project(rig.camera);
+          hud.pop((v.x * 0.5 + 0.5) * innerWidth + 44, (-v.y * 0.5 + 0.5) * innerHeight, e.skill);
+        }
         if (e.skill === "blocker" || e.skill === "turner") audio.sfx(e.skill === "turner" ? "signpost" : "blockerPlant", { pos: at(lemWorld(e.id)) });
         break;
+      }
       case "brush": {
         brushes.push(e.brush);
         if (e.brush.op === "sphere") {
@@ -222,6 +240,8 @@ addEventListener("pointerup", () => {
 });
 addEventListener("pointermove", (e: PointerEvent) => {
   mouse.copy(toNdc(e));
+  mousePx.x = e.clientX;
+  mousePx.y = e.clientY;
   if (!drag) return;
   drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y);
   if (drag.moved > 6) {
@@ -249,28 +269,128 @@ addEventListener("keydown", (e: KeyboardEvent) => {
   else if (k === "d" || k === "arrowright") rig.yaw -= 0.25;
 });
 
-/** Nearest lemming to the cursor on screen, preferring ones the selected skill applies to. */
+/**
+ * The lemming under the cursor: each lemming is a screen-space capsule from feet to head, so
+ * you get the one you point at, not whichever is closest to its centre. Near-ties go to the
+ * one the armed skill can apply to, and the current hover is sticky so it doesn't flicker
+ * between neighbours.
+ */
 function pick(): number {
-  const mx = (mouse.x * 0.5 + 0.5) * innerWidth, my = (-mouse.y * 0.5 + 0.5) * innerHeight;
-  let best = -1, bestD = 55 * 55, bestOk = false;
+  const mx = mousePx.x, my = mousePx.y;
+  const toPx = (v: Vector3) => [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight] as const;
+  let best = -1, bestScore = Infinity;
   for (let i = 0; i < sim.stats.spawned; i++) {
     const p = lemmings.positionOf(i);
-    if (!p) continue;
-    const s = sim.lem.state[i]!;
-    if (s === LState.EXITING) continue;
-    const v = p.clone().setY(p.y + 0.45).project(rig.camera);
-    const d = ((v.x * 0.5 + 0.5) * innerWidth - mx) ** 2 + ((-v.y * 0.5 + 0.5) * innerHeight - my) ** 2;
-    const ok = !!selected && sim.canAssign(i, selected);
-    if ((ok && (!bestOk || d < bestD)) || (!bestOk && d < bestD)) {
-      if (d < 55 * 55) {
-        best = i;
-        bestD = d;
-        bestOk = ok;
-      }
+    if (!p || sim.lem.state[i] === LState.EXITING) continue;
+    const [fx, fy] = toPx(p.clone().setY(p.y + 0.1).project(rig.camera));
+    const [hx, hy] = toPx(p.clone().setY(p.y + 0.95).project(rig.camera));
+    const sx = hx - fx, sy = hy - fy, len2 = sx * sx + sy * sy || 1;
+    const t = Math.max(0, Math.min(1, ((mx - fx) * sx + (my - fy) * sy) / len2));
+    const d = Math.hypot(fx + sx * t - mx, fy + sy * t - my);
+    // Body half-width scales with on-screen size; never smaller than a comfortable target.
+    const radius = Math.max(18, Math.sqrt(len2) * 0.42);
+    let score = d / radius;
+    if (score > 1.6) continue;
+    if (selected && !sim.canAssign(i, selected)) score += 0.35;
+    if (i === hovered) score -= 0.25;
+    if (score < bestScore) {
+      bestScore = score;
+      best = i;
     }
   }
   return best;
 }
+
+// ─── What the armed skill will do ───────────────────────────────────────────
+type Tone = "ok" | "warn" | "no";
+interface Plan { key: string; skill: Skill; i: number; tone: Tone; what: string; dig?: DigForecast; bash?: BashForecast; build?: BuildForecast; splat?: boolean; turnYaw?: number }
+const BUSY: Record<number, string> = {
+  [LState.FALL]: "falling", [LState.CLIMB]: "climbing", [LState.BLOCK]: "standing guard", [LState.BUILD]: "building", [LState.BASH]: "bashing", [LState.DIG]: "digging",
+};
+const metres = (q: number) => `${(q / Q).toFixed(1)} m`;
+function whyText(i: number, skill: Skill, why: AssignBlock): string {
+  switch (why) {
+    case "none-left": return `no ${SKILL_NAME[skill]}s left`;
+    case "already": return `already a ${SKILL_NAME[skill]}`;
+    case "busy": return `busy ${BUSY[sim.lem.state[i]!] ?? ""}, wait a moment`;
+    case "stone": return "standing on stone, can't dig here";
+    default: return "out of reach";
+  }
+}
+let planCache: Plan | null = null;
+function plan(i: number, skill: Skill): Plan {
+  const key = `${i}:${skill}:${sim.tick}:${hud.turnLeft}:${sim.skills[skill]}`;
+  if (planCache?.key === key) return planCache;
+  const L = sim.lem, x = L.x[i]!, y = L.y[i]!, z = L.z[i]!, h = L.heading[i]!;
+  const p: Plan = { key, skill, i, tone: "ok", what: "" };
+  const why = sim.whyNot(i, skill);
+  if (why) {
+    p.tone = "no";
+    p.what = whyText(i, skill, why);
+    return (planCache = p);
+  }
+  const floater = (L.flags[i]! & FLAG_FLOATER) !== 0;
+  switch (skill) {
+    case "digger": {
+      const fc = (p.dig = forecastDig(sim.field, x, y, z));
+      if (fc.end === "stone") [p.tone, p.what] = fc.depth < 300 ? ["warn", "stone just below, barely a scratch"] : ["ok", `digs ${metres(fc.depth)} down, then hits stone`];
+      else if (fc.end === "through") {
+        p.splat = isSplat(fc.drop) && !floater;
+        [p.tone, p.what] = fc.drop < 0 ? ["warn", `digs ${metres(fc.depth)}, then falls off the world!`]
+          : p.splat ? ["warn", `digs ${metres(fc.depth)}, then falls ${metres(fc.drop)}, too far!`]
+          : ["ok", `digs ${metres(fc.depth)}, then drops ${metres(fc.drop)} below`];
+      } else p.what = `digs deep, over ${metres(fc.depth)}`;
+      break;
+    }
+    case "basher": {
+      const fc = (p.bash = forecastBash(sim.field, x, y, z, h));
+      let len = 0;
+      for (let k = fc.carveFrom + 1; k < fc.path.length; k++) len += Math.hypot(fc.path[k]![0] - fc.path[k - 1]![0], fc.path[k]![2] - fc.path[k - 1]![2]);
+      len += 380;
+      [p.tone, p.what] = fc.end === "none" ? ["warn", "no wall ahead, it'll give up"]
+        : fc.end === "stone" ? ["warn", `tunnels ${metres(len)}, then stone stops it`]
+        : fc.end === "long" ? ["ok", `tunnels on for ${metres(len)}+`]
+        : ["ok", `tunnels ${metres(len)} through`];
+      break;
+    }
+    case "builder": {
+      const fc = (p.build = forecastBuild(sim.field, x, y, z, h, L.state[i] === LState.BUILD ? L.count[i]! : undefined));
+      const n = fc.planks.length;
+      [p.tone, p.what] = fc.end === "full" ? ["ok", `lays ${n} steps, climbing ${metres(n * PLANK_RISE)}`]
+        : n === 0 ? ["warn", "no headroom to build here"]
+        : ["warn", `only ${n} step${n === 1 ? "" : "s"}, then bumps its head`];
+      break;
+    }
+    case "blocker": p.what = "stands firm and turns the others back"; break;
+    case "turner":
+      p.turnYaw = (((h + (hud.turnLeft ? 3072 : 1024)) & 4095) / 4096) * Math.PI * 2;
+      p.what = "points everyone the arrow's way · right-click flips";
+      break;
+    case "bomber": p.what = `goes boom in 5 s, a ${metres(BOMB_R * 2)} crater`; break;
+    case "climber": p.what = "will climb up any wall it meets"; break;
+    case "floater": p.what = "will float down safely from any height"; break;
+  }
+  return (planCache = p);
+}
+
+function updateGhost(pl: Plan | null) {
+  if (!pl || pl.tone === "no" || spectate) return ghost.hide();
+  const foot = lemmings.positionOf(pl.i);
+  if (!foot) return ghost.hide();
+  ghost.setColor(SKILL_COLOR[pl.skill]);
+  const step = sim.tick >> 2;
+  switch (pl.skill) {
+    case "digger": return ghost.dig(`${pl.i}:dig:${pl.dig!.depth}:${pl.dig!.end}:${pl.dig!.drop}:${pl.splat}`, foot, pl.dig!, !!pl.splat);
+    case "basher": return pl.bash!.end === "none" ? ghost.hide() : ghost.bash(`${pl.i}:bash:${step}`, pl.bash!);
+    case "builder": return ghost.build(`${pl.i}:build:${step}`, pl.build!, sim.lem.heading[pl.i]!);
+    case "bomber": return ghost.area("bomb", foot, BOMB_R / Q, true);
+    case "blocker": return ghost.area("block", foot, 0.5, false);
+    case "turner": return ghost.arrow("turn", foot, pl.turnYaw!);
+    case "climber": return ghost.arrow("climb", foot, 0, true);
+    default: return ghost.hide();
+  }
+}
+
 const STATE_NAME: Record<number, string> = {
   [LState.WALK]: "walker", [LState.FALL]: "falling", [LState.CLIMB]: "climbing", [LState.BLOCK]: "blocker", [LState.BUILD]: "builder",
   [LState.BASH]: "basher", [LState.DIG]: "digger", [LState.SHRUG]: "shrug", [LState.EXITING]: "home!",
@@ -321,7 +441,10 @@ renderer.setAnimationLoop(() => {
   last = now;
   const t = now / 1000;
   if (!paused && !sim.finished) {
-    acc += dt * speed;
+    // Ease time down while a skill is armed over a lemming it can take.
+    const aiming = !!selected && hovered >= 0 && !spectate && sim.canAssign(hovered, selected);
+    focus += ((aiming ? SLOWMO : 1) - focus) * Math.min(1, dt * 5);
+    acc += dt * speed * focus;
     let steps = 0;
     while (acc >= DT && steps < 16) {
       acc -= DT;
@@ -351,12 +474,17 @@ renderer.setAnimationLoop(() => {
   exitGlow *= Math.exp(-dt * 3);
   exitHouse.update(t, exitGlow);
   planks.update(dt);
+  const pl = hovered >= 0 && selected && !spectate ? plan(hovered, selected) : null;
+  updateGhost(pl);
+  ghost.update(dt);
+  (lemmings.ring.material as MeshBasicNodeMaterial).color.set(pl ? (pl.tone === "no" ? "#e0685a" : SKILL_COLOR[pl.skill]) : "#fff4c8");
   if (hovered >= 0) {
     const p = lemmings.positionOf(hovered)!;
-    const v = p.clone().setY(p.y + 1.1).project(rig.camera);
-    hud.tip((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, label(hovered));
+    const v = p.clone().setY(p.y + 1.15).project(rig.camera);
+    hud.tip((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, { who: label(hovered), what: pl?.what, tone: pl?.tone });
   } else hud.tip(0, 0, null);
-  canvas.style.cursor = hovered >= 0 ? (selected && sim.canAssign(hovered, selected) ? "crosshair" : "pointer") : drag ? "grabbing" : "default";
+  hud.cursor(mousePx.x, mousePx.y, spectate || drag?.moved ? null : selected, pl ? pl.tone : "idle");
+  canvas.style.cursor = drag && drag.moved > 6 ? "grabbing" : "default";
   hud.update({
     saved: sim.stats.saved, lost: sim.stats.dead, out: sim.stats.spawned, total: level.lemmings, quota: level.saveQuota,
     timeLeft: level.timeLimit - sim.tick, par: level.parTime, elapsed: sim.tick, skills: sim.skills, selected, paused, speed, nukeArmed,

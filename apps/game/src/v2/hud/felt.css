@@ -51,7 +51,33 @@
 .fh .patch.zero { filter: saturate(0.2) brightness(0.9); opacity: 0.55; }
 .fh .patch .dir { position: absolute; bottom: 4px; right: 8px; font-size: 14px; z-index: 1; }
 
-.fh .tip { position: absolute; padding: 3px 12px 5px; font-size: 18px; transform: translate(-50%, -150%) rotate(-2deg); white-space: nowrap; pointer-events: none; }
+.fh .tip { position: absolute; padding: 4px 13px 6px; font-size: 16px; line-height: 1.15; transform: translate(-50%, -100%) rotate(-2deg); white-space: nowrap; pointer-events: none; text-align: center; border-left: 5px solid var(--tone, #b8a58a); }
+.fh .tip .who { opacity: 0.62; font-size: 15px; display: block; }
+.fh .tip .what { font-size: 20px; display: block; }
+.fh .tip.ok { --tone: #5f9f5a; }
+.fh .tip.warn { --tone: #e39a4f; }
+.fh .tip.warn .what { color: #b45a1c; }
+.fh .tip.no { --tone: #c2442f; }
+.fh .tip.no .what { color: #a8392a; }
+
+/* The armed skill rides along with the cursor as a small felt patch. */
+.fh .cur { position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; pointer-events: none; transition: scale .18s cubic-bezier(.3,1.8,.5,1), opacity .2s; }
+.fh .cur::before { inset: 3px; border-radius: 8px; border-width: 1.5px; }
+.fh .cur svg { width: 20px; height: 20px; position: relative; z-index: 1; }
+.fh .cur.ok { scale: 1.25; }
+.fh .cur.no { opacity: 0.75; filter: saturate(0.35); }
+.fh .cur.no::after { content: ""; opacity: 1; background: linear-gradient(45deg, transparent 45%, #c2442f 45% 55%, transparent 55%); mix-blend-mode: normal; }
+.fh .cur.idle { opacity: 0.7; }
+
+/* A skill patch pops off the lemming when it's assigned. */
+.fh .pop { position: absolute; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; pointer-events: none; animation: fhPopUp 0.9s cubic-bezier(.2,1.2,.4,1) both; }
+.fh .pop::before { inset: 3px; border-radius: 8px; }
+.fh .pop svg { width: 22px; height: 22px; position: relative; z-index: 1; }
+@keyframes fhPopUp { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.4) rotate(-20deg); } 25% { opacity: 1; transform: translate(-50%, -90%) scale(1.15) rotate(4deg); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -190%) scale(0.9) rotate(-3deg); } }
+.fh .patch.bump { animation: fhBump .45s cubic-bezier(.3,1.8,.5,1); }
+@keyframes fhBump { 40% { scale: 0.86; } }
+.fh .patch .nm { position: absolute; bottom: -24px; left: 50%; transform: translateX(-50%); font-size: 16px; color: #fff3df; text-shadow: 0 1px 0 rgba(60,30,10,0.6); white-space: nowrap; opacity: 0; transition: opacity .2s; z-index: 2; }
+.fh .patch.sel .nm, .fh .patch:hover .nm { opacity: 1; }
 .fh .banner { position: absolute; left: 50%; top: 20%; transform: translateX(-50%) rotate(-2deg); padding: 12px 32px 16px; font-size: 38px; background: #d9785a; pointer-events: none;
   animation: fhBanner 2.2s cubic-bezier(.2,1.4,.4,1) both; white-space: nowrap; }
 @keyframes fhBanner { 0% { opacity: 0; transform: translateX(-50%) rotate(-8deg) scale(0.6); } 18% { opacity: 1; transform: translateX(-50%) rotate(-2deg) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) rotate(-2deg) translateY(-18px); } }

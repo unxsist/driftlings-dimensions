@@ -47,29 +47,35 @@ export interface ConstellationNode {
 }
 
 export const CONSTELLATION: ConstellationNode[] = [
+  // Meadow: a gentle S-curve.
   { id: "meadow-1", pos: [0, 0, 0], after: [] },
-  { id: "meadow-2", pos: [4, 1, -1], after: ["meadow-1"] },
-  { id: "meadow-3", pos: [8, 0, 1], after: ["meadow-2"] },
-  { id: "meadow-4", pos: [11, 2, -3], after: ["meadow-3"] },
-  { id: "meadow-5", pos: [12, -2, 3], after: ["meadow-3"] },
-  { id: "meadow-6", pos: [15, 1, -5], after: ["meadow-4"] },
-  { id: "meadow-7", pos: [16, -2, 5], after: ["meadow-5"] },
-  { id: "meadow-8", pos: [19, 0, -2], after: ["meadow-6", "meadow-7"] },
-  { id: "meadow-9", pos: [22, 2, 2], after: ["meadow-8"] },
-  { id: "meadow-10", pos: [25, 0, -1], after: ["meadow-9"] },
-  { id: "secret-1", pos: [27, 4, -6], after: ["meadow-10"], secret: true },
-  { id: "clock-1", pos: [29, -3, -5], after: ["meadow-8"], stars: 14 },
-  { id: "clock-2", pos: [33, -2, -7], after: ["clock-1"] },
-  { id: "mirror-1", pos: [29, 3, 5], after: ["meadow-7"], stars: 12 },
-  { id: "mirror-2", pos: [33, 4, 7], after: ["mirror-1"] },
-  { id: "garden-1", pos: [30, 0, 0], after: ["meadow-10"], stars: 18 },
-  { id: "garden-2", pos: [35, 1, 1], after: ["garden-1"] },
-  { id: "clock-3", pos: [36, -4, -10], after: ["clock-2"] },
-  { id: "garden-3", pos: [38, 3, 3], after: ["garden-2"] },
-  { id: "storm-3", pos: [43, -4, -3], after: ["storm-2"] },
-  { id: "storm-1", pos: [38, -3, -4], after: ["clock-2", "garden-2"], stars: 24 },
-  { id: "storm-2", pos: [41, -1, -1], after: ["storm-1"] },
-  { id: "void-1", pos: [46, 0, 2], after: ["storm-2", "mirror-2"], stars: 30 },
+  { id: "meadow-2", pos: [4, 0.5, -2], after: ["meadow-1"] },
+  { id: "meadow-3", pos: [8, 0, -1], after: ["meadow-2"] },
+  { id: "meadow-4", pos: [11, 0.5, -5], after: ["meadow-3"] },
+  { id: "meadow-5", pos: [12, -0.5, 3], after: ["meadow-3"] },
+  { id: "meadow-6", pos: [15, 0.5, -6], after: ["meadow-4"] },
+  { id: "meadow-7", pos: [16, 0, 5], after: ["meadow-5"] },
+  { id: "meadow-8", pos: [19, 0, -1], after: ["meadow-6", "meadow-7"] },
+  { id: "meadow-9", pos: [23, 0.5, 1], after: ["meadow-8"] },
+  { id: "meadow-10", pos: [27, 0, -1], after: ["meadow-9"] },
+  { id: "secret-1", pos: [28, 3, -6], after: ["meadow-10"], secret: true },
+  // Clockwork: north branch.
+  { id: "clock-1", pos: [24, 0, -11], after: ["meadow-8"], stars: 14 },
+  { id: "clock-2", pos: [29, 0.5, -14], after: ["clock-1"] },
+  { id: "clock-3", pos: [34, 0, -16], after: ["clock-2"] },
+  // Mirror Realm: south branch.
+  { id: "mirror-1", pos: [22, 0, 10], after: ["meadow-7"], stars: 12 },
+  { id: "mirror-2", pos: [27, 0.5, 13], after: ["mirror-1"] },
+  // Impossible Garden: straight ahead.
+  { id: "garden-1", pos: [33, 0.5, 2], after: ["meadow-10"], stars: 18 },
+  { id: "garden-2", pos: [37, 0, 5], after: ["garden-1"] },
+  { id: "garden-3", pos: [41, 0.5, 8], after: ["garden-2"] },
+  // Storm Isles: where the branches meet.
+  { id: "storm-1", pos: [42, 0, -8], after: ["clock-2", "garden-2"], stars: 24 },
+  { id: "storm-2", pos: [46, 0.5, -5], after: ["storm-1"] },
+  { id: "storm-3", pos: [49, 0, -10], after: ["storm-2"] },
+  // The Void: the end of the line.
+  { id: "void-1", pos: [55, 1, 0], after: ["storm-2", "mirror-2"], stars: 30 },
 ];
 
 // ─── Daily challenge: a campaign level remixed by seeded mutators ──────────

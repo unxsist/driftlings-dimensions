@@ -265,3 +265,34 @@ export function Help() {
     </Modal>
   );
 }
+
+export function HallOfFame() {
+  const [data] = createResource(() => api.globalLeaderboard(50).catch(() => null));
+  return (
+    <Modal onClose={() => setModal(null)}>
+      <h2>Hall of Fame</h2>
+      <p class="muted small">Sum of every player's best verified score across the campaign.</p>
+      <Show when={!data.loading} fallback={<p class="faint">Unrolling the scroll…</p>}>
+        <Show when={data()} fallback={<p class="faint">The leaderboard server is offline.</p>}>
+          <table class="board" style={{ "margin-top": "10px" }}>
+            <tbody>
+              <For each={data()!.entries}>
+                {(e) => (
+                  <tr class={data()!.me?.player.id === e.player.id ? "me" : ""}>
+                    <td class="rank">{e.rank}</td>
+                    <td>{e.player.name}</td>
+                    <td class="small muted">{e.levels} levels</td>
+                    <td class="val">{e.total.toLocaleString()}</td>
+                  </tr>
+                )}
+              </For>
+            </tbody>
+          </table>
+          <Show when={data()!.me && !data()!.entries.some((e) => e.player.id === data()!.me!.player.id)}>
+            <p class="small">You: #{data()!.me!.rank} · {data()!.me!.total.toLocaleString()}</p>
+          </Show>
+        </Show>
+      </Show>
+    </Modal>
+  );
+}

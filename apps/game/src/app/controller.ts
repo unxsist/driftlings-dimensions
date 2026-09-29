@@ -16,7 +16,7 @@ import { UPGRADES, nodeState, recordRun, nextOpenLevel, type Achievement } from 
 import type { LeaderboardResponse, SubmitRunResponse } from "@lr/net";
 
 export type Screen = "loading" | "title" | "map" | "play" | "editor" | "community";
-export type Modal = null | "settings" | "achievements" | "tree" | "pause" | "results" | "daily" | "photo" | "leaderboard" | "help" | "wardrobe" | "profile";
+export type Modal = null | "settings" | "achievements" | "tree" | "pause" | "results" | "daily" | "photo" | "leaderboard" | "help" | "wardrobe" | "profile" | "fame";
 
 export interface Toast {
   id: number;

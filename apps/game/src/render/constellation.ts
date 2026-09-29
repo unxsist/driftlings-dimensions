@@ -47,10 +47,10 @@ export class ConstellationView implements View {
   private sky: Sky;
   private target = new Vector3();
   private goal = new Vector3();
-  private dist = 46;
-  private goalDist = 46;
+  private dist = 58;
+  private goalDist = 58;
   private yaw = -0.35;
-  private pitch = 0.42;
+  private pitch = 0.78;
   private ray = new Raycaster();
   mouse = new Vector2(-10, -10);
   hovered: string | null = null;
@@ -80,7 +80,7 @@ export class ConstellationView implements View {
     this.stars = new Points(sg, new PointsMaterial({ color: "#fff6e0", size: 1.2, sizeAttenuation: true, transparent: true, opacity: 0.8, blending: AdditiveBlending, depthWrite: false }));
     this.scene.add(this.stars);
 
-    const S = 2.3;
+    const S = 3.1;
     const geo = makePartGeometries();
     const byId = new Map<string, NodeObj>();
     const block = new RoundedBoxGeometry(0.95, 0.95, 0.95, 2, 0.14);
@@ -114,7 +114,7 @@ export class ConstellationView implements View {
         accent.position.set(0.8, 0.8, -0.8);
         island.add(accent);
       }
-      island.scale.setScalar(0.62);
+      island.scale.setScalar(0.8);
       g.add(island);
       const ring = new Mesh(new TorusGeometry(1.7, 0.06, 8, 48), new MeshBasicMaterial({ color: st === "cleared" ? "#ffe08a" : "#ffffff", transparent: true, opacity: st === "open" ? 0.9 : st === "cleared" ? 0.6 : 0.15, toneMapped: false }));
       ring.rotation.x = Math.PI / 2;
@@ -125,7 +125,8 @@ export class ConstellationView implements View {
       const stars = starsOf(node.id);
       if (st !== "locked") {
         const l = label(`${lv.name}${stars ? "  " + "★".repeat(stars) : ""}`, st === "cleared" ? "#ffe9b8" : "#ffffff", 40);
-        l.position.set(0, 2.1, 0);
+        l.scale.multiplyScalar(0.95);
+        l.position.set(0, 2.4, 0);
         g.add(l);
       }
       this.scene.add(g);
@@ -156,8 +157,8 @@ export class ConstellationView implements View {
       if (!ns.length) continue;
       const c = ns.reduce((acc, n) => acc.add(n.base), new Vector3()).multiplyScalar(1 / ns.length);
       const l = label(w.name, new Color(w.accent).lerp(new Color("#ffffff"), 0.4).getStyle(), 64);
-      l.scale.multiplyScalar(2.2);
-      l.position.copy(c).add(new Vector3(0, 7, 0));
+      l.scale.multiplyScalar(1.5);
+      l.position.copy(c).add(new Vector3(0, 5.5, 0));
       this.scene.add(l);
     }
 
@@ -177,7 +178,13 @@ export class ConstellationView implements View {
     const n = this.nodes.find((x) => x.id === id);
     if (n) {
       this.goal.copy(n.base).add(new Vector3(4, 0, 0));
-      this.goalDist = 34;
+      this.goalDist = 40;
+    } else if (id === null) {
+      // Overview: frame the whole sky.
+      const c = this.nodes.reduce((acc, x) => acc.add(x.base), new Vector3()).multiplyScalar(1 / Math.max(1, this.nodes.length));
+      this.goal.copy(c);
+      const span = Math.max(...this.nodes.map((x) => x.base.distanceTo(c)));
+      this.goalDist = Math.min(140, span * 2.2 + 20);
     }
   }
 

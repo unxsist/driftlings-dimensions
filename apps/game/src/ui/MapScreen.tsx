@@ -136,7 +136,8 @@ export function MapScreen() {
         <button class="btn lav small" onClick={() => setModal("tree")}>Skill Tree</button>
         <button class="btn gold small" onClick={() => setModal("wardrobe")}>Wardrobe</button>
         <button class="btn ghost small" onClick={() => setModal("achievements")}>Achievements</button>
-        <button class="icon-btn" onClick={() => setModal("profile")} aria-label="Profile">{Icon.users()}</button>
+        <button class="icon-btn" onClick={() => setModal("fame")} aria-label="Hall of Fame" title="Hall of Fame">{Icon.trophy()}</button>
+        <button class="icon-btn" onClick={() => setModal("profile")} aria-label="Profile" title="Profile & friends">{Icon.users()}</button>
         <button class="icon-btn" onClick={() => setModal("settings")} aria-label="Settings">{Icon.gear()}</button>
       </div>
       <Show when={selectedNode()} keyed>

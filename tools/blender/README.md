@@ -26,6 +26,7 @@ node tools/blender/inspect_glb.mjs apps/game/public/assets/*.glb   # names, tris
 | `lemming_variants.py` + `lemming_variant_model.py` | variant design data (v1/v2/v3) and their generic builder (shape, hair locks, face, skin, colours) |
 | `compare_variants.py` | renders the variant comparison sheet + walk strip from the exported GLBs |
 | `lemming_v4.py` + `compare_v4.py` | V4 "crafted plush" (V1 + fluff, stitches, collar/cuffs, face morph targets) and its V1-vs-V4 sheet |
+| `compare_v4b.py` | V4 readability check: the first V4 (`--v4a`) vs the readable V4 at in-game size (`previews/v4b_readability.png`) |
 | `props_tree.py` | tree + `tex/leaf.png` |
 | `props_rocks.py`, `props_mushrooms.py`, `props_flowers.py` (flowers + butterfly), `props_bridge.py` | props |
 | `inspect_glb.mjs` | GLB verifier (plain Node, no deps) |
@@ -140,7 +141,10 @@ Notes
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/lemming_v4.py -- [--previews --sheet --strip=walk --faces --model-preview --look=cx,cy,cz,tx,ty,tz,lens]
 #   (lemming.py -- --variant v4 delegates to it; build_all.sh builds it by default)
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/compare_v4.py   # previews/v4_sheet.png
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/lemming_v4.py -- --v4a   # first V4 look -> tools/blender/build/lemming_v4a.glb
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/compare_v4b.py  # previews/v4b_readability.png
 ```
+(`--out=path.glb` overrides the output file of either look.)
 
 V1's proportions, joints and palette with:
 * **Fluff:** hair as 4 shingled rows of short felt tufts (50 locks, flat "soft" tips that flick out at the hem),
@@ -168,6 +172,27 @@ V1's proportions, joints and palette with:
   Head acting was added to float, fall, shrug, climb, block, wave, dig and build.
 * **Stride:** planted-foot travel D = 0.42 per cycle, so **STRIDE = 0.21** (same as V1). `compare_v4.py` measures it
   from the exported GLB (`GAIT ... planted-foot travel`).
+* **Readable at play distance (current default).** At play zoom the lemming is ~80-140 px tall, where the
+  first V4's face only read in close-ups. Without making it cartoonier:
+  * features: button eyes ~20% larger (rx 0.0325, rz 0.0355), a touch lower (z 0.7405) and wider apart (x 0.0915),
+    and a little more satin (`eye_black` roughness 0.42); brows thicker (0.0036 at the ends, 0.0132 in the middle)
+    and longer (0.043); a darker thread (`#3b1a12`) for brows and mouth; a thicker mouth (0.0076); stronger blush.
+  * shape keys pushed for distance: `eye_happy` a real ^ crescent, `eye_wide` 1.25x, `brow_determined`
+    steeper, `brow_worried`/`brow_raised` higher, `mouth_oh` larger, `mouth_frown` more curved,
+    `mouth_smile` wider, `eye_blink` a thicker lid stroke. All numbers are in `V4["face"]` (`eye_morph`,
+    `brow_morph`, `mouth_morph`).
+  * per-clip weights (`readable_face`): scared clips (fall, poof) get inner-up worried brows and a bigger "oh";
+    work clips (dig, bash, build, block, climb) steeper brows and a narrowed squint; shrug full raised brows and
+    a clear frown; cheer a wider open grin.
+  * posture (`readable_body`): dig/bash/build a hunched lean (spine +4, chest +8 deg) with the chin brought up so
+    the face stays level (from the game's 35 deg camera a face tipped down is just hair); shrug +8 deg head tilt
+    with forearms turned out and palms up; cheer arms wider and the face tipped up; fall arm flailing kept out to
+    the sides, face up; block chest out. `walk` is unchanged apart from a slightly warmer smile (stride identical).
+  * `--v4a` rebuilds the first V4 byte-for-byte (`V4A` in the script, `readable=False`).
+  * Check sheet: `compare_v4b.py` renders six expressions old vs new at 1:1 in-game size (~110 px tall,
+    camera 35 deg down, fov 32, cropped from a 1080p frame), a 2x zoom and close-ups. At that size the face
+    reads through the eye shapes (dots / ^ ^ / slits / big buttons / closed lines) plus the body pose;
+    brows and mouth are 1-3 px and only support it.
 * **Budget:** 5.9k tris (body 5.3k incl. hair 1.9k, face 0.54k), 574 KB. The head faces buried under the hair are
   culled, and decimation keeps the face region ~2.5x denser. No fuzz shell: the silhouette comes from geometry,
   and sheen/rim/fibre noise comes from the game's felt shader.

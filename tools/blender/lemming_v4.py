@@ -1,9 +1,11 @@
 """V4 "Crafted plush": V1's proportions, but fluffier, more detailed and more expressive.
 
   Blender -b --factory-startup -P tools/blender/lemming_v4.py -- [--previews] [--sheet] [--strip=walk]
-          [--model-preview] [--no-export] [--no-anim] [--only=walk,idle]
+          [--model-preview] [--no-export] [--no-anim] [--only=walk,idle] [--v4a] [--out=file.glb]
   (tools/blender/lemming.py -- --variant v4 delegates here.)
 Writes apps/game/public/assets/lemming_v4.glb. Same armature (23 bones incl. `prop`), same clip names, in place.
+The default is the "readable" V4 (bigger eyes, bolder brows/mouth, stronger expression shapes and posture so
+emotion reads at ~100 px). --v4a rebuilds the first V4 look exactly, to tools/blender/build/lemming_v4a.glb.
 
 What V4 adds on top of V1 (lemming_variants.V1 is the base design):
   * fluff: finer felt locks (two layers + fringe wisps), a curled cowlick, lumpy stuffed felt (low-frequency
@@ -114,6 +116,42 @@ V4.update(
               sway=0.0045, yaw=4, chest_yaw=5, arm=12, arm_fwd=3, arm_lag=0.1, elbow=(14, 10), raise_=5, nod=1.1,
               head_lag=0.12),
     walk_cycles=4,
+    readable=False,
+)
+# V4 as first shipped ("V4a", commit d9021c6): reproducible with --v4a. Every face number below is the original.
+V4["face"].update(
+    # eye morph shapes in eye radii: blink (lid-line band, down-curve), happy (arch lift, drop, band), wide
+    eye_morph=dict(blink=(1.08, 0.2, 0.2, 0.13, 0.22), happy=(1.06, 0.18, 0.4, 0.15, 0.26), wide=(1.14, 0.04, 1.06)),
+    brow_th=(0.0007, 0.0026),                     # stroke half-thickness: ends + middle
+    brow_morph=dict(raised=(0.0095, 0.0022), worried=(0.0125, 0.0026, 0.0018),
+                    determined=(0.0062, 0.0026, 0.0015, 0.0022, 1.15)),
+    mouth_morph=dict(smile=(0.023, 0.0155, 0.0031), oh=(0.0105, 0.0125, 0.003), line=(0.0155, 0.0021),
+                     frown=(0.0165, 0.0085, 0.0027, 0.0032)),
+    blush_head=0.28,
+)
+V4A = V4
+V4 = dict(V4A)
+V4.update(
+    key="v4",
+    title="V4 Crafted plush (readable)",
+    # darker embroidery thread: the brows and mouth have to read as strokes from 10 m away
+    palette=dict(V4A["palette"], thread="#3b1a12", blush=(1.0, 0.6, 0.57)),
+    face=dict(V4A["face"],
+              # button eyes ~20% larger, a touch lower and wider apart (still satin, same highlight strands)
+              eye_x=0.0915, eye_z=0.7405, eye_rx=0.0325, eye_rz=0.0355, eye_h=0.0142,
+              eye_morph=dict(blink=(1.1, 0.2, 0.22, 0.2, 0.24),       # thicker closed-lid stroke
+                             happy=(1.12, 0.32, 0.8, 0.25, 0.3),      # a proper ^ crescent
+                             wide=(1.25, 0.1, 1.1)),
+              # thicker, longer felt-stroke brows
+              brow=dict(x=0.0935, z=0.791, len=0.0215), brow_th=(0.0018, 0.0048),
+              brow_morph=dict(raised=(0.0135, 0.003), worried=(0.0175, 0.004, 0.0025),
+                              determined=(0.012, 0.0065, 0.002, 0.0035, 1.2)),
+              mouth=dict(z=0.6895, hw=0.0205, curve=0.0075, thick=0.0038),
+              mouth_morph=dict(smile=(0.027, 0.0195, 0.0046), oh=(0.016, 0.02, 0.005),
+                               line=(0.0205, 0.0036), frown=(0.0195, 0.0135, 0.0042, 0.0052)),
+              cheek=dict(x=0.1265, z=0.6995, r=0.033, amount=0.3), blush_head=0.38),
+    eye_rough=0.42,         # larger eyes, so a little more satin (less of a glossy toy-eye hotspot)
+    readable=True,          # stronger per-clip expression weights and body acting (see face_for / body_extra)
 )
 
 
@@ -458,14 +496,18 @@ class FaceMesh:
 EYE_BLACK, EYE_SHINE, THREAD = 0, 1, 2
 
 
-def eye_map(key, a, b):
-    """disc coords (a, b) (unit disc, a = +X) -> (x scale, z scale, height scale) in eye radii."""
+def eye_map(key, a, b, EM):
+    """disc coords (a, b) (unit disc, a = +X) -> (x scale, z scale, height scale) in eye radii.
+    EM = face["eye_morph"]: blink/happy (x scale, drop, arch, band, height), wide (scale, lift, height)."""
     if key == "eye_blink":      # closed, gently down-curved stitched lid line
-        return a * 1.08, (-0.2 - 0.2 * (1 - a * a)) + b * 0.13, 0.22
+        sx, z0, cv, band, hs = EM["blink"]
+        return a * sx, (-z0 - cv * (1 - a * a)) + b * band, hs
     if key == "eye_happy":      # ^ ^ happy squint
-        return a * 1.06, (-0.18 + 0.4 * (1 - a * a)) + b * 0.15, 0.26
+        sx, z0, cv, band, hs = EM["happy"]
+        return a * sx, (-z0 + cv * (1 - a * a)) + b * band, hs
     if key == "eye_wide":
-        return a * 1.14, b * 1.14 + 0.04, 1.06
+        sc, up, hs = EM["wide"]
+        return a * sc, b * sc + up, hs
     return a, b, 1.0
 
 
@@ -474,7 +516,7 @@ def build_eye(fm, proj, F, side):
     ex, ez, rx, rz, H = F["eye_x"] * s, F["eye_z"], F["eye_rx"], F["eye_rz"], F["eye_h"]
 
     def dome(key, a, b, rim=False, extra=0.0, hide=False):
-        X, Z, hs = eye_map(key, a, b)
+        X, Z, hs = eye_map(key, a, b, F["eye_morph"])
         rho2 = min(1.0, a * a + b * b)
         h = -0.0012 if rim else H * hs * (1.0 - rho2) ** 0.55
         if hide:
@@ -526,17 +568,21 @@ def build_brow(fm, proj, F, side):
     def fn(key, u, v):                 # u: -1 inner .. +1 outer, v: -1 bottom .. +1 top
         x = s * (B["x"] + u * B["len"])
         z = B["z"] + 0.003 * (1 - u * u) - 0.0012 * u
-        th = 0.0007 + 0.0026 * (1 - u * u) ** 0.6
+        th = F["brow_th"][0] + F["brow_th"][1] * (1 - u * u) ** 0.6
         inner, outer = (1 - u) / 2, (1 + u) / 2
+        BM = F["brow_morph"]
         if key == "brow_raised":
-            z += 0.0095 + 0.0022 * (1 - u * u)
+            up, arch = BM["raised"]
+            z += up + arch * (1 - u * u)
         elif key == "brow_worried":
-            z += 0.0125 * inner - 0.0026 * outer
-            x -= s * 0.0018 * inner
+            up, down, pinch = BM["worried"]
+            z += up * inner - down * outer
+            x -= s * pinch * inner
         elif key == "brow_determined":
-            z += -0.0062 * inner + 0.0026 * outer - 0.0015 * (1 - u * u)
-            x -= s * 0.0022 * inner
-            th *= 1.15
+            down, up, sag, pinch, thk = BM["determined"]
+            z += -down * inner + up * outer - sag * (1 - u * u)
+            x -= s * pinch * inner
+            th *= thk
         h = 0.0003 + 0.0011 * (1 - v * v) ** 0.5
         return proj(x, z + v * th, h)
     rows = [[fm.vert(lambda k, u=-1 + 2 * i / (NU - 1), v=v: fn(k, u, v)) for i in range(NU)]
@@ -546,16 +592,20 @@ def build_brow(fm, proj, F, side):
     fm.grid(rows, THREAD)
 
 
-def mouth_params(key, M):
+def mouth_params(key, M, MM):
+    """(half width, curve, half thickness, z offset, relief scale) of the mouth stroke for a shape key."""
     W, c, Hh, dz, hp = M["hw"], M["curve"], M["thick"], 0.0, 1.0
     if key == "mouth_smile":
-        W, c, Hh = 0.023, 0.0155, 0.0031
+        W, c, Hh = MM["smile"]
     elif key == "mouth_oh":
-        W, c, Hh, dz, hp = 0.0105, 0.0, 0.0125, -0.003, 0.6
+        W, Hh, drop = MM["oh"]
+        c, dz, hp = 0.0, -drop, 0.6
     elif key == "mouth_line":
-        W, c, Hh = 0.0155, 0.0, 0.0021
+        W, Hh = MM["line"]
+        c = 0.0
     elif key == "mouth_frown":
-        W, c, Hh, dz = 0.0165, -0.0085, 0.0027, 0.0032
+        W, c, Hh, dz = MM["frown"]
+        c = -c
     return W, c, Hh, dz, hp
 
 
@@ -564,7 +614,7 @@ def build_mouth(fm, proj, F):
     NU, NV = 13, 5
 
     def fn(key, u, v):
-        W, c, Hh, dz, hp = mouth_params(key, M)
+        W, c, Hh, dz, hp = mouth_params(key, M, F["mouth_morph"])
         x = u * W
         z = M["z"] + dz + c * u * u + v * Hh * math.sqrt(max(0.0, 1.0 - (0.97 * u) ** 2))
         h = 0.00035 + 0.0011 * hp * (1 - v * v) ** 0.5
@@ -818,7 +868,7 @@ def bake_colors(ob, bvhs, C, G):
             for s in (1, -1):
                 c = Vector((ch["x"] * s, 0, ch["z"]))
                 d = math.hypot(co.x - c.x, co.z - c.z)
-                w = (1.0 - smoothstep(ch["r"] * 0.6, ch["r"] * 2.2, d)) * 0.28 * (co.y < 0)
+                w = (1.0 - smoothstep(ch["r"] * 0.6, ch["r"] * 2.2, d)) * F["blush_head"] * (co.y < 0)
                 r, g, b = lerp(r, blush[0], w), lerp(g, blush[1], w), lerp(b, blush[2], w)
         if name == "blush":
             best = 1e9
@@ -994,7 +1044,38 @@ def face_for(name, ph):
         f["mouth_oh"] = tr(ph, [(0, 0.2), (0.25, 0.75), (1, 0.85)])
         f["mouth_frown"] = tr(ph, [(0, 0.0), (0.25, 0.4), (1, 0.4)])
         f["eye_blink"] = 0.6 * bump(ph, 0.3, 0.1)
+    if READABLE:
+        readable_face(name, ph, f)
     return {k: clamp(v) for k, v in f.items()}
+
+
+def readable_face(name, ph, f):
+    """V4 readable: push each clip's expression to its extreme, so that at ~100 px the features form a
+    distinct silhouette (eye shape + mouth blob + brow angle) rather than a subtle blend."""
+    if name == "walk":
+        f["mouth_smile"] = 0.42
+    elif name in ("fall", "poof"):                   # scared: huge eyes, worried (inner-up) brows, big "oh"
+        f["brow_worried"] = min(1.0, f["brow_worried"] * 2.0 + (0.1 if name == "fall" else 0.0))
+        f["brow_raised"] *= 0.7
+        f["mouth_oh"] = min(1.0, f["mouth_oh"] * 1.15)
+        f["mouth_frown"] = max(f["mouth_frown"], 0.3 * f["mouth_oh"])
+    elif name in ("dig", "bash", "build", "block", "climb"):   # determined: steep brows, narrowed eyes
+        f["brow_determined"] = min(1.0, f["brow_determined"] * 1.15)
+        f["eye_blink"] = min(0.6, f["eye_blink"] + 0.14 * f["brow_determined"])
+        f["mouth_frown"] = max(f["mouth_frown"], 0.25 * f["mouth_line"])
+    elif name == "cheer":
+        up = tr(ph, [(0, 0), (0.12, 0), (0.26, 1), (0.8, 1), (0.92, 0.5), (1, 0.4)])
+        f["mouth_oh"] = 0.75 * up
+        f["brow_raised"] = 0.65 * up
+    elif name == "wave":
+        f["eye_happy"] *= 1.3
+    elif name == "float":
+        f["eye_happy"] += 0.15
+    elif name == "shrug":                            # "dunno": brows up and apart, a clear downturned mouth
+        e = tr(ph, [(0, 0), (0.28, 1), (0.64, 1), (1, 0)])
+        f["brow_raised"] = 1.0 * e
+        f["brow_worried"] = 0.55 * e
+        f["mouth_frown"] = 0.95 * e
 
 
 def body_extra(name, ph, p):
@@ -1025,14 +1106,57 @@ def body_extra(name, ph, p):
         LA.head(p, tilt=-4 * e * LA.sn(2 * ph))
     elif name in ("dig", "build"):
         LA.head(p, tilt=2)
+    if READABLE:
+        readable_body(name, ph, p)
+
+
+def readable_body(name, ph, p):
+    """V4 readable: stronger posture where it carries the emotion at play distance (walk untouched)."""
+    if name == "shrug":                              # bigger head tilt, palms further up and out
+        e = LA.track(ph, [(0, 0), (0.28, 1), (0.64, 1), (1, 0)])
+        LA.head(p, tilt=8 * e, nod=-3 * e)
+        LA.add(p, "chest", "r", (-3 * e, 2 * e, 0))
+        for sd in ("L", "R"):
+            LA.arm(p, sd, raise_=14 * e, swing=-6 * e, bend=6 * e, twist=48 * e)   # forearms out, palms up
+    elif name == "cheer":                            # arms wider and higher, face tipped up to the camera
+        up = max(0.0, LA.track(ph, [(0, 0), (0.12, -0.15), (0.26, 1), (0.66, 1), (0.9, 0), (1, 0)]))
+        LA.head(p, nod=-7 * up)
+        LA.add(p, "chest", "r", (-5 * up, 0, 0))
+        for sd in ("L", "R"):
+            LA.arm(p, sd, raise_=10 * up, swing=8 * up)
+    elif name in ("dig", "bash", "build"):
+        # hunched, determined lean (chest over the work), but the chin comes up so the face stays level and
+        # keeps looking ahead: from the game's high camera a face tipped down is just the top of the hair
+        LA.add(p, "spine", "r", (4, 0, 0))
+        LA.add(p, "chest", "r", (8, 0, 0))
+        if name == "dig":           # dig(): body lean 15 - 5c, head nod -4 - 3c
+            c = LA.cs(ph)
+            LA.head(p, nod=-19 + 8 * c)
+        elif name == "bash":        # bash(): body lean 14 + 6e, head nod +4
+            e = LA.bump(ph, 0.2, 0.2) + LA.bump(ph, 0.7, 0.2)
+            LA.head(p, nod=-21 - 5 * e)
+        else:                       # build(): head nod -lean / 4
+            lean = LA.track(ph, [(0, 3), (0.25, 7), (0.5, 19), (0.62, 20), (0.82, 17), (1, 3)])
+            LA.head(p, nod=-12 - 0.5 * lean)
+        for sd in ("L", "R"):                        # elbows in, shoulders forward
+            LA.arm(p, sd, swing=4, raise_=-4)
+    elif name == "fall":        # flailing: bigger, out-of-phase arm circles, kept out to the sides (off the face)
+        for sd, o in (("L", 0.0), ("R", 0.5)):
+            LA.arm(p, sd, raise_=-6 + 10 * LA.sn(2 * ph + o), swing=-16 + 12 * LA.sn(2 * ph + o + 0.25),
+                   bend=4 + 10 * LA.sn(2 * ph + o + 0.4))
+        LA.head(p, tilt=4 * LA.sn(2 * ph + 0.2), nod=-8)     # face tipped up: the "oh!" shows from above
+    elif name == "block":                            # planted, chest out
+        LA.add(p, "chest", "r", (-3, 0, 0))
 
 
 C_WALK_CYCLES = 4
+READABLE = True
 
 
 def clip_table(C):
-    global C_WALK_CYCLES
+    global C_WALK_CYCLES, READABLE
     C_WALK_CYCLES = C.get("walk_cycles", 1)
+    READABLE = C.get("readable", False)
     base = LA.anim_table()
     out = {}
     for name, (fn, n, loop) in base.items():
@@ -1180,10 +1304,19 @@ def preview_faces(arm, face, actions, C):
 
 
 # ============================================================================================ main
+V4A_GLB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build", "lemming_v4a.glb")
+
+
 def main():
     ensure_dirs()
     reset()
-    C = V4
+    C = V4A if "--v4a" in ARGS else V4
+    out = os.path.join(ASSETS, "lemming_v4.glb") if C is V4 else V4A_GLB
+    for a in ARGS:
+        if a.startswith("--out="):
+            out = os.path.abspath(a.split("=", 1)[1])
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    print("BUILD", C["title"], "->", out)
     L.VARIANT = "v4"
     L.FACE_Z = C["head_c"][2] - 0.02
     body, face, anchors = build_model(C)
@@ -1224,7 +1357,7 @@ def main():
                 kb.value = 0.0
         kw = dict(L.EXPORT_KW, export_morph=True, export_morph_normal=True, export_morph_tangent=False,
                   export_morph_animation=True, export_meshopt_compression_enable="--meshopt" in ARGS)
-        export_glb(os.path.join(ASSETS, "lemming_v4.glb"), [arm, body, face], animations=bool(actions), extra=kw)
+        export_glb(out, [arm, body, face], animations=bool(actions), extra=kw)
     if "--previews" in ARGS or "--sheet" in ARGS or "--faces" in ARGS or any(a.startswith("--strip=") for a in ARGS):
         felt_preview_materials(skip=("eye_black", "eye_shine"))
         preview_scene()

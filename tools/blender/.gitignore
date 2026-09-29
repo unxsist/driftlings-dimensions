@@ -1,3 +1,4 @@
 # regenerable: PREVIEWS=1 tools/blender/build_all.sh
 previews/
 __pycache__/
+build/

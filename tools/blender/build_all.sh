@@ -8,6 +8,8 @@
 #                                                  # (v4 = lemming_v4.py: face morph targets, stitches, collar, cuffs)
 #   COMPARE=1 tools/blender/build_all.sh    # also render previews/variants_compare.png + variants_walk_strip.png
 #                                           # and previews/v4_sheet.png (V1 vs V4 + V4 expressions)
+#                                           # and previews/v4b_readability.png (V4 as first shipped vs the readable V4;
+#                                           # builds the old look to tools/blender/build/lemming_v4a.glb via --v4a)
 #   BLENDER=/path/to/Blender tools/blender/build_all.sh
 set -euo pipefail
 
@@ -37,7 +39,7 @@ run() {
     cat "$log" >&2
     exit 1
   fi
-  grep -E "^(TRIS|ANIM|EXPORTED|SHEET|WALKFIT|GAIT|MORPHS)" "$log" || true
+  grep -E "^(TRIS|ANIM|EXPORTED|SHEET|WALKFIT|GAIT|MORPHS|BUILD)" "$log" || true
   rm -f "$log"
 }
 
@@ -68,6 +70,8 @@ if [[ "${COMPARE:-0}" == "1" ]]; then
   run compare_variants.py
   if [[ -f "$REPO/apps/game/public/assets/lemming_v4.glb" ]]; then
     run compare_v4.py
+    run lemming_v4.py --v4a
+    run compare_v4b.py
   fi
 fi
 

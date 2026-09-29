@@ -41,6 +41,11 @@ export class DensityField {
   readonly cz: number;
   private chunks: Chunk[];
   private dirty = new Set<number>();
+  /**
+   * Extra solids layered over the terrain (the sim's moving bodies): returns a density in
+   * the same scale as sample.ts `density` for a Q10 point. Not copied by clone().
+   */
+  overlay: ((x: number, y: number, z: number) => number) | null = null;
 
   constructor(nx: number, ny: number, nz: number) {
     this.nx = nx;

@@ -1,5 +1,6 @@
 import { DensityField, Mat, addPlank, carveSphere, icos, isin, isqrt } from "@lr/field";
 import { GROUND_BLOCKED, GROUND_NONE, groundBetween, materialAt, solid, wallNormal } from "./sample";
+import { Bodies } from "./bodies";
 import { Cause, LState, type Brush, type Input, type Level2, type QVec, type SimEvent, type Skill } from "./types";
 
 // ─── Tuning (Q10 units; 60 ticks per second) ────────────────────────────────
@@ -100,6 +101,7 @@ export interface Snapshot {
   stats: Stats;
   nuked: boolean;
   finished: boolean;
+  bodies: Bodies;
 }
 
 /**
@@ -111,6 +113,7 @@ export class Sim2 {
   readonly level: Level2;
   field: DensityField;
   lem: Lemmings;
+  bodies: Bodies;
   tick = 0;
   skills: Partial<Record<Skill, number>>;
   stats: Stats = { spawned: 0, saved: 0, dead: 0, skillsUsed: 0, exitTicks: [] };
@@ -124,6 +127,13 @@ export class Sim2 {
     this.field = field;
     this.lem = new Lemmings(level.lemmings);
     this.skills = { ...level.skills };
+    this.bodies = new Bodies(level.bodies ?? []);
+    this.attachBodies();
+  }
+
+  /** Bodies join the terrain through the field's overlay. */
+  private attachBodies() {
+    this.field.overlay = this.bodies.n ? this.bodies.density : null;
   }
 
   get alive(): number {
@@ -187,6 +197,7 @@ export class Sim2 {
     }
     this.spawn();
     const L = this.lem;
+    if (this.bodies.n) this.stepBodies();
     for (let i = 0; i < this.stats.spawned; i++) {
       const s = L.state[i]!;
       if (s === LState.DEAD || s === LState.SAVED) continue;
@@ -201,13 +212,15 @@ export class Sim2 {
   }
 
   snapshot(): Snapshot {
-    return { tick: this.tick, field: this.field.clone(), lem: this.lem.clone(), skills: { ...this.skills }, stats: { ...this.stats, exitTicks: [...this.stats.exitTicks] }, nuked: this.nuked, finished: this.finished };
+    return { tick: this.tick, field: this.field.clone(), lem: this.lem.clone(), bodies: this.bodies.clone(), skills: { ...this.skills }, stats: { ...this.stats, exitTicks: [...this.stats.exitTicks] }, nuked: this.nuked, finished: this.finished };
   }
 
   restore(s: Snapshot) {
     this.tick = s.tick;
     this.field = s.field.clone();
     this.lem = s.lem.clone();
+    this.bodies = s.bodies.clone();
+    this.attachBodies();
     this.skills = { ...s.skills };
     this.stats = { ...s.stats, exitTicks: [...s.stats.exitTicks] };
     this.nuked = s.nuked;
@@ -229,11 +242,36 @@ export class Sim2 {
       mix(L.timer[i]!); mix(L.vy[i]!); mix(L.fuse[i]!); mix(L.count[i]!);
     }
     mix(this.tick); mix(this.stats.saved); mix(this.stats.dead);
+    this.bodies.mix(mix);
     if (withField) mix(this.field.hash());
     return h >>> 0;
   }
 
   // ─── internals ─────────────────────────────────────────────────────────────
+
+  private stepBodies() {
+    const L = this.lem, B = this.bodies;
+    const hits = B.step(this.field, (visit) => {
+      for (let i = 0; i < this.stats.spawned; i++) {
+        const s = L.state[i]!;
+        if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING || s === LState.FALL || s === LState.CLIMB) continue;
+        visit(L.x[i]!, L.y[i]!, L.z[i]!, (dy) => (L.y[i] = L.y[i]! + dy));
+      }
+    });
+    for (const hit of hits) {
+      if (hit.kind === "settle") {
+        // A block that lands becomes terrain (and can be dug like any other).
+        const i = hit.body;
+        this.brush(-1, { op: "plank", x: b16(B.x(i)), y: b16(B.y(i)), z: b16(B.z(i)), fx: Q14, fz: 0, hl: b16(B.hx[i]!), hw: b16(B.hz[i]!), hh: b16(B.hy[i]!), mat: B.mat[i]! });
+      }
+      this.emit({ t: "body", hit });
+    }
+    for (let i = 0; i < this.stats.spawned; i++) {
+      const s = L.state[i]!;
+      if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING) continue;
+      if (B.crushes(L.x[i]!, L.y[i]!, L.z[i]!) >= 0) this.kill(i, Cause.CRUSHED);
+    }
+  }
 
   private emit(e: SimEvent) {
     this.events.push(e);
@@ -241,7 +279,7 @@ export class Sim2 {
 
   private brush(id: number, b: Brush) {
     if (b.op === "sphere") carveSphere(this.field, b.x, b.y, b.z, b.r, b.rough);
-    else addPlank(this.field, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, Mat.WOOD);
+    else addPlank(this.field, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.mat ?? Mat.WOOD);
     this.emit({ t: "brush", id, brush: b });
   }
 
@@ -366,6 +404,8 @@ export class Sim2 {
     const nx = x + fwdX(h, sp), nz = z + fwdZ(h, sp);
     if (this.blocked(i, nx, nz)) return;
     const lx = x + fwdX(h, LOOK), lz = z + fwdZ(h, LOOK);
+    // Leaning on a log rolls it away; the lemming waits a beat and follows.
+    if (this.bodies.n && this.bodies.push(lx, y, lz, h, sp)) return;
     const ahead = groundBetween(f, lx, y + STEP_UP, y - SCAN_DOWN, lz);
     if (ahead === GROUND_BLOCKED || solid(f, lx, y + HEAD_LOW, lz) || solid(f, lx, y + HEAD_HIGH, lz)) return this.wall(i, lx, lz);
     const g = groundBetween(f, nx, y + STEP_UP, y - SCAN_DOWN, nz);
@@ -534,6 +574,7 @@ export class Sim2 {
     const x = L.x[i]!, y = L.y[i]! + 300, z = L.z[i]!;
     this.brush(i, { op: "sphere", x: b16(x), y: b16(y), z: b16(z), r: b16(BOMB_R), rough: 3 });
     this.emit({ t: "explode", id: i, pos: [x, y, z] });
+    this.bodies.blast(x, y, z, BOMB_R);
     this.kill(i, Cause.EXPLODED);
   }
 

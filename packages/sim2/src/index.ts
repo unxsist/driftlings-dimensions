@@ -3,3 +3,4 @@ export * from "./sample";
 export * from "./sim";
 export * from "./replay";
 export * from "./preview";
+export * from "./bodies";

@@ -1,4 +1,4 @@
-import type { DensityField } from "@lr/field";
+import { Mat, type DensityField } from "@lr/field";
 
 /**
  * Integer terrain queries on the density field. Positions are Q10 (1024 = one unit =
@@ -19,8 +19,17 @@ export function density(f: DensityField, x: number, y: number, z: number): numbe
   const c11 = f.get(ix, iy + 1, iz + 1) * ux + f.get(ix + 1, iy + 1, iz + 1) * tx;
   const c0 = c00 * uy + c10 * ty;
   const c1 = c01 * uy + c11 * ty;
-  return c0 * uz + c1 * tz;
+  const d = c0 * uz + c1 * tz;
+  if (f.overlay) {
+    const o = f.overlay(x, y, z);
+    if (o > d) return o;
+  }
+  return d;
 }
+
+/** Density units per Q10 of signed distance (64 per 0.25-unit cell, times the 2^24 trilinear weights). */
+export const DENSITY_PER_Q = 4194304;
+export const DENSITY_MAX = 127 * 16777216;
 
 export function solid(f: DensityField, x: number, y: number, z: number): boolean {
   return density(f, x, y, z) > 0;
@@ -28,6 +37,8 @@ export function solid(f: DensityField, x: number, y: number, z: number): boolean
 
 /** Material of the cell containing a Q position. */
 export function materialAt(f: DensityField, x: number, y: number, z: number): number {
+  // Bodies (boulders, blocks…) can't be dug or bashed: they read as stone.
+  if (f.overlay && f.overlay(x, y, z) > 0) return Mat.STONE;
   return f.mat(x >> 8, y >> 8, z >> 8);
 }
 

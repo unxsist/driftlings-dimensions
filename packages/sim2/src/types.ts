@@ -1,3 +1,5 @@
+import type { BodyDef, BodyHit } from "./bodies";
+
 /** All positions are Q10 fixed point: 1024 = one lemming height (one world unit). */
 export type QVec = [number, number, number];
 
@@ -24,6 +26,7 @@ export const enum Cause {
   FELL_OUT = 2,
   EXPLODED = 3,
   DROWNED = 4,
+  CRUSHED = 5,
 }
 
 export interface Entrance {
@@ -60,6 +63,8 @@ export interface Level2 {
   skills: Partial<Record<Skill, number>>;
   timeLimit: number;
   parTime: number;
+  /** Physics bodies: boulders, logs, falling blocks, seesaws. */
+  bodies?: BodyDef[];
 }
 
 export type Input =
@@ -69,7 +74,7 @@ export type Input =
 /** Terrain edits, replayed identically by the renderer's mesher worker. Units: cell16 (1 cell = 16). */
 export type Brush =
   | { op: "sphere"; x: number; y: number; z: number; r: number; rough: number }
-  | { op: "plank"; x: number; y: number; z: number; fx: number; fz: number; hl: number; hw: number; hh: number };
+  | { op: "plank"; x: number; y: number; z: number; fx: number; fz: number; hl: number; hw: number; hh: number; mat?: number };
 
 export type SimEvent =
   | { t: "spawn"; id: number }
@@ -80,4 +85,5 @@ export type SimEvent =
   | { t: "plank"; id: number; pos: QVec; heading: number; rise: number }
   | { t: "explode"; id: number; pos: QVec }
   | { t: "land"; id: number; height: number }
-  | { t: "turn"; id: number };
+  | { t: "turn"; id: number }
+  | { t: "body"; hit: BodyHit };

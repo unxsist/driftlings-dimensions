@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { CELL, DensityField, Mat, SUB, bake, carveSphere, icos, isin, isqrt, meshChunk, sdSphere } from "../src";
+
+describe("fixed", () => {
+  it("isqrt matches floor(sqrt)", () => {
+    for (const n of [0, 1, 2, 3, 4, 15, 16, 17, 99, 1e6, 123456789, 2 ** 31 - 1]) expect(isqrt(n)).toBe(Math.floor(Math.sqrt(n)));
+  });
+  it("trig table is a unit circle", () => {
+    for (let a = 0; a < 4096; a += 37) {
+      const r = Math.hypot(isin(a), icos(a));
+      expect(Math.abs(r - 16384)).toBeLessThan(3);
+    }
+  });
+});
+
+describe("field", () => {
+  const ball = () => bake({ size: [8, 8, 8], sdf: (x, y, z) => sdSphere(x, y, z, 4, 4, 4, 2.5), material: () => Mat.SOIL });
+
+  it("bakes a sphere and meshes a closed smooth surface", () => {
+    const f = ball();
+    expect(f.get(16, 16, 16)).toBe(127);
+    expect(f.get(0, 0, 0)).toBe(-127);
+    const e = f.extract(0);
+    const mesh = meshChunk(e.d, e.m, e.origin, e.size);
+    expect(mesh.indices.length).toBeGreaterThan(300);
+    // Every vertex sits near the sphere surface (smooth, not blocky).
+    for (let i = 0; i < mesh.positions.length; i += 3) {
+      const r = Math.hypot(mesh.positions[i]! - 4, mesh.positions[i + 1]! - 4, mesh.positions[i + 2]! - 4);
+      expect(Math.abs(r - 2.5)).toBeLessThan(CELL * 0.6);
+    }
+  });
+
+  it("carving is deterministic and marks chunks dirty", () => {
+    const a = ball(), b = ball();
+    carveSphere(a, 64 * SUB / 4 * 1, 96 * SUB / 4, 64 * SUB / 4, 20);
+    carveSphere(b, 64 * SUB / 4 * 1, 96 * SUB / 4, 64 * SUB / 4, 20);
+    expect(a.hash()).toBe(b.hash());
+    expect(a.takeDirty().length).toBeGreaterThan(0);
+    expect(a.hash()).not.toBe(ball().hash());
+  });
+
+  it("stores uniform chunks compactly", () => {
+    const f = new DensityField(96, 32, 32);
+    f.compact();
+    expect(f.get(50, 5, 5)).toBe(-127);
+  });
+});

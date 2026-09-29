@@ -1,0 +1,76 @@
+import { BufferAttribute, BufferGeometry, Group, Mesh, type Material } from "three/webgpu";
+import { terrainMaterial } from "./terrainMaterial";
+
+interface ChunkMesh {
+  ci: number;
+  positions: Float32Array;
+  normals: Float32Array;
+  mats: Float32Array;
+  indices: Uint32Array;
+}
+
+/** Terrain = chunk meshes streamed from the worker; carving remeshes only dirty chunks. */
+export class Terrain {
+  readonly group = new Group();
+  readonly material: Material = terrainMaterial();
+  private meshes = new Map<number, Mesh>();
+  private worker: Worker;
+  onUpdate: (chunks: Mesh[]) => void = () => {};
+  /** Raw mesh data of the initial bake (for scattering grass/flowers). */
+  initial: ChunkMesh[] = [];
+  ready: Promise<void>;
+
+  constructor() {
+    this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    this.ready = new Promise((res) => {
+      this.worker.onmessage = (ev) => {
+        const msg = ev.data;
+        if (msg.type === "meshes") {
+          if (!this.initial.length) this.initial = (msg.meshes as ChunkMesh[]).map((m) => ({ ...m, positions: m.positions.slice(), normals: m.normals.slice(), mats: m.mats.slice(), indices: m.indices.slice() }));
+          this.apply(msg.meshes as ChunkMesh[]);
+        }
+        if (msg.type === "baked") {
+          console.log(`[terrain] bake ${Math.round(msg.ms[0])} ms, mesh ${Math.round(msg.ms[1])} ms`);
+          res();
+        }
+      };
+    });
+    this.worker.postMessage({ type: "bake" });
+  }
+
+  private apply(list: ChunkMesh[]) {
+    const changed: Mesh[] = [];
+    for (const c of list) {
+      const old = this.meshes.get(c.ci);
+      if (old) {
+        this.group.remove(old);
+        old.geometry.dispose();
+        this.meshes.delete(c.ci);
+      }
+      if (!c.indices.length) continue;
+      const g = new BufferGeometry();
+      g.setAttribute("position", new BufferAttribute(c.positions, 3));
+      g.setAttribute("normal", new BufferAttribute(c.normals, 3));
+      g.setAttribute("matw", new BufferAttribute(c.mats, 4));
+      g.setIndex(new BufferAttribute(c.indices, 1));
+      g.computeBoundingSphere();
+      g.computeBoundingBox();
+      const mesh = new Mesh(g, this.material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.chunk = c.ci;
+      this.group.add(mesh);
+      this.meshes.set(c.ci, mesh);
+      changed.push(mesh);
+    }
+    this.onUpdate(changed);
+  }
+
+  carve(x: number, y: number, z: number, r: number) {
+    this.worker.postMessage({ type: "carve", x, y, z, r });
+  }
+
+  get chunks(): Mesh[] {
+    return [...this.meshes.values()];
+  }
+}

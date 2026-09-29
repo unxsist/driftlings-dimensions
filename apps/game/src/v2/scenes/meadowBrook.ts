@@ -1,0 +1,120 @@
+import { Mat, fbm, sdCapsule, sdEllipsoid, smax, smin, type SdfScene } from "@lr/field";
+
+/**
+ * "Meadow brook at golden hour": a floating meadow island with a winding stream that
+ * spills off the edge as a waterfall, a mossy stone arch, a tree hill, and rocks.
+ * Units: 1 = one lemming height.
+ */
+export const SIZE: [number, number, number] = [60, 26, 46];
+const CX = 30, CZ = 23, RX = 23, RZ = 17, TOP = 14;
+
+/** Stream centreline (x, z). The last point is past the island edge: that's the waterfall lip. */
+export const STREAM: [number, number][] = [
+  [11, 31], [15, 30], [19, 28.6], [24, 26.4], [29, 24.6], [34, 22.6], [39, 21.4], [44, 20.2], [49, 19.4], [54, 19],
+];
+
+export function groundHeight(x: number, z: number): number {
+  let h = TOP + (fbm(x * 0.07, 0, z * 0.07, 3) - 0.5) * 2.2;
+  // The tree hill (back left) and a gentle rise behind the arch.
+  h += 3.2 * Math.exp(-((x - 17) ** 2 + (z - 13) ** 2) / 55);
+  h += 1.4 * Math.exp(-((x - 42) ** 2 + (z - 34) ** 2) / 40);
+  // The land slopes gently toward the waterfall edge.
+  h -= Math.max(0, (x - 40) * 0.08);
+  return h;
+}
+
+/** Distance (xz) to the stream polyline and the parameter along it. */
+export function streamDist(x: number, z: number): { d: number; t: number } {
+  let best = Infinity, bt = 0;
+  for (let i = 0; i < STREAM.length - 1; i++) {
+    const [ax, az] = STREAM[i]!, [bx, bz] = STREAM[i + 1]!;
+    const vx = bx - ax, vz = bz - az;
+    const h = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+    const d = Math.hypot(x - ax - vx * h, z - az - vz * h);
+    if (d < best) {
+      best = d;
+      bt = (i + h) / (STREAM.length - 1);
+    }
+  }
+  return { d: best, t: bt };
+}
+
+const ROCKS: [number, number, number, number, number, number][] = [
+  // x, y, z, rx, ry, rz
+  [12, 13.6, 32.5, 2.2, 1.7, 1.9],
+  [9.5, 13.2, 29.5, 1.4, 1.1, 1.3],
+  [47, 13.1, 16.4, 1.9, 1.5, 1.6],
+  [48.5, 13.4, 22.8, 1.6, 1.8, 1.5],
+  [24, 14.2, 34, 1.2, 0.9, 1.1],
+  [38, 13.6, 12.5, 1.5, 1.1, 1.3],
+];
+
+/** Stepping stones across the stream (second crossing of the lemming loop). */
+export const STEPPING: [number, number][] = [[40.4, 19.9], [40.9, 21.3], [41.3, 22.7]];
+
+/** The stone arch's key points. */
+const ARCH: [number, number, number][] = [
+  [33.5, 13.2, 32.5], [34.3, 16.2, 33], [36.6, 17.9, 33.4], [38.9, 16.3, 33.6], [39.6, 13.2, 33.8],
+];
+
+function islandSdf(x: number, y: number, z: number): number {
+  const h = groundHeight(x, z);
+  const top = y - h;
+  // Footprint shrinks with depth: a tapered, rocky floating-island underside.
+  const depth = Math.max(0, h - 2 - y);
+  const taper = Math.max(0.04, 1 - Math.pow(depth / 13, 1.35));
+  const wob = (fbm(x * 0.15, y * 0.15, z * 0.15, 3) - 0.5) * 0.35;
+  const fp = (Math.hypot((x - CX) / RX, (z - CZ) / RZ) - taper - wob) * Math.min(RX, RZ);
+  let d = smax(top, fp, 1.6);
+  if (y < h - 2.5) d += (fbm(x * 0.35, y * 0.35, z * 0.35, 3) - 0.5) * 1.1;
+  return d;
+}
+
+function streamCarve(x: number, y: number, z: number): number {
+  const { d, t } = streamDist(x, z);
+  const h = groundHeight(x, z);
+  const width = 1.5 + 0.4 * Math.sin(t * 17);
+  // A rounded channel: carve an ellipse cross-section sunk below the local ground.
+  return Math.hypot(d / width, (y - (h + 0.35)) / 1.2) - 1;
+}
+
+function archSdf(x: number, y: number, z: number): number {
+  let d = Infinity;
+  for (let i = 0; i < ARCH.length - 1; i++) {
+    const a = ARCH[i]!, b = ARCH[i + 1]!;
+    const r = i === 0 || i === ARCH.length - 2 ? 1.05 : 0.8;
+    d = smin(d, sdCapsule(x, y, z, a[0], a[1], a[2], b[0], b[1], b[2], r), 0.8);
+  }
+  return d + (fbm(x * 0.9, y * 0.9, z * 0.9, 2) - 0.5) * 0.35;
+}
+
+function rocksSdf(x: number, y: number, z: number): number {
+  let d = Infinity;
+  for (const [rx, ry, rz, ax, ay, az] of ROCKS) d = smin(d, sdEllipsoid(x, y, z, rx, ry, rz, ax, ay, az), 0.6);
+  for (const [sx, sz] of STEPPING) d = Math.min(d, sdEllipsoid(x, y, z, sx, groundHeight(sx, sz) - 0.25, sz, 0.55, 0.35, 0.5));
+  return d + (fbm(x * 0.8, y * 0.8, z * 0.8, 2) - 0.5) * 0.25;
+}
+
+export const meadowBrook: SdfScene = {
+  size: SIZE,
+  sdf(x, y, z) {
+    let d = islandSdf(x, y, z);
+    d = smax(d, -streamCarve(x, y, z), 1.1);
+    d = smin(d, rocksSdf(x, y, z), 0.5);
+    d = smin(d, archSdf(x, y, z), 0.9);
+    return d;
+  },
+  material(x, y, z) {
+    if (rocksSdf(x, y, z) < 0.15 || archSdf(x, y, z) < 0.2) return Mat.STONE;
+    const h = groundHeight(x, z);
+    if (y < h - 2.2) return Mat.STONE;
+    const { d } = streamDist(x, z);
+    if (d < 1.5 && y < h + 0.2) return Mat.SAND;
+    return Mat.SOIL;
+  },
+};
+
+/** Water surface height along the stream (slightly below the banks). */
+export function waterLevel(x: number, z: number): number {
+  return groundHeight(x, z) - 0.42;
+}

@@ -23,6 +23,9 @@ importers:
       '@lr/audio':
         specifier: workspace:*
         version: link:../../packages/audio
+      '@lr/field':
+        specifier: workspace:*
+        version: link:../../packages/field
       '@lr/levels':
         specifier: workspace:*
         version: link:../../packages/levels
@@ -88,6 +91,8 @@ importers:
       vite:
         specifier: ^8.3.1
         version: 8.3.1(@types/node@26.6.3)
+
+  packages/field: {}
 
   packages/levels:
     dependencies:

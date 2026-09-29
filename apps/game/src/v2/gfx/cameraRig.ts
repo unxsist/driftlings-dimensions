@@ -1,0 +1,44 @@
+import { MathUtils, PerspectiveCamera, Vector3 } from "three/webgpu";
+
+/**
+ * One zoom scalar (0 = overview, 1 = down among the lemmings) drives distance, pitch,
+ * FOV and how strong the miniature effect is. Drag orbits; the target eases to a focus.
+ */
+export class CameraRig {
+  readonly camera = new PerspectiveCamera(32, innerWidth / innerHeight, 0.1, 2000);
+  target = new Vector3();
+  goal = new Vector3();
+  yaw = 0.75;
+  pitchBias = 0;
+  zoom = 0.25;
+  zoomGoal = 0.25;
+  private overview = new Vector3();
+
+  setOverview(p: Vector3) {
+    this.overview.copy(p);
+    this.goal.copy(p);
+    this.target.copy(p);
+  }
+
+  focusOn(p: Vector3 | null) {
+    this.goal.copy(p ?? this.overview);
+  }
+
+  update(dt: number) {
+    const k = 1 - Math.exp(-dt * 4);
+    this.zoom += (this.zoomGoal - this.zoom) * (1 - Math.exp(-dt * 5));
+    this.target.lerp(this.goal, k);
+    const z = this.zoom;
+    const dist = MathUtils.lerp(78, 4.2, Math.pow(z, 0.7));
+    const pitch = MathUtils.lerp(0.62, 0.16, z) + this.pitchBias;
+    this.camera.fov = MathUtils.lerp(30, 42, z);
+    this.camera.updateProjectionMatrix();
+    const c = this.camera;
+    c.position.set(
+      this.target.x + Math.sin(this.yaw) * Math.cos(pitch) * dist,
+      this.target.y + Math.sin(pitch) * dist,
+      this.target.z + Math.cos(this.yaw) * Math.cos(pitch) * dist,
+    );
+    c.lookAt(this.target.x, this.target.y + MathUtils.lerp(0, 0.5, z), this.target.z);
+  }
+}

@@ -1,169 +1,202 @@
 import {
-  AdditiveBlending, CircleGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial,
-  MeshStandardNodeMaterial, PointLight, Quaternion, Shape, ShapeGeometry, SphereGeometry, Vector3,
+  AdditiveBlending, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, RingGeometry,
+  SphereGeometry, Vector3, type Object3D,
 } from "three/webgpu";
-import { atan, color, float, length, mix, mx_noise_float, normalView, positionLocal, sin, smoothstep, time, uniform, uv, vec3 } from "three/tsl";
+import { atan, color, float, length, mix, mx_noise_float, normalView, positionLocal, sin, time, uniform, uv, vec3 } from "three/tsl";
 import { fade } from "../gfx/tslUtil";
+import { GlowParticles } from "./particles";
+import { placeTree, swayTrees, type Tree } from "./props";
 
-const UP = new Vector3(0, 1, 0);
+type N = ReturnType<typeof float>;
 
-/** A swirling vortex disc: spiral arms turning inward, bright at the eye, soft at the rim. */
-function vortexMaterial(inner: string, outer: string, speed: number, additive = true) {
-  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, ...(additive ? { blending: AdditiveBlending } : {}) });
+/** Aurora hues for magic: teal → violet → gold, drifting with `phase`. */
+function aurora(phase: N) {
+  return mix(mix(color("#46e3d3"), color("#a57bff"), sin(phase).mul(0.5).add(0.5)), color("#ffd27a"), sin(phase.mul(0.63).add(2)).mul(0.5).add(0.5).mul(0.5));
+}
+
+/** A swirling vortex disc: spiral arms turning inward in shifting aurora colours, a bright eye. */
+function vortexMaterial(speed: number, warm = false) {
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
   const p = uv().sub(0.5).mul(2);
   const r = length(p), a = atan(p.y, p.x);
   const spin = uniform(speed);
-  const arms = sin(a.mul(3).add(r.mul(9)).sub(time.mul(spin))).mul(0.5).add(0.5);
-  const wisps = mx_noise_float(vec3(p.mul(3), time.mul(0.3))).mul(0.5).add(0.5);
-  const body = arms.mul(0.75).add(wisps.mul(0.35)).mul(fade(1, 0.5, r));
-  const eye = fade(0.45, 0.0, r);
-  m.colorNode = mix(color(outer), color(inner), eye.add(arms.mul(0.3)));
-  m.opacityNode = body.add(eye).mul(fade(1, 0.85, r)).mul(additive ? 0.9 : 1.25).min(1);
+  const arms = sin(a.mul(3).add(r.mul(10)).sub(time.mul(spin))).mul(0.5).add(0.5);
+  const fine = sin(a.mul(7).sub(r.mul(18)).add(time.mul(spin.mul(1.7)))).mul(0.5).add(0.5);
+  const wisps = mx_noise_float(vec3(p.mul(3), time.mul(0.4))).mul(0.5).add(0.5);
+  const body = arms.mul(0.55).add(fine.mul(0.25)).add(wisps.mul(0.3)).mul(fade(1, 0.45, r));
+  const eye = fade(0.42, 0.0, r);
+  const hue = warm ? mix(color("#ff9a4a"), color("#ffe7a8"), arms) : aurora(a.add(r.mul(4)).add(time.mul(0.5)) as N);
+  m.colorNode = mix(hue, vec3(1, 0.97, 0.9), eye);
+  m.opacityNode = body.add(eye).mul(fade(1, 0.8, r));
   return { m, spin };
 }
 
-/**
- * The entrance: a ring of painted cloud puffs slowly turning high over the island, a
- * vortex at its heart. Lemmings drop out of it in bubbles.
- */
-export class SkySwirl {
-  readonly group = new Group();
-  private ring: InstancedMesh;
-  private vortex: ReturnType<typeof vortexMaterial>;
-  private puffs: { a: number; r: number; y: number; s: number }[] = [];
-  private kick = 0;
-  private m = new Matrix4();
-  private q = new Quaternion();
+/** A thin glowing ring with dashes of light running round it. */
+function ringMaterial(speed: number, dashes: number) {
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
+  const p = uv().sub(0.5);
+  const a = atan(p.y, p.x);
+  const dash = sin(a.mul(dashes).add(time.mul(speed))).mul(0.5).add(0.5);
+  m.colorNode = aurora(a.mul(2).add(time.mul(0.7)) as N).mul(1.3);
+  m.opacityNode = dash.pow(2).mul(0.9).add(0.12);
+  return m;
+}
 
-  constructor(pos: Vector3, heading = 0) {
-    const puffMat = new MeshStandardNodeMaterial({ roughness: 1 });
-    // Warm-lit cloud puffs with a soft painted gradient.
-    puffMat.colorNode = mix(color("#fff4e6"), color("#f3c9b8"), smoothstep(-0.3, 0.6, positionLocal.y.negate().add(mx_noise_float(positionLocal.mul(3)).mul(0.3))));
-    puffMat.emissiveNode = color("#ffd9b0").mul(0.18);
-    const N = 26;
-    for (let k = 0; k < N; k++) this.puffs.push({ a: (k / N) * Math.PI * 2, r: 1.55 + ((k * 37) % 7) * 0.05, y: ((k * 13) % 5) * 0.06 - 0.1, s: 0.42 + ((k * 29) % 9) * 0.04 });
-    this.ring = new InstancedMesh(new IcosahedronGeometry(1, 2), puffMat, N);
-    this.ring.castShadow = true;
-    this.group.add(this.ring);
-    // Deep violet arms around a glowing eye: reads against a bright sky.
-    this.vortex = vortexMaterial("#fff3c8", "#5a3f9e", 2.2, false);
-    const disc = new Mesh(new CircleGeometry(1.5, 48), this.vortex.m);
-    disc.rotation.x = -Math.PI / 2;
+/**
+ * The entrance: a magic whirl hanging in the sky — nested rings of aurora light spinning
+ * against each other round a spiral vortex, sparkles orbiting inward. It turns to face the
+ * camera, tipped toward the ground. Lemmings drop out of its eye in bubbles.
+ */
+export class MagicWhirl {
+  readonly group = new Group();
+  private face = new Group();
+  private rings: Mesh[] = [];
+  private vortex: ReturnType<typeof vortexMaterial>;
+  private motes: GlowParticles;
+  private moteA: Float32Array;
+  private kick = 0;
+
+  constructor(pos: Vector3) {
+    this.vortex = vortexMaterial(2.5);
+    // A deep indigo well behind the light, so the aurora reads even against a bright sky.
+    const well = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
+    const wr = length(uv().sub(0.5).mul(2));
+    well.colorNode = mix(color("#1b1245"), color("#3d2a8a"), wr);
+    well.opacityNode = fade(1, 0.7, wr).mul(0.85);
+    const back = new Mesh(new CircleGeometry(1.5, 64), well);
+    back.renderOrder = 4;
+    back.position.z = -0.02;
+    const disc = new Mesh(new CircleGeometry(1.45, 64), this.vortex.m);
     disc.renderOrder = 5;
-    this.group.add(disc);
-    const glow = new PointLight("#ffd9f0", 2.5, 7, 1.6);
-    glow.position.y = -0.4;
-    this.group.add(glow);
+    this.face.add(back, disc);
+    for (const [r0, r1, sp, n] of [[1.55, 1.68, 1.4, 18], [1.8, 1.86, -0.9, 30], [2.05, 2.09, 0.6, 12]] as const) {
+      const ring = new Mesh(new RingGeometry(r0, r1, 96), ringMaterial(sp * 3, n));
+      ring.renderOrder = 5;
+      ring.userData.speed = sp;
+      this.rings.push(ring);
+      this.face.add(ring);
+    }
+    // Sparkles spiralling inward toward the eye.
+    this.motes = new GlowParticles(90, true);
+    this.moteA = new Float32Array(90).map(() => Math.random());
+    this.face.add(this.motes.mesh);
+    const glow = new PointLight("#d6c2ff", 3, 8, 1.6);
+    glow.position.y = -0.6;
+    this.group.add(this.face, glow);
     this.group.position.copy(pos);
-    void heading;
-    this.group.scale.setScalar(1.25);
-    this.update(0, 0);
+    this.group.scale.setScalar(1.1);
   }
 
-  /** A lemming just popped out: the ring pulses and speeds up for a moment. */
+  /** A lemming just dropped out: the whirl flares and spins up for a moment. */
   spawn() {
     this.kick = 1;
   }
 
-  /** `eye`: the camera position — the ring turns to show its vortex, tipped down toward the ground. */
+  /** `eye`: the camera position — the whirl turns to show its face, tipped down toward the ground. */
   update(t: number, dt: number, eye?: Vector3) {
     if (eye) {
       const yaw = Math.atan2(eye.x - this.group.position.x, eye.z - this.group.position.z);
-      this.group.rotation.set(0.85, yaw, 0, "YXZ");
+      this.face.rotation.set(-0.55, yaw, 0, "YXZ");
     }
     this.kick *= Math.exp(-dt * 2.5);
-    const spin = t * (0.35 + this.kick * 1.4);
-    this.vortex.spin.value = 2.2 + this.kick * 5;
-    this.puffs.forEach((p, k) => {
-      const a = p.a + spin;
-      const bob = Math.sin(t * 1.3 + k) * 0.06;
-      const s = p.s * (1 + this.kick * 0.25 * Math.sin(k + t * 9));
-      this.m.compose(new Vector3(Math.cos(a) * p.r, p.y + bob, Math.sin(a) * p.r), this.q.setFromAxisAngle(UP, a), new Vector3(s, s * 0.8, s));
-      this.ring.setMatrixAt(k, this.m);
-    });
-    this.ring.instanceMatrix.needsUpdate = true;
+    this.vortex.spin.value = 2.5 + this.kick * 6;
+    for (const r of this.rings) r.rotation.z += dt * (r.userData.speed as number) * (1 + this.kick * 2);
+    const P = this.motes.pos, C = this.motes.col;
+    for (let i = 0; i < this.motes.count; i++) {
+      this.moteA[i] = (this.moteA[i]! + dt * (0.25 + this.kick * 0.5)) % 1;
+      const k = this.moteA[i]!, r = 2.1 * (1 - k), ang = i * 2.4 + k * 9 + t * 0.4;
+      P.set([Math.cos(ang) * r, Math.sin(ang) * r, 0.05, 0.05 + (1 - k) * 0.05], i * 4);
+      C.set([0.7 + 0.3 * Math.sin(i), 0.8, 1, Math.sin(k * Math.PI) * 0.9], i * 4);
+    }
+    this.motes.commit();
   }
-}
-
-/** One pinwheel blade: a curled felt triangle. */
-function bladeGeometry() {
-  const s = new Shape();
-  s.moveTo(0, 0);
-  s.quadraticCurveTo(0.35, 0.55, 0.12, 1.15);
-  s.quadraticCurveTo(-0.1, 0.9, -0.42, 0.72);
-  s.lineTo(0, 0);
-  return new ShapeGeometry(s, 12);
 }
 
 /**
- * The exit: a giant felt whirligig on a stem, turning in the breeze. Lemmings that reach
- * it are whisked up into its glowing hub in a spiral of petals; every save spins it faster.
+ * The exit: an old lantern tree. A warm glowing hollow at its foot draws the lemmings in;
+ * paper lanterns hang in its crown and fireflies circle it. Every arrival makes it glow.
  */
-export class Whirligig {
+export class LanternTree {
   readonly group = new Group();
+  /** Where lemmings vanish into (the heart of the hollow). */
   readonly hub = new Vector3();
-  private wheel = new Group();
-  private vortex: ReturnType<typeof vortexMaterial>;
-  private speed = 1;
-  private angle = 0;
-  private glow: PointLight;
+  private tree: Tree;
+  private hollow: ReturnType<typeof vortexMaterial>;
+  private lanterns: { m: Mesh; base: Vector3; ph: number }[] = [];
+  private bright = uniform(1.1);
+  private flies: GlowParticles;
+  private crown = new Vector3();
+  private light: PointLight;
+  private cheerAmt = 0;
 
-  constructor(pos: Vector3, facing: number) {
-    const felt = (hex: string) => {
-      const m = new MeshStandardNodeMaterial({ roughness: 0.95, side: DoubleSide });
-      m.colorNode = color(hex).mul(float(0.9).add(mx_noise_float(positionLocal.mul(40)).mul(0.1)));
-      return m;
-    };
-    const H = 2.9;
-    const stem = new Mesh(new CylinderGeometry(0.09, 0.13, H, 10), felt("#6d9a4a"));
-    stem.position.y = H / 2;
-    stem.castShadow = true;
-    // A couple of leaves on the stem.
-    for (const [y, s] of [[0.55, 1], [1.05, -1]] as const) {
-      const leaf = new Mesh(new SphereGeometry(0.22, 12, 8), felt("#86b35a"));
-      leaf.scale.set(1, 0.18, 0.5);
-      leaf.position.set(s * 0.2, y, 0);
-      leaf.rotation.z = s * 0.5;
-      this.group.add(leaf);
+  constructor(treeSrc: Object3D, treeH: number, pos: Vector3, heading: number) {
+    // The trunk stands just beyond the exit point, its hollow facing the way lemmings come.
+    const yaw = (heading / 4096) * Math.PI * 2;
+    const fwd = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const H = 7.5;
+    const trunk = pos.clone().addScaledVector(fwd, 1.25);
+    this.tree = placeTree(treeSrc, trunk.clone().setY(pos.y - 0.2), H / treeH, yaw + 0.8, 11);
+    this.group.add(this.tree.group);
+    // The hollow: a dark arch with a warm swirl inside.
+    const face = new Group();
+    face.position.copy(pos).addScaledVector(fwd, 0.55).setY(pos.y + 0.75);
+    face.rotation.y = yaw + Math.PI;
+    const bark = new MeshStandardNodeMaterial({ roughness: 1, side: DoubleSide });
+    bark.colorNode = color("#3a2618");
+    const arch = new Mesh(new CircleGeometry(0.72, 40), bark);
+    arch.scale.set(0.9, 1.25, 1);
+    this.hollow = vortexMaterial(2, true);
+    const glow = new Mesh(new CircleGeometry(0.62, 40), this.hollow.m);
+    glow.scale.set(0.9, 1.25, 1);
+    glow.position.z = 0.02;
+    face.add(arch, glow);
+    this.group.add(face);
+    this.hub.copy(face.position).addScaledVector(fwd, 0.4);
+    // Paper lanterns in the crown.
+    const lanternMat = new MeshBasicNodeMaterial();
+    lanternMat.colorNode = color("#ffc76a").mul(this.bright);
+    this.crown.copy(trunk).setY(pos.y + 3.4);
+    for (let k = 0; k < 9; k++) {
+      const a = k * 2.4, r = 1.6 + (k % 3) * 0.55;
+      const base = new Vector3(trunk.x + Math.cos(a) * r, pos.y + 3.2 + (k % 4) * 0.45, trunk.z + Math.sin(a) * r);
+      const m = new Mesh(new SphereGeometry(0.16, 12, 10), lanternMat);
+      m.scale.set(1, 1.3, 1);
+      const string = new Mesh(new CylinderGeometry(0.006, 0.006, 0.5, 4), bark);
+      string.position.y = 0.4;
+      m.add(string);
+      this.lanterns.push({ m, base, ph: k * 1.3 });
+      this.group.add(m);
     }
-    const cols = ["#e0657d", "#f0b62e", "#4f8fd0", "#8b6fd0", "#e3843a", "#4fae72"];
-    const blade = bladeGeometry();
-    cols.forEach((c, k) => {
-      const b = new Mesh(blade, felt(c));
-      b.rotation.z = (k / cols.length) * Math.PI * 2;
-      b.castShadow = true;
-      this.wheel.add(b);
-    });
-    this.vortex = vortexMaterial("#fffbe8", "#ffb45a", 3);
-    const eye = new Mesh(new CircleGeometry(0.62, 40), this.vortex.m);
-    eye.position.z = 0.02;
-    this.wheel.add(eye);
-    const cap = new Mesh(new SphereGeometry(0.11, 12, 10), felt("#fff3df"));
-    cap.position.z = 0.05;
-    this.wheel.add(cap);
-    this.wheel.position.y = H;
-    this.wheel.scale.setScalar(1.55);
-    this.glow = new PointLight("#ffc27a", 3, 6, 1.6);
-    this.glow.position.set(0, H, 0.5);
-    this.group.add(stem, this.wheel, this.glow);
-    this.group.position.copy(pos);
-    // Face the lemmings as they arrive.
-    this.group.rotation.y = (facing / 4096) * Math.PI * 2 + Math.PI;
-    this.group.updateMatrixWorld(true);
-    this.hub.set(0, H, 0.1).applyMatrix4(this.group.matrixWorld);
+    // Fireflies circling the crown.
+    this.flies = new GlowParticles(60, true);
+    this.group.add(this.flies.mesh);
+    this.light = new PointLight("#ffbf72", 4, 9, 1.5);
+    this.light.position.copy(face.position).addScaledVector(fwd, -0.3);
+    this.group.add(this.light);
   }
 
-  /** Someone made it: spin up. */
+  /** Someone made it home: the hollow flares, the lanterns brighten. */
   cheer(strength = 1) {
-    this.speed = Math.min(9, this.speed + 1.6 * strength);
+    this.cheerAmt = Math.min(3, this.cheerAmt + strength);
   }
 
-  update(dt: number) {
-    this.speed += (1 - this.speed) * Math.min(1, dt * 0.6);
-    this.angle -= dt * this.speed * 1.4;
-    this.wheel.rotation.z = this.angle;
-    this.vortex.spin.value = 2 + this.speed;
-    this.glow.intensity = 2.5 + this.speed * 0.6;
+  update(dt: number, t: number) {
+    this.cheerAmt *= Math.exp(-dt * 1.5);
+    this.hollow.spin.value = 2 + this.cheerAmt * 3;
+    this.bright.value = 1.1 + this.cheerAmt * 0.8;
+    this.light.intensity = 3.5 + this.cheerAmt * 3;
+    swayTrees([this.tree], t, 1);
+    for (const l of this.lanterns) {
+      l.m.position.copy(l.base).add(new Vector3(Math.sin(t * 0.9 + l.ph) * 0.06, Math.sin(t * 1.3 + l.ph) * 0.04, 0));
+      l.m.rotation.z = Math.sin(t * 0.9 + l.ph) * 0.1;
+    }
+    const P = this.flies.pos, C = this.flies.col, c = this.crown;
+    for (let i = 0; i < this.flies.count; i++) {
+      const a = t * (0.3 + (i % 5) * 0.05) + i * 1.7, r = 1.4 + (i % 7) * 0.4;
+      P.set([c.x + Math.cos(a) * r, c.y - 1.4 + Math.sin(t * 0.7 + i) * 1.4, c.z + Math.sin(a) * r, 0.05], i * 4);
+      C.set([1, 0.85, 0.45, 0.4 + 0.6 * Math.abs(Math.sin(t * 2 + i))], i * 4);
+    }
+    this.flies.commit();
   }
 }
 
@@ -178,4 +211,3 @@ export function bubbleMaterial() {
   m.opacityNode = rim.mul(0.55).add(0.06);
   return m;
 }
-

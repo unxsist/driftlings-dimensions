@@ -13,7 +13,8 @@ import { CritterViews } from "./actors/critters";
 import { FreeCam } from "./gfx/freeCam";
 import { SimLemmings } from "./actors/simLemmings";
 import { Planks } from "./world/levelProps";
-import { SkySwirl, Whirligig } from "./world/portals";
+import { LanternTree, MagicWhirl } from "./world/portals";
+import { heightOf, loadTree } from "./world/props";
 import { loadBridge } from "./world/decor";
 import { FeltHud, SKILL_COLOR, SKILL_NAME } from "./hud/feltHud";
 import { SkillGhost } from "./actors/skillGhost";
@@ -65,9 +66,12 @@ rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? view.zoom);
 const lemmings = await SimLemmings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
 world.scene.add(lemmings.group);
 // The sky portal lemmings drift down from, and the whirligig that whisks them home.
-const entrance = new SkySwirl(new Vector3(ent.pos[0] / Q, ent.pos[1] / Q + 0.6, ent.pos[2] / Q), ent.heading);
+const entrance = new MagicWhirl(new Vector3(ent.pos[0] / Q, ent.pos[1] / Q + 0.7, ent.pos[2] / Q));
 world.scene.add(entrance.group);
-const exitHouse = new Whirligig(exP, ent.heading);
+const treeSrc = await loadTree();
+// The lantern tree's hollow faces the way the crowd arrives (from the entrance side).
+const arriveHeading = (Math.round((Math.atan2(exP.x - entP.x, exP.z - entP.z) / (Math.PI * 2)) * 4096) + 4096) % 4096;
+const exitHouse = new LanternTree(treeSrc, heightOf(treeSrc), exP, arriveHeading);
 world.scene.add(exitHouse.group);
 lemmings.exitHub = exitHouse.hub;
 const { plank } = await loadBridge();
@@ -258,8 +262,9 @@ function handle(events: ReturnType<Sim2["step"]>) {
         if (e.id % 3 === 0) audio.voice("yay", { pos: at(exP), seed: e.id });
         if (chain >= 3) hud.banner(`${["", "", "", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][Math.min(10, chain)]} in a row!`);
         // A spiral of petals where they vanish into the hub.
-        world.dirt.burst(exitHouse.hub.clone(), 18, 0.7, [1.0, 0.7, 0.8]);
-        world.dirt.burst(exitHouse.hub.clone(), 10, 0.5, [1.0, 0.9, 0.45]);
+        // A puff of warm sparks at the hollow as they slip inside.
+        world.dirt.burst(exitHouse.hub.clone(), 16, 0.6, [1.0, 0.85, 0.5]);
+        world.dirt.burst(exitHouse.hub.clone(), 8, 0.4, [1.0, 0.95, 0.75]);
         break;
       }
       case "death": {
@@ -667,7 +672,7 @@ renderer.setAnimationLoop(() => {
   hud.markers(lemmings.markers(sim, rig.camera));
   world.update(t, dt, lemmings.positions(), mouse);
   entrance.update(t, dt, rig.camera.position);
-  exitHouse.update(dt);
+  exitHouse.update(dt, t);
   planks.update(dt);
   const pl = hovered >= 0 && selected ? plan(hovered, selected) : null;
   updateGhost(pl);

@@ -1,7 +1,7 @@
 import { Vector2, Vector3 } from "three/webgpu";
 import { deserializeField } from "@lr/field";
 import {
-  BOMB_R, Cause, FLAG_CLIMBER, FLAG_FLOATER, LState, PLANK_RISE, SIGNPOST, SIM2_VERSION, Sim2, forecastBash, forecastBuild, forecastDig, isSplat, score2,
+  BOMB_R, Cause, FLAG_CLIMBER, FLAG_ECHO, FLAG_FLOATER, LState, PLANK_RISE, SIGNPOST, SIM2_VERSION, Sim2, forecastBash, forecastBuild, forecastDig, isSplat, score2,
   type AssignBlock, type BashForecast, type BuildForecast, type DigForecast, type Input, type Skill,
 } from "@lr/sim2";
 import { CAMPAIGN2, runRules } from "@lr/levels2";
@@ -40,6 +40,7 @@ const VIEW: Record<string, { at: [number, number, number]; yaw: number; zoom: nu
   "v2-meadow-brook": { at: [22, 13.5, 28], yaw: 0.95, zoom: 0.42 },
   // Aim above the gully floor so the banks don't catch the camera; look down into it.
   "v2-tumbledown-hollow": { at: [25, 16.5, 20], yaw: 0.35, zoom: 0.42, pitch: 0.3 },
+  "v2-echo-mere": { at: [21, 14.5, 18], yaw: 0.25, zoom: 0.44, pitch: 0.25 },
 };
 const view = VIEW[level.id]!;
 
@@ -69,9 +70,33 @@ const exitHouse = new Whirligig(exP, ent.heading);
 world.scene.add(exitHouse.group);
 lemmings.exitHub = exitHouse.hub;
 const { plank } = await loadBridge();
-const planks = new Planks(plank);
+/** A plank template with its own materials (so each phase's planks can go ghostly). */
+const plankSrc = (src: typeof plank) => {
+  const c = src.clone(true);
+  c.traverse((o) => {
+    const m = o as unknown as { isMesh?: boolean; material?: { clone(): unknown } };
+    if (m.isMesh && m.material) m.material = m.material.clone() as never;
+  });
+  return c;
+};
+const planks = new Planks(plankSrc(plank));
 world.scene.add(planks.group);
-const bodyViews = new BodyViews(new Sim2(level, deserializeField(fieldBytes)));
+// Echo levels carry a second terrain; the sim needs both.
+const echoBytes: Uint8Array | null = world.echoBytes;
+const newSim = () => new Sim2(level, deserializeField(fieldBytes), echoBytes ? deserializeField(echoBytes) : null);
+// Planks laid in each phase; the phase you're not looking at shows them as ghosts.
+const planksEcho = new Planks(plankSrc(plank));
+world.scene.add(planksEcho.group);
+function ghostPlanks(p: Planks, on: boolean) {
+  p.group.traverse((o) => {
+    const m = (o as unknown as { material?: { transparent: boolean; opacity: number; depthWrite: boolean } }).material;
+    if (!m) return;
+    m.transparent = on;
+    m.opacity = on ? 0.3 : 1;
+    m.depthWrite = !on;
+  });
+}
+const bodyViews = new BodyViews(newSim());
 world.scene.add(bodyViews.group);
 const ghost = new SkillGhost();
 world.scene.add(ghost.group);
@@ -105,6 +130,7 @@ const hud = new FeltHud({
   onNuke: () => nuke(),
   onRestart: () => start(),
   onRewind: () => rewind(),
+  onPhase: () => setView(!world.echoView),
   onSound: () => {
     muted = !muted;
     audio.setVolumes({ master: muted ? 0 : 0.8 });
@@ -113,7 +139,7 @@ const hud = new FeltHud({
 
 function start() {
   autoQueue = null;
-  sim = new Sim2(level, deserializeField(fieldBytes));
+  sim = newSim();
   inputs = [];
   acc = 0;
   speed = 1;
@@ -122,14 +148,18 @@ function start() {
   lastExit = -999;
   finishedShown = false;
   planks.clear();
+  planksEcho.clear();
   world.grass.clearHoles();
   lemmings.reset();
   bodyViews.reset(sim);
   world.buds.reset();
   rewindsLeft = REWINDS;
-  world.terrain.reload(fieldBytes.slice());
+  world.terrain.reload(fieldBytes.slice(), [], echoBytes?.slice(), []);
+  world.echoTerrain?.reload(echoBytes!.slice(), [], fieldBytes.slice(), []);
   hud.setup({ world: entry.world, name: level.name, lemmings: level.lemmings, quota: level.saveQuota, skills: level.skills, hint: level.hint });
   selected = hud.skills[0] ?? null;
+  hud.phase(false, !!echoBytes);
+  if (echoBytes) setView(false);
 }
 
 /**
@@ -143,20 +173,23 @@ function rewind() {
   const target = Math.max(0, sim.tick - REWIND_TICKS);
   inputs = inputs.filter((i) => i.tick < target);
   autoQueue = null;
-  sim = new Sim2(level, deserializeField(fieldBytes));
+  sim = newSim();
   for (const i of inputs) sim.push(i);
   planks.clear();
+  planksEcho.clear();
   world.grass.clearHoles();
-  const brushes: unknown[] = [];
+  const brushes: unknown[] = [], echoBrushes: unknown[] = [];
   while (sim.tick < target) {
     for (const e of sim.step()) {
       if (e.t === "brush") {
-        brushes.push(e.brush);
-        if (e.brush.op === "sphere") world.grass.addHole(new Vector3(e.brush.x / 64, e.brush.y / 64, e.brush.z / 64), e.brush.r / 64);
-      } else if (e.t === "plank") planks.add(e.pos, e.heading, true);
+        (e.phase ? echoBrushes : brushes).push(e.brush);
+        if (!e.phase && e.brush.op === "sphere") world.grass.addHole(new Vector3(e.brush.x / 64, e.brush.y / 64, e.brush.z / 64), e.brush.r / 64);
+      } else if (e.t === "plank") (e.phase ? planksEcho : planks).add(e.pos, e.heading, true);
     }
   }
-  world.terrain.reload(fieldBytes.slice(), brushes);
+  world.terrain.reload(fieldBytes.slice(), brushes, echoBytes?.slice(), echoBrushes);
+  world.echoTerrain?.reload(echoBytes!.slice(), echoBrushes, fieldBytes.slice(), brushes);
+  setView(world.echoView);
   lemmings.reset();
   bodyViews.reset(sim);
   acc = 0;
@@ -211,7 +244,7 @@ function lemWorld(i: number) {
 }
 const at = (v: Vector3): [number, number, number] => [v.x, v.y, v.z];
 function handle(events: ReturnType<Sim2["step"]>) {
-  const brushes: unknown[] = [];
+  const brushes: unknown[] = [], echoBrushes: unknown[] = [];
   for (const e of events) {
     switch (e.t) {
       case "spawn":
@@ -254,6 +287,11 @@ function handle(events: ReturnType<Sim2["step"]>) {
         break;
       }
       case "brush": {
+        if (e.phase) {
+          // Echo edits reshape the echo's terrain (and today's copy of it, for the ghost).
+          echoBrushes.push(e.brush);
+          break;
+        }
         brushes.push(e.brush);
         if (e.brush.op === "cut") world.grass.addHole(new Vector3(e.brush.x / 64, e.brush.y / 64, e.brush.z / 64), (e.brush.hw * 1.2) / 64);
         if (e.brush.op === "sphere") {
@@ -269,7 +307,7 @@ function handle(events: ReturnType<Sim2["step"]>) {
         break;
       }
       case "plank":
-        planks.add(e.pos, e.heading);
+        (e.phase ? planksEcho : planks).add(e.pos, e.heading);
         audio.sfx("brick", { pos: at(wp(e.pos)) });
         break;
       case "explode": {
@@ -324,9 +362,17 @@ function handle(events: ReturnType<Sim2["step"]>) {
         break;
       case "turn":
         break;
+      case "phase": {
+        // Slipping between phases: a shimmer of violet and teal where it stood.
+        const p = lemWorld(e.id).add(new Vector3(0, 0.5, 0));
+        world.dirt.burst(p, 26, 0.6, e.echo ? [0.66, 0.55, 0.95] : [0.5, 0.85, 0.85]);
+        audio.sfx("shift", { pos: at(p), pitch: e.echo ? 0.9 : 1.15 });
+        break;
+      }
     }
   }
-  world.terrain.applyBrushes(brushes);
+  world.terrain.applyBrushes(brushes, echoBrushes);
+  world.echoTerrain?.applyBrushes(echoBrushes, brushes);
 }
 
 // ─── Input ──────────────────────────────────────────────────────────────────
@@ -372,7 +418,10 @@ canvas.addEventListener("dblclick", () => {
 });
 addEventListener("keydown", (e: KeyboardEvent) => {
   const k = e.key.toLowerCase();
-  if (/^[1-8]$/.test(k)) {
+  if (k === "tab" && world.echoTerrain) {
+    e.preventDefault();
+    setView(!world.echoView);
+  } else if (/^[1-9]$/.test(k)) {
     const s = hud.skills[Number(k) - 1];
     if (s) selectSkill(s);
   } else if (k === " ") {
@@ -430,6 +479,7 @@ function whyText(i: number, skill: Skill, why: AssignBlock): string {
     case "already": return `already a ${SKILL_NAME[skill]}`;
     case "busy": return `busy ${BUSY[sim.lem.state[i]!] ?? ""}, wait a moment`;
     case "stone": return "standing on stone, can't dig here";
+    case "solid": return "solid rock there on the other side";
     default: return "out of reach";
   }
 }
@@ -448,7 +498,7 @@ function plan(i: number, skill: Skill): Plan {
   const floater = (L.flags[i]! & FLAG_FLOATER) !== 0;
   switch (skill) {
     case "digger": {
-      const fc = (p.dig = forecastDig(sim.field, x, y, z));
+      const fc = (p.dig = forecastDig(sim.fieldOf(i), x, y, z));
       if (fc.end === "stone") [p.tone, p.what] = fc.depth < 300 ? ["warn", "stone just below, barely a scratch"] : ["ok", `digs ${metres(fc.depth)} down, then hits stone`];
       else if (fc.end === "through") {
         p.splat = isSplat(fc.drop) && !floater;
@@ -459,7 +509,7 @@ function plan(i: number, skill: Skill): Plan {
       break;
     }
     case "basher": {
-      const fc = (p.bash = forecastBash(sim.field, x, y, z, h));
+      const fc = (p.bash = forecastBash(sim.fieldOf(i), x, y, z, h));
       let len = 0;
       for (let k = fc.carveFrom + 1; k < fc.path.length; k++) len += Math.hypot(fc.path[k]![0] - fc.path[k - 1]![0], fc.path[k]![2] - fc.path[k - 1]![2]);
       len += 380;
@@ -470,7 +520,7 @@ function plan(i: number, skill: Skill): Plan {
       break;
     }
     case "builder": {
-      const fc = (p.build = forecastBuild(sim.field, x, y, z, h, L.state[i] === LState.BUILD ? L.count[i]! : undefined));
+      const fc = (p.build = forecastBuild(sim.fieldOf(i), x, y, z, h, L.state[i] === LState.BUILD ? L.count[i]! : undefined));
       const n = fc.planks.length;
       [p.tone, p.what] = fc.end === "full" ? ["ok", `lays ${n} steps, climbing ${metres(n * PLANK_RISE)}`]
         : n === 0 ? ["warn", "no headroom to build here"]
@@ -485,6 +535,7 @@ function plan(i: number, skill: Skill): Plan {
     case "bomber": p.what = `goes boom in 5 s, a ${metres(BOMB_R * 2)} crater`; break;
     case "climber": p.what = "will climb up any wall it meets"; break;
     case "floater": p.what = "will float down safely from any height"; break;
+    case "phaser": p.what = (L.flags[i]! & FLAG_ECHO) !== 0 ? "slips back into today" : "slips into the echo"; break;
   }
   return (planCache = p);
 }
@@ -548,6 +599,16 @@ function finish() {
   }, sc.passed ? 1800 : 900);
 }
 
+/** Which phase you're looking at: that one solid, the other a watercolor ghost. */
+function setView(echo: boolean) {
+  if (!world.echoTerrain) return;
+  world.setEchoView(echo);
+  ghostPlanks(planks, echo);
+  ghostPlanks(planksEcho, !echo);
+  lemmings.viewEcho = echo;
+  hud.phase(echo);
+}
+
 /** Levels are separate worlds: switching reloads the page onto the other one. */
 function goToLevel(i: number) {
   const u = new URL(location.href);
@@ -558,7 +619,7 @@ function goToLevel(i: number) {
 // ─── Loop ───────────────────────────────────────────────────────────────────
 start();
 const w = window as unknown as Record<string, unknown>;
-w.__v2 = { ...world, resimHash: () => { const r = new Sim2(level, deserializeField(fieldBytes)); for (const i of inputs) r.push(i); while (r.tick < sim.tick) r.step(); return r.hash(); }, solve: (asPlayer = false, resume = false) => { const ins = runRules(level, deserializeField(fieldBytes), entry.solution).inputs; if (!resume) start(); autoQueue = ins.filter((i) => i.tick >= sim.tick); void asPlayer; }, get sim() { return sim; }, lemmings, start, get inputs() { return inputs; }, setSpeed: (s: number) => (speed = s), assign: (i: number, s: Skill, p?: number) => { const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: s, ...(p !== undefined ? { param: p } : {}) }; sim.push(inp); inputs.push(inp); } };
+w.__v2 = { ...world, resimHash: () => { const r = newSim(); for (const i of inputs) r.push(i); while (r.tick < sim.tick) r.step(); return r.hash(); }, solve: (asPlayer = false, resume = false) => { const ins = runRules(level, deserializeField(fieldBytes), entry.solution, undefined, echoBytes ? deserializeField(echoBytes) : null).inputs; if (!resume) start(); autoQueue = ins.filter((i) => i.tick >= sim.tick); void asPlayer; }, get sim() { return sim; }, lemmings, start, get inputs() { return inputs; }, setSpeed: (s: number) => (speed = s), assign: (i: number, s: Skill, p?: number) => { const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: s, ...(p !== undefined ? { param: p } : {}) }; sim.push(inp); inputs.push(inp); } };
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -600,6 +661,7 @@ renderer.setAnimationLoop(() => {
   entrance.update(t, dt, rig.camera.position);
   exitHouse.update(dt);
   planks.update(dt);
+  planksEcho.update(dt);
   const pl = hovered >= 0 && selected ? plan(hovered, selected) : null;
   updateGhost(pl);
   ghost.update(dt);

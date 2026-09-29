@@ -1,13 +1,17 @@
 import { Vector3, type Object3D } from "three/webgpu";
-import { HOLLOW, RIDGE, SIZE, STREAM, HOLLOW_SIZE, groundHeight, hollowGround, streamDist, waterLevel } from "@lr/levels2";
+import { ECHO, ECHO_SIZE, HOLLOW, RIDGE, SIZE, STREAM, HOLLOW_SIZE, echoGround, groundHeight, hollowGround, streamDist, waterLevel } from "@lr/levels2";
 import meadowField from "@lr/levels2/baked/meadow-brook.lrf?url";
 import hollowField from "@lr/levels2/baked/tumbledown-hollow.lrf?url";
+import echoNowField from "@lr/levels2/baked/echo-mere.lrf?url";
+import echoEchoField from "@lr/levels2/baked/echo-mere-echo.lrf?url";
 import { makeStream } from "./water";
 import { Mist } from "./particles";
 
 /** Everything level-specific about how a world looks; the builder does the rest. */
 export interface WorldDef {
   fieldUrl: string;
+  /** The echo phase's terrain (levels with phases). */
+  echoFieldUrl?: string;
   size: [number, number, number];
   heightAt(x: number, z: number): number;
   /** Sun azimuth/elevation (radians) and the default time of day (0 dusk … 1 noon). */
@@ -93,4 +97,26 @@ export const HOLLOW_DEF: WorldDef = {
   island: { cx: 25.5, cz: 20, rx: 21, rz: 10.5 },
 };
 
-export const WORLD_DEFS: Record<string, WorldDef> = { "v2-meadow-brook": MEADOW_DEF, "v2-tumbledown-hollow": HOLLOW_DEF };
+export const ECHO_DEF: WorldDef = {
+  fieldUrl: echoNowField,
+  echoFieldUrl: echoEchoField,
+  size: ECHO_SIZE,
+  heightAt: echoGround,
+  // Late gold, the sun low behind the ruin so its face glows.
+  sun: { az: 2.3, el: 0.36, tod: 0.5 },
+  trees: [[11, 26.5, 7, 0.5, 8], [36.5, 25.2, 8.5, 2.2, 9], [21.5, 9.2, 5.5, 1.1, 10]],
+  rocks(rr, pathDist) {
+    const out: [number, number, number][] = [];
+    for (let k = 0; k < 20; k++) {
+      const x = 8 + rr() * 30, z = ECHO.z + (rr() < 0.5 ? -1 : 1) * (3 + rr() * 6);
+      if (pathDist(x, z) >= 2) out.push([x, z, 0.25 + rr() * 0.4]);
+    }
+    return out;
+  },
+  mushrooms: [[12.5, 25.2, 5], [35, 23.6, 6], [22.5, 10.6, 4]],
+  grassExclude: (x, _y, z) => x > ECHO.ruin.x0 - 0.3 && x < ECHO.ruin.x1 + 0.3 && Math.abs(z - ECHO.z) < 9,
+  steepGrass: () => false,
+  island: { cx: 25, cz: 18, rx: 19, rz: 10.5 },
+};
+
+export const WORLD_DEFS: Record<string, WorldDef> = { "v2-meadow-brook": MEADOW_DEF, "v2-tumbledown-hollow": HOLLOW_DEF, "v2-echo-mere": ECHO_DEF };

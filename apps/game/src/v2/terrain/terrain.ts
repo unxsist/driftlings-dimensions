@@ -7,6 +7,7 @@ interface ChunkMesh {
   normals: Float32Array;
   mats: Float32Array;
   indices: Uint32Array;
+  shared?: Float32Array;
 }
 
 /** Terrain = chunk meshes streamed from the worker; carving remeshes only dirty chunks. */
@@ -20,7 +21,11 @@ export class Terrain {
   initial: ChunkMesh[] = [];
   ready: Promise<void>;
 
-  constructor(fieldBytes: Uint8Array) {
+  /** Drawn as the other phase's watercolor ghost (echo levels). */
+  private ghostMat: Material | null = null;
+  ghost = false;
+
+  constructor(fieldBytes: Uint8Array, otherBytes?: Uint8Array) {
     this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     this.ready = new Promise((res) => {
       this.worker.onmessage = (ev) => {
@@ -38,7 +43,18 @@ export class Terrain {
     });
     this.worker.onerror = (e) => console.error("[terrain] worker error", e.message);
     this.worker.onmessageerror = () => console.error("[terrain] worker message error");
-    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer }, [fieldBytes.buffer]);
+    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer, otherBytes: otherBytes?.buffer }, [fieldBytes.buffer, ...(otherBytes ? [otherBytes.buffer] : [])]);
+  }
+
+  /** Show this terrain solid, or as a ghost (with the given ghost material). */
+  setGhost(on: boolean, mat?: Material) {
+    if (mat) this.ghostMat = mat;
+    this.ghost = on;
+    for (const m of this.meshes.values()) {
+      m.material = on && this.ghostMat ? this.ghostMat : this.material;
+      m.castShadow = !on;
+      m.renderOrder = on ? 4 : 0;
+    }
   }
 
   private apply(list: ChunkMesh[]) {
@@ -55,11 +71,13 @@ export class Terrain {
       g.setAttribute("position", new BufferAttribute(c.positions, 3));
       g.setAttribute("normal", new BufferAttribute(c.normals, 3));
       g.setAttribute("matw", new BufferAttribute(c.mats, 4));
+      g.setAttribute("bothPhases", new BufferAttribute(c.shared ?? new Float32Array(c.positions.length / 3), 1));
       g.setIndex(new BufferAttribute(c.indices, 1));
       g.computeBoundingSphere();
       g.computeBoundingBox();
-      const mesh = new Mesh(g, this.material);
-      mesh.castShadow = true;
+      const mesh = new Mesh(g, this.ghost && this.ghostMat ? this.ghostMat : this.material);
+      if (this.ghost) mesh.renderOrder = 4;
+      mesh.castShadow = !this.ghost;
       mesh.receiveShadow = true;
       mesh.userData.chunk = c.ci;
       this.group.add(mesh);
@@ -70,13 +88,13 @@ export class Terrain {
   }
 
   /** Reset to pristine baked terrain (restart), optionally with edits re-applied (rewind). */
-  reload(fieldBytes: Uint8Array, brushes?: unknown[]) {
-    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer, brushes }, [fieldBytes.buffer]);
+  reload(fieldBytes: Uint8Array, brushes?: unknown[], otherBytes?: Uint8Array, otherBrushes?: unknown[]) {
+    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer, brushes, otherBytes: otherBytes?.buffer, otherBrushes }, [fieldBytes.buffer, ...(otherBytes ? [otherBytes.buffer] : [])]);
   }
 
   /** Replay the simulation's terrain edits (identical integer brushes → identical mesh). */
-  applyBrushes(brushes: unknown[]) {
-    if (brushes.length) this.worker.postMessage({ type: "brushes", brushes });
+  applyBrushes(brushes: unknown[], otherBrushes: unknown[] = []) {
+    if (brushes.length || otherBrushes.length) this.worker.postMessage({ type: "brushes", brushes, otherBrushes });
   }
 
   carve(x: number, y: number, z: number, r: number) {

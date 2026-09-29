@@ -1,6 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { decodeInputs } from "@lr/sim";
-import { SIM2_VERSION, type Input } from "@lr/sim2";
+import { SIM2_VERSION, SKILLS, type Input } from "@lr/sim2";
 import { LEVELS2 } from "../verify/run2";
 import { guardVerify } from "./runs";
 import { requirePlayer } from "../auth";
@@ -28,11 +27,17 @@ export function runV2Routes(app: App, ctx: Ctx): void {
     const { level } = entry;
     if (!isInt(body.ticks, 0, level.timeLimit + 1)) throw bad("ticks outside the level's time limit");
     const ticks = body.ticks as number;
-    const inputs = decodeInputs(decodeBase64(body.inputs, MAX_INPUT_BYTES)) as Input[];
+    let inputs: Input[];
+    try {
+      inputs = JSON.parse(new TextDecoder().decode(decodeBase64(body.inputs, MAX_INPUT_BYTES))) as Input[];
+      if (!Array.isArray(inputs)) throw new Error();
+    } catch {
+      throw bad("inputs must be base64 JSON", "invalid_inputs");
+    }
     if (inputs.length > MAX_INPUTS) throw new HttpError(413, "too_many_inputs", `At most ${MAX_INPUTS} inputs per replay`);
     for (const inp of inputs) {
       if (inp.tick < 0 || inp.tick > ticks) throw bad("Input tick outside the run", "invalid_inputs");
-      if (inp.kind === "assign" && !isInt(inp.lemming, 0, level.lemmings - 1)) throw bad("Lemming index out of range", "invalid_inputs");
+      if (inp.kind === "assign" && (!isInt(inp.lemming, 0, level.lemmings - 1) || !(SKILLS as readonly string[]).includes(inp.skill))) throw bad("Bad assignment", "invalid_inputs");
       if ((inp as { kind: string }).kind !== "assign" && inp.kind !== "nuke") throw bad("Unsupported input", "invalid_inputs");
     }
 

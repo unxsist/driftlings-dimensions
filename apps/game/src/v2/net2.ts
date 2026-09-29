@@ -1,4 +1,3 @@
-import { encodeInputs, type Input as InputV1 } from "@lr/sim";
 import type { Replay2 } from "@lr/sim2";
 import { api } from "../net";
 
@@ -8,7 +7,8 @@ const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? `${location
 export async function submitReplay2(r: Replay2, claimedScore: number): Promise<string> {
   try {
     const token = api.getToken() ?? (await api.createAnon()).token;
-    const bytes = encodeInputs(r.inputs as unknown as InputV1[]);
+    // Plain JSON: any skill the sim gains is sent as-is (the v1 byte format has a fixed skill list).
+    const bytes = new TextEncoder().encode(JSON.stringify(r.inputs));
     const res = await fetch(`${BASE}/api/v2/runs`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },

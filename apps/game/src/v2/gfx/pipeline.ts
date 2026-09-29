@@ -18,6 +18,8 @@ export const look = {
   warmth: uniform(0.06),
   /** 0 at overview → 1 down among the lemmings; set by the world from the camera zoom. */
   close: uniform(0),
+  /** 0 today → 1 viewing the echo: the grade turns to a cool violet watercolor. */
+  echo: uniform(0),
 };
 
 // URL overrides for fast look iteration, e.g. ?godrays=0.2&bloomStrength=1.2
@@ -66,7 +68,10 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, camera: Pe
   const rgb = tilted.rgb;
   const l = luminance(rgb);
   const sat = mix(vec3(l), rgb, float(1).add(look.vibrance));
-  const warm = sat.mul(vec3(float(1).add(look.warmth), 1, float(1).sub(look.warmth)));
+  let warm = sat.mul(vec3(float(1).add(look.warmth), 1, float(1).sub(look.warmth)));
+  // The echo: desaturated, cooled toward violet, lifted like pigment on paper.
+  const echoTone = mix(vec3(l), rgb, 0.45).mul(vec3(0.82, 0.8, 1.08)).add(vec3(0.05, 0.03, 0.09));
+  warm = mix(warm, echoTone, look.echo) as never;
   const v = length(screenUV.sub(0.5).mul(vec2(1.2, 1)));
   const vig = smoothstep(0.35, 0.95, v).mul(look.vignette);
   const stage = new URLSearchParams(location.search).get("stage");

@@ -7,6 +7,8 @@ import { CELLS_PER_UNIT, DensityField, Mat, SUB, addPlank, carveSphere, cutPlank
  * mesh always matches the terrain the lemmings walk on.
  */
 let field: DensityField | null = null;
+/** The other phase's terrain (echo levels): used to mark surfaces both phases share. */
+let other: DensityField | null = null;
 const post = (m: unknown, t: Transferable[] = []) => (self as unknown as Worker).postMessage(m, t);
 
 function meshAndPost(chunks: number[]) {
@@ -15,8 +17,25 @@ function meshAndPost(chunks: number[]) {
   for (const ci of chunks) {
     const e = field!.extract(ci);
     const m = meshChunk(e.d, e.m, e.origin, e.size);
-    out.push({ ci, ...m });
-    transfer.push(m.positions.buffer, m.normals.buffer, m.mats.buffer, m.indices.buffer);
+    // 1 where the other phase has a surface here too; the ghost only paints what differs.
+    const shared = new Float32Array(m.positions.length / 3);
+    if (other) {
+      for (let v = 0; v < shared.length; v++) {
+        // Density samples sit at cell centres; look at the 3×3×3 samples around the vertex.
+        const cx = Math.floor(m.positions[v * 3]! * CELLS_PER_UNIT - 0.5), cy = Math.floor(m.positions[v * 3 + 1]! * CELLS_PER_UNIT - 0.5), cz = Math.floor(m.positions[v * 3 + 2]! * CELLS_PER_UNIT - 0.5);
+        let lo = 127, hi = -127;
+        for (let dz = 0; dz <= 2; dz++)
+          for (let dy = 0; dy <= 2; dy++)
+            for (let dx = 0; dx <= 2; dx++) {
+              const d = other.get(cx + dx - (dx === 2 ? 0 : 0), cy + dy, cz + dz);
+              if (d < lo) lo = d;
+              if (d > hi) hi = d;
+            }
+        shared[v] = lo <= 0 && hi > 0 ? 1 : 0;
+      }
+    }
+    out.push({ ci, ...m, shared });
+    transfer.push(m.positions.buffer, m.normals.buffer, m.mats.buffer, m.indices.buffer, shared.buffer);
   }
   post({ type: "meshes", meshes: out }, transfer);
 }
@@ -27,10 +46,14 @@ type Brush =
   | { op: "cut"; x: number; y: number; z: number; fx: number; fz: number; hl: number; hw: number; hh: number; smash?: 1 };
 
 function applyAll(brushes: Brush[]) {
+  applyTo(field!, brushes);
+}
+
+function applyTo(f: DensityField, brushes: Brush[]) {
   for (const b of brushes) {
-    if (b.op === "sphere") carveSphere(field!, b.x, b.y, b.z, b.r, b.rough, b.smash === 1);
-    else if (b.op === "cut") cutPlank(field!, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.smash === 1);
-    else addPlank(field!, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.mat ?? Mat.WOOD);
+    if (b.op === "sphere") carveSphere(f, b.x, b.y, b.z, b.r, b.rough, b.smash === 1);
+    else if (b.op === "cut") cutPlank(f, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.smash === 1);
+    else addPlank(f, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.mat ?? Mat.WOOD);
   }
 }
 
@@ -39,6 +62,8 @@ self.onmessage = (ev: MessageEvent) => {
   if (msg.type === "load") {
     const t0 = performance.now();
     field = deserializeField(new Uint8Array(msg.bytes));
+    other = msg.otherBytes ? deserializeField(new Uint8Array(msg.otherBytes)) : null;
+    if (other && msg.otherBrushes) applyTo(other, msg.otherBrushes);
     // A rewind reloads the pristine field plus every edit up to the rewind point in one go,
     // so there's no frame of untouched terrain in between.
     if (msg.brushes) applyAll(msg.brushes);
@@ -47,7 +72,8 @@ self.onmessage = (ev: MessageEvent) => {
     meshAndPost(field.allChunks());
     post({ type: "baked", ms: [t1 - t0, performance.now() - t1] });
   } else if (msg.type === "brushes" && field) {
-    applyAll(msg.brushes);
+    if (other && msg.otherBrushes) applyTo(other, msg.otherBrushes);
+    applyAll(msg.brushes ?? []);
     meshAndPost(field.takeDirty());
   } else if (msg.type === "carve" && field) {
     const s = CELLS_PER_UNIT * SUB;

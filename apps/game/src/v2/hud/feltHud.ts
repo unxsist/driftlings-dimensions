@@ -10,14 +10,15 @@ const ICON: Record<Skill, string> = {
   basher: '<path d="M3 12h10"/><path d="M10 8l4 4-4 4"/><path d="M18 5v14"/>',
   digger: '<path d="M12 3v11"/><path d="M8 11l4 4 4-4"/><path d="M4 20c3-1.5 5 1 8-.5s5 1 8-.5"/>',
   turner: '<path d="M12 21V9"/><path d="M5 5h11l3 3-3 3H5z"/>',
+  phaser: '<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/><path d="M12 7.5v9"/>',
 };
 export const SKILL_NAME: Record<Skill, string> = {
-  climber: "climber", floater: "floater", bomber: "bomber", blocker: "blocker", builder: "builder", basher: "basher", digger: "digger", turner: "signpost",
+  climber: "climber", floater: "floater", bomber: "bomber", blocker: "blocker", builder: "builder", basher: "basher", digger: "digger", turner: "signpost", phaser: "phaser",
 };
 export const SKILL_COLOR: Record<Skill, string> = {
-  climber: "#6fbf8a", floater: "#e98fa0", bomber: "#e0685a", blocker: "#d9a441", builder: "#c9814f", basher: "#8f7fd0", digger: "#6fa8d8", turner: "#b58be0",
+  climber: "#6fbf8a", floater: "#e98fa0", bomber: "#e0685a", blocker: "#d9a441", builder: "#c9814f", basher: "#8f7fd0", digger: "#6fa8d8", turner: "#b58be0", phaser: "#52b7c4",
 };
-const ORDER: Skill[] = ["builder", "basher", "digger", "blocker", "climber", "floater", "bomber", "turner"];
+const ORDER: Skill[] = ["phaser", "builder", "basher", "digger", "blocker", "climber", "floater", "bomber", "turner"];
 
 const svg = (inner: string, stroke = "#fff", w = 2) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="${w}" stroke-dasharray="3 1.6" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
@@ -28,6 +29,8 @@ const TOOL = {
   nuke: '<circle cx="12" cy="14" r="6"/><path d="M12 8V4"/><path d="M9 14h6M12 11v6"/>',
   restart: '<path d="M6 12a6 6 0 1 0 2-4.5"/><path d="M5 4v4h4"/>',
   rewind: '<path d="M12 7l-6 5 6 5z"/><path d="M19 7l-6 5 6 5z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
+  moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
   sound: '<path d="M4 10h4l5-4v12l-5-4H4z"/><path d="M16 9c1.5 1.5 1.5 4.5 0 6"/>',
 };
 const STAR = (on: boolean) =>
@@ -40,6 +43,7 @@ export interface HudCallbacks {
   onNuke(): void;
   onRestart(): void;
   onRewind(): void;
+  onPhase(): void;
   onSound(): void;
 }
 
@@ -87,6 +91,7 @@ export class FeltHud {
         <button class="felt btn b-pause" style="background:#6fa0d8" title="Pause (Space)" aria-label="Pause">${svg(TOOL.pause, "#fff", 2.4)}</button>
         <button class="felt btn b-speed" style="background:#e39a4f" title="Fast forward (F)" aria-label="Fast forward">${svg(TOOL.ff, "#fff", 2.4)}<span class="badge">1×</span></button>
         <button class="felt btn b-nuke" style="background:#d9685a" title="Nuke (N twice)" aria-label="Nuke">${svg(TOOL.nuke, "#fff", 2.4)}</button>
+        <button class="felt btn b-phase" style="background:#e3a64a" title="Look into the echo (Tab)" aria-label="Switch phase view" hidden>${svg(TOOL.sun, "#fff", 2.4)}<span class="badge">now</span></button>
         <button class="felt btn b-rewind" style="background:#5fae9a" title="Rewind 5 s (Z)" aria-label="Rewind">${svg(TOOL.rewind, "#fff", 2.4)}<span class="badge">3</span></button>
         <button class="felt btn b-restart" style="background:#9d86d4" title="Restart (R)" aria-label="Restart">${svg(TOOL.restart, "#fff", 2.4)}</button>
         <button class="felt btn b-sound" style="background:#8a7f76" title="Sound" aria-label="Sound">${svg(TOOL.sound, "#fff", 2.4)}</button>
@@ -117,6 +122,7 @@ export class FeltHud {
     this.btnNuke.onclick = () => this.cb.onNuke();
     this.btnRewind = this.el.querySelector(".b-rewind")!;
     this.btnRewind.onclick = () => this.cb.onRewind();
+    (this.el.querySelector(".b-phase") as HTMLButtonElement).onclick = () => this.cb.onPhase();
     (this.el.querySelector(".b-restart") as HTMLButtonElement).onclick = () => this.cb.onRestart();
     (this.el.querySelector(".b-sound") as HTMLButtonElement).onclick = () => this.cb.onSound();
     const shelf = this.el.querySelector(".shelf")!;
@@ -193,6 +199,17 @@ export class FeltHud {
     }
     this.curEl.className = `felt cur ${tone === "warn" ? "ok" : tone}`;
     this.curEl.style.translate = `${x + 16}px ${y + 14}px`;
+  }
+
+  /** The phase-view button (echo levels): sun for today, moon for the echo. */
+  phase(echo: boolean, show?: boolean) {
+    const b = this.el.querySelector(".b-phase") as HTMLButtonElement | null;
+    if (!b) return;
+    if (show !== undefined) b.hidden = !show;
+    b.style.background = echo ? "#7c63c8" : "#e3a64a";
+    b.innerHTML = `${svg(echo ? TOOL.moon : TOOL.sun, "#fff", 2.4)}<span class="badge">${echo ? "echo" : "now"}</span>`;
+    b.title = echo ? "Back to today (Tab)" : "Look into the echo (Tab)";
+    this.el.classList.toggle("echo", echo);
   }
 
   private marks = new Map<number, HTMLDivElement>();

@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { encodeInputs } from "@lr/sim";
 import { deserializeField } from "@lr/field";
 import { SIM2_VERSION, runReplay2 } from "@lr/sim2";
 import { MEADOW_BROOK, MEADOW_BROOK_SOLUTION, runRules } from "@lr/levels2";
@@ -17,7 +16,7 @@ describe("POST /api/v2/runs (verified in the worker pool)", () => {
   const { inputs, sim } = runRules(MEADOW_BROOK, field(), MEADOW_BROOK_SOLUTION);
   const ticks = sim.tick;
   const score = runReplay2(MEADOW_BROOK, field(), { simVersion: SIM2_VERSION, levelId: MEADOW_BROOK.id, inputs, ticks }).score.total;
-  const body = { levelId: MEADOW_BROOK.id, simVersion: SIM2_VERSION, inputs: b64(encodeInputs(inputs as never)), ticks, claimedScore: score };
+  const body = { levelId: MEADOW_BROOK.id, simVersion: SIM2_VERSION, inputs: b64(new TextEncoder().encode(JSON.stringify(inputs))), ticks, claimedScore: score };
 
   beforeAll(async () => {
     s = await startTestServer();
@@ -35,7 +34,7 @@ describe("POST /api/v2/runs (verified in the worker pool)", () => {
 
   it("rejects an inflated score and a tampered replay", async () => {
     expect((await s.req("POST", "/api/v2/runs", { token, body: { ...body, claimedScore: score + 1000 } })).status).toBe(409);
-    const tampered = { ...body, inputs: b64(encodeInputs(inputs.slice(0, 1) as never)) };
+    const tampered = { ...body, inputs: b64(new TextEncoder().encode(JSON.stringify(inputs.slice(0, 1)))) };
     expect((await s.req("POST", "/api/v2/runs", { token, body: tampered })).status).toBe(409);
   }, SLOW);
 

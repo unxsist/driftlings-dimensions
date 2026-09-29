@@ -1,6 +1,6 @@
 import { fade } from "../gfx/tslUtil";
-import { MeshStandardNodeMaterial } from "three/webgpu";
-import { abs, attribute, color, float, min, mix, uniform, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, normalWorld, positionWorld, sin, smoothstep, vec3 } from "three/tsl";
+import { DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
+import { abs, attribute, cameraPosition, color, dot, float, min, mix, normalize, uniform, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, normalWorld, positionWorld, sin, smoothstep, vec3 } from "three/tsl";
 
 /**
  * Painterly terrain: lush grass on gentle tops, warm soil on banks, cool stone below with
@@ -55,5 +55,25 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
   // are drawn as crafted plank props instead: cut the wood-dominant surface out of the mesh.
   m.opacityNode = float(1).sub(smoothstep(0.35, 0.55, w.z));
   m.alphaTest = 0.5;
+  return m;
+}
+
+/**
+ * The other phase as a watercolor ghost: an unlit violet-teal wash with pigment
+ * granulation and inked edges, painting only surfaces the phases don't share. Drawn on top
+ * (no depth test), faintly, so an echo-only hole still shows through today's meadow.
+ */
+export function ghostMaterial(): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, side: DoubleSide });
+  const p = positionWorld;
+  const shared = attribute("bothPhases", "float");
+  const view = normalize(cameraPosition.sub(p));
+  const facing = abs(dot(normalWorld, view));
+  const edge = float(1).sub(facing).pow(2.5);
+  const grain = mx_fractal_noise_float(p.mul(1.8), 3, 2, 0.5).mul(0.5).add(0.5);
+  const bloom = mx_noise_float(p.mul(0.25)).mul(0.5).add(0.5);
+  const wash = mix(color("#7fb6d6"), color("#a98ee0"), bloom);
+  m.colorNode = mix(wash, color("#3c2d6e"), edge.mul(0.8));
+  m.opacityNode = float(1).sub(shared).mul(grain.mul(0.25).add(0.2).add(edge.mul(0.45)));
   return m;
 }

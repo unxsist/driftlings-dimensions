@@ -4,7 +4,7 @@ import {
 } from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { FLAG_BUBBLE, FLAG_CLIMBER, FLAG_FLOATER, LState, SIGNPOST, type Sim2 } from "@lr/sim2";
+import { FLAG_BUBBLE, FLAG_CLIMBER, FLAG_ECHO, FLAG_FLOATER, LState, SIGNPOST, type Sim2 } from "@lr/sim2";
 import { bubbleMaterial } from "../world/portals";
 import { LemmingParade } from "./lemmings";
 
@@ -19,6 +19,9 @@ interface Actor {
   /** Kit that shows a lemming's skills at a glance. */
   kit: { umbrellaBack: Object3D; rope: Object3D; planks: Object3D[]; sign: Object3D; spark: Mesh };
   bubble: Mesh;
+  /** This actor's own materials (so it can go ghostly on its own). */
+  mats: { transparent: boolean; opacity: number; depthWrite: boolean }[];
+  ghosted: boolean;
   /** Where it stood when it reached the exit (the whisk-up starts there). */
   exitFrom: Vector3 | null;
   yaw: number;
@@ -49,6 +52,8 @@ export class SimLemmings {
   private prevZ = new Int32Array(0);
   readonly ring: Mesh;
   hovered = -1;
+  /** Viewing the echo: lemmings in today's phase go ghostly, and vice versa. */
+  viewEcho = false;
   /** The exit whirligig's hub: lemmings that make it are whisked up into it. */
   exitHub: Vector3 | null = null;
   private bubbleMat = bubbleMaterial();
@@ -78,6 +83,13 @@ export class SimLemmings {
   private actor(i: number): Actor {
     while (this.actors.length <= i) {
       const root = SkeletonUtils.clone(this.model.scene) as Group;
+      const mats: Actor["mats"] = [];
+      root.traverse((o) => {
+        const m = o as Mesh;
+        if (!m.isMesh) return;
+        m.material = (m.material as { clone(): Mesh["material"] }).clone();
+        mats.push(m.material as unknown as Actor["mats"][number]);
+      });
       const mixer = new AnimationMixer(root);
       const actions: Record<string, AnimationAction> = {};
       for (const c of this.model.clips) actions[c.name] = mixer.clipAction(c);
@@ -101,7 +113,7 @@ export class SimLemmings {
       bubble.renderOrder = 6;
       this.group.add(bubble);
       actions.walk!.play();
-      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, exitFrom: null, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0 });
+      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, mats, ghosted: false, exitFrom: null, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0 });
     }
     return this.actors[i]!;
   }
@@ -277,6 +289,16 @@ export class SimLemmings {
         // The spark flickers faster as the fuse burns down.
         const rate = 10 + (1 - fuse / 300) * 30;
         k.spark.scale.setScalar(0.8 + 0.5 * Math.abs(Math.sin(now * rate)) + (fuse < 60 ? 0.5 : 0));
+      }
+      // In the phase you're not looking at: a pale ghost of itself.
+      const ghost = ((L.flags[i]! & FLAG_ECHO) !== 0) !== this.viewEcho;
+      if (ghost !== a.ghosted) {
+        a.ghosted = ghost;
+        for (const m of a.mats) {
+          m.transparent = ghost;
+          m.opacity = ghost ? 0.38 : 1;
+          m.depthWrite = !ghost;
+        }
       }
       // Arriving: a soap bubble around it until it touches down (the sim pops it).
       const inBubble = (L.flags[i]! & FLAG_BUBBLE) !== 0;

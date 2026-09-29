@@ -5,7 +5,7 @@ import { makeSky } from "./sky";
 import { buildPipeline, look } from "../gfx/pipeline";
 import { CameraRig } from "../gfx/cameraRig";
 import { Terrain } from "../terrain/terrain";
-import { terrainLook } from "../terrain/terrainMaterial";
+import { ghostMaterial, terrainLook } from "../terrain/terrainMaterial";
 import { makeCloudSea } from "./cloudSea";
 import { Fireflies, Motes } from "./particles";
 import { heightOf, loadRocks, loadTree, placeTree, swayTrees, type Tree } from "./props";
@@ -72,8 +72,18 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   scene.fogNode = fog(color("#f3dcc4"), (rangeFogFactor(float(140), float(520)) as any).mul(hazeAmt).max((exponentialHeightFogFactor(float(0.0035), float(3)) as any).mul(hazeAmt)));
 
   const fieldBytes = new Uint8Array(await (await fetch(def.fieldUrl)).arrayBuffer());
-  const terrain = new Terrain(fieldBytes.slice());
+  const echoBytes = def.echoFieldUrl ? new Uint8Array(await (await fetch(def.echoFieldUrl)).arrayBuffer()) : null;
+  const terrain = new Terrain(fieldBytes.slice(), echoBytes?.slice());
   scene.add(terrain.group);
+  // Echo levels: the other phase's terrain, shown as a watercolor ghost until you look at it.
+  const echoTerrain = echoBytes ? new Terrain(echoBytes.slice(), fieldBytes.slice()) : null;
+  const ghost = ghostMaterial();
+  if (echoTerrain) {
+    echoTerrain.setGhost(true, ghost);
+    terrain.setGhost(false, ghost);
+    scene.add(echoTerrain.group);
+    await echoTerrain.ready;
+  }
   const rig = new CameraRig();
   terrain.onUpdate = () => (rig.occluders = terrain.chunks);
   rig.setOverview(o.overview);
@@ -136,7 +146,8 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   }
   const buds = await BloomFlowers.create(budSpots);
   scene.add(buds.group);
-  scene.add(await makeFlowers(flowerSpots));
+  const flowers = await makeFlowers(flowerSpots);
+  scene.add(flowers);
 
   const mushSpots: { p: Vector3; s: number; kind: number; rot: number }[] = [];
   for (const [cx, cz, n] of def.mushrooms) {
@@ -213,6 +224,16 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     return ray.intersectObjects(terrain.chunks, false)[0]?.point ?? null;
   }
 
+  /** Which phase is shown solid (echo levels). Today's grass and flowers belong to today. */
+  let echoView = false;
+  function setEchoView(on: boolean) {
+    if (!echoTerrain) return;
+    echoView = on;
+    terrain.setGhost(on, ghost);
+    echoTerrain.setGhost(!on, ghost);
+    grass.mesh.visible = flowers.visible = buds.group.visible = !on;
+  }
+
   let fireflyTick = 0;
   function update(t: number, dt: number, lemmings: Vector3[], cursor: Vector2) {
     rig.update(dt);
@@ -221,6 +242,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     fireflies.update(t, dt);
     motes.update(t);
     extras?.update(dt);
+    look.echo.value += ((echoView ? 1 : 0) - look.echo.value) * Math.min(1, dt * 5);
     swayTrees(trees, t, grass.wind.value);
     grass.setTramplers(lemmings);
     dirt.update(dt);
@@ -230,7 +252,11 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   }
 
   return {
-    scene, rig, sun, sky, terrain, grass, dirt, birds, buds, look, pipeline, sunDir, center, walkables, setTimeOfDay, pickGround, update,
+    scene, rig, sun, sky, terrain, echoTerrain, echoBytes, ghost, grass, dirt, birds, buds, look, pipeline, sunDir, center, walkables, setTimeOfDay, pickGround, update,
+    setEchoView,
+    get echoView() {
+      return echoView;
+    },
     lowHaze: () => (hazeAmt.value = 0.35),
     render: () => pipeline.render(),
   };

@@ -9,16 +9,18 @@ export interface Rule2 {
   max?: number;
   param?: number;
   heading?: number;
+  /** Don't fire before this tick. */
+  after?: number;
 }
 
-export function runRules(level: Level2, field: DensityField, rules: Rule2[], maxTicks = level.timeLimit) {
-  const sim = new Sim2(level, field.clone());
+export function runRules(level: Level2, field: DensityField, rules: Rule2[], maxTicks = level.timeLimit, echo: DensityField | null = null) {
+  const sim = new Sim2(level, field.clone(), echo?.clone() ?? null);
   const fired = rules.map(() => 0);
   const used = new Set<string>();
   const log: Input[] = [];
   while (!sim.finished && sim.tick < maxTicks) {
     rules.forEach((r, k) => {
-      if (fired[k]! >= (r.max ?? 1)) return;
+      if (fired[k]! >= (r.max ?? 1) || sim.tick < (r.after ?? 0)) return;
       for (let i = 0; i < sim.stats.spawned; i++) {
         if (used.has(`${i}:${k}`) || sim.lem.state[i] !== LState.WALK) continue;
         if (r.heading !== undefined && sim.lem.heading[i] !== r.heading) continue;
@@ -36,6 +38,16 @@ export function runRules(level: Level2, field: DensityField, rules: Rule2[], max
   }
   return { sim, inputs: log };
 }
+
+/**
+ * The lead lemming slips into the echo and bridges the collapse; the rest pace behind the
+ * ruin until the bridge is done, then phase through one by one.
+ */
+export const ECHO_MERE_SOLUTION: Rule2[] = [
+  { skill: "phaser", near: [12, 18], r: 0.2, heading: 1024 },
+  { skill: "builder", near: [22.05, 18], r: 0.12, heading: 1024 },
+  { skill: "phaser", near: [13, 18], r: 0.2, heading: 1024, max: 7, after: 1100 },
+];
 
 /** One bomber, lit so the fuse runs out right beside the boulder. */
 export const TUMBLEDOWN_HOLLOW_SOLUTION: Rule2[] = [{ skill: "bomber", near: [12.6, 20], r: 0.15, heading: 1024 }];

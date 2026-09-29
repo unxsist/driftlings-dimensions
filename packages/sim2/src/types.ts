@@ -3,7 +3,7 @@ import type { BodyDef, BodyHit } from "./bodies";
 /** All positions are Q10 fixed point: 1024 = one lemming height (one world unit). */
 export type QVec = [number, number, number];
 
-export const SKILLS = ["climber", "floater", "bomber", "blocker", "builder", "basher", "digger", "turner"] as const;
+export const SKILLS = ["climber", "floater", "bomber", "blocker", "builder", "basher", "digger", "turner", "phaser"] as const;
 export type Skill = (typeof SKILLS)[number];
 
 export const enum LState {
@@ -65,6 +65,8 @@ export interface Level2 {
   skills: Partial<Record<Skill, number>>;
   timeLimit: number;
   parTime: number;
+  /** The level has an echo phase (a second terrain) that phasers slip into. */
+  echo?: boolean;
   /** Physics bodies: boulders, logs, falling blocks, seesaws. */
   bodies?: BodyDef[];
 }
@@ -85,10 +87,11 @@ export type SimEvent =
   | { t: "saved"; id: number; tick: number }
   | { t: "death"; id: number; cause: Cause }
   | { t: "assign"; id: number; skill: Skill }
-  | { t: "brush"; id: number; brush: Brush }
-  | { t: "plank"; id: number; pos: QVec; heading: number; rise: number }
+  | { t: "brush"; id: number; brush: Brush; phase?: 1 }
+  | { t: "plank"; id: number; pos: QVec; heading: number; rise: number; phase?: 1 }
   | { t: "explode"; id: number; pos: QVec }
   | { t: "land"; id: number; height: number }
   | { t: "turn"; id: number }
   | { t: "pop"; id: number }
+  | { t: "phase"; id: number; echo: boolean }
   | { t: "body"; hit: BodyHit };

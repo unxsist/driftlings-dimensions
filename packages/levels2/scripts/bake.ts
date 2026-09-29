@@ -3,9 +3,10 @@ import { bake, serializeField, type SdfScene } from "@lr/field";
 import { writeFileSync } from "node:fs";
 import { meadowBrook } from "../src/meadowBrook";
 import { tumbledownHollow } from "../src/tumbledownHollow";
+import { echoMereEcho, echoMereNow } from "../src/echoMere";
 
 const only = process.argv[2];
-for (const [name, scene] of [["meadow-brook", meadowBrook], ["tumbledown-hollow", tumbledownHollow]] as [string, SdfScene][]) {
+for (const [name, scene] of [["meadow-brook", meadowBrook], ["tumbledown-hollow", tumbledownHollow], ["echo-mere", echoMereNow], ["echo-mere-echo", echoMereEcho]] as [string, SdfScene][]) {
   if (only && only !== name) continue;
   const t0 = performance.now();
   const f = bake(scene);

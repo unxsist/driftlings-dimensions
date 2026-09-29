@@ -40,11 +40,13 @@ export const FLAG_CLIMBER = 1;
 export const FLAG_FLOATER = 2;
 /** Riding a bubble down from the sky portal: slow fall, pops on landing, never splats. */
 export const FLAG_BUBBLE = 4;
+/** In the echo phase (walks the echo terrain; only meets echo blockers). */
+export const FLAG_ECHO = 8;
 /** `count` value marking a BLOCK-state lemming as a signpost. */
 export const SIGNPOST = -1;
 
 /** Reasons a skill can't be assigned (see Sim2.whyNot). */
-export type AssignBlock = "gone" | "none-left" | "already" | "busy" | "stone";
+export type AssignBlock = "gone" | "none-left" | "already" | "busy" | "stone" | "solid";
 
 const Q14 = 16384;
 const fwdX = (h: number, d: number) => Math.trunc((isin(h) * d) / Q14);
@@ -106,6 +108,7 @@ export interface Snapshot {
   nuked: boolean;
   finished: boolean;
   bodies: Bodies;
+  echo: DensityField | null;
 }
 
 /**
@@ -116,6 +119,8 @@ export interface Snapshot {
 export class Sim2 {
   readonly level: Level2;
   field: DensityField;
+  /** The echo phase's terrain (levels with `echo`), or null. */
+  echo: DensityField | null;
   lem: Lemmings;
   bodies: Bodies;
   tick = 0;
@@ -126,13 +131,24 @@ export class Sim2 {
   events: SimEvent[] = [];
   private inputs: Input[] = [];
 
-  constructor(level: Level2, field: DensityField) {
+  constructor(level: Level2, field: DensityField, echo: DensityField | null = null) {
     this.level = level;
     this.field = field;
+    if (level.echo && !echo) throw new Error(`Level ${level.id} needs its echo terrain`);
+    this.echo = level.echo ? echo : null;
     this.lem = new Lemmings(level.lemmings);
     this.skills = { ...level.skills };
     this.bodies = new Bodies(level.bodies ?? []);
     this.attachBodies();
+  }
+
+  /** The terrain lemming i walks: the echo when it has phased, else the main field. */
+  fieldOf(i: number): DensityField {
+    return this.echo && (this.lem.flags[i]! & FLAG_ECHO) !== 0 ? this.echo : this.field;
+  }
+
+  private inEcho(i: number): boolean {
+    return (this.lem.flags[i]! & FLAG_ECHO) !== 0;
   }
 
   /** Bodies join the terrain through the field's overlay. */
@@ -187,7 +203,15 @@ export class Sim2 {
       case "digger":
         if (!(s === LState.WALK || s === LState.BUILD || s === LState.BASH || s === LState.SHRUG)) return s === LState.DIG ? "already" : "busy";
         // Refuse rather than waste the skill on an instant shrug.
-        return isHard(materialAt(this.field, L.x[i]!, L.y[i]! - 120, L.z[i]!)) ? "stone" : null;
+        return isHard(materialAt(this.fieldOf(i), L.x[i]!, L.y[i]! - 120, L.z[i]!)) ? "stone" : null;
+      case "phaser": {
+        if (!this.echo) return "busy";
+        if (!(s === LState.WALK || s === LState.FALL || s === LState.SHRUG)) return "busy";
+        // Refuse to slip into solid rock on the other side.
+        const other = this.inEcho(i) ? this.field : this.echo;
+        const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
+        return solid(other, x, y + 420, z) || solid(other, x, y + 760, z) ? "solid" : null;
+      }
     }
   }
 
@@ -216,12 +240,13 @@ export class Sim2 {
   }
 
   snapshot(): Snapshot {
-    return { tick: this.tick, field: this.field.clone(), lem: this.lem.clone(), bodies: this.bodies.clone(), skills: { ...this.skills }, stats: { ...this.stats, exitTicks: [...this.stats.exitTicks] }, nuked: this.nuked, finished: this.finished };
+    return { tick: this.tick, field: this.field.clone(), echo: this.echo?.clone() ?? null, lem: this.lem.clone(), bodies: this.bodies.clone(), skills: { ...this.skills }, stats: { ...this.stats, exitTicks: [...this.stats.exitTicks] }, nuked: this.nuked, finished: this.finished };
   }
 
   restore(s: Snapshot) {
     this.tick = s.tick;
     this.field = s.field.clone();
+    this.echo = s.echo?.clone() ?? null;
     this.lem = s.lem.clone();
     this.bodies = s.bodies.clone();
     this.attachBodies();
@@ -248,6 +273,7 @@ export class Sim2 {
     mix(this.tick); mix(this.stats.saved); mix(this.stats.dead);
     this.bodies.mix(mix);
     if (withField) mix(this.field.hash());
+    if (withField && this.echo) mix(this.echo.hash());
     return h >>> 0;
   }
 
@@ -258,7 +284,7 @@ export class Sim2 {
     const hits = B.step(this.field, (visit) => {
       for (let i = 0; i < this.stats.spawned; i++) {
         const s = L.state[i]!;
-        if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING || s === LState.FALL || s === LState.CLIMB) continue;
+        if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING || s === LState.FALL || s === LState.CLIMB || this.inEcho(i)) continue;
         visit(L.x[i]!, L.y[i]!, L.z[i]!, (dy) => (L.y[i] = L.y[i]! + dy));
       }
     });
@@ -295,7 +321,7 @@ export class Sim2 {
     }
     for (let i = 0; i < this.stats.spawned; i++) {
       const s = L.state[i]!;
-      if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING) continue;
+      if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING || this.inEcho(i)) continue;
       if (B.crushes(L.x[i]!, L.y[i]!, L.z[i]!) >= 0) this.kill(i, Cause.CRUSHED);
     }
   }
@@ -305,10 +331,13 @@ export class Sim2 {
   }
 
   private brush(id: number, b: Brush) {
-    if (b.op === "sphere") carveSphere(this.field, b.x, b.y, b.z, b.r, b.rough, b.smash === 1);
-    else if (b.op === "cut") cutPlank(this.field, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.smash === 1);
-    else addPlank(this.field, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.mat ?? Mat.WOOD);
-    this.emit({ t: "brush", id, brush: b });
+    // A lemming reshapes the terrain of the phase it's in; bodies only live in the main one.
+    const echo = id >= 0 && this.inEcho(id);
+    const f = echo ? this.echo! : this.field;
+    if (b.op === "sphere") carveSphere(f, b.x, b.y, b.z, b.r, b.rough, b.smash === 1);
+    else if (b.op === "cut") cutPlank(f, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.smash === 1);
+    else addPlank(f, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.mat ?? Mat.WOOD);
+    this.emit({ t: "brush", id, brush: b, ...(echo ? { phase: 1 as const } : {}) });
   }
 
   private apply(inp: Input) {
@@ -341,6 +370,10 @@ export class Sim2 {
       case "builder": L.count[i] = PLANKS; this.set(i, LState.BUILD, 1); break;
       case "basher": this.set(i, LState.BASH, 1); break;
       case "digger": this.set(i, LState.DIG, 1); break;
+      case "phaser":
+        L.flags[i] = L.flags[i]! ^ FLAG_ECHO;
+        this.emit({ t: "phase", id: i, echo: this.inEcho(i) });
+        break;
     }
   }
 
@@ -389,7 +422,7 @@ export class Sim2 {
     const s = L.state[i]! as LState;
     // Anything standing on nothing (the ground was dug away) starts to fall.
     if (s === LState.WALK || s === LState.BLOCK || s === LState.SHRUG || s === LState.BUILD || s === LState.BASH) {
-      if (groundBetween(this.field, L.x[i]!, L.y[i]! + 64, L.y[i]! - 180, L.z[i]!) === GROUND_NONE) return this.startFall(i);
+      if (groundBetween(this.fieldOf(i), L.x[i]!, L.y[i]! + 64, L.y[i]! - 180, L.z[i]!) === GROUND_NONE) return this.startFall(i);
     }
     switch (s) {
       case LState.WALK: return this.walk(i);
@@ -409,7 +442,7 @@ export class Sim2 {
     const L = this.lem;
     const h = L.heading[i]!;
     for (let j = 0; j < this.stats.spawned; j++) {
-      if (j === i || L.state[j] !== LState.BLOCK) continue;
+      if (j === i || L.state[j] !== LState.BLOCK || this.inEcho(j) !== this.inEcho(i)) continue;
       const dy = L.y[j]! - L.y[i]!;
       if (dy > 700 || dy < -700) continue;
       const bx = L.x[j]! - nx, bz = L.z[j]! - nz;
@@ -427,14 +460,14 @@ export class Sim2 {
   }
 
   private walk(i: number) {
-    const L = this.lem, f = this.field;
+    const L = this.lem, f = this.fieldOf(i);
     if (L.timer[i]! > 0) L.timer[i] = L.timer[i]! - 1;
     const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!, h = L.heading[i]!, sp = L.speed[i]!;
     const nx = x + fwdX(h, sp), nz = z + fwdZ(h, sp);
     if (this.blocked(i, nx, nz)) return;
     const lx = x + fwdX(h, LOOK), lz = z + fwdZ(h, LOOK);
     // Leaning on a log rolls it away; the lemming waits a beat and follows.
-    if (this.bodies.n && this.bodies.push(lx, y, lz, h, sp)) return;
+    if (this.bodies.n && !this.inEcho(i) && this.bodies.push(lx, y, lz, h, sp)) return;
     const ahead = groundBetween(f, lx, y + STEP_UP, y - SCAN_DOWN, lz);
     if (ahead === GROUND_BLOCKED || solid(f, lx, y + HEAD_LOW, lz) || solid(f, lx, y + HEAD_HIGH, lz)) return this.wall(i, lx, lz);
     const g = groundBetween(f, nx, y + STEP_UP, y - SCAN_DOWN, nz);
@@ -457,7 +490,7 @@ export class Sim2 {
       return;
     }
     const h = L.heading[i]!;
-    const [gx, gz] = wallNormal(this.field, lx, L.y[i]! + 300, lz);
+    const [gx, gz] = wallNormal(this.fieldOf(i), lx, L.y[i]! + 300, lz);
     const nx = Math.trunc(gx / 65536), nz = Math.trunc(gz / 65536);
     const nl = isqrt(nx * nx + nz * nz);
     const fx = isin(h), fz = icos(h);
@@ -478,7 +511,7 @@ export class Sim2 {
   }
 
   private fall(i: number) {
-    const L = this.lem, f = this.field;
+    const L = this.lem, f = this.fieldOf(i);
     const floater = (L.flags[i]! & FLAG_FLOATER) !== 0;
     const bubble = (L.flags[i]! & FLAG_BUBBLE) !== 0;
     const vmax = bubble ? BUBBLE_MAX : floater && L.fallStart[i]! - L.y[i]! > 600 ? FLOAT_MAX : FALL_MAX;
@@ -512,7 +545,7 @@ export class Sim2 {
   }
 
   private climb(i: number) {
-    const L = this.lem, f = this.field;
+    const L = this.lem, f = this.fieldOf(i);
     const h = L.heading[i]!, x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
     if (solid(f, x, y + 1000, z)) {
       L.heading[i] = (h + 2048) & 4095;
@@ -530,7 +563,7 @@ export class Sim2 {
   }
 
   private build(i: number) {
-    const L = this.lem, f = this.field;
+    const L = this.lem, f = this.fieldOf(i);
     const h = L.heading[i]!, x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
     const ax = x + fwdX(h, PLANK_RUN), az = z + fwdZ(h, PLANK_RUN);
     if (L.count[i]! <= 0 || solid(f, ax, y + PLANK_RISE + HEAD_LOW, az) || solid(f, ax, y + PLANK_RISE + 200, az)) {
@@ -542,7 +575,7 @@ export class Sim2 {
     // The terrain slab is thicker and longer than the visible plank so consecutive planks
     // overlap into one solid ramp at the field's 0.25-unit resolution.
     this.brush(i, { op: "plank", x: b16(cx), y: b16(y + PLANK_RISE - 200), z: b16(cz), fx: isin(h), fz: icos(h), hl: b16(380), hw: b16(300), hh: b16(200) });
-    this.emit({ t: "plank", id: i, pos: [cx, y + PLANK_RISE, cz], heading: h, rise: PLANK_RISE });
+    this.emit({ t: "plank", id: i, pos: [cx, y + PLANK_RISE, cz], heading: h, rise: PLANK_RISE, ...(this.inEcho(i) ? { phase: 1 as const } : {}) });
     L.count[i] = L.count[i]! - 1;
     L.x[i] = ax;
     L.z[i] = az;
@@ -552,7 +585,7 @@ export class Sim2 {
   }
 
   private dig(i: number) {
-    const L = this.lem, f = this.field;
+    const L = this.lem, f = this.fieldOf(i);
     const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
     if (isHard(materialAt(f, x, y - 120, z))) {
       this.set(i, LState.SHRUG, SHRUG_TICKS);
@@ -567,7 +600,7 @@ export class Sim2 {
   }
 
   private bash(i: number) {
-    const L = this.lem, f = this.field;
+    const L = this.lem, f = this.fieldOf(i);
     const h = L.heading[i]!, x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
     const px = x + fwdX(h, 380), pz = z + fwdZ(h, 380);
     const high = solid(f, px, y + 450, pz), low = solid(f, px, y + 200, pz);
@@ -607,7 +640,7 @@ export class Sim2 {
     const x = L.x[i]!, y = L.y[i]! + 300, z = L.z[i]!;
     this.brush(i, { op: "sphere", x: b16(x), y: b16(y), z: b16(z), r: b16(BOMB_R), rough: 3 });
     this.emit({ t: "explode", id: i, pos: [x, y, z] });
-    this.bodies.blast(x, y, z, BOMB_R);
+    if (!this.inEcho(i)) this.bodies.blast(x, y, z, BOMB_R);
     this.kill(i, Cause.EXPLODED);
   }
 

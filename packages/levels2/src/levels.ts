@@ -2,6 +2,7 @@ import { toQ } from "@lr/field";
 import type { Level2, QVec, Water } from "@lr/sim2";
 import { RIDGE, STREAM, groundHeight, streamDist, waterLevel } from "./meadowBrook";
 import { HOLLOW, pathHeight } from "./tumbledownHollow";
+import { ECHO, echoGround } from "./echoMere";
 
 const q3 = (x: number, y: number, z: number): QVec => [toQ(x), toQ(y), toQ(z)];
 /** Heading from a direction in XZ (0 = +Z, 1024 = +X), for authoring only. */
@@ -65,6 +66,26 @@ export const TUMBLEDOWN_HOLLOW: Level2 = {
     { kind: "log", pos: q3(13.6, HOLLOW.plateau + 0.5, HZ), r: toQ(0.5), halfLen: toQ(1.5), axis: 0 },
     { kind: "boulder", pos: q3(19.6, HOLLOW.plateau + 0.87, HZ), r: toQ(0.87) },
   ],
+};
+
+/**
+ * Echo Mere (Gate 3b): a ruin blocks the way now; in the echo it was never built, but the
+ * floor beyond has collapsed. Phase one lemming to bridge the collapse, then the rest.
+ */
+export const ECHO_MERE: Level2 = {
+  id: "v2-echo-mere",
+  name: "Echo Mere",
+  hint: "The old wall won't budge. In the echo there's no wall at all… but mind your step there. Tab to peek.",
+  entrances: [{ pos: q3(ECHO.entranceX, echoGround(ECHO.entranceX, ECHO.z) + PORTAL_UP, ECHO.z), heading: headingOf(1, 0) }],
+  exits: [{ pos: q3(ECHO.exitX, echoGround(ECHO.exitX, ECHO.z), ECHO.z), radius: toQ(0.7) }],
+  water: [],
+  lemmings: 8,
+  saveQuota: 5,
+  releaseInterval: 120,
+  skills: { phaser: 8, builder: 2, blocker: 2, digger: 1, basher: 1, floater: 1 },
+  timeLimit: 4 * 60 * 60,
+  parTime: 90 * 60,
+  echo: true,
 };
 
 export { RIDGE };

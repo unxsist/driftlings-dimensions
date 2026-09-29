@@ -31,7 +31,9 @@ const levelIndex = (() => {
   if (Number.isInteger(n) && n >= 1 && n <= names.length) return n - 1;
   return Math.max(0, names.findIndex((m) => m.includes(key.toLowerCase())));
 })();
-const { gen, fieldBytes, def } = loadLevel(names[levelIndex]!);
+// ?file= plays any level file (from the level-graph page), campaign or not.
+const fileName = q.get("file") ?? names[levelIndex]!;
+const { gen, fieldBytes, def } = loadLevel(fileName);
 const level = gen.level, spec = gen.spec;
 document.title = `${level.name} · Driftlings`;
 

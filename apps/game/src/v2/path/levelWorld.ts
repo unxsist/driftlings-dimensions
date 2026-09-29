@@ -16,6 +16,8 @@ export function levelText(name: string): string {
 }
 
 export const levelNames = (): string[] => [...CAMPAIGN3];
+/** Every level file there is (campaign or not). */
+export const allLevelFiles = (): string[] => Object.keys(FILES).map((f) => f.split("/").pop()!.replace(".level.json5", "")).sort();
 
 /** A level, ready to play: generated, its island baked right here (a second or so). */
 export function loadLevel(name: string): { gen: Generated; fieldBytes: Uint8Array; def: WorldDef } {

@@ -1,10 +1,38 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import solid from "vite-plugin-solid";
+import { writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+/** Dev only: the level-graph page saves level files straight back to packages/levels3/levels. */
+function levelSaver(): Plugin {
+  const dir = fileURLToPath(new URL("../../packages/levels3/levels/", import.meta.url));
+  return {
+    name: "lr-level-saver",
+    configureServer(server) {
+      // New level files (outside the app) should reach the level list without a restart.
+      server.watcher.add(dir);
+      server.middlewares.use("/__levels/save", (req, res) => {
+        const name = new URL(req.url ?? "", "http://x").searchParams.get("name") ?? "";
+        if (req.method !== "POST" || !/^[a-z0-9-]+$/.test(name)) {
+          res.statusCode = 400;
+          res.end("bad request");
+          return;
+        }
+        let body = "";
+        req.on("data", (c) => (body += c));
+        req.on("end", () => {
+          writeFileSync(`${dir}${name}.level.json5`, body);
+          res.end("saved");
+        });
+      });
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [solid()],
+  plugins: [solid(), levelSaver()],
   server: { port: 5173 },
   resolve: { dedupe: ["three"] },
-  build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", beauty: "beauty.html", mockups: "mockups.html", play: "play.html", camera: "camera.html" } } },
+  build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", beauty: "beauty.html", mockups: "mockups.html", play: "play.html", camera: "camera.html", graph: "graph.html" } } },
   worker: { format: "es" },
 });

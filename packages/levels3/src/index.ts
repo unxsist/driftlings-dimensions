@@ -25,6 +25,11 @@ export function parseSpec(text: string): LevelSpec {
   return JSON5.parse(text) as LevelSpec;
 }
 
+/** Write a level back out (readable JSON5; comments aren't kept). */
+export function stringifySpec(spec: LevelSpec): string {
+  return JSON5.stringify(spec, null, 2);
+}
+
 export function generate(spec: LevelSpec): Generated {
   const compiled = compile(spec);
   const terrain = new TerrainGen(compiled);

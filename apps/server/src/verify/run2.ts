@@ -2,12 +2,13 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { deserializeField, type DensityField } from "@lr/field";
 import { SIM2_VERSION, runReplay2, type Level2 } from "@lr/sim2";
-import { MEADOW_BROOK } from "@lr/levels2";
+import { MEADOW_BROOK, TUMBLEDOWN_HOLLOW } from "@lr/levels2";
 import type { VerifyJob2, VerifyResult2 } from "./protocol";
 
 /** v2 levels (continuous sim on baked terrain). The baked bytes are the same file the game ships. */
 export const LEVELS2: Record<string, { level: Level2; file: string }> = {
   [MEADOW_BROOK.id]: { level: MEADOW_BROOK, file: "meadow-brook.lrf" },
+  [TUMBLEDOWN_HOLLOW.id]: { level: TUMBLEDOWN_HOLLOW, file: "tumbledown-hollow.lrf" },
 };
 
 const fields = new Map<string, DensityField>();

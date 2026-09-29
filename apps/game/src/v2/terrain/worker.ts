@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { CELLS_PER_UNIT, DensityField, Mat, SUB, addPlank, carveSphere, deserializeField, meshChunk } from "@lr/field";
+import { CELLS_PER_UNIT, DensityField, Mat, SUB, addPlank, carveSphere, cutPlank, deserializeField, meshChunk } from "@lr/field";
 
 /**
  * Terrain worker: owns a copy of the density field, loaded from the same baked bytes as
@@ -22,13 +22,15 @@ function meshAndPost(chunks: number[]) {
 }
 
 type Brush =
-  | { op: "sphere"; x: number; y: number; z: number; r: number; rough: number }
-  | { op: "plank"; x: number; y: number; z: number; fx: number; fz: number; hl: number; hw: number; hh: number };
+  | { op: "sphere"; x: number; y: number; z: number; r: number; rough: number; smash?: 1 }
+  | { op: "plank"; x: number; y: number; z: number; fx: number; fz: number; hl: number; hw: number; hh: number; mat?: number }
+  | { op: "cut"; x: number; y: number; z: number; fx: number; fz: number; hl: number; hw: number; hh: number; smash?: 1 };
 
 function applyAll(brushes: Brush[]) {
   for (const b of brushes) {
-    if (b.op === "sphere") carveSphere(field!, b.x, b.y, b.z, b.r, b.rough);
-    else addPlank(field!, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, Mat.WOOD);
+    if (b.op === "sphere") carveSphere(field!, b.x, b.y, b.z, b.r, b.rough, b.smash === 1);
+    else if (b.op === "cut") cutPlank(field!, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.smash === 1);
+    else addPlank(field!, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.mat ?? Mat.WOOD);
   }
 }
 

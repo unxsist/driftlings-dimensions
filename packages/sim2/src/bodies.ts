@@ -1,4 +1,4 @@
-import { icos, isin, isqrt, type DensityField } from "@lr/field";
+import { Mat, icos, isin, isqrt, type DensityField } from "@lr/field";
 import { DENSITY_MAX, DENSITY_PER_Q, GROUND_BLOCKED, GROUND_NONE, groundBetween, solid } from "./sample";
 import type { QVec } from "./types";
 
@@ -32,6 +32,8 @@ export const enum BodyState {
   REST = 0,
   MOVING = 1,
   GONE = 2,
+  /** Wedged in place and stamped into the terrain: inert, but still drawn where it lies. */
+  SETTLED = 3,
 }
 
 /** Something happened to a body that the renderer/audio cares about. */
@@ -40,7 +42,7 @@ export interface BodyHit {
   pos: QVec;
   /** Rough impact speed in Q10 per tick. */
   strength: number;
-  kind: "bounce" | "wall" | "land" | "settle" | "tip" | "gone";
+  kind: "bounce" | "wall" | "land" | "settle" | "tip" | "gone" | "smash";
 }
 
 const S = 16; // Q10 → Q14
@@ -50,14 +52,22 @@ const VMAX = 110 * S;
 const ROLL_ACC = 34;
 const PUSH_SPEED = 20 * S;
 const CRUSH_SPEED = 10 * S;
+/** A boulder this fast bursts through crumble instead of bouncing off it. */
+const SMASH_SPEED = 14 * S;
 const SEESAW_T = 110;
 const SEESAW_W = 460;
 const Q14 = 16384;
 
 const ROLL_BITE = 1;
 function drag(v: number): number {
-  const d = Math.trunc(v / 64) + (v > 0 ? ROLL_BITE : v < 0 ? -ROLL_BITE : 0);
+  const d = Math.trunc(v / 128) + (v > 0 ? ROLL_BITE : v < 0 ? -ROLL_BITE : 0);
   return (v > 0 && d > v) || (v < 0 && d < v) ? 0 : v - d;
+}
+
+/** Any of the 8 cells around a Q10 point made of `mat` (surfaces straddle cells). */
+function nearMat(f: DensityField, x: number, y: number, z: number, mat: number): boolean {
+  for (let k = 0; k < 8; k++) if (f.mat((x + (k & 1 ? 128 : -128)) >> 8, (y + (k & 2 ? 128 : -128)) >> 8, (z + (k & 4 ? 128 : -128)) >> 8) === mat) return true;
+  return false;
 }
 
 const FIELDS = ["kind", "state", "px", "py", "pz", "vx", "vy", "vz", "r", "len", "axis", "hx", "hy", "hz", "mat", "tilt", "omega", "maxTilt", "hitWall"] as const;
@@ -155,7 +165,7 @@ export class Bodies {
   density = (x: number, y: number, z: number): number => {
     let best = -DENSITY_MAX;
     for (let i = 0; i < this.n; i++) {
-      if (this.state[i] === BodyState.GONE || i === this.skip) continue;
+      if (this.state[i] === BodyState.GONE || this.state[i] === BodyState.SETTLED || i === this.skip) continue;
       const b = this.bound(i) + 300;
       const dx = x - this.x(i), dy = y - this.y(i), dz = z - this.z(i);
       if (dx > b || dx < -b || dy > b || dy < -b || dz > b || dz < -b) continue;
@@ -184,7 +194,7 @@ export class Bodies {
   step(f: DensityField, lemFeet: (visit: (x: number, y: number, z: number, carry: (dy: number) => void) => void) => void): BodyHit[] {
     const hits: BodyHit[] = [];
     for (let i = 0; i < this.n; i++) {
-      if (this.state[i] === BodyState.GONE) continue;
+      if (this.state[i] === BodyState.GONE || this.state[i] === BodyState.SETTLED) continue;
       switch (this.kind[i]) {
         case BodyKind.BOULDER: this.roll(f, i, hits, false); break;
         case BodyKind.LOG: this.roll(f, i, hits, true); break;
@@ -225,7 +235,7 @@ export class Bodies {
       } else this.vy[i] = 0;
       this.py[i] = (g + r) * S;
       // Downhill: the ground gradient under the body.
-      const sp = Math.max(160, r >> 1);
+      const sp = isLog ? Math.max(160, r >> 1) : Math.max(160, r);
       const h = (dx: number, dz: number) => {
         const v = groundAt(x + dx, z + dz);
         return v === GROUND_NONE || v === GROUND_BLOCKED ? g - (v === GROUND_NONE ? sp : -sp) : v;
@@ -255,6 +265,18 @@ export class Bodies {
         this.vz[i] = 0;
       }
       this.state[i] = still ? BodyState.REST : BodyState.MOVING;
+      // A log lying snug in a dip (ground on both sides up to its top) wedges and becomes
+      // part of the path, so lemmings walk across flush instead of into the gaps.
+      if (still && isLog) {
+        const k = r + 200, top = y + r - 160;
+        const side = (sgn: number) => this.ground(f, i, x + Math.trunc((sgn * k * rdx) / Q14), y + r + 400, z + Math.trunc((sgn * k * rdz) / Q14), 900);
+        const a = side(1), b = side(-1);
+        if (a !== GROUND_NONE && b !== GROUND_NONE && (a === GROUND_BLOCKED || a >= top) && (b === GROUND_BLOCKED || b >= top)) {
+          this.state[i] = BodyState.SETTLED;
+          hits.push({ body: i, pos: [x, y, z], strength: 0, kind: "settle" });
+          return;
+        }
+      }
     }
     this.hitWall[i] = 0;
     const vx = this.vx[i]!, vz = this.vz[i]!;
@@ -266,12 +288,27 @@ export class Bodies {
         const k = this.len[i]! - 60;
         probes.push([Math.trunc((ax * k) / Q14), Math.trunc((az * k) / Q14)], [-Math.trunc((ax * k) / Q14), -Math.trunc((az * k) / Q14)]);
       }
-      let wall = false;
+      let wall = false, crumble = false, cx = 0, cy = 0, cz = 0;
       for (const [ox, oz] of probes) {
         const qx = x + ox + Math.trunc((vx * reach) / len), qz = z + oz + Math.trunc((vz * reach) / len);
-        if (this.solidAround(f, i, qx, y + (r >> 2), qz) || this.solidAround(f, i, qx, y + (r >> 1) + (r >> 2), qz)) wall = true;
+        for (const qy of [y + (r >> 2), y + (r >> 1) + (r >> 2)]) {
+          if (!this.solidAround(f, i, qx, qy, qz)) continue;
+          wall = true;
+          if (nearMat(f, qx, qy, qz, Mat.CRUMBLE)) {
+            crumble = true;
+            cx = qx; cy = qy; cz = qz;
+          }
+        }
       }
-      if (wall) {
+      if (wall && crumble && !isLog && len >= SMASH_SPEED) {
+        // Burst through: the sim carves the wall; the boulder barrels on, a little slower.
+        // Carve a boulder-sized hole just ahead, centred on its path, so it rolls on through.
+        const ahead = r - (r >> 3);
+        hits.push({ body: i, pos: [x + Math.trunc((vx * ahead) / len), y + (r >> 1), z + Math.trunc((vz * ahead) / len)], strength: len >> 4, kind: "smash" });
+        void cx; void cy; void cz;
+        this.vx[i] = Math.trunc((vx * 7) / 8);
+        this.vz[i] = Math.trunc((vz * 7) / 8);
+      } else if (wall) {
         if (len > 6 * S) hits.push({ body: i, pos: [x, y, z], strength: len >> 4, kind: "wall" });
         this.vx[i] = -Math.trunc((vx * 2) / 5);
         this.vz[i] = -Math.trunc((vz * 2) / 5);
@@ -363,7 +400,8 @@ export class Bodies {
       const k = this.kind[i];
       if (k === BodyKind.SEESAW) continue;
       const sp = Math.abs(this.vx[i]!) + Math.abs(this.vy[i]!) + Math.abs(this.vz[i]!);
-      if (sp < CRUSH_SPEED) continue;
+      // A log nudged along at walking pace is harmless; only a real roll or fall hurts.
+      if (sp < (k === BodyKind.LOG ? 2 * PUSH_SPEED : CRUSH_SPEED)) continue;
       // Blocks only crush what's under them while falling.
       if (k === BodyKind.BLOCK && this.vy[i]! >= 0) continue;
       if (this.sd(i, x, y + 300, z) < 140 || this.sd(i, x, y + 700, z) < 120) return i;
@@ -377,8 +415,10 @@ export class Bodies {
    */
   push(x: number, y: number, z: number, h: number, speed: number): boolean {
     for (let i = 0; i < this.n; i++) {
-      if (this.kind[i] !== BodyKind.LOG || this.state[i] === BodyState.GONE || this.hitWall[i]) continue;
+      if (this.kind[i] !== BodyKind.LOG || this.state[i]! >= BodyState.GONE || this.hitWall[i]) continue;
       if (this.sd(i, x, y + 300, z) > 60) continue;
+      // Only a log lying at the lemming's own level: once it's dropped into a dip, they walk over it.
+      if (this.y(i) - this.r[i]! < y - 200) continue;
       const rdx = icos(this.axis[i]!), rdz = -isin(this.axis[i]!);
       const dot = Math.trunc((isin(h) * rdx + icos(h) * rdz) / Q14);
       if (dot > -9000 && dot < 9000) continue; // pushing along its length does nothing
@@ -395,13 +435,13 @@ export class Bodies {
   /** An explosion shoves nearby boulders and logs, and knocks blocks loose. */
   blast(x: number, y: number, z: number, radius: number) {
     for (let i = 0; i < this.n; i++) {
-      if (this.state[i] === BodyState.GONE || this.kind[i] === BodyKind.SEESAW) continue;
+      if (this.state[i]! >= BodyState.GONE || this.kind[i] === BodyKind.SEESAW || this.kind[i] === BodyKind.BLOCK) continue;
       const dx = this.x(i) - x, dy = this.y(i) - y, dz = this.z(i) - z;
       const d = isqrt(dx * dx + dy * dy + dz * dz);
-      if (d > radius + this.bound(i)) continue;
-      const k = this.kind[i];
-      if (k === BodyKind.BLOCK) continue;
-      const push = Math.max(0, radius + this.bound(i) - d) * 3;
+      // Measured to the body's surface across its thickness (a log's length doesn't count).
+      const reach = radius + this.r[i]!;
+      if (d > reach) continue;
+      const push = Math.trunc(((reach - d) * 2) / 3);
       const n = Math.max(1, d);
       this.vx[i] = this.vx[i]! + Math.trunc((dx * push) / n);
       this.vz[i] = this.vz[i]! + Math.trunc((dz * push) / n);

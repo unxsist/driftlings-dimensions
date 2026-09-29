@@ -1,4 +1,4 @@
-import { Mat, icos, isin, type DensityField } from "@lr/field";
+import { icos, isHard, isin, type DensityField } from "@lr/field";
 import { GROUND_BLOCKED, GROUND_NONE, groundBetween, materialAt, solid } from "./sample";
 import { BASH_R, BASH_STEP, DIG_STEP, HEAD_LOW, PLANKS, PLANK_RISE, PLANK_RUN, SPLAT_HEIGHT, STEP_UP } from "./sim";
 
@@ -27,7 +27,7 @@ export interface DigForecast {
 export function forecastDig(f: DensityField, x: number, y: number, z: number): DigForecast {
   let yy = y;
   while (y - yy < DIG_MAX) {
-    if (materialAt(f, x, yy - 120, z) === Mat.STONE) return { depth: y - yy, end: "stone", drop: 0 };
+    if (isHard(materialAt(f, x, yy - 120, z))) return { depth: y - yy, end: "stone", drop: 0 };
     // Each scoop lowers the floor by DIG_STEP; if there is air under the new floor it falls.
     const floor = yy - DIG_STEP;
     if (!solid(f, x, floor - 64, z)) {
@@ -82,7 +82,7 @@ export function forecastBash(f: DensityField, x: number, y: number, z: number, h
       path.push([x, y, z]);
       continue;
     }
-    if (materialAt(f, px, high ? y + 450 : y + 200, pz) === Mat.STONE) return { path, carveFrom: Math.max(0, carveFrom), end: "stone" };
+    if (isHard(materialAt(f, px, high ? y + 450 : y + 200, pz))) return { path, carveFrom: Math.max(0, carveFrom), end: "stone" };
     if (carveFrom < 0) carveFrom = path.length - 1;
     carved.push([x + fwdX(h, 260), y + BASH_R - 20, z + fwdZ(h, 260)]);
     const nx = x + fwdX(h, BASH_STEP), nz = z + fwdZ(h, BASH_STEP);

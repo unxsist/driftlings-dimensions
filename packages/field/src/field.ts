@@ -16,10 +16,17 @@ export const enum Mat {
   WOOD = 3,
   SAND = 4,
   MOSS = 5,
+  /** Cracked sandstone: skills and bombs can't break it, but a hurtling boulder can. */
+  CRUMBLE = 6,
 }
 
 export function isIndestructible(m: number): boolean {
   return m === Mat.STONE;
+}
+
+/** Too hard for diggers, bashers and bombs. */
+export function isHard(m: number): boolean {
+  return m === Mat.STONE || m === Mat.CRUMBLE;
 }
 
 interface Chunk {

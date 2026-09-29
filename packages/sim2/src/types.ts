@@ -59,6 +59,8 @@ export interface Level2 {
   water: Water[];
   lemmings: number;
   saveQuota: number;
+  /** Saves needed for three stars (default: every lemming; less when a sacrifice is required). */
+  perfect?: number;
   releaseInterval: number;
   skills: Partial<Record<Skill, number>>;
   timeLimit: number;
@@ -73,8 +75,10 @@ export type Input =
 
 /** Terrain edits, replayed identically by the renderer's mesher worker. Units: cell16 (1 cell = 16). */
 export type Brush =
-  | { op: "sphere"; x: number; y: number; z: number; r: number; rough: number }
-  | { op: "plank"; x: number; y: number; z: number; fx: number; fz: number; hl: number; hw: number; hh: number; mat?: number };
+  | { op: "sphere"; x: number; y: number; z: number; r: number; rough: number; smash?: 1 }
+  | { op: "plank"; x: number; y: number; z: number; fx: number; fz: number; hl: number; hw: number; hh: number; mat?: number }
+  /** An oriented box carved out (a boulder's breach). */
+  | { op: "cut"; x: number; y: number; z: number; fx: number; fz: number; hl: number; hw: number; hh: number; smash?: 1 };
 
 export type SimEvent =
   | { t: "spawn"; id: number }

@@ -47,7 +47,7 @@ export function score2(level: Level2, stats: Stats, ticks: number): Score2 {
   if (passed) {
     stars = 1;
     if (ticks <= level.parTime) stars = 2;
-    if (stats.saved === level.lemmings) stars = 3;
+    if (stats.saved >= (level.perfect ?? level.lemmings)) stars = 3;
   }
   return { base, combo, bestChain: Math.max(0, ...chains), timeMult, skillMult, total, stars, passed };
 }

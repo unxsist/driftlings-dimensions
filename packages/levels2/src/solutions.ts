@@ -37,6 +37,9 @@ export function runRules(level: Level2, field: DensityField, rules: Rule2[], max
   return { sim, inputs: log };
 }
 
+/** One bomber, lit so the fuse runs out right beside the boulder. */
+export const TUMBLEDOWN_HOLLOW_SOLUTION: Rule2[] = [{ skill: "bomber", near: [12.6, 20], r: 0.15, heading: 1024 }];
+
 export const MEADOW_BROOK_SOLUTION: Rule2[] = [
   { skill: "builder", near: [22, 29.9], r: 0.2 },
   { skill: "basher", near: [22, 24.85], r: 0.1, heading: 2048 },

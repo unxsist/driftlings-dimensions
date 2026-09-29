@@ -1,6 +1,6 @@
-import { DensityField, Mat, addPlank, carveSphere, icos, isin, isqrt } from "@lr/field";
+import { DensityField, Mat, addPlank, carveSphere, cutPlank, icos, isHard, isin, isqrt } from "@lr/field";
 import { GROUND_BLOCKED, GROUND_NONE, groundBetween, materialAt, solid, wallNormal } from "./sample";
-import { Bodies } from "./bodies";
+import { Bodies, BodyKind } from "./bodies";
 import { Cause, LState, type Brush, type Input, type Level2, type QVec, type SimEvent, type Skill } from "./types";
 
 // ─── Tuning (Q10 units; 60 ticks per second) ────────────────────────────────
@@ -183,7 +183,7 @@ export class Sim2 {
       case "digger":
         if (!(s === LState.WALK || s === LState.BUILD || s === LState.BASH || s === LState.SHRUG)) return s === LState.DIG ? "already" : "busy";
         // Refuse rather than waste the skill on an instant shrug.
-        return materialAt(this.field, L.x[i]!, L.y[i]! - 120, L.z[i]!) === Mat.STONE ? "stone" : null;
+        return isHard(materialAt(this.field, L.x[i]!, L.y[i]! - 120, L.z[i]!)) ? "stone" : null;
     }
   }
 
@@ -259,10 +259,22 @@ export class Sim2 {
       }
     });
     for (const hit of hits) {
+      if (hit.kind === "smash") {
+        // A hurtling boulder bursts through crumble (and any soil in the way).
+        // A flat-floored breach from the boulder's underside up past its top, a little wider.
+        const i = hit.body, r = B.r[i]!, vx = B.vx[i]!, vz = B.vz[i]!, len = isqrt(vx * vx + vz * vz) || 1;
+        this.brush(-1, { op: "cut", x: b16(hit.pos[0]), y: b16(B.y(i) + 150), z: b16(hit.pos[2]), fx: Math.trunc((vx * Q14) / len), fz: Math.trunc((vz * Q14) / len), hl: b16(r), hw: b16(r + 320), hh: b16(r + 150), smash: 1 });
+      }
       if (hit.kind === "settle") {
-        // A block that lands becomes terrain (and can be dug like any other).
         const i = hit.body;
-        this.brush(-1, { op: "plank", x: b16(B.x(i)), y: b16(B.y(i)), z: b16(B.z(i)), fx: Q14, fz: 0, hl: b16(B.hx[i]!), hw: b16(B.hz[i]!), hh: b16(B.hy[i]!), mat: B.mat[i]! });
+        if (B.kind[i] === BodyKind.LOG) {
+          // A wedged log: a wooden fill flush with its top, a little wider to close the gaps.
+          const ax = isin(B.axis[i]!), az = icos(B.axis[i]!);
+          this.brush(-1, { op: "plank", x: b16(B.x(i)), y: b16(B.y(i)), z: b16(B.z(i)), fx: ax, fz: az, hl: b16(B.len[i]!), hw: b16(B.r[i]! + 200), hh: b16(B.r[i]!), mat: Mat.WOOD });
+        } else {
+          // A block that lands becomes terrain (and can be dug like any other).
+          this.brush(-1, { op: "plank", x: b16(B.x(i)), y: b16(B.y(i)), z: b16(B.z(i)), fx: Q14, fz: 0, hl: b16(B.hx[i]!), hw: b16(B.hz[i]!), hh: b16(B.hy[i]!), mat: B.mat[i]! });
+        }
       }
       this.emit({ t: "body", hit });
     }
@@ -278,7 +290,8 @@ export class Sim2 {
   }
 
   private brush(id: number, b: Brush) {
-    if (b.op === "sphere") carveSphere(this.field, b.x, b.y, b.z, b.r, b.rough);
+    if (b.op === "sphere") carveSphere(this.field, b.x, b.y, b.z, b.r, b.rough, b.smash === 1);
+    else if (b.op === "cut") cutPlank(this.field, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.smash === 1);
     else addPlank(this.field, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.mat ?? Mat.WOOD);
     this.emit({ t: "brush", id, brush: b });
   }
@@ -521,7 +534,7 @@ export class Sim2 {
   private dig(i: number) {
     const L = this.lem, f = this.field;
     const x = L.x[i]!, y = L.y[i]!, z = L.z[i]!;
-    if (materialAt(f, x, y - 120, z) === Mat.STONE) {
+    if (isHard(materialAt(f, x, y - 120, z))) {
       this.set(i, LState.SHRUG, SHRUG_TICKS);
       return;
     }
@@ -555,7 +568,7 @@ export class Sim2 {
       this.set(i, LState.WALK, 0);
       return;
     }
-    if (materialAt(f, px, high ? y + 450 : y + 200, pz) === Mat.STONE) {
+    if (isHard(materialAt(f, px, high ? y + 450 : y + 200, pz))) {
       L.heading[i] = (h + 2048) & 4095;
       this.set(i, LState.SHRUG, SHRUG_TICKS);
       return;

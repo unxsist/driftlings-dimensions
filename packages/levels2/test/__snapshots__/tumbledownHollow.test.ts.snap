@@ -1,0 +1,3 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`tumbledown hollow (v2, physics) > replays deterministically (golden hash) 1`] = `4274221223`;

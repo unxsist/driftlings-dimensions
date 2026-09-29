@@ -58,6 +58,12 @@ export function meshChunk(d: Int8Array, m: Uint8Array, origin: [number, number, 
           if (v[k]! <= 0) continue;
           const dx = k & 1, dy = (k >> 2) & 1, dz = (k >> 1) & 1;
           const mm = m[idx(x + dx, y + dy, z + dz)]!;
+          // Crumble reads as half stone, half sand: pale cracked sandstone in the shader.
+          if (mm === Mat.CRUMBLE) {
+            w[1]! += 0.5;
+            w[3]! += 0.5;
+            continue;
+          }
           const ch = mm === Mat.STONE ? 1 : mm === Mat.WOOD ? 2 : mm === Mat.SAND ? 3 : 0;
           w[ch]! += 1;
         }

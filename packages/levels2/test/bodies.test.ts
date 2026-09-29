@@ -40,7 +40,40 @@ function run(sim: Sim2, ticks: number) {
   }
 }
 
+/** The playground with a crumble wall across the flat at x 16..16.8. */
+function crumbleGround(): DensityField {
+  const wall = (x: number, y: number, z: number) => sdBox(x, y, z, 16.4, 3.5, 6, 0.4, 1.5, 6);
+  return bake({
+    size: [40, 12, 12],
+    sdf(x, y, z) {
+      const ramp = x < 14 ? 2 + ((14 - x) / 14) * 4 : 2;
+      return Math.min(y - ramp, sdBox(x, y, z, 0.5, 6, 6, 0.5, 6, 6), sdBox(x, y, z, 39.5, 6, 6, 0.5, 6, 6), wall(x, y, z));
+    },
+    material: (x, y, z) => (wall(x, y, z) < 0.2 && y > 2.1 ? Mat.CRUMBLE : Mat.SOIL),
+  });
+}
+
 describe("physics bodies", () => {
+  it("a fast boulder bursts through crumble; bombs and slow boulders don't", () => {
+    const sim = new Sim2(level([{ kind: "boulder", pos: [q(4), q(6.2) + 700, q(6)], r: 700 }]), crumbleGround());
+    // A bomb-sized carve next to the wall leaves the crumble standing.
+    (sim as unknown as { brush(i: number, b: unknown): void }).brush(-1, { op: "sphere", x: q(17.5) >> 4, y: q(3) >> 4, z: q(6) >> 4, r: 1536 >> 4, rough: 0 });
+    expect(solid(sim.field, q(16.4), q(3), q(6))).toBe(true);
+    const smashed: number[] = [];
+    for (let t = 0; t < 900; t++) {
+      sim.finished = false;
+      for (const e of sim.step()) if (e.t === "body" && e.hit.kind === "smash") smashed.push(t);
+    }
+    expect(smashed.length).toBeGreaterThan(0);
+    expect(solid(sim.field, q(16.4), q(3), q(6))).toBe(false);
+    expect(sim.bodies.x(0)).toBeGreaterThan(q(17));
+
+    // Released lower down the ramp, it's too slow to break through and bounces off.
+    const slow = new Sim2(level([{ kind: "boulder", pos: [q(13.6), q(2.15) + 700, q(6)], r: 700 }]), crumbleGround());
+    run(slow, 900);
+    expect(solid(slow.field, q(16.4), q(3), q(6))).toBe(true);
+  });
+
   it("a boulder rolls down the ramp and comes to rest on the flat", () => {
     const sim = new Sim2(level([{ kind: "boulder", pos: [q(4), q(6.2) + 700, q(6)], r: 700 }]), playground());
     const B = sim.bodies;

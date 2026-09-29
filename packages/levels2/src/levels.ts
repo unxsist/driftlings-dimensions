@@ -1,6 +1,7 @@
 import { toQ } from "@lr/field";
 import type { Level2, QVec, Water } from "@lr/sim2";
 import { RIDGE, STREAM, groundHeight, streamDist, waterLevel } from "./meadowBrook";
+import { HOLLOW, pathHeight } from "./tumbledownHollow";
 
 const q3 = (x: number, y: number, z: number): QVec => [toQ(x), toQ(y), toQ(z)];
 /** Heading from a direction in XZ (0 = +Z, 1024 = +X), for authoring only. */
@@ -35,6 +36,32 @@ export const MEADOW_BROOK: Level2 = {
   skills: { builder: 3, basher: 2, blocker: 2, digger: 1, climber: 2, floater: 2, bomber: 1, turner: 2 },
   timeLimit: 4 * 60 * 60,
   parTime: 75 * 60,
+};
+
+const HZ = HOLLOW.z;
+/**
+ * Tumbledown Hollow (Gate 3a): a rocky gully. The lemmings roll a log into a trench on their
+ * own; then a boulder blocks the way. Blast it loose and it tumbles down, bursts through the
+ * crumble wall and sails off the edge. One lemming has to be the hero.
+ */
+export const TUMBLEDOWN_HOLLOW: Level2 = {
+  id: "v2-tumbledown-hollow",
+  name: "Tumbledown Hollow",
+  hint: "A boulder blocks the gully and the sandstone below won't budge for picks or bombs. Something heavier, then…",
+  entrances: [{ pos: q3(HOLLOW.entranceX, HOLLOW.plateau + 1.6, HZ), heading: headingOf(1, 0) }],
+  exits: [{ pos: q3(HOLLOW.exitX, pathHeight(HOLLOW.exitX), HZ), radius: toQ(0.7) }],
+  water: [],
+  lemmings: 10,
+  saveQuota: 6,
+  perfect: 9,
+  releaseInterval: 120,
+  skills: { bomber: 1, blocker: 2, builder: 2, digger: 2, basher: 2, climber: 1, floater: 2, turner: 1 },
+  timeLimit: 4 * 60 * 60,
+  parTime: 80 * 60,
+  bodies: [
+    { kind: "log", pos: q3(13.6, HOLLOW.plateau + 0.5, HZ), r: toQ(0.5), halfLen: toQ(1.5), axis: 0 },
+    { kind: "boulder", pos: q3(19.6, HOLLOW.plateau + 0.87, HZ), r: toQ(0.87) },
+  ],
 };
 
 export { RIDGE };

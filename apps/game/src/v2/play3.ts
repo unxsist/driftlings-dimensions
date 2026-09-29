@@ -7,7 +7,7 @@ import { buildWorld } from "./world/world";
 import { FreeCam } from "./gfx/freeCam";
 import { SimLemmings } from "./actors/simLemmings";
 import { Planks } from "./world/levelProps";
-import { HomeTree, StonePortal } from "./world/home3d";
+import { stageLevel } from "./path/stage";
 import { loadBridge } from "./world/decor";
 import { LanternHud, SKILL_NAME, skillColor } from "./hud/lanternHud";
 import { openSettings } from "./ui/settingsPanel";
@@ -56,22 +56,7 @@ rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? 0.28);
 
 const lemmings = await SimLemmings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
 world.scene.add(lemmings.group);
-// The stone portal stands just behind the entrance; the lantern-tree home at each way home.
-const entNode = level.nodes[level.entrance.node]!;
-const entYaw = (departHeading(level, level.entrance.edge, level.entrance.node) / 4096) * Math.PI * 2;
-const entFwd = new Vector3(Math.sin(entYaw), 0, Math.cos(entYaw));
-const portalSrc = await StonePortal.load();
-const entrance = new StonePortal(portalSrc, wv(entNode.pos).addScaledVector(entFwd, -1.3), entYaw);
-world.scene.add(entrance.group);
-const homeSrc = await HomeTree.load();
-const homes = level.nodes.flatMap((n, k) => {
-  if (!n.exit) return [];
-  const e = level.edges.findIndex((E) => E.a === k || E.b === k);
-  const yaw = e >= 0 ? (departHeading(level, e, k) / 4096) * Math.PI * 2 : 0;
-  const tree = new HomeTree(homeSrc, wv(n.pos), yaw);
-  world.scene.add(tree.group);
-  return [{ node: k, tree }];
-});
+const { entrance, homes } = await stageLevel(world.scene, level);
 lemmings.exitHub = homes[0]?.tree.hub ?? null;
 const { plank } = await loadBridge();
 const planks = new Planks(plank.clone(true));

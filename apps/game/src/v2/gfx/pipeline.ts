@@ -16,6 +16,8 @@ export const look = {
   vibrance: uniform(0.18),
   vignette: uniform(0.55),
   warmth: uniform(0.06),
+  /** 0 at overview → 1 down among the lemmings; set by the world from the camera zoom. */
+  close: uniform(0),
 };
 
 // URL overrides for fast look iteration, e.g. ?godrays=0.2&bloomStrength=1.2
@@ -43,12 +45,13 @@ export function buildPipeline(renderer: WebGPURenderer, scene: Scene, camera: Pe
     rays.maxDensity.value = 0.6;
     rays.distanceAttenuation.value = 1.2;
     const shafts = bilateralBlur(rays).getTextureNode();
-    lit = color.add(vec4(vec3(1.0, 0.78, 0.5).mul(shafts.r.mul(look.godrays).mul(0.55)), 0));
+    lit = color.add(vec4(vec3(1.0, 0.78, 0.5).mul(shafts.r.mul(look.godrays).mul(float(1).sub(look.close.mul(0.6))).mul(0.55)), 0));
   }
 
   const glow = bloom(lit, 1, 0.85, 0.6);
-  glow.strength = look.bloomStrength;
-  glow.threshold = look.bloomThreshold;
+  // Close up, bright sky fills the frame and heavy bloom would veil everything: ease it off.
+  glow.strength = look.bloomStrength.mul(float(1).sub(look.close.mul(0.7))) as never;
+  glow.threshold = look.bloomThreshold.add(look.close.mul(0.2)) as never;
   const withBloom = convertToTexture(lit.add(glow));
 
   // Tilt-shift: sharp band around focusY, two blur levels outside it.

@@ -25,19 +25,27 @@ type Brush =
   | { op: "sphere"; x: number; y: number; z: number; r: number; rough: number }
   | { op: "plank"; x: number; y: number; z: number; fx: number; fz: number; hl: number; hw: number; hh: number };
 
+function applyAll(brushes: Brush[]) {
+  for (const b of brushes) {
+    if (b.op === "sphere") carveSphere(field!, b.x, b.y, b.z, b.r, b.rough);
+    else addPlank(field!, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, Mat.WOOD);
+  }
+}
+
 self.onmessage = (ev: MessageEvent) => {
   const msg = ev.data;
   if (msg.type === "load") {
     const t0 = performance.now();
     field = deserializeField(new Uint8Array(msg.bytes));
+    // A rewind reloads the pristine field plus every edit up to the rewind point in one go,
+    // so there's no frame of untouched terrain in between.
+    if (msg.brushes) applyAll(msg.brushes);
+    field.takeDirty();
     const t1 = performance.now();
     meshAndPost(field.allChunks());
     post({ type: "baked", ms: [t1 - t0, performance.now() - t1] });
   } else if (msg.type === "brushes" && field) {
-    for (const b of msg.brushes as Brush[]) {
-      if (b.op === "sphere") carveSphere(field, b.x, b.y, b.z, b.r, b.rough);
-      else addPlank(field, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, Mat.WOOD);
-    }
+    applyAll(msg.brushes);
     meshAndPost(field.takeDirty());
   } else if (msg.type === "carve" && field) {
     const s = CELLS_PER_UNIT * SUB;

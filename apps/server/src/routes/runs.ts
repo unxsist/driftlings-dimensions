@@ -14,9 +14,14 @@ import { VerifyBusyError, VerifyTimeoutError, type Verifier } from "../verify/po
 import type { VerifyJob, VerifyResult } from "../verify/protocol";
 
 /** Runs the pool and maps its failures onto HTTP errors. */
-export async function verifyOrThrow(verifier: Verifier, job: VerifyJob): Promise<VerifyResult> {
+export function verifyOrThrow(verifier: Verifier, job: VerifyJob): Promise<VerifyResult> {
+  return guardVerify(verifier.verify(job));
+}
+
+/** Map verifier failures (timeout, full queue, crash) to HTTP errors. */
+export async function guardVerify<T>(p: Promise<T>): Promise<T> {
   try {
-    return await verifier.verify(job);
+    return await p;
   } catch (e) {
     if (e instanceof VerifyTimeoutError) throw new HttpError(422, "verify_timeout", "Replay took too long to verify");
     if (e instanceof VerifyBusyError) throw new HttpError(503, "busy", "Verifier is busy, try again shortly");

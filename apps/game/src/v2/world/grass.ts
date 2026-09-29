@@ -117,6 +117,13 @@ export class Grass {
     this.tex.needsUpdate = true;
   }
 
+  /** Forget all holes (restart / rewind re-adds the ones that still exist). */
+  clearHoles() {
+    for (let i = 0; i < MAX_TRAMPLERS; i++) this.data.set([0, -999, 0, 0], (MAX_TRAMPLERS + i) * 4);
+    this.holeN = 0;
+    this.tex.needsUpdate = true;
+  }
+
   setTramplers(list: Vector3[]) {
     for (let i = 0; i < MAX_TRAMPLERS; i++) {
       const p = list[i];

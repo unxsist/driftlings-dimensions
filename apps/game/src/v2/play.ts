@@ -68,6 +68,9 @@ const mousePx = { x: -100, y: -100 };
 let chain = 0, lastExit = -999;
 let exitGlow = 0;
 let finishedShown = false;
+const REWINDS = 3;
+const REWIND_TICKS = 5 * 60;
+let rewindsLeft = REWINDS;
 let muted = false;
 
 const hud = new FeltHud({
@@ -76,6 +79,7 @@ const hud = new FeltHud({
   onSpeed: () => cycleSpeed(),
   onNuke: () => nuke(),
   onRestart: () => start(),
+  onRewind: () => rewind(),
   onSound: () => {
     muted = !muted;
     audio.setVolumes({ master: muted ? 0 : 0.8 });
@@ -95,9 +99,45 @@ function start(replayInputs: Input[] | null = null) {
   finishedShown = false;
   entrance.open = 0;
   planks.clear();
+  world.grass.clearHoles();
+  lemmings.reset();
+  rewindsLeft = spectate ? 0 : REWINDS;
   world.terrain.reload(fieldBytes.slice());
   hud.setup({ world: "the meadow", name: level.name, lemmings: level.lemmings, quota: level.saveQuota, skills: level.skills, hint: spectate ? "watching the replay" : level.hint });
   selected = hud.skills[0] ?? null;
+}
+
+/**
+ * Jump back five seconds: re-run the level from the start with the inputs made before the
+ * rewind point. Exact (the sim is deterministic), and the input log stays a valid replay.
+ */
+function rewind() {
+  if (spectate || sim.finished) return;
+  if (rewindsLeft <= 0) return hud.hint("no rewinds left", 1600);
+  if (sim.tick < 60) return hud.hint("nothing to rewind yet", 1400);
+  const target = Math.max(0, sim.tick - REWIND_TICKS);
+  inputs = inputs.filter((i) => i.tick < target);
+  autoQueue = null;
+  sim = new Sim2(level, deserializeField(fieldBytes));
+  for (const i of inputs) sim.push(i);
+  planks.clear();
+  world.grass.clearHoles();
+  const brushes: unknown[] = [];
+  while (sim.tick < target) {
+    for (const e of sim.step()) {
+      if (e.t === "brush") {
+        brushes.push(e.brush);
+        if (e.brush.op === "sphere") world.grass.addHole(new Vector3(e.brush.x / 64, e.brush.y / 64, e.brush.z / 64), e.brush.r / 64);
+      } else if (e.t === "plank") planks.add(e.pos, e.heading, true);
+    }
+  }
+  world.terrain.reload(fieldBytes.slice(), brushes);
+  lemmings.reset();
+  acc = 0;
+  chain = 0;
+  rewindsLeft--;
+  audio.sfx("rewind");
+  hud.banner(`rewound 5 s · ${rewindsLeft} left`, "#9d86d4");
 }
 
 function selectSkill(s: Skill) {
@@ -265,6 +305,7 @@ addEventListener("keydown", (e: KeyboardEvent) => {
   } else if (k === "f") cycleSpeed();
   else if (k === "n") nuke();
   else if (k === "r") start();
+  else if (k === "backspace" || k === "z") rewind();
   else if (k === "a" || k === "arrowleft") rig.yaw += 0.25;
   else if (k === "d" || k === "arrowright") rig.yaw -= 0.25;
 });
@@ -432,7 +473,7 @@ function finish() {
 // ─── Loop ───────────────────────────────────────────────────────────────────
 start();
 const w = window as unknown as Record<string, unknown>;
-w.__v2 = { ...world, solve: (asPlayer = false) => { const ins = runRules(level, deserializeField(fieldBytes), MEADOW_BROOK_SOLUTION).inputs; if (asPlayer) { start(); autoQueue = [...ins]; } else start(ins); }, get sim() { return sim; }, lemmings, start, get inputs() { return inputs; }, setSpeed: (s: number) => (speed = s), assign: (i: number, s: Skill, p?: number) => { const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: s, ...(p !== undefined ? { param: p } : {}) }; sim.push(inp); inputs.push(inp); } };
+w.__v2 = { ...world, resimHash: () => { const r = new Sim2(level, deserializeField(fieldBytes)); for (const i of inputs) r.push(i); while (r.tick < sim.tick) r.step(); return r.hash(); }, solve: (asPlayer = false, resume = false) => { const ins = runRules(level, deserializeField(fieldBytes), MEADOW_BROOK_SOLUTION).inputs; if (asPlayer) { if (!resume) start(); autoQueue = ins.filter((i) => i.tick >= sim.tick); } else start(ins); }, get sim() { return sim; }, lemmings, start, get inputs() { return inputs; }, setSpeed: (s: number) => (speed = s), assign: (i: number, s: Skill, p?: number) => { const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: s, ...(p !== undefined ? { param: p } : {}) }; sim.push(inp); inputs.push(inp); } };
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -487,7 +528,7 @@ renderer.setAnimationLoop(() => {
   canvas.style.cursor = drag && drag.moved > 6 ? "grabbing" : "default";
   hud.update({
     saved: sim.stats.saved, lost: sim.stats.dead, out: sim.stats.spawned, total: level.lemmings, quota: level.saveQuota,
-    timeLeft: level.timeLimit - sim.tick, par: level.parTime, elapsed: sim.tick, skills: sim.skills, selected, paused, speed, nukeArmed,
+    timeLeft: level.timeLimit - sim.tick, par: level.parTime, elapsed: sim.tick, skills: sim.skills, selected, paused, speed, nukeArmed, rewinds: spectate ? -1 : rewindsLeft,
   });
   if (sim.tick % 20 === 0) {
     let danger = 0;

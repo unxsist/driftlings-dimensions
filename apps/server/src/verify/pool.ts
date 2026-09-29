@@ -1,4 +1,4 @@
-import type { VerifyJob, VerifyResult, WorkerRequest, WorkerResponse } from "./protocol";
+import type { VerifyJob, VerifyJob2, VerifyResult, VerifyResult2, WorkerRequest, WorkerResponse } from "./protocol";
 
 export class VerifyTimeoutError extends Error {
   override readonly name = "VerifyTimeoutError";
@@ -12,13 +12,15 @@ export class VerifyFailedError extends Error {
 
 export interface Verifier {
   verify(job: VerifyJob): Promise<VerifyResult>;
+  verify2(job: VerifyJob2): Promise<VerifyResult2>;
   close(): void;
 }
 
 interface Pending {
   id: number;
-  job: VerifyJob;
-  resolve(r: VerifyResult): void;
+  job: VerifyJob | VerifyJob2;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  resolve(r: any): void;
   reject(e: Error): void;
 }
 
@@ -110,6 +112,14 @@ export class VerifyPool implements Verifier {
   }
 
   verify(job: VerifyJob): Promise<VerifyResult> {
+    return this.enqueue(job);
+  }
+
+  verify2(job: VerifyJob2): Promise<VerifyResult2> {
+    return this.enqueue(job);
+  }
+
+  private enqueue<R>(job: VerifyJob | VerifyJob2): Promise<R> {
     if (this.closed) return Promise.reject(new VerifyFailedError("pool closed"));
     if (this.queue.length >= this.maxQueue) return Promise.reject(new VerifyBusyError("verification queue full"));
     return new Promise((resolve, reject) => {

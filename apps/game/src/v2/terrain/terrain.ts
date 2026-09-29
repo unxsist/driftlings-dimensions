@@ -69,9 +69,9 @@ export class Terrain {
     this.onUpdate(changed);
   }
 
-  /** Reset to pristine baked terrain (restart the level). */
-  reload(fieldBytes: Uint8Array) {
-    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer }, [fieldBytes.buffer]);
+  /** Reset to pristine baked terrain (restart), optionally with edits re-applied (rewind). */
+  reload(fieldBytes: Uint8Array, brushes?: unknown[]) {
+    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer, brushes }, [fieldBytes.buffer]);
   }
 
   /** Replay the simulation's terrain edits (identical integer brushes → identical mesh). */

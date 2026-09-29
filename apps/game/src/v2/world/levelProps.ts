@@ -111,12 +111,13 @@ export class Planks {
     this.src = plankMesh;
   }
 
-  add(pos: [number, number, number], heading: number) {
+  /** `settled`: place it already at rest (rebuilding planks after a rewind). */
+  add(pos: [number, number, number], heading: number, settled = false) {
     const m = this.src.clone();
     m.scale.set(1.35, 1.2, 1.05);
     m.rotation.y = (heading / 4096) * Math.PI * 2;
     const y = pos[1] / Q - 0.13;
-    m.position.set(pos[0] / Q, y + 0.35, pos[2] / Q);
+    m.position.set(pos[0] / Q, settled ? y : y + 0.35, pos[2] / Q);
     m.traverse((o) => {
       if ((o as Mesh).isMesh) {
         o.castShadow = true;
@@ -124,7 +125,7 @@ export class Planks {
       }
     });
     this.group.add(m);
-    this.items.push({ m, y, v: 0, t: 0 });
+    this.items.push({ m, y, v: 0, t: settled ? 2 : 0 });
   }
 
   update(dt: number) {

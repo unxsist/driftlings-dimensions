@@ -97,6 +97,18 @@ export class SimLemmings {
     a.clip = name;
   }
 
+  /** Hide everyone (restart / rewind); update() shows whoever the sim has spawned. */
+  reset() {
+    for (const a of this.actors) {
+      a.root.visible = a.shown = false;
+      a.scale = 1;
+      a.landUntil = 0;
+    }
+    this.prevX = new Int32Array(0);
+    this.prevY = new Int32Array(0);
+    this.prevZ = new Int32Array(0);
+  }
+
   /** Call right before each sim.step() so rendering can interpolate from the previous tick. */
   beforeStep(sim: Sim2) {
     const n = sim.lem.n;

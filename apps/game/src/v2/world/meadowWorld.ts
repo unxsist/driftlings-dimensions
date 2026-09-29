@@ -218,6 +218,8 @@ export async function buildMeadowWorld(o: WorldOptions) {
   let fireflyTick = 0;
   function update(t: number, dt: number, lemmings: Vector3[], cursor: Vector2) {
     rig.update(dt);
+    const zc = Math.min(1, Math.max(0, (rig.zoom - 0.6) / 0.35));
+    look.close.value = zc * zc * (3 - 2 * zc);
     fireflies.update(t, dt);
     motes.update(t);
     mist.update(dt);

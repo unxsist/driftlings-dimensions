@@ -27,6 +27,7 @@ const TOOL = {
   ff: '<path d="M4 7l7 5-7 5zM12 7l7 5-7 5z"/>',
   nuke: '<circle cx="12" cy="14" r="6"/><path d="M12 8V4"/><path d="M9 14h6M12 11v6"/>',
   restart: '<path d="M6 12a6 6 0 1 0 2-4.5"/><path d="M5 4v4h4"/>',
+  rewind: '<path d="M12 7l-6 5 6 5z"/><path d="M19 7l-6 5 6 5z"/>',
   sound: '<path d="M4 10h4l5-4v12l-5-4H4z"/><path d="M16 9c1.5 1.5 1.5 4.5 0 6"/>',
 };
 const STAR = (on: boolean) =>
@@ -38,6 +39,7 @@ export interface HudCallbacks {
   onSpeed(): void;
   onNuke(): void;
   onRestart(): void;
+  onRewind(): void;
   onSound(): void;
 }
 
@@ -55,6 +57,7 @@ export class FeltHud {
   private btnPause!: HTMLButtonElement;
   private btnSpeed!: HTMLButtonElement;
   private btnNuke!: HTMLButtonElement;
+  private btnRewind!: HTMLButtonElement;
   private cb: HudCallbacks;
   skills: Skill[] = [];
   turnLeft = false;
@@ -84,6 +87,7 @@ export class FeltHud {
         <button class="felt btn b-pause" style="background:#6fa0d8" title="Pause (Space)" aria-label="Pause">${svg(TOOL.pause, "#fff", 2.4)}</button>
         <button class="felt btn b-speed" style="background:#e39a4f" title="Fast forward (F)" aria-label="Fast forward">${svg(TOOL.ff, "#fff", 2.4)}<span class="badge">1×</span></button>
         <button class="felt btn b-nuke" style="background:#d9685a" title="Nuke (N twice)" aria-label="Nuke">${svg(TOOL.nuke, "#fff", 2.4)}</button>
+        <button class="felt btn b-rewind" style="background:#5fae9a" title="Rewind 5 s (Z)" aria-label="Rewind">${svg(TOOL.rewind, "#fff", 2.4)}<span class="badge">3</span></button>
         <button class="felt btn b-restart" style="background:#9d86d4" title="Restart (R)" aria-label="Restart">${svg(TOOL.restart, "#fff", 2.4)}</button>
         <button class="felt btn b-sound" style="background:#8a7f76" title="Sound" aria-label="Sound">${svg(TOOL.sound, "#fff", 2.4)}</button>
       </div>
@@ -111,6 +115,8 @@ export class FeltHud {
     this.btnPause.onclick = () => this.cb.onPause();
     this.btnSpeed.onclick = () => this.cb.onSpeed();
     this.btnNuke.onclick = () => this.cb.onNuke();
+    this.btnRewind = this.el.querySelector(".b-rewind")!;
+    this.btnRewind.onclick = () => this.cb.onRewind();
     (this.el.querySelector(".b-restart") as HTMLButtonElement).onclick = () => this.cb.onRestart();
     (this.el.querySelector(".b-sound") as HTMLButtonElement).onclick = () => this.cb.onSound();
     const shelf = this.el.querySelector(".shelf")!;
@@ -130,7 +136,7 @@ export class FeltHud {
     setTimeout(() => this.hintEl.classList.add("gone"), 9000);
   }
 
-  update(st: { saved: number; lost: number; out: number; total: number; quota: number; timeLeft: number; par: number; elapsed: number; skills: Partial<Record<Skill, number>>; selected: Skill | null; paused: boolean; speed: number; nukeArmed: boolean }) {
+  update(st: { saved: number; lost: number; out: number; total: number; quota: number; timeLeft: number; par: number; elapsed: number; skills: Partial<Record<Skill, number>>; selected: Skill | null; paused: boolean; speed: number; nukeArmed: boolean; rewinds: number }) {
     this.beads.forEach((b, i) => {
       b.classList.toggle("home", i < st.saved);
       b.classList.toggle("lost", i >= st.total - st.lost);
@@ -156,6 +162,9 @@ export class FeltHud {
     this.btnSpeed.querySelector(".badge")!.textContent = `${st.speed >= 1 ? st.speed : 1}×`;
     this.btnSpeed.classList.toggle("on", st.speed > 1);
     this.btnNuke.classList.toggle("on", st.nukeArmed);
+    this.btnRewind.hidden = st.rewinds < 0;
+    this.btnRewind.querySelector(".badge")!.textContent = String(Math.max(0, st.rewinds));
+    this.btnRewind.classList.toggle("zero", st.rewinds === 0);
   }
 
   /** Tag over the hovered lemming: who it is, and what the armed skill will do (or why not). */

@@ -25,7 +25,12 @@ export class FreeCam {
 
   constructor(
     private rig: CameraRig,
-    private opts: { heightAt(x: number, z: number): number; bounds: { x0: number; x1: number; z0: number; z1: number } },
+    private opts: {
+      heightAt(x: number, z: number): number;
+      bounds: { x0: number; x1: number; z0: number; z1: number };
+      /** Islands you can walk under: the underside height, and orbiting may go below. */
+      underAt?(x: number, z: number): number;
+    },
   ) {
     addEventListener("keydown", (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement) return;
@@ -54,7 +59,7 @@ export class FreeCam {
     const rx = Math.cos(yaw), rz = -Math.sin(yaw);
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     // Looking down steeply, vertical drags cover more ground than horizontal ones.
-    const pitchK = 1 / Math.max(0.35, Math.sin(this.pitch()));
+    const pitchK = 1 / Math.max(0.35, Math.abs(Math.sin(this.pitch())));
     this.moveGoal(-dx * k * rx + dy * k * pitchK * fx, -dx * k * rz + dy * k * pitchK * fz);
   }
 
@@ -71,7 +76,7 @@ export class FreeCam {
 
   private orbit(dx: number, dy: number) {
     this.rig.yaw -= dx * 0.006;
-    this.rig.pitchBias = MathUtils.clamp(this.rig.pitchBias + dy * 0.004, -0.3, 0.75);
+    this.rig.pitchBias = MathUtils.clamp(this.rig.pitchBias + dy * 0.004, this.opts.underAt ? -1.45 : -0.3, 0.75);
   }
 
   pointerDown(e: PointerEvent) {
@@ -166,7 +171,9 @@ export class FreeCam {
     else if (this.follow) this.follow = null;
     // Ride the terrain: ease the focus height toward the ground under it.
     const g = this.rig.goal;
-    const h = this.opts.heightAt(g.x, g.z) + 0.4;
+    // Looking up from below an island you can walk under: ride its underside instead.
+    const below = this.opts.underAt && this.pitch() < -0.05;
+    const h = below ? this.opts.underAt!(g.x, g.z) - 0.4 : this.opts.heightAt(g.x, g.z) + 0.4;
     if (!f && this.panned) g.y += (h - g.y) * Math.min(1, dt * 8);
   }
 }

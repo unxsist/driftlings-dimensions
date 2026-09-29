@@ -10,7 +10,7 @@ import { placeTree, swayTrees, type Tree } from "./props";
 type N = ReturnType<typeof float>;
 
 /** Aurora hues for magic: teal → violet → gold, drifting with `phase`. */
-function aurora(phase: N) {
+export function aurora(phase: N) {
   return mix(mix(color("#46e3d3"), color("#a57bff"), sin(phase).mul(0.5).add(0.5)), color("#ffd27a"), sin(phase.mul(0.63).add(2)).mul(0.5).add(0.5).mul(0.5));
 }
 
@@ -32,7 +32,7 @@ function vortexMaterial(speed: number, warm = false) {
 }
 
 /** A thin glowing ring with dashes of light running round it. */
-function ringMaterial(speed: number, dashes: number) {
+export function ringMaterial(speed: number, dashes: number) {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
   const p = uv().sub(0.5);
   const a = atan(p.y, p.x);

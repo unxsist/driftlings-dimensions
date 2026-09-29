@@ -54,7 +54,8 @@ function smooth(a: number, b: number, x: number) {
 function slabSdf(x: number, y: number, z: number): number {
   // Keep the east brink (where the path goes over) clean and straight up and down.
   const calm = x > CX + RX - 4 && Math.abs(z - CZ) < 3.5 ? 0 : 1;
-  const wob = (fbm(x * 0.2, y * 0.2, z * 0.2, 2) - 0.5) * 0.08 * calm;
+  // Weathered strata along the cliff (layered rock), calm only where the path goes over.
+  const wob = ((fbm(x * 0.2, y * 0.2, z * 0.2, 2) - 0.5) * 0.08 + (fbm(x * 0.6, y * 2.4, z * 0.6, 2) - 0.5) * 0.05) * calm;
   const side = (rim(x, z) - 1 - wob) * RMIN;
   return Math.max(y - topsyGround(x, z), topsyUnder(x, z) - y, side);
 }

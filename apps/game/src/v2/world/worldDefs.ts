@@ -1,9 +1,10 @@
 import { Vector3, type Object3D } from "three/webgpu";
-import { FORDS, HOLLOW, MERE, MERE_SIZE, SIZE, STREAM, HOLLOW_SIZE, groundHeight, hollowGround, mereGround, onHollowRim, onRim, streamDist, streamWidth, waterLevel } from "@lr/levels2";
+import { FORDS, HOLLOW, MERE, MERE_SIZE, SIZE, TOPSY, TOPSY_SIZE, onTopsyRim, topsyGround, topsyUnder, STREAM, HOLLOW_SIZE, groundHeight, hollowGround, mereGround, onHollowRim, onRim, streamDist, streamWidth, waterLevel } from "@lr/levels2";
 import meadowField from "@lr/levels2/baked/meadow-brook.lrf?url";
 import hollowField from "@lr/levels2/baked/tumbledown-hollow.lrf?url";
 import mereField from "@lr/levels2/baked/lantern-mere.lrf?url";
 import mereSpirit from "@lr/levels2/baked/lantern-mere-spirit.lrf?url";
+import topsyField from "@lr/levels2/baked/topsy-isle.lrf?url";
 import { makeStream } from "./water";
 import { Mist } from "./particles";
 
@@ -30,6 +31,10 @@ export interface WorldDef {
   island: { cx: number; cz: number; rx: number; rz: number };
   /** Moss on up-facing stone, 0..1 (default 0.85). */
   stoneMoss?: number;
+  /** Islands you can walk under: the underside's height (the camera can look up at it). */
+  underAt?(x: number, z: number): number;
+  /** The exit hangs upside down under the island. */
+  hangingExit?: boolean;
   /** Level-specific extras (the brook and its waterfall mist). */
   extras?(scene: { add(o: Object3D): void }): { update(dt: number): void };
 }
@@ -122,4 +127,28 @@ export const MERE_DEF: WorldDef = {
   island: { cx: 26.5, cz: 19, rx: 21, rz: 13.5 },
 };
 
-export const WORLD_DEFS: Record<string, WorldDef> = { "v2-meadow-brook": MEADOW_DEF, "v2-tumbledown-hollow": HOLLOW_DEF, "v2-lantern-mere": MERE_DEF };
+const TZ = TOPSY.z;
+export const TOPSY_DEF: WorldDef = {
+  fieldUrl: topsyField,
+  size: TOPSY_SIZE,
+  heightAt: topsyGround,
+  underAt: topsyUnder,
+  hangingExit: true,
+  // Bright late morning: light spills under the island's rim.
+  sun: { az: 0.6, el: 0.5, tod: 0.62 },
+  trees: [[14.5, 11.5, 7.5, 0.6, 12], [33, 25.8, 6.5, 2.2, 13], [19.5, 25, 5.5, 1.1, 14], [35.5, 11.2, 5.8, 3.1, 15]],
+  rocks(rr, pathDist) {
+    const out: [number, number, number][] = [];
+    for (let k = 0; k < 18; k++) {
+      const x = 11 + rr() * 26, z = 9 + rr() * 18;
+      if (pathDist(x, z) >= 2.2 && Math.abs(z - TZ) > 2.5) out.push([x, z, 0.25 + rr() * 0.4]);
+    }
+    return out;
+  },
+  mushrooms: [[20, 13, 6], [30, 23.5, 5], [12, 24, 4]],
+  grassExclude: () => false,
+  steepGrass: (x, _y, z) => onTopsyRim(x, z),
+  island: { cx: 24, cz: 18, rx: 16, rz: 10 },
+};
+
+export const WORLD_DEFS: Record<string, WorldDef> = { "v2-meadow-brook": MEADOW_DEF, "v2-tumbledown-hollow": HOLLOW_DEF, "v2-lantern-mere": MERE_DEF, "v2-topsy-isle": TOPSY_DEF };

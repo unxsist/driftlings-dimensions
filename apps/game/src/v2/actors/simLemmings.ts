@@ -1,10 +1,10 @@
 import {
-  AnimationMixer, BoxGeometry, CylinderGeometry, Group, LoopOnce, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3,
+  AnimationMixer, BoxGeometry, CylinderGeometry, Group, LoopOnce, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Matrix4, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3,
   type AnimationAction, type AnimationClip, type Camera, type Object3D,
 } from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { FLAG_BUBBLE, FLAG_CLIMBER, FLAG_FLOATER, FLAG_LANTERN, LState, SIGNPOST, type Sim2 } from "@lr/sim2";
+import { FLAG_BUBBLE, FLAG_CLIMBER, FLAG_FLOATER, FLAG_LANTERN, FRAMES, LState, SIGNPOST, dirToWorld, type Sim2 } from "@lr/sim2";
 import { bubbleMaterial } from "../world/portals";
 import { LemmingParade } from "./lemmings";
 
@@ -25,6 +25,8 @@ interface Actor {
   /** Where it stood when it reached the exit (the whisk-up starts there). */
   exitFrom: Vector3 | null;
   yaw: number;
+  /** Orientation of this lemming's gravity frame (eased toward its current down). */
+  frame: Quaternion;
   pos: Vector3;
   shown: boolean;
   scale: number;
@@ -42,6 +44,13 @@ export const STRIDE_BY_MODEL: Record<string, number> = { lemming: 0.1, lemming_v
  * Draws the simulation's lemmings as felt plush characters: positions interpolated between
  * sim ticks, yaw eased toward the sim heading, and an animation per sim state.
  */
+const FRAME_Q = FRAMES.map((_, g) => {
+  const ax = (v: number[]) => new Vector3(v[0], v[1], v[2]);
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(ax(dirToWorld(g, [1, 0, 0])), ax(dirToWorld(g, [0, 1, 0])), ax(dirToWorld(g, [0, 0, 1]))));
+});
+/** The rotation that stands a lemming in gravity frame g. */
+export const frameQuat = (g: number) => FRAME_Q[g] ?? FRAME_Q[0]!;
+
 export class SimLemmings {
   readonly group = new Group();
   private actors: Actor[] = [];
@@ -111,7 +120,7 @@ export class SimLemmings {
       bubble.renderOrder = 6;
       this.group.add(bubble);
       actions.walk!.play();
-      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, mats, ghosted: false, exitFrom: null, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0 });
+      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, mats, ghosted: false, exitFrom: null, yaw: 0, frame: new Quaternion(), pos: new Vector3(), shown: false, scale: 1, landUntil: 0 });
     }
     return this.actors[i]!;
   }
@@ -274,7 +283,9 @@ export class SimLemmings {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       a.yaw += d * (1 - Math.exp(-dt * 10));
       q.setFromAxisAngle(new Vector3(0, 1, 0), a.yaw);
-      a.root.quaternion.copy(q);
+      // Gravity: stand on walls and ceilings, turning smoothly into a new down.
+      a.frame.slerp(frameQuat(L.grav[i]!), a.shown ? 1 - Math.exp(-dt * 9) : 1);
+      a.root.quaternion.copy(a.frame).multiply(q);
 
       const floater = (L.flags[i]! & FLAG_FLOATER) !== 0;
       let clip = "walk";

@@ -1,11 +1,12 @@
 import { Vector2, Vector3 } from "three/webgpu";
 import { deserializeField } from "@lr/field";
 import {
-  BOMB_R, Cause, FLAG_CLIMBER, FLAG_FLOATER, LState, PLANK_RISE, SIGNPOST, SIM2_VERSION, Sim2, forecastBash, forecastBuild, forecastDig, isSplat, score2,
+  BOMB_R, Cause, Down, FLAG_CLIMBER, FLAG_FLOATER, LState, dirToWorld, PLANK_RISE, SIGNPOST, SIM2_VERSION, Sim2, forecastBash, forecastBuild, forecastDig, isSplat, score2,
   type AssignBlock, type BashForecast, type BuildForecast, type DigForecast, type Input, type Skill,
 } from "@lr/sim2";
 import { CAMPAIGN2, runRules } from "@lr/levels2";
 import { createRenderer } from "./gfx/renderer";
+import { GravityStones, UnderGlow } from "./world/gravityStones";
 import { buildWorld } from "./world/world";
 import { WORLD_DEFS } from "./world/worldDefs";
 import { BodyViews } from "./actors/bodyViews";
@@ -43,6 +44,8 @@ const VIEW: Record<string, { at: [number, number, number]; yaw: number; zoom: nu
   // Aim above the gully floor so the banks don't catch the camera; look down into it.
   "v2-tumbledown-hollow": { at: [25, 16.5, 20], yaw: 0.35, zoom: 0.42, pitch: 0.3 },
   "v2-lantern-mere": { at: [25, 15, 19], yaw: 0.3, zoom: 0.38, pitch: 0.3 },
+  // From the south-east, low enough to see the brink, the face and a glimpse beneath.
+  "v2-topsy-isle": { at: [28, 15, 18], yaw: 0.75, zoom: 0.36, pitch: -0.05 },
 };
 const view = VIEW[level.id]!;
 
@@ -60,7 +63,7 @@ const world = await buildWorld({ renderer, webgpu, bridge: false, paths: [path],
 const { rig } = world;
 rig.yaw = view.yaw;
 rig.pitchBias = view.pitch ?? 0;
-const cam = new FreeCam(rig, { heightAt: def.heightAt, bounds: { x0: 2, x1: def.size[0] - 2, z0: 2, z1: def.size[2] - 2 } });
+const cam = new FreeCam(rig, { heightAt: def.heightAt, underAt: def.underAt, bounds: { x0: 2, x1: def.size[0] - 2, z0: 2, z1: def.size[2] - 2 } });
 rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? view.zoom);
 
 const lemmings = await SimLemmings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
@@ -72,7 +75,19 @@ const treeSrc = await loadTree();
 // The lantern tree's hollow faces the way the crowd arrives (from the entrance side).
 const arriveHeading = (Math.round((Math.atan2(exP.x - entP.x, exP.z - entP.z) / (Math.PI * 2)) * 4096) + 4096) % 4096;
 const exitHouse = new LanternTree(treeSrc, heightOf(treeSrc), exP, arriveHeading);
+if (def.hangingExit) {
+  // Under the island the tree hangs upside down from the rock (turned about the exit point).
+  exitHouse.group.rotation.x = Math.PI;
+  exitHouse.group.position.set(0, 2 * exP.y, 2 * exP.z);
+  exitHouse.hub.set(exitHouse.hub.x, 2 * exP.y - exitHouse.hub.y, 2 * exP.z - exitHouse.hub.z);
+}
 world.scene.add(exitHouse.group);
+// Where the lemmings' world turns round.
+const stones = new GravityStones(level.gravityStones ?? [], def.heightAt);
+world.scene.add(stones.group);
+// Islands you can walk under: sky-light bouncing up from below, and motes drifting there.
+const underGlow = def.underAt ? new UnderGlow(def) : null;
+if (underGlow) world.scene.add(underGlow.group);
 lemmings.exitHub = exitHouse.hub;
 const { plank } = await loadBridge();
 /** A plank template with its own materials. */
@@ -373,6 +388,14 @@ function handle(events: ReturnType<Sim2["step"]>) {
         }
         break;
       }
+      case "gravity": {
+        // A gravity stone takes hold: the ring flares, sparks, and the world turns with a whoosh.
+        stones.flare(e.stone);
+        const p = lemWorld(e.id);
+        world.dirt.burst(p, 18, 0.7, [0.7, 0.6, 1.0]);
+        audio.sfx("gravityFlip", { pos: at(p) });
+        break;
+      }
       case "lantern": {
         // A lantern is raised: a warm chime, a bloom of sparks, spirit things nearby wake up.
         const p = lemWorld(e.id).add(new Vector3(0, 1, 0));
@@ -428,7 +451,13 @@ canvas.addEventListener("dblclick", () => {
   if (i < 0) return;
   cam.follow = () => {
     const p = lemmings.positionOf(i);
-    return p ? p.clone().setY(p.y + 0.4) : null;
+    if (!p) return null;
+    // Follow its world round: from below while it walks the underside, back above after.
+    const g = sim.lem.grav[i] ?? 0;
+    const want = g === Down.PY ? -1.05 : g > 1 ? Math.max(rig.pitchBias, 0.05) : Math.max(rig.pitchBias, -0.1);
+    rig.pitchBias += (want - rig.pitchBias) * 0.06;
+    const up = new Vector3(...dirToWorld(g, [0, 1, 0]));
+    return p.clone().addScaledVector(up, 0.4);
   };
   rig.zoomGoal = Math.max(rig.zoomGoal, 0.7);
 });
@@ -498,6 +527,7 @@ const metres = (q: number) => `${(q / Q).toFixed(1)} m`;
 function whyText(i: number, skill: Skill, why: AssignBlock): string {
   switch (why) {
     case "none-left": return `no ${SKILL_NAME[skill]}s left`;
+    case "sideways": return `can't ${skill === "builder" ? "build" : skill === "basher" ? "bash" : "dig"} upside down`;
     case "already": return `already a ${SKILL_NAME[skill]}`;
     case "busy": return `busy ${BUSY[sim.lem.state[i]!] ?? ""}, wait a moment`;
     case "stone": return "standing on stone, can't dig here";
@@ -679,6 +709,8 @@ renderer.setAnimationLoop(() => {
   world.update(t, dt, lemmings.positions(), mouse);
   entrance.update(t, dt, rig.camera.position);
   exitHouse.update(dt, t);
+  stones.update(dt);
+  underGlow?.update(dt, t);
   planks.update(dt);
   const pl = hovered >= 0 && selected ? plan(hovered, selected) : null;
   updateGhost(pl);

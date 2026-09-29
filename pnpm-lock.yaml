@@ -132,6 +132,22 @@ importers:
         specifier: 26.6.3
         version: 26.6.3
 
+  packages/levels3:
+    dependencies:
+      '@lr/field':
+        specifier: workspace:*
+        version: link:../field
+      '@lr/pathsim':
+        specifier: workspace:*
+        version: link:../pathsim
+      json5:
+        specifier: ^2.2.3
+        version: 2.2.3
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.3
+        version: 26.6.3
+
   packages/net:
     dependencies:
       '@lr/sim':

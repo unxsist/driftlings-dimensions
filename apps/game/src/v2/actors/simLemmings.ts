@@ -22,8 +22,11 @@ interface Actor {
 }
 
 const Q = 1024;
-/** Walk cycle length in world units at timeScale 1 (tuned with the Gate 1 slider). */
-const STRIDE = 0.55;
+/**
+ * Half the distance each model's feet cover per walk cycle. Tying the clip rate to this keeps
+ * the feet planted instead of sliding (the "clumsy" look at Gate 1).
+ */
+export const STRIDE_BY_MODEL: Record<string, number> = { lemming: 0.1, lemming_v1: 0.21, lemming_v2: 0.14, lemming_v3: 0.2 };
 
 /**
  * Draws the simulation's lemmings as felt plush characters: positions interpolated between
@@ -39,10 +42,12 @@ export class SimLemmings {
   private prevZ = new Int32Array(0);
   readonly ring: Mesh;
   hovered = -1;
+  private stride = 0.1;
 
   static async create(modelUrl: string): Promise<SimLemmings> {
     const s = new SimLemmings();
     s.model = await LemmingParade.load(modelUrl);
+    s.stride = STRIDE_BY_MODEL[modelUrl.split("/").pop()!.replace(".glb", "")] ?? 0.1;
     const loader = new GLTFLoader();
     const tools = await loader.loadAsync("/assets/tools.glb");
     const umb = await loader.loadAsync("/assets/umbrella.glb");
@@ -163,7 +168,7 @@ export class SimLemmings {
       if (clip === "walk" && now < a.landUntil) clip = "land";
       if (clip === "wave" && a.clip === "wave" && !a.actions.wave!.isRunning()) a.actions.wave!.reset().play();
       this.play(a, clip, clip === "fall" ? 0.12 : 0.25);
-      a.actions.walk!.timeScale = ((L.speed[i]! * 60) / Q / STRIDE) * 0.5 * speedMul;
+      a.actions.walk!.timeScale = ((L.speed[i]! * 60) / Q / this.stride) * 0.5 * speedMul;
       for (const k of ["build", "dig", "bash", "climb", "block", "fall", "float"]) if (a.actions[k]) a.actions[k]!.timeScale = speedMul;
 
       a.shovel.visible = s === LState.DIG;

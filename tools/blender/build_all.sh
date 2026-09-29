@@ -4,6 +4,8 @@
 #   tools/blender/build_all.sh              # export all GLBs
 #   PREVIEWS=1 tools/blender/build_all.sh   # also render preview stills into tools/blender/previews/
 #   MESHOPT=1 tools/blender/build_all.sh    # lemming.glb with EXT_meshopt_compression (needs MeshoptDecoder)
+#   VARIANTS="v1 v3" tools/blender/build_all.sh   # which lemming_vN.glb design variants to build (default: v1 v2 v3; "" = none)
+#   COMPARE=1 tools/blender/build_all.sh    # also render previews/variants_compare.png + variants_walk_strip.png
 #   BLENDER=/path/to/Blender tools/blender/build_all.sh
 set -euo pipefail
 
@@ -33,7 +35,7 @@ run() {
     cat "$log" >&2
     exit 1
   fi
-  grep -E "^(TRIS|ANIM|EXPORTED|SHEET|RENDERED)" "$log" || true
+  grep -E "^(TRIS|ANIM|EXPORTED|SHEET|WALKFIT|GAIT)" "$log" || true
   rm -f "$log"
 }
 
@@ -48,9 +50,21 @@ if [[ "${MESHOPT:-0}" == "1" ]]; then
 fi
 
 run lemming.py ${lem_args[@]+"${lem_args[@]}"}
+# design variants: same bones / clips / materials as lemming.glb, written to lemming_vN.glb
+var_args=()
+if [[ "${PREVIEWS:-0}" == "1" ]]; then
+  var_args+=(--previews --sheet --strip=walk)
+fi
+for v in ${VARIANTS-v1 v2 v3}; do
+  run lemming.py --variant "$v" ${var_args[@]+"${var_args[@]}"}
+done
 for s in props_tree.py props_rocks.py props_mushrooms.py props_flowers.py props_bridge.py; do
   run "$s" ${prop_args[@]+"${prop_args[@]}"}
 done
+
+if [[ "${COMPARE:-0}" == "1" ]]; then
+  run compare_variants.py
+fi
 
 echo "==> verifying GLBs"
 node "$HERE/inspect_glb.mjs" "$REPO"/apps/game/public/assets/*.glb

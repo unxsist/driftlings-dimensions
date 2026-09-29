@@ -405,7 +405,7 @@ def group_fractions(C, co):
         g["arm_" + sd] = sum(field(e, co) for e in arms[sd])
         if "robe" not in C:
             g["leg_" + sd] = sum(field(e, co) for e in legs[sd])
-    g = {k: v ** 1.5 for k, v in g.items()}
+    g = {k: v ** C.get("skin_sharp", 3.0) for k, v in g.items()}
     t = sum(g.values())
     if t < 1e-9:
         return {"torso": 1.0}

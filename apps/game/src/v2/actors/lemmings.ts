@@ -18,7 +18,6 @@ interface Walker {
   seed: number;
 }
 
-const STRIDE = 0.55; // world units per walk cycle at timeScale 1 (tuned by eye)
 
 /**
  * Gate 1 stand-in for the sim: felt lemmings strolling a ground-snapped loop with a
@@ -30,6 +29,7 @@ export class LemmingParade {
   private samples: Vector3[] = [];
   private length = 0;
   speedScale = 1;
+  stride = 0.1;
   frozen = false;
 
   static async load(url: string): Promise<{ scene: Object3D; clips: AnimationClip[] }> {
@@ -112,7 +112,7 @@ export class LemmingParade {
           this.play(w, "walk");
           const v = w.speed * this.speedScale;
           w.s += v * dt;
-          w.actions.walk!.timeScale = (v / STRIDE) * 0.5;
+          w.actions.walk!.timeScale = (v / this.stride) * 0.5;
         }
       }
       this.at(w.s, w.pos);

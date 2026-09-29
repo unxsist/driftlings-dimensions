@@ -21,7 +21,24 @@ IK_STATS = {"stretch": 0.0}
 
 def configure(squash=1.0, walk=None, rig=None):
     global SQUASH, WALK, IKR
-    SQUASH, WALK, IKR = squash, walk, rig
+    SQUASH, WALK, IKR = squash, (dict(walk) if walk else None), rig
+    if WALK:
+        fit_walk()
+
+
+def fit_walk(limit=0.985):
+    """keep the planted feet reachable: deepen the crouch a little (max 3 cm), then shorten the stride."""
+    for _ in range(80):
+        IK_STATS["stretch"] = 0.0
+        for f in range(30):
+            walk_ik(f / 30)
+        if IK_STATS["stretch"] <= limit:
+            break
+        if WALK["crouch"] < 0.03:
+            WALK["crouch"] += 0.002
+        else:
+            WALK["D"] *= 0.97
+    print("WALKFIT D=%.3f crouch=%.3f stretch=%.3f" % (WALK["D"], WALK["crouch"], IK_STATS["stretch"]))
 
 
 def sn(x):
@@ -422,7 +439,7 @@ def walk_ik(ph):
     body(p, bob=bob, sq=1.0 + W["sq"] * cs(2 * (ph - mid)), x=W["sway"] * side, lean=W["lean"], roll=roll,
          yaw=yaw, chest=(0, 0, W["chest_yaw"] * cs(ph)))
     tot_yaw = yaw + W["chest_yaw"] * cs(ph)
-    head(p, nod=-0.45 * W["lean"] + W["nod"] * cs(2 * (ph - mid - W["head_lag"])),
+    head(p, nod=-W.get("head_keep", 0.45) * W["lean"] + W["nod"] * cs(2 * (ph - mid - W["head_lag"])),
          tilt=-roll * 0.8, turn=-0.75 * tot_yaw)
     for sd, o in (("L", 0.0), ("R", 0.5)):
         sw = -cs(ph + o - W["arm_lag"])            # left arm forward while the right foot is forward

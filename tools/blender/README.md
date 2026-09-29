@@ -22,7 +22,9 @@ node tools/blender/inspect_glb.mjs apps/game/public/assets/*.glb   # names, tris
 | file | what |
 | --- | --- |
 | `common.py` | shared helpers: metaball→voxel-remesh→smooth→decimate, lathe, tubes, vertex colours, AO bake, export, preview lighting and contact sheets |
-| `lemming.py` + `lemming_anims.py` | lemming model, rig, skin weights, 16 clips, umbrella and tools |
+| `lemming.py` + `lemming_anims.py` | lemming model, rig, skin weights, 16 clips, umbrella and tools; `--variant vN` builds a design variant |
+| `lemming_variants.py` + `lemming_variant_model.py` | variant design data (v1/v2/v3) and their generic builder (shape, hair locks, face, skin, colours) |
+| `compare_variants.py` | renders the variant comparison sheet + walk strip from the exported GLBs |
 | `props_tree.py` | tree + `tex/leaf.png` |
 | `props_rocks.py`, `props_mushrooms.py`, `props_flowers.py` (flowers + butterfly), `props_bridge.py` | props |
 | `inspect_glb.mjs` | GLB verifier (plain Node, no deps) |
@@ -95,6 +97,41 @@ Bounds: x ±0.30, y 0 … 1.05 (the head/hair top is ~0.93 and the tuft reaches 
 
 The tuft has spring-simulated follow-through baked into every clip.
 Walk speed: at `timeScale = 1`, one cycle covers two footfalls of roughly 0.1 units each. Match `timeScale` to the move speed.
+
+## Lemming design variants (lemming_v1/v2/v3.glb)
+
+Three refinements, less clumsy and less like a cartoon. Every variant keeps the **exact lemming.glb contract**:
+same 23 bones and hierarchy, the same 16 clip names and durations (30 fps, in place), the same material names
+(`felt_blue`, `felt_peach`, `felt_green`, `eye_black`, `eye_shine`, `thread`), `COLOR_0` (tint + seam mask) on
+the body only, origin at the feet, +Z forward, height ~1.0. Swap the URL in `LemmingParade.load(...)` to try one.
+`lemming.glb` (v0) is still built by the original code path and is not touched by the variants.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/lemming.py -- --variant v1 [--previews --sheet --strip=walk --model-preview]
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/blender/compare_variants.py
+COMPARE=1 tools/blender/build_all.sh      # everything + previews/variants_compare.png, variants_walk_strip.png
+```
+
+| variant | look | tris | size | walk |
+| --- | --- | --- | --- | --- |
+| `lemming_v1.glb` **Refined plush** | same character, tightened: head ~38% of height, longer torso and legs, arms to mid-thigh; smaller glossy button eyes (one catch-light) set wider; torso, arms and legs are one blended felt surface (sewn-looking shoulders and neck, no stacked shells); hair = rounded felt clumps from a crown whorl + a small 3-lobe tuft | 8.3k | 477 KB | calm, upright, planted heel-toe steps; bob ~0.5 cm (~40% of v0), ~1.5° roll, gentle 13° arm swing, level gaze |
+| `lemming_v2.glb` **Woodland spirit** | slimmer bean body with short legs, dusty blue / moss green / soft peach; smooth felt cap with a soft scalloped hem and a sprout-like tuft curling forward; small black oval dot eyes (matte, no visible catch-light), tiny stitched mouth, rosy cheeks | 6.6k | 427 KB | light-footed toe-first pitter-patter, forward lean, soft arms, delayed head bob |
+| `lemming_v3.glb` **Classic crafted** | taller, narrower: blue robe widening to a hem (the hem follows the thighs), thin arms, small feet on short legs; small peach face with a nose bump and small dark eyes; big green crest swept back over the crown with a flick behind | 8.4k | 479 KB | brisk upright heel-toe walk, 24° arm swing, counter-twisting chest |
+
+Notes
+* **Walk = IK, planted feet** (`lemming_anims.walk_ik`): the stance foot slides back at exactly the travel speed, so
+  the character covers `D` units per cycle with no foot skating: **v1 D=0.42, v2 D=0.28, v3 D=0.40** (v0 ≈ 0.2).
+  `fit_walk()` deepens the crouch (then shortens the stride) until every contact is reachable; it logs `WALKFIT`.
+  In the game `timeScale = v / STRIDE * 0.5`, i.e. one cycle covers `2 * STRIDE`; the current `STRIDE = 0.55`
+  (1.1 units per cycle) makes every lemming's feet skate. Feet stay planted with **STRIDE = D / 2**:
+  v1 0.21, v2 0.14, v3 0.20. At the current ~1 unit/s that is a brisk 2.4-2.5 steps per foot per second
+  (v2 ~3.6); a calmer, more "purposeful" read comes from ~0.6 units/s walking speed.
+* All other clips are the v0 clips with squash & stretch scaled down (`squash` 0.45-0.55 per variant).
+* V2 keeps `eye_shine` in the file (same material set) but only on a tiny buried sphere behind each eye.
+* Hair is built from swept "locks" (`lock_mesh`): `(azimuth, polar, lift)` paths over the head, or
+  `("s", u, s, lift)` sagittal bands that stay parallel over the crown (the v3 crest). Blunt fingertip ends, then
+  voxel-unioned with a thin scalp cap. Arms/legs use stiff metaball fields (`kfac(stiffness)`) so they don't web
+  into the torso; skin weights come from the per-group field share (`group_fractions`).
 
 ## Props
 

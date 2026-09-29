@@ -3,6 +3,7 @@ import { groundHeight } from "@lr/levels2";
 import { createRenderer } from "./gfx/renderer";
 import { buildMeadowWorld } from "./world/meadowWorld";
 import { LemmingParade } from "./actors/lemmings";
+import { STRIDE_BY_MODEL } from "./actors/simLemmings";
 import { debugPanel } from "./debugPanel";
 
 const canvas = document.getElementById("c") as HTMLCanvasElement;
@@ -20,6 +21,7 @@ const { rig, look } = world;
 const model = await LemmingParade.load(q.get("model") ? `/assets/${q.get("model")}.glb` : "/assets/lemming.glb");
 const parade = new LemmingParade(model, loop, world.walkables, Number(q.get("lemmings") ?? 10), groundHeight);
 parade.speedScale = 1.15;
+parade.stride = STRIDE_BY_MODEL[q.get("model") ?? "lemming"] ?? 0.1;
 world.scene.add(parade.group);
 
 // ─── Interaction ───────────────────────────────────────────────────────────

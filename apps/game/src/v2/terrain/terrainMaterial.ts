@@ -1,6 +1,7 @@
 import { fade } from "../gfx/tslUtil";
+import { cutawayOpacity } from "../gfx/cutaway";
 import { DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
-import { abs, attribute, cameraPosition, color, dot, float, min, mix, normalize, uniform, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, normalWorld, positionWorld, sin, smoothstep, vec3 } from "three/tsl";
+import { abs, attribute, cameraPosition, color, dot, float, frontFacing, min, mix, normalize, uniform, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, normalWorld, positionWorld, sin, smoothstep, vec3 } from "three/tsl";
 
 /**
  * Painterly terrain: lush grass on gentle tops, warm soil on banks, cool stone below with
@@ -14,7 +15,8 @@ export const terrainLook = {
 };
 
 export function terrainMaterial(): MeshStandardNodeMaterial {
-  const m = new MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 });
+  // Double-sided: where the cutaway opens a window, the inside shows as a soil cross-section.
+  const m = new MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0, side: DoubleSide });
   const w = attribute("matw", "vec4");
   const p = positionWorld;
   const up = normalWorld.y;
@@ -49,11 +51,13 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
   // Subtle cavity darkening from noise, plus a warm bounce tint on downward faces.
   const cavity = float(0.88).add(n3.mul(0.12));
   const bounce = mix(vec3(1), vec3(1.08, 0.95, 0.85), fade(0.0, -0.8, up));
-  m.colorNode = col.mul(cavity).mul(bounce);
+  const cutFace = mix(color("#4a3326"), color("#6b4a36"), mx_noise_float(p.mul(3)).mul(0.5).add(0.5));
+  m.colorNode = frontFacing.select(col.mul(cavity).mul(bounce), cutFace) as never;
   m.roughnessNode = mix(float(0.95), float(0.55), w.w.mul(0.6));
   // Builder planks exist in the field as thick wooden slabs (so lemmings can walk them) but
   // are drawn as crafted plank props instead: cut the wood-dominant surface out of the mesh.
-  m.opacityNode = float(1).sub(smoothstep(0.35, 0.55, w.z));
+  // …and dissolve whatever stands between the camera and what you're looking at.
+  m.opacityNode = float(1).sub(smoothstep(0.35, 0.55, w.z)).mul(cutawayOpacity());
   m.alphaTest = 0.5;
   return m;
 }

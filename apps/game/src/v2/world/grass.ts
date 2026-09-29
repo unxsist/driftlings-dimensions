@@ -1,3 +1,4 @@
+import { cutawayOpacity } from "../gfx/cutaway";
 import { fade } from "../gfx/tslUtil";
 import {
   BufferAttribute, DataTexture, DoubleSide, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, Vector3,
@@ -100,6 +101,9 @@ export class Grass {
     const tipCol = mix(color("#3f9a45"), color("#78b84a"), seed.mul(seed));
     const dry = mix(tipCol, color("#d8d070"), smoothstep(0.9, 1.0, seed).mul(0.6));
     mat.colorNode = mix(rootCol, dry, smoothstep(0.0, 0.9, t));
+    // Blades between the camera and what you're looking at give way with the terrain.
+    mat.opacityNode = cutawayOpacity();
+    mat.alphaTest = 0.5;
     // Soft upward normal so blades light like a field rather than paper strips.
     const dbg = new URLSearchParams(location.search).get("gdbg");
     if (dbg !== "2") mat.normalNode = transformNormalToView(normalize(vec3(0, 1, 0)));

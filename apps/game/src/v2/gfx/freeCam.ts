@@ -2,16 +2,22 @@ import { MathUtils, Vector3 } from "three/webgpu";
 import type { CameraRig } from "./cameraRig";
 
 /**
- * Free camera controls over the rig:
- * - left-drag (or middle-drag): pan — the ground under the cursor follows the pointer
- * - right-drag: orbit (yaw) and tilt
- * - wheel / pinch: zoom, drifting toward what's under the cursor
- * - WASD / arrows: pan; Q / E: rotate
- * The focus point rides the terrain so panning over banks keeps a sensible view.
+ * Maps-style camera, same model on trackpad and mouse:
+ *
+ *   trackpad: two-finger scroll = pan · pinch = zoom · ⌥ + two-finger = orbit/tilt
+ *   mouse:    left-drag = pan · wheel = zoom toward the cursor · right-drag = orbit/tilt
+ *   keys:     WASD / arrows = pan · Q / E = rotate
+ *
+ * Input moves the camera directly (the rig settles in a few frames); a flick when you let go
+ * of a drag carries on as gentle momentum. The focus rides the terrain once you've moved it.
  */
 export class FreeCam {
-  private drag: { x: number; y: number; moved: number; button: number } | null = null;
+  private drag: { x: number; y: number; moved: number; button: number; t: number } | null = null;
   private keys = new Set<string>();
+  /** Pan velocity in screen px/s, for momentum after a drag. */
+  private vel = { x: 0, y: 0 };
+  /** Last wheel classification, held briefly so a trackpad's momentum tail stays a pan. */
+  private wheelKind: { trackpad: boolean; until: number } = { trackpad: false, until: 0 };
   /** When set, the camera follows this point (e.g. a lemming) until the player pans. */
   follow: (() => Vector3 | null) | null = null;
   /** The player has moved the focus: from then on it rides the terrain height. */
@@ -36,21 +42,20 @@ export class FreeCam {
     return (2 * d * Math.tan(MathUtils.degToRad(c.fov) / 2)) / innerHeight;
   }
 
-  /** Move the focus by a screen-space delta (pixels), keeping it on the island. */
+  private pitch() {
+    const c = this.rig.camera.position, t = this.rig.target;
+    return Math.atan2(c.y - t.y, Math.hypot(c.x - t.x, c.z - t.z));
+  }
+
+  /** Drag the ground by a screen-space delta (px): it follows your finger/pointer. */
   panScreen(dx: number, dy: number) {
     const k = this.perPixel();
     const yaw = this.rig.yaw;
-    // Camera right and "into the screen" along the ground.
     const rx = Math.cos(yaw), rz = -Math.sin(yaw);
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     // Looking down steeply, vertical drags cover more ground than horizontal ones.
     const pitchK = 1 / Math.max(0.35, Math.sin(this.pitch()));
     this.moveGoal(-dx * k * rx + dy * k * pitchK * fx, -dx * k * rz + dy * k * pitchK * fz);
-  }
-
-  private pitch() {
-    const c = this.rig.camera.position, t = this.rig.target;
-    return Math.atan2(c.y - t.y, Math.hypot(c.x - t.x, c.z - t.z));
   }
 
   private moveGoal(dx: number, dz: number) {
@@ -59,10 +64,19 @@ export class FreeCam {
     const g = this.rig.goal, b = this.opts.bounds;
     g.x = MathUtils.clamp(g.x + dx, b.x0, b.x1);
     g.z = MathUtils.clamp(g.z + dz, b.z0, b.z1);
+    // Direct: the view follows the goal immediately (no trailing).
+    this.rig.target.x = g.x;
+    this.rig.target.z = g.z;
+  }
+
+  private orbit(dx: number, dy: number) {
+    this.rig.yaw -= dx * 0.006;
+    this.rig.pitchBias = MathUtils.clamp(this.rig.pitchBias + dy * 0.004, -0.3, 0.75);
   }
 
   pointerDown(e: PointerEvent) {
-    this.drag = { x: e.clientX, y: e.clientY, moved: 0, button: e.button };
+    this.drag = { x: e.clientX, y: e.clientY, moved: 0, button: e.button, t: performance.now() };
+    this.vel.x = this.vel.y = 0;
   }
 
   /** Returns true while this pointer gesture is a camera drag (not a click). */
@@ -70,14 +84,19 @@ export class FreeCam {
     const d = this.drag;
     if (!d) return false;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    const now = performance.now(), dtm = Math.max(1, now - d.t) / 1000;
     d.moved += Math.abs(dx) + Math.abs(dy);
     d.x = e.clientX;
     d.y = e.clientY;
-    if (d.moved <= 6) return false;
-    if (d.button === 2) {
-      this.rig.yaw -= dx * 0.005;
-      this.rig.pitchBias = MathUtils.clamp(this.rig.pitchBias + dy * 0.003, -0.3, 0.75);
-    } else this.panScreen(dx, dy);
+    d.t = now;
+    if (d.moved <= 5) return false;
+    if (d.button === 2 || e.altKey) this.orbit(dx, dy);
+    else {
+      this.panScreen(dx, dy);
+      // Smoothed release velocity for the momentum flick.
+      this.vel.x = this.vel.x * 0.6 + (dx / dtm) * 0.4;
+      this.vel.y = this.vel.y * 0.6 + (dy / dtm) * 0.4;
+    }
     return true;
   }
 
@@ -85,17 +104,18 @@ export class FreeCam {
   pointerUp(): { button: number } | null {
     const d = this.drag;
     this.drag = null;
-    return d && d.moved <= 6 ? { button: d.button } : null;
+    // A drag that stopped before release shouldn't coast.
+    if (d && performance.now() - d.t > 80) this.vel.x = this.vel.y = 0;
+    return d && d.moved <= 5 ? { button: d.button } : null;
   }
 
   get dragging(): boolean {
-    return !!this.drag && this.drag.moved > 6;
+    return !!this.drag && this.drag.moved > 5;
   }
 
-  /** Zoom by wheel delta, drifting the focus toward `toward` (ground under the cursor) when zooming in. */
-  wheel(deltaY: number, toward: Vector3 | null) {
+  private zoomBy(amount: number, toward: Vector3 | null) {
     const before = this.rig.zoomGoal;
-    this.rig.zoomGoal = MathUtils.clamp(before - deltaY * 0.0008, 0, 1);
+    this.rig.zoomGoal = MathUtils.clamp(before + amount, 0, 1);
     const dz = this.rig.zoomGoal - before;
     if (dz > 0 && toward) {
       const g = this.rig.goal;
@@ -104,23 +124,49 @@ export class FreeCam {
     }
   }
 
+  /**
+   * Wheel / trackpad. Pinch arrives as ctrl+wheel; a trackpad's two-finger scroll has small,
+   * fractional or sideways deltas; a mouse wheel has big whole notches and no sideways part.
+   */
+  wheel(e: WheelEvent, toward: Vector3 | null) {
+    if (e.ctrlKey) {
+      this.zoomBy(-e.deltaY * 0.008, toward);
+      return;
+    }
+    const now = performance.now();
+    const looksTrackpad = e.deltaMode === 0 && (e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 30);
+    if (now > this.wheelKind.until) this.wheelKind.trackpad = looksTrackpad;
+    else if (looksTrackpad) this.wheelKind.trackpad = true;
+    this.wheelKind.until = now + 250;
+    if (this.wheelKind.trackpad) {
+      if (e.altKey) this.orbit(-e.deltaX, -e.deltaY);
+      else this.panScreen(-e.deltaX, -e.deltaY);
+    } else this.zoomBy(-e.deltaY * 0.0009 * (e.deltaMode === 1 ? 33 : 1), toward);
+  }
+
   update(dt: number) {
-    // Keyboard pan: roughly a third of the view width per second.
+    // Keyboard pan: about 40% of the view per second.
     let px = 0, py = 0;
     if (this.keys.has("a") || this.keys.has("arrowleft")) px += 1;
     if (this.keys.has("d") || this.keys.has("arrowright")) px -= 1;
     if (this.keys.has("w") || this.keys.has("arrowup")) py += 1;
     if (this.keys.has("s") || this.keys.has("arrowdown")) py -= 1;
-    if (px || py) this.panScreen(px * innerWidth * 0.35 * dt, py * innerHeight * 0.35 * dt);
-    if (this.keys.has("q")) this.rig.yaw += 1.4 * dt;
-    if (this.keys.has("e")) this.rig.yaw -= 1.4 * dt;
+    if (px || py) this.panScreen(px * innerWidth * 0.4 * dt, py * innerHeight * 0.4 * dt);
+    if (this.keys.has("q")) this.rig.yaw += 1.6 * dt;
+    if (this.keys.has("e")) this.rig.yaw -= 1.6 * dt;
+    // Momentum after a flick.
+    if (!this.drag && (Math.abs(this.vel.x) > 4 || Math.abs(this.vel.y) > 4)) {
+      this.panScreen(this.vel.x * dt, this.vel.y * dt);
+      const decay = Math.exp(-dt * 5);
+      this.vel.x *= decay;
+      this.vel.y *= decay;
+    }
     const f = this.follow?.();
     if (f) this.rig.goal.copy(f);
     else if (this.follow) this.follow = null;
     // Ride the terrain: ease the focus height toward the ground under it.
     const g = this.rig.goal;
     const h = this.opts.heightAt(g.x, g.z) + 0.4;
-    if (!f && this.panned) g.y += (h - g.y) * Math.min(1, dt * 3);
+    if (!f && this.panned) g.y += (h - g.y) * Math.min(1, dt * 8);
   }
 }
-

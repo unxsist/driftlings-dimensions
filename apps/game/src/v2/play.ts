@@ -114,7 +114,16 @@ let selected: Skill | null = null;
 let hovered = -1;
 /** Time scale that eases down while a skill is armed over a lemming (render pacing only). */
 let focus = 1;
-const SLOWMO = Number(q.get("slowmo") ?? 0.4);
+/** Aim assist: time eases to this pace after hovering a lemming for a moment (M toggles). */
+const SLOWMO = Number(q.get("slowmo") ?? 0.7);
+let slowmoOn = (() => {
+  try {
+    return localStorage.getItem("lr.slowmo") !== "off";
+  } catch {
+    return true;
+  }
+})();
+let hoverSince = 0, hoverWho = -1;
 const mousePx = { x: -100, y: -100 };
 let chain = 0, lastExit = -999;
 let finishedShown = false;
@@ -404,7 +413,7 @@ addEventListener("pointermove", (e: PointerEvent) => {
 });
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
-  cam.wheel(e.deltaY, world.pickGround(toNdc(e)));
+  cam.wheel(e, world.pickGround(toNdc(e)));
 }, { passive: false });
 // Double-click a lemming to follow it; pan to let go.
 canvas.addEventListener("dblclick", () => {
@@ -431,6 +440,15 @@ addEventListener("keydown", (e: KeyboardEvent) => {
   else if (k === "n") nuke();
   else if (k === "r") start();
   else if (k === "backspace" || k === "z") rewind();
+  else if (k === "m") {
+    slowmoOn = !slowmoOn;
+    try {
+      localStorage.setItem("lr.slowmo", slowmoOn ? "on" : "off");
+    } catch {
+      /* private mode */
+    }
+    hud.hint(slowmoOn ? "aim slow-mo on (M)" : "aim slow-mo off (M)", 1400);
+  }
   else if (k.startsWith("arrow")) e.preventDefault();
 });
 
@@ -629,7 +647,11 @@ renderer.setAnimationLoop(() => {
   const t = now / 1000;
   if (!paused && !sim.finished) {
     // Ease time down while a skill is armed over a lemming it can take.
-    const aiming = !!selected && hovered >= 0 && sim.canAssign(hovered, selected);
+    if (hovered !== hoverWho) {
+      hoverWho = hovered;
+      hoverSince = now;
+    }
+    const aiming = slowmoOn && !!selected && hovered >= 0 && now - hoverSince > 250 && sim.canAssign(hovered, selected);
     focus += ((aiming ? SLOWMO : 1) - focus) * Math.min(1, dt * 5);
     acc += dt * speed * focus;
     let steps = 0;

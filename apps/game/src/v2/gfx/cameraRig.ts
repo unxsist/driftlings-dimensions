@@ -15,6 +15,8 @@ export class CameraRig {
   private overview = new Vector3();
   /** Terrain to keep the camera out of (pulled in along the view ray when occluded). */
   occluders: Object3D[] = [];
+  /** Old behaviour: slide the camera in front of terrain. Off — the cutaway keeps the view clear. */
+  pushOnOcclude = false;
   private ray = new Raycaster();
   private pull = 1;
   private shakeAmt = 0;
@@ -34,8 +36,9 @@ export class CameraRig {
   }
 
   update(dt: number) {
-    const k = 1 - Math.exp(-dt * 4);
-    this.zoom += (this.zoomGoal - this.zoom) * (1 - Math.exp(-dt * 5));
+    // Direct: the focus and zoom settle in a few frames (~60 ms), no floaty easing.
+    const k = 1 - Math.exp(-dt * 28);
+    this.zoom += (this.zoomGoal - this.zoom) * (1 - Math.exp(-dt * 22));
     this.target.lerp(this.goal, k);
     const z = this.zoom;
     const dist = MathUtils.lerp(78, 4.2, Math.pow(z, 0.7));
@@ -49,7 +52,7 @@ export class CameraRig {
       this.target.z + Math.cos(this.yaw) * Math.cos(pitch) * dist,
     );
     // Occlusion: if terrain sits between the focus and the camera, slide the camera in front of it.
-    if (this.occluders.length && z > 0.35) {
+    if (this.pushOnOcclude && this.occluders.length && z > 0.35) {
       const dir = c.position.clone().sub(this.target);
       const len = dir.length();
       this.ray.set(this.target, dir.normalize());

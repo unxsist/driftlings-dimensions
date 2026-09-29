@@ -5,6 +5,7 @@ import { makeSky } from "./sky";
 import { buildPipeline, look } from "../gfx/pipeline";
 import { CameraRig } from "../gfx/cameraRig";
 import { Terrain } from "../terrain/terrain";
+import { cutaway } from "../gfx/cutaway";
 import { ghostMaterial, terrainLook } from "../terrain/terrainMaterial";
 import { makeCloudSea } from "./cloudSea";
 import { Fireflies, Motes } from "./particles";
@@ -237,6 +238,9 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   let fireflyTick = 0;
   function update(t: number, dt: number, lemmings: Vector3[], cursor: Vector2) {
     rig.update(dt);
+    // The cutaway window follows what the camera looks at; wider when zoomed out.
+    cutaway.focus.value.set(rig.target.x, rig.target.y + 0.45, rig.target.z);
+    cutaway.radius.value = 3 - 1.4 * rig.zoom;
     const zc = Math.min(1, Math.max(0, (rig.zoom - 0.6) / 0.35));
     look.close.value = zc * zc * (3 - 2 * zc);
     fireflies.update(t, dt);

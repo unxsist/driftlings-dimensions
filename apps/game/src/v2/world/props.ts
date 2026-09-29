@@ -1,6 +1,7 @@
+import { cutawayOpacity } from "../gfx/cutaway";
 import { Box3, DoubleSide, Group, Mesh, MeshStandardNodeMaterial, Vector3, type Material, type Object3D } from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { attribute, color, mix, mx_noise_float, positionWorld, vec3 } from "three/tsl";
+import { attribute, color, mix, mx_noise_float, positionWorld, vec3, texture, uv } from "three/tsl";
 
 const loader = new GLTFLoader();
 
@@ -38,6 +39,8 @@ export async function loadTree(): Promise<Object3D> {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       lm.colorNode = base.mul((vc as any).mul(0.5).add(0.6));
       lm.emissiveNode = color("#ffc86a").mul(0.05);
+      // Keep the leaf cards' own cut-out, and let them give way to the view like the terrain.
+      if (src.map) lm.opacityNode = texture(src.map, uv()).a.mul(cutawayOpacity());
       m.material = lm;
       m.castShadow = true;
     }
@@ -51,6 +54,8 @@ export async function loadTree(): Promise<Object3D> {
       cm.colorNode = color(srcCol).mul((vc as any).mul(0.55).add(0.55)).mul(mix(vec3(0.8, 0.9, 0.8), vec3(1.05, 1.08, 0.95), n.mul(0.5).add(0.5)));
       // Warm light scattering through leaves on the sun side.
       cm.emissiveNode = color("#ffcf7a").mul(0.04);
+      cm.opacityNode = cutawayOpacity();
+      cm.alphaTest = 0.5;
       m.material = cm;
     }
   });

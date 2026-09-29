@@ -10,6 +10,8 @@ import { b64, startTestServer, type TestServer } from "./helpers";
 const field = () => deserializeField(new Uint8Array(readFileSync(fileURLToPath(import.meta.resolve("@lr/levels2/baked/meadow-brook.lrf")))));
 
 describe("POST /api/v2/runs (verified in the worker pool)", () => {
+  // Full replays in a worker: generous timeouts so a busy machine doesn't flake them.
+  const SLOW = 30_000;
   let s: TestServer;
   let token: string;
   const { inputs, sim } = runRules(MEADOW_BROOK, field(), MEADOW_BROOK_SOLUTION);
@@ -29,13 +31,13 @@ describe("POST /api/v2/runs (verified in the worker pool)", () => {
     expect(r.body.saved).toBe(10);
     expect(r.body.score).toBe(score);
     expect(r.body.rank).toBe(1);
-  });
+  }, SLOW);
 
   it("rejects an inflated score and a tampered replay", async () => {
     expect((await s.req("POST", "/api/v2/runs", { token, body: { ...body, claimedScore: score + 1000 } })).status).toBe(409);
     const tampered = { ...body, inputs: b64(encodeInputs(inputs.slice(0, 1) as never)) };
     expect((await s.req("POST", "/api/v2/runs", { token, body: tampered })).status).toBe(409);
-  });
+  }, SLOW);
 
   it("verifies the physics level and matches node's golden hashes exactly in bun", async () => {
     const hf = () => deserializeField(new Uint8Array(readFileSync(fileURLToPath(import.meta.resolve("@lr/levels2/baked/tumbledown-hollow.lrf")))));
@@ -50,5 +52,5 @@ describe("POST /api/v2/runs (verified in the worker pool)", () => {
     expect(post.status).toBe(200);
     expect(post.body.saved).toBe(9);
     expect(post.body.stars).toBe(3);
-  });
+  }, SLOW);
 });

@@ -8,7 +8,7 @@ const logs = [];
 page.on("pageerror", (e) => logs.push("[pageerror] " + e.message));
 page.on("console", (m) => (m.type() === "error" && !m.text().includes("404") ? logs.push("[error] " + m.text()) : null));
 if (process.env.AS_PLAYER) await page.addInitScript(() => (window.__asPlayer = true));
-await page.goto("http://localhost:5173/play.html");
+await page.goto(`http://localhost:5173/play.html${process.env.QS ?? ""}`);
 await page.waitForFunction(() => window.__v2 && window.__v2.sim, null, { timeout: 60000 });
 await page.waitForTimeout(1500);
 await page.evaluate(`(()=>{ const v = window.__v2; v.solve(!!window.__asPlayer); v.setSpeed(${speed}); ${setupJs} })()`);

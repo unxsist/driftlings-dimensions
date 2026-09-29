@@ -142,3 +142,117 @@ export class Butterflies {
     }
   }
 }
+
+interface Bud {
+  p: Vector3;
+  s: number;
+  kind: number;
+  idx: number;
+  rot: number;
+  /** 0 closed bud … 1 fully open; < 0 not yet triggered. */
+  t: number;
+}
+
+const easeOutBack = (x: number) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2;
+
+/**
+ * Flower buds along the lemmings' way that pop open as a lemming strolls past: the meadow
+ * notices them. Instanced per flower kind; only buds that are opening get re-uploaded.
+ */
+export class BloomFlowers {
+  readonly group = new Group();
+  private kinds: { im: InstancedMesh; local: Matrix4 }[][] = [];
+  private buds: Bud[] = [];
+  private m = new Matrix4();
+  private q = new Quaternion();
+  private sc = new Vector3();
+  private closed = new Color(0.55, 0.75, 0.45);
+  private open = new Color(1, 1, 1);
+  private c = new Color();
+
+  static async create(spots: { p: Vector3; s: number; kind: number }[]): Promise<BloomFlowers> {
+    const b = new BloomFlowers();
+    const s = await load("/assets/flowers.glb");
+    const protos = ["flower_a", "flower_b", "flower_c"].map((n) => s.getObjectByName(n)!);
+    protos.forEach((proto, ki) => {
+      const mine = spots.filter((x) => x.kind === ki);
+      const parts: { im: InstancedMesh; local: Matrix4 }[] = [];
+      proto.updateMatrixWorld(true);
+      const inv = new Matrix4().copy(proto.matrixWorld).invert();
+      proto.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh || !mine.length) return;
+        const mat = (mesh.material as MeshStandardMaterial).clone();
+        if (mat.name !== "stem" && "emissive" in mat) {
+          mat.emissive = mat.color.clone();
+          mat.emissiveIntensity = 0.18;
+        }
+        const im = new InstancedMesh(mesh.geometry, mat, mine.length);
+        im.castShadow = false;
+        im.receiveShadow = true;
+        parts.push({ im, local: new Matrix4().multiplyMatrices(inv, mesh.matrixWorld) });
+        b.group.add(im);
+      });
+      mine.forEach((sp, idx) => b.buds.push({ p: sp.p, s: sp.s, kind: ki, idx, rot: (sp.p.x * 13.1 + sp.p.z * 7.3) % 6.28, t: -1 }));
+      b.kinds.push(parts);
+    });
+    for (const bud of b.buds) b.write(bud, 0);
+    for (const parts of b.kinds) for (const { im } of parts) {
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
+    return b;
+  }
+
+  private write(bud: Bud, open: number) {
+    const k = easeOutBack(Math.min(1, Math.max(0, open)));
+    // A closed bud is a small green nub; opening, it swells past full size and settles.
+    this.q.setFromAxisAngle(new Vector3(0, 1, 0), bud.rot + (1 - open) * 1.2);
+    this.sc.set(bud.s * (0.35 + 0.65 * k), bud.s * (0.55 + 0.45 * k), bud.s * (0.35 + 0.65 * k));
+    const base = new Matrix4().compose(bud.p, this.q, this.sc);
+    this.c.copy(this.closed).lerp(this.open, Math.min(1, open * 1.4));
+    for (const { im, local } of this.kinds[bud.kind]!) {
+      im.setMatrixAt(bud.idx, this.m.multiplyMatrices(base, local));
+      im.setColorAt(bud.idx, this.c);
+    }
+  }
+
+  /** Open buds near walkers. Returns where buds just started to open (for a puff of petals). */
+  update(walkers: Vector3[], dt: number): Vector3[] {
+    const popped: Vector3[] = [];
+    const dirty = new Set<number>();
+    for (const bud of this.buds) {
+      if (bud.t < 0) {
+        for (const w of walkers) {
+          if ((w.x - bud.p.x) ** 2 + (w.z - bud.p.z) ** 2 < 1.6 && Math.abs(w.y - bud.p.y) < 1.5) {
+            bud.t = 0;
+            popped.push(bud.p);
+            break;
+          }
+        }
+        continue;
+      }
+      if (bud.t >= 1) continue;
+      bud.t = Math.min(1, bud.t + dt / 0.8);
+      this.write(bud, bud.t);
+      dirty.add(bud.kind);
+    }
+    for (const k of dirty) for (const { im } of this.kinds[k]!) {
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
+    return popped;
+  }
+
+  /** Close every bud again (restart). */
+  reset() {
+    for (const bud of this.buds) {
+      bud.t = -1;
+      this.write(bud, 0);
+    }
+    for (const parts of this.kinds) for (const { im } of parts) {
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
+  }
+}

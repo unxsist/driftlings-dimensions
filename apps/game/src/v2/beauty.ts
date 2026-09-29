@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Vector2, Vector3 } from "three/webgpu";
 import { groundHeight } from "@lr/levels2";
 import { createRenderer } from "./gfx/renderer";
-import { buildMeadowWorld } from "./world/meadowWorld";
+import { buildMeadowWorld } from "./world/world";
 import { LemmingParade } from "./actors/lemmings";
 import { STRIDE_BY_MODEL } from "./actors/simLemmings";
 import { debugPanel } from "./debugPanel";
@@ -100,6 +100,7 @@ renderer.setAnimationLoop(() => {
   const t = now / 1000;
   parade.update(t, dt);
   world.update(t, dt, parade.positions(), mouse);
+  world.buds.update(parade.positions(), dt);
   if (follow >= 0) {
     const p = parade.positions()[follow]!;
     rig.focusOn(p.clone().setY(p.y + 0.4));

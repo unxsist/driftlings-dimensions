@@ -4,10 +4,11 @@ import {
   BOMB_R, Cause, FLAG_CLIMBER, FLAG_FLOATER, LState, PLANK_RISE, SIGNPOST, SIM2_VERSION, Sim2, forecastBash, forecastBuild, forecastDig, isSplat, score2,
   type AssignBlock, type BashForecast, type BuildForecast, type DigForecast, type Input, type Skill,
 } from "@lr/sim2";
-import { MEADOW_BROOK, MEADOW_BROOK_SOLUTION, groundHeight, runRules } from "@lr/levels2";
-import fieldUrl from "@lr/levels2/baked/meadow-brook.lrf?url";
+import { CAMPAIGN2, runRules } from "@lr/levels2";
 import { createRenderer } from "./gfx/renderer";
-import { buildMeadowWorld } from "./world/meadowWorld";
+import { buildWorld } from "./world/world";
+import { WORLD_DEFS } from "./world/worldDefs";
+import { BodyViews } from "./actors/bodyViews";
 import { SimLemmings } from "./actors/simLemmings";
 import { Entrance, ExitHouse, Planks } from "./world/levelProps";
 import { loadBridge } from "./world/decor";
@@ -19,23 +20,42 @@ import { submitReplay2 } from "./net2";
 
 const Q = 1024;
 const DT = 1 / 60;
-const level = MEADOW_BROOK;
 const q = new URLSearchParams(location.search);
+/** ?level= takes a number (1-based), a word from the name ("hollow") or the id. */
+const pickLevel = (key: string | null) => {
+  if (!key) return 0;
+  const n = Number(key);
+  if (Number.isInteger(n) && n >= 1 && n <= CAMPAIGN2.length) return n - 1;
+  const k = CAMPAIGN2.findIndex((c) => c.level.id === key || c.level.name.toLowerCase().includes(key.toLowerCase()));
+  return Math.max(0, k);
+};
+const levelIndex = pickLevel(q.get("level"));
+const entry = CAMPAIGN2[levelIndex]!;
+const level = entry.level;
+const def = WORLD_DEFS[level.id]!;
+/** Per-level opening camera: overview point, yaw, zoom. */
+const VIEW: Record<string, { at: [number, number, number]; yaw: number; zoom: number; pitch?: number }> = {
+  "v2-meadow-brook": { at: [22, 13.5, 28], yaw: 0.95, zoom: 0.42 },
+  // Aim above the gully floor so the banks don't catch the camera; look down into it.
+  "v2-tumbledown-hollow": { at: [25, 16.5, 20], yaw: 0.35, zoom: 0.42, pitch: 0.3 },
+};
+const view = VIEW[level.id]!;
 
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 const { renderer, webgpu } = await createRenderer(canvas);
-const fieldBytes = new Uint8Array(await (await fetch(fieldUrl)).arrayBuffer());
+const fieldBytes = new Uint8Array(await (await fetch(def.fieldUrl)).arrayBuffer());
 
 const ent = level.entrances[0]!, ex = level.exits[0]!;
-const entP = new Vector3(ent.pos[0] / Q, groundHeight(ent.pos[0] / Q, ent.pos[2] / Q), ent.pos[2] / Q);
+const entP = new Vector3(ent.pos[0] / Q, def.heightAt(ent.pos[0] / Q, ent.pos[2] / Q), ent.pos[2] / Q);
 const exP = new Vector3(ex.pos[0] / Q, ex.pos[1] / Q, ex.pos[2] / Q);
 // Mow a faint footpath along the lemmings' line: a quiet hint of where they'll walk.
 const path = Array.from({ length: 40 }, (_, i) => entP.clone().lerp(exP, i / 39));
 
-const world = await buildMeadowWorld({ renderer, webgpu, bridge: false, paths: [path], overview: new Vector3(22, 13.5, 28) });
+const world = await buildWorld({ renderer, webgpu, bridge: false, paths: [path], overview: new Vector3(...view.at) }, def);
 const { rig } = world;
-rig.yaw = 0.95;
-rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? 0.42);
+rig.yaw = view.yaw;
+rig.pitchBias = view.pitch ?? 0;
+rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? view.zoom);
 
 const lemmings = await SimLemmings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
 world.scene.add(lemmings.group);
@@ -46,6 +66,8 @@ world.scene.add(exitHouse.group);
 const { plank } = await loadBridge();
 const planks = new Planks(plank);
 world.scene.add(planks.group);
+const bodyViews = new BodyViews(new Sim2(level, deserializeField(fieldBytes)));
+world.scene.add(bodyViews.group);
 const ghost = new SkillGhost();
 world.scene.add(ghost.group);
 
@@ -101,9 +123,11 @@ function start(replayInputs: Input[] | null = null) {
   planks.clear();
   world.grass.clearHoles();
   lemmings.reset();
+  bodyViews.reset(sim);
+  world.buds.reset();
   rewindsLeft = spectate ? 0 : REWINDS;
   world.terrain.reload(fieldBytes.slice());
-  hud.setup({ world: "the meadow", name: level.name, lemmings: level.lemmings, quota: level.saveQuota, skills: level.skills, hint: spectate ? "watching the replay" : level.hint });
+  hud.setup({ world: entry.world, name: level.name, lemmings: level.lemmings, quota: level.saveQuota, skills: level.skills, hint: spectate ? "watching the replay" : level.hint });
   selected = hud.skills[0] ?? null;
 }
 
@@ -133,6 +157,7 @@ function rewind() {
   }
   world.terrain.reload(fieldBytes.slice(), brushes);
   lemmings.reset();
+  bodyViews.reset(sim);
   acc = 0;
   chain = 0;
   rewindsLeft--;
@@ -227,6 +252,7 @@ function handle(events: ReturnType<Sim2["step"]>) {
       }
       case "brush": {
         brushes.push(e.brush);
+        if (e.brush.op === "cut") world.grass.addHole(new Vector3(e.brush.x / 64, e.brush.y / 64, e.brush.z / 64), (e.brush.hw * 1.2) / 64);
         if (e.brush.op === "sphere") {
           const p = new Vector3(e.brush.x / 64, e.brush.y / 64, e.brush.z / 64);
           const r = e.brush.r / 64;
@@ -249,6 +275,30 @@ function handle(events: ReturnType<Sim2["step"]>) {
         world.birds.scatter(p);
         rig.shake(0.3);
         audio.sfx("explode", { pos: at(p) });
+        break;
+      }
+      case "body": {
+        const h = e.hit, p = wp(h.pos);
+        if (h.kind === "smash") {
+          // Cracked sandstone bursts apart.
+          world.dirt.burst(p, 110, 1.8, [0.86, 0.78, 0.62]);
+          world.dirt.burst(p, 40, 1.1, [0.62, 0.55, 0.45]);
+          world.birds.scatter(p);
+          rig.shake(0.45);
+          audio.sfx("explode", { pos: at(p), pitch: 0.6 });
+          hud.banner("crash!", "#c9a574");
+        } else if (h.kind === "bounce" || h.kind === "wall" || h.kind === "tip") {
+          const k = Math.min(1, h.strength / 40);
+          if (k > 0.12) {
+            world.dirt.burst(p, Math.round(10 + 30 * k), 0.5 + k, [0.55, 0.47, 0.38]);
+            rig.shake(0.08 + 0.2 * k);
+            audio.sfx(h.kind === "tip" ? "stamp" : "brick", { pos: at(p), pitch: 0.55 + 0.3 * (1 - k) });
+            if (k > 0.5) world.birds.scatter(p);
+          }
+        } else if (h.kind === "settle") {
+          world.dirt.burst(p, 26, 0.7, [0.5, 0.4, 0.3]);
+          audio.sfx("stamp", { pos: at(p), pitch: 0.7 });
+        }
         break;
       }
       case "land":
@@ -464,16 +514,27 @@ function finish() {
         rows: [["lemmings home", `${sim.stats.saved} × 1000`], ["combo chains", `+${sc.combo}`], ["time", `×${sc.timeMult.toFixed(2)}`], ["skills left", `×${sc.skillMult.toFixed(2)}`]],
         note: spectate ? "that was the replay" : "sending to the leaderboard…",
       },
-      { retry: () => start(), ...(spectate ? {} : { replay: () => start(replay.inputs) }) },
+      {
+        retry: () => start(),
+        ...(spectate ? {} : { replay: () => start(replay.inputs) }),
+        ...(sc.passed && CAMPAIGN2[levelIndex + 1] ? { next: () => goToLevel(levelIndex + 1) } : {}),
+      },
     );
     if (!spectate) void submitReplay2(replay, sc.total).then((r) => setNote(r));
   }, sc.passed ? 1800 : 900);
 }
 
+/** Levels are separate worlds: switching reloads the page onto the other one. */
+function goToLevel(i: number) {
+  const u = new URL(location.href);
+  u.searchParams.set("level", String(i + 1));
+  location.href = u.toString();
+}
+
 // ─── Loop ───────────────────────────────────────────────────────────────────
 start();
 const w = window as unknown as Record<string, unknown>;
-w.__v2 = { ...world, resimHash: () => { const r = new Sim2(level, deserializeField(fieldBytes)); for (const i of inputs) r.push(i); while (r.tick < sim.tick) r.step(); return r.hash(); }, solve: (asPlayer = false, resume = false) => { const ins = runRules(level, deserializeField(fieldBytes), MEADOW_BROOK_SOLUTION).inputs; if (asPlayer) { if (!resume) start(); autoQueue = ins.filter((i) => i.tick >= sim.tick); } else start(ins); }, get sim() { return sim; }, lemmings, start, get inputs() { return inputs; }, setSpeed: (s: number) => (speed = s), assign: (i: number, s: Skill, p?: number) => { const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: s, ...(p !== undefined ? { param: p } : {}) }; sim.push(inp); inputs.push(inp); } };
+w.__v2 = { ...world, resimHash: () => { const r = new Sim2(level, deserializeField(fieldBytes)); for (const i of inputs) r.push(i); while (r.tick < sim.tick) r.step(); return r.hash(); }, solve: (asPlayer = false, resume = false) => { const ins = runRules(level, deserializeField(fieldBytes), entry.solution).inputs; if (asPlayer) { if (!resume) start(); autoQueue = ins.filter((i) => i.tick >= sim.tick); } else start(ins); }, get sim() { return sim; }, lemmings, start, get inputs() { return inputs; }, setSpeed: (s: number) => (speed = s), assign: (i: number, s: Skill, p?: number) => { const inp: Input = { tick: sim.tick, kind: "assign", lemming: i, skill: s, ...(p !== undefined ? { param: p } : {}) }; sim.push(inp); inputs.push(inp); } };
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -500,6 +561,7 @@ renderer.setAnimationLoop(() => {
         inputs.push(inp);
       }
       lemmings.beforeStep(sim);
+      bodyViews.beforeStep(sim);
       handle(sim.step());
       steps++;
       if (sim.finished) break;
@@ -510,6 +572,9 @@ renderer.setAnimationLoop(() => {
   lemmings.hovered = hovered;
   const alpha = paused ? 1 : Math.min(1, acc / DT);
   lemmings.update(sim, alpha, t, paused ? 0 : dt, speed);
+  bodyViews.update(sim, alpha);
+  // The meadow notices: buds open as lemmings pass, with a little puff of petals.
+  for (const p of world.buds.update(lemmings.positions(), dt)) world.dirt.burst(p.clone().setY(p.y + 0.3), 6, 0.25, [1.0, 0.85, 0.9]);
   world.update(t, dt, lemmings.positions(), mouse);
   entrance.update(t, dt);
   exitGlow *= Math.exp(-dt * 3);

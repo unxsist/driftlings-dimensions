@@ -1,20 +1,19 @@
 import { Color, DirectionalLight, HemisphereLight, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, type Object3D, type WebGPURenderer } from "three/webgpu";
 import { color, exponentialHeightFogFactor, fog, float, rangeFogFactor, uniform } from "three/tsl";
 import { fbm } from "@lr/field";
-import { RIDGE, SIZE, STREAM, groundHeight, streamDist, waterLevel } from "@lr/levels2";
 import { makeSky } from "./sky";
 import { buildPipeline, look } from "../gfx/pipeline";
 import { CameraRig } from "../gfx/cameraRig";
 import { Terrain } from "../terrain/terrain";
-import { makeStream } from "./water";
+import { terrainLook } from "../terrain/terrainMaterial";
 import { makeCloudSea } from "./cloudSea";
-import { Fireflies, Mist, Motes } from "./particles";
+import { Fireflies, Motes } from "./particles";
 import { heightOf, loadRocks, loadTree, placeTree, swayTrees, type Tree } from "./props";
 import { Birds } from "./birds";
-import { Butterflies, loadBridge, makeFlowers, makeMushrooms } from "./decor";
+import { BloomFlowers, Butterflies, loadBridge, makeFlowers, makeMushrooms } from "./decor";
 import { Grass, scatterGrass } from "./grass";
 import { Dirt } from "./dirt";
-import fieldUrl from "@lr/levels2/baked/meadow-brook.lrf?url";
+import { MEADOW_DEF, type WorldDef } from "./worldDefs";
 
 export interface WorldOptions {
   renderer: WebGPURenderer;
@@ -27,16 +26,20 @@ export interface WorldOptions {
   grassDensity?: number;
 }
 
+/** The Meadow Brook world (the beauty scene and the first level). */
+export const buildMeadowWorld = (o: WorldOptions) => buildWorld(o, MEADOW_DEF);
+
 /**
- * The Meadow Brook world: sky, lights, haze, baked sculpted terrain, brook and waterfall,
- * grass, flowers, trees, mushrooms and all the ambient life. Shared by the beauty scene
- * and the playable level.
+ * A floating-island world: sky, lights, haze, baked sculpted terrain, grass, flowers, trees,
+ * mushrooms and all the ambient life, dressed per level by its WorldDef.
  */
-export async function buildMeadowWorld(o: WorldOptions) {
+export async function buildWorld(o: WorldOptions, def: WorldDef) {
   const { renderer } = o;
+  const SIZE = def.size, groundHeight = def.heightAt;
+  terrainLook.stoneMoss.value = def.stoneMoss ?? 0.85;
   const q = new URLSearchParams(location.search);
   const scene = new Scene();
-  const sunAz = Number(q.get("sunAz") ?? 0.15), sunEl = Number(q.get("sunEl") ?? 0.42);
+  const sunAz = Number(q.get("sunAz") ?? def.sun.az), sunEl = Number(q.get("sunEl") ?? def.sun.el);
   const sunDir = new Vector3(Math.sin(sunAz) * Math.cos(sunEl), Math.sin(sunEl), Math.cos(sunAz) * Math.cos(sunEl)).normalize();
 
   const sky = makeSky(sunDir);
@@ -68,7 +71,7 @@ export async function buildMeadowWorld(o: WorldOptions) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   scene.fogNode = fog(color("#f3dcc4"), (rangeFogFactor(float(140), float(520)) as any).mul(hazeAmt).max((exponentialHeightFogFactor(float(0.0035), float(3)) as any).mul(hazeAmt)));
 
-  const fieldBytes = new Uint8Array(await (await fetch(fieldUrl)).arrayBuffer());
+  const fieldBytes = new Uint8Array(await (await fetch(def.fieldUrl)).arrayBuffer());
   const terrain = new Terrain(fieldBytes.slice());
   scene.add(terrain.group);
   const rig = new CameraRig();
@@ -89,7 +92,7 @@ export async function buildMeadowWorld(o: WorldOptions) {
   const treeSrc = await loadTree();
   const treeH = heightOf(treeSrc);
   const trees: Tree[] = [];
-  for (const [x, z, h, rot, seed] of [[17, 13, 11, 0.4, 1], [44.5, 29, 6, 2.1, 2], [9, 21, 4.8, 4, 3]] as const) {
+  for (const [x, z, h, rot, seed] of def.trees) {
     const tr = placeTree(treeSrc, new Vector3(x, groundHeight(x, z) - 0.15, z), h / treeH, rot, seed);
     trees.push(tr);
     scene.add(tr.group);
@@ -103,19 +106,15 @@ export async function buildMeadowWorld(o: WorldOptions) {
     for (const p of pathPts) d = Math.min(d, (p.x - x) ** 2 + (p.z - z) ** 2);
     return Math.sqrt(d);
   };
-  for (let k = 0; k < 26; k++) {
-    const [sx, sz] = STREAM[Math.floor(rr() * (STREAM.length - 2))]!;
-    const side = rr() < 0.5 ? -1 : 1;
-    const x = sx + (rr() - 0.5) * 4, z = sz + side * (1.7 + rr() * 1.2);
-    if (pathDist(x, z) < 1) continue;
+  for (const [x, z, sc] of def.rocks(rr, pathDist)) {
     const r = rockSrc[Math.floor(rr() * rockSrc.length)]!.clone();
     r.position.set(x, groundHeight(x, z) - 0.08, z);
-    r.scale.setScalar(0.25 + rr() * 0.45);
+    r.scale.setScalar(sc);
     r.rotation.y = rr() * 6.28;
     scene.add(r);
   }
 
-  const scattered = scatterGrass(terrain.initial, o.grassDensity ?? Number(q.get("grass") ?? 150), (x, _y, z) => streamDist(x, z).d < 1.6 || Math.hypot(x - 17, z - 13) < 0.9, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)), (x, _y, z) => Math.abs(z - RIDGE.z) < 2.2 && x > RIDGE.ax - 2 && x < RIDGE.bx + 2);
+  const scattered = scatterGrass(terrain.initial, o.grassDensity ?? Number(q.get("grass") ?? 150), def.grassExclude, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)), def.steepGrass);
   const grass = new Grass(scattered.blades, scattered.shapes);
   grass.sunDir.value.copy(sunDir);
   scene.add(grass.mesh);
@@ -128,10 +127,19 @@ export async function buildMeadowWorld(o: WorldOptions) {
     const chance = (drift > 0.56 ? (drift - 0.56) * 5 : 0) + (nearPath > 0.7 && nearPath < 1.8 ? 0.35 : 0);
     if (((x * 928.37 + z * 311.9) % 1 + 1) % 1 < chance) flowerSpots.push({ p: new Vector3(x, y, z), s: 1.1 + ((x * 17.3) % 1 + 1) % 1 * 0.9, kind: Math.floor((drift * 97) % 3) });
   }
+  // Along the lemmings' way some flowers wait as buds and open as lemmings pass.
+  const budSpots: typeof flowerSpots = [];
+  for (let i = 0; i < scattered.blades.length && budSpots.length < 140; i += 4 * 3) {
+    const x = scattered.blades[i]!, y = scattered.blades[i + 1]!, z = scattered.blades[i + 2]!;
+    const d = pathDist(x, z);
+    if (d > 0.55 && d < 1.5 && ((x * 517.3 + z * 91.7) % 1 + 1) % 1 < 0.22) budSpots.push({ p: new Vector3(x, y, z), s: 1.2 + ((x * 7.7) % 1 + 1) % 1 * 0.7, kind: Math.floor(((x * 3.1 + z * 5.3) % 3 + 3) % 3) });
+  }
+  const buds = await BloomFlowers.create(budSpots);
+  scene.add(buds.group);
   scene.add(await makeFlowers(flowerSpots));
 
   const mushSpots: { p: Vector3; s: number; kind: number; rot: number }[] = [];
-  for (const [cx, cz, n] of [[17.8, 14.2, 7], [16, 12.3, 5], [33.8, 31.2, 6], [39.9, 32.5, 4], [12.5, 30.3, 5], [45.4, 28, 5]] as const) {
+  for (const [cx, cz, n] of def.mushrooms) {
     for (let k = 0; k < n; k++) {
       const a = k * 2.4 + cx, r = 0.4 + (k % 3) * 0.35;
       const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
@@ -148,29 +156,19 @@ export async function buildMeadowWorld(o: WorldOptions) {
   scene.add(butterflies.group);
 
   scene.add(makeCloudSea(center.x, center.z, -18));
-  const streamPts: Vector3[] = [];
-  for (const [x, z] of STREAM.slice(0, -1)) streamPts.push(new Vector3(x, waterLevel(x, z), z));
-  const lip = STREAM[STREAM.length - 2]!;
-  const lipY = waterLevel(lip[0], lip[1]);
-  for (let k = 1; k <= 9; k++) streamPts.push(new Vector3(lip[0] + 1.0 + Math.sqrt(k) * 1.1, lipY - Math.pow(k, 1.8) * 0.5, lip[1] - 0.2 - k * 0.04));
-  const edgeT = 0.82;
-  scene.add(makeStream(streamPts, (t) => (t < edgeT ? 1.15 + 0.3 * Math.sin(t * 17) : 1.15 + (t - edgeT) * 6), edgeT).mesh);
+  const extras = def.extras?.(scene);
 
   const onIsland = () => {
     for (;;) {
-      const x = center.x + (Math.random() - 0.5) * 40, z = center.z + (Math.random() - 0.5) * 30;
-      if (Math.hypot((x - center.x) / 21, (z - center.z) / 15) < 1) return new Vector3(x, groundHeight(x, z) + 0.6 + Math.random() * 2.5, z);
+      const { cx, cz, rx, rz } = def.island;
+      const x = cx + (Math.random() - 0.5) * 2 * rx, z = cz + (Math.random() - 0.5) * 2 * rz;
+      if (Math.hypot((x - cx) / rx, (z - cz) / rz) < 1) return new Vector3(x, groundHeight(x, z) + 0.6 + Math.random() * 2.5, z);
     }
   };
   const fireflies = new Fireflies(140, onIsland);
   scene.add(fireflies.fx.mesh);
-  const motes = new Motes(420, center.clone().setY(14), new Vector3(60, 10, 46));
+  const motes = new Motes(420, center.clone().setY(14), new Vector3(SIZE[0], 10, SIZE[2]));
   scene.add(motes.fx.mesh);
-  const mist = new Mist(160, () => {
-    const k = Math.random();
-    return new Vector3(lip[0] + 2 + k * 3, lipY - k * 16, lip[1] - 0.5);
-  });
-  scene.add(mist.fx.mesh);
   const dirt = new Dirt();
   scene.add(dirt.fx.mesh);
   const birds = new Birds(center);
@@ -206,7 +204,7 @@ export async function buildMeadowWorld(o: WorldOptions) {
     mushrooms.setGlow((1 - k) * 1.6);
     grass.sunDir.value.copy(d);
   }
-  setTimeOfDay(Number(q.get("tod") ?? 0.53));
+  setTimeOfDay(Number(q.get("tod") ?? def.sun.tod));
 
   const ray = new Raycaster();
   /** Terrain point under a screen position (NDC). */
@@ -222,7 +220,7 @@ export async function buildMeadowWorld(o: WorldOptions) {
     look.close.value = zc * zc * (3 - 2 * zc);
     fireflies.update(t, dt);
     motes.update(t);
-    mist.update(dt);
+    extras?.update(dt);
     swayTrees(trees, t, grass.wind.value);
     grass.setTramplers(lemmings);
     dirt.update(dt);
@@ -232,7 +230,7 @@ export async function buildMeadowWorld(o: WorldOptions) {
   }
 
   return {
-    scene, rig, sun, sky, terrain, grass, dirt, birds, look, pipeline, sunDir, center, walkables, setTimeOfDay, pickGround, update,
+    scene, rig, sun, sky, terrain, grass, dirt, birds, buds, look, pipeline, sunDir, center, walkables, setTimeOfDay, pickGround, update,
     lowHaze: () => (hazeAmt.value = 0.35),
     render: () => pipeline.render(),
   };

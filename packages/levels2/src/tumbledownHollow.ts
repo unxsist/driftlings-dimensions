@@ -22,8 +22,8 @@ export const HOLLOW = {
   slopeStart: 20.7,
   slopeEnd: 30,
   slope: 0.25,
-  wall: { x0: 33, x1: 33.9, h: 3.2 },
-  runout: { x: 34.2, slope: 0.12 },
+  wall: { x0: 32.7, x1: 34.1, h: 2.9 },
+  runout: { x: 34.5, slope: 0.12 },
   exitX: 38.5,
   entranceX: 8,
 };
@@ -72,11 +72,16 @@ function trenchSdf(x: number, y: number, z: number): number {
   return sdBox(x, y, z, (t.x0 + t.x1) / 2, HOLLOW.plateau - t.depth + 1.5, HOLLOW.z, (t.x1 - t.x0) / 2, 1.5, 2.6);
 }
 
-/** Cracked sandstone across the hollow floor. */
+/** Cracked sandstone dammed across the hollow floor: thick, lumpy-topped, flared at the foot. */
 function wallSdf(x: number, y: number, z: number): number {
   const w = HOLLOW.wall, h = pathHeight(w.x0);
-  // It stands on the floor rather than sinking into it, so a smash leaves no stub to trip on.
-  return sdBox(x, y, z, (w.x0 + w.x1) / 2, h + w.h / 2, HOLLOW.z, (w.x1 - w.x0) / 2, w.h / 2, 3.4, 0.12) + (fbm(x * 1.4, y * 1.4, z * 1.4, 2) - 0.5) * 0.12;
+  const cx = (w.x0 + w.x1) / 2, hx = (w.x1 - w.x0) / 2;
+  const up = Math.max(0, Math.min(1, (y - h) / w.h));
+  // Thicker at the foot, and an uneven crest.
+  const flare = hx + 0.2 * (1 - up) ** 2;
+  const crest = h + w.h + (fbm(z * 0.9, 3, x * 0.9, 2) - 0.5) * 0.9;
+  const d = Math.max(Math.abs(x - cx) - flare, y - crest, h - 0.02 - y, Math.abs(z - HOLLOW.z) - 3.6);
+  return d + (fbm(x * 1.4, y * 1.4, z * 1.4, 2) - 0.5) * 0.14;
 }
 
 /** Mossy boulders heaped at the west end so the lemmings turn round there. */

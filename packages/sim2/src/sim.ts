@@ -263,7 +263,7 @@ export class Sim2 {
         // A hurtling boulder bursts through crumble (and any soil in the way).
         // A flat-floored breach from the boulder's underside up past its top, a little wider.
         const i = hit.body, r = B.r[i]!, vx = B.vx[i]!, vz = B.vz[i]!, len = isqrt(vx * vx + vz * vz) || 1;
-        this.brush(-1, { op: "cut", x: b16(hit.pos[0]), y: b16(B.y(i) + 150), z: b16(hit.pos[2]), fx: Math.trunc((vx * Q14) / len), fz: Math.trunc((vz * Q14) / len), hl: b16(r), hw: b16(r + 320), hh: b16(r + 150), smash: 1 });
+        this.brush(-1, { op: "cut", x: b16(hit.pos[0]), y: b16(B.y(i) + 150), z: b16(hit.pos[2]), fx: Math.trunc((vx * Q14) / len), fz: Math.trunc((vz * Q14) / len), hl: b16(r + 450), hw: b16(r + 650), hh: b16(r + 150), smash: 1 });
       }
       if (hit.kind === "settle") {
         const i = hit.body;

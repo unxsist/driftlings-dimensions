@@ -8,6 +8,8 @@ import { Terrain } from "./terrain/terrain";
 import { SIZE, STREAM, groundHeight, streamDist, waterLevel } from "./scenes/meadowBrook";
 import { makeStream } from "./world/water";
 import { makeCloudSea } from "./world/cloudSea";
+import { Fireflies, Mist, Motes } from "./world/particles";
+import { LemmingParade } from "./actors/lemmings";
 import { Grass, scatterGrass } from "./world/grass";
 
 const canvas = document.getElementById("c") as HTMLCanvasElement;
@@ -63,8 +65,20 @@ rig.setOverview(center.clone().setY(12));
 
 await terrain.ready;
 
-// Lush grass over every gentle soil slope, kept out of the stream.
-const scattered = scatterGrass(terrain.initial, Number(new URLSearchParams(location.search).get("grass") ?? 140), (x, _y, z) => streamDist(x, z).d < 1.6);
+// Felt lemmings strolling a loop (through the stone arch) until the real sim arrives.
+const model = await LemmingParade.load("/assets/lemming.glb");
+const loop = [[20, 33], [28, 31], [35.3, 30.6], [36.6, 33.4], [37, 36.3], [32, 37.6], [24, 37.3], [17, 36.4], [14.5, 34.5]].map(([x, z]) => new Vector3(x, 14, z));
+const parade = new LemmingParade(model, loop, terrain.chunks, Number(q.get("lemmings") ?? 9), groundHeight);
+scene.add(parade.group);
+
+// Lush grass over every gentle soil slope, kept out of the stream, mown short along the footpath.
+const pathPts = parade.pathSamples.filter((_, i) => i % 6 === 0);
+const pathDist = (x: number, z: number) => {
+  let d = Infinity;
+  for (const p of pathPts) d = Math.min(d, (p.x - x) ** 2 + (p.z - z) ** 2);
+  return Math.sqrt(d);
+};
+const scattered = scatterGrass(terrain.initial, Number(q.get("grass") ?? 150), (x, _y, z) => streamDist(x, z).d < 1.6, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)));
 const grass = new Grass(scattered.blades, scattered.shapes);
 grass.sunDir.value.copy(sunDir);
 scene.add(grass.mesh);
@@ -82,7 +96,23 @@ for (let k = 1; k <= 7; k++) streamPts.push(new Vector3(lip[0] + 1.2 + k * 0.55,
 const edgeT = 0.82;
 const stream = makeStream(streamPts, (t) => (t < edgeT ? 1.15 + 0.3 * Math.sin(t * 17) : 1.0 + (t - edgeT) * 2.5), edgeT);
 scene.add(stream.mesh);
-void groundHeight;
+
+// Glowing life: fireflies (follow the cursor), sunlit pollen, and waterfall mist.
+const onIsland = () => {
+  for (;;) {
+    const x = center.x + (Math.random() - 0.5) * 40, z = center.z + (Math.random() - 0.5) * 30;
+    if (Math.hypot((x - center.x) / 21, (z - center.z) / 15) < 1) return new Vector3(x, groundHeight(x, z) + 0.6 + Math.random() * 2.5, z);
+  }
+};
+const fireflies = new Fireflies(140, onIsland);
+scene.add(fireflies.fx.mesh);
+const motes = new Motes(420, center.clone().setY(14), new Vector3(60, 10, 46));
+scene.add(motes.fx.mesh);
+const mist = new Mist(90, () => {
+  const k = Math.random();
+  return new Vector3(lip[0] + 2 + k * 3, lipY - k * 16, lip[1] - 0.5);
+});
+scene.add(mist.fx.mesh);
 
 // God rays sample the sun's shadow map, which only exists after a first render.
 rig.update(0.016);
@@ -111,7 +141,7 @@ canvas.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 const w = window as unknown as Record<string, unknown>;
-w.__v2 = { rig, look, terrain, scene, renderer, sun, sky, grass };
+w.__v2 = { rig, look, terrain, scene, renderer, sun, sky, grass, get parade() { return parade; } };
 
 let last = performance.now();
 renderer.setAnimationLoop(() => {
@@ -119,6 +149,12 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   rig.update(dt);
+  const t = now / 1000;
+  fireflies.update(t, dt);
+  motes.update(t);
+  mist.update(dt);
+  parade.update(t, dt);
+  grass.setTramplers(parade.positions());
   pipeline.render();
 });
 void Color;

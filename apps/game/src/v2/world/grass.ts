@@ -107,7 +107,7 @@ export class Grass {
 /**
  * Scatter blades over grassy terrain triangles (up-facing, soil material), area-weighted.
  */
-export function scatterGrass(meshes: { positions: Float32Array; normals: Float32Array; mats: Float32Array; indices: Uint32Array }[], density: number, exclude: (x: number, y: number, z: number) => boolean) {
+export function scatterGrass(meshes: { positions: Float32Array; normals: Float32Array; mats: Float32Array; indices: Uint32Array }[], density: number, exclude: (x: number, y: number, z: number) => boolean, heightScale: (x: number, z: number) => number = () => 1) {
   const blades: number[] = [];
   const shapes: number[] = [];
   let seed = 12345;
@@ -135,8 +135,10 @@ export function scatterGrass(meshes: { positions: Float32Array; normals: Float32
         const x = ax + ux * r1 + vx * r2, y = ay + uy * r1 + vy * r2, z = az + uz * r1 + vz * r2;
         if (exclude(x, y, z)) continue;
         const clump = Math.sin(x * 0.9) * Math.sin(z * 1.1) * 0.5 + 0.5;
+        const hs = heightScale(x, z);
+        if (hs < 0.08 && rnd() < 0.7) continue;
         blades.push(x, y - 0.02, z, rnd() * Math.PI * 2);
-        shapes.push(0.2 + rnd() * 0.22 + clump * 0.22, 0.09 + rnd() * 0.05, 0.1 + rnd() * 0.3, rnd());
+        shapes.push((0.14 + rnd() * 0.14 + clump * 0.16) * Math.max(0.2, hs), 0.08 + rnd() * 0.05, 0.1 + rnd() * 0.3, rnd());
       }
     }
   }

@@ -385,6 +385,12 @@ function handle(events: ReturnType<Sim2["step"]>) {
   world.terrain.applyBrushes(brushes);
 }
 
+// A lantern wakes a spirit bridge: a rising shimmer of aurora sparks and a bright chime.
+world.onSpiritWake = (at) => {
+  for (let k = 0; k < 3; k++) world.dirt.burst(at.clone().add(new Vector3((k - 1) * 1.2, 0.2, 0)), 16, 0.9, [[0.45, 0.9, 0.85], [0.7, 0.55, 1.0], [1.0, 0.85, 0.5]][k]!);
+  audio.stinger("secret", 0.6);
+};
+
 // ─── Input ──────────────────────────────────────────────────────────────────
 const mouse = new Vector2(2, 2);
 let drag: { x: number; y: number; moved: number; button: number } | null = null;

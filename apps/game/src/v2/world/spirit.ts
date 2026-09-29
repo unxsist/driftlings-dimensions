@@ -73,6 +73,19 @@ export class SpiritMotes {
     this.fx.pos.set([s.x + (Math.random() - 0.5) * 0.3, s.y + 0.05, s.z + (Math.random() - 0.5) * 0.3, 0.06], i * 4);
   }
 
+  /** The nearest spirit surface point within `R` (horizontally) of `p`, or null. */
+  nearest(p: Vector3, R: number): Vector3 | null {
+    let best: Vector3 | null = null, bd = R * R;
+    for (const s of this.seeds) {
+      const d = (s.x - p.x) ** 2 + (s.z - p.z) ** 2;
+      if (d < bd && Math.abs(s.y - p.y) < 3) {
+        bd = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
   update(dt: number, lanterns: Vector3[], R: number) {
     const P = this.fx.pos, C = this.fx.col;
     for (let i = 0; i < this.fx.count; i++) {

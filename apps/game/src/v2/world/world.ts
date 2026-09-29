@@ -93,6 +93,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   }
   /** Lantern positions (world units) this frame: they light spirit structures and the scene. */
   let lanterns: Vector3[] = [];
+  let spiritAwake = new Set<number>();
   function setLanterns(spots: Vector3[]) {
     lanterns = spots;
     for (let k = 0; k < MAX_LANTERNS; k++) {
@@ -253,6 +254,17 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     motes.update(t);
     extras?.update(dt);
     spiritMotes?.update(dt, lanterns, lanternUniforms.radius.value);
+    // A lantern coming within reach of a spirit structure wakes it: tell whoever listens (once per approach).
+    if (spiritMotes) {
+      const awake = new Set<number>();
+      lanterns.forEach((l, k) => {
+        const s = spiritMotes!.nearest(l, lanternUniforms.radius.value * 0.8);
+        if (!s) return;
+        awake.add(k);
+        if (!spiritAwake.has(k)) api.onSpiritWake?.(s);
+      });
+      spiritAwake = awake;
+    }
     lanternLights.update(lanterns, t);
     swayTrees(trees, t, grass.wind.value);
     grass.setTramplers(lemmings);
@@ -262,11 +274,14 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     if (++fireflyTick % 3 === 0) fireflies.attract = pickGround(cursor);
   }
 
-  return {
+  const api = {
     scene, rig, sun, sky, terrain, spiritTerrain, spiritBytes, setLanterns, grass, dirt, birds, buds, look, pipeline, sunDir, center, walkables, setTimeOfDay, pickGround, update,
     lowHaze: () => (hazeAmt.value = 0.35),
     render: () => pipeline.render(),
+    /** Called when a lantern first wakes a spirit structure (with a point on it). */
+    onSpiritWake: undefined as ((at: Vector3) => void) | undefined,
   };
+  return api;
 }
 
 export type MeadowWorld = Awaited<ReturnType<typeof buildMeadowWorld>>;

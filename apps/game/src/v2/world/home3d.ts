@@ -9,6 +9,8 @@ import { fade } from "../gfx/tslUtil";
 import { GlowParticles } from "./particles";
 import { aurora } from "./portals";
 
+type UNum = import("three/webgpu").UniformNode<"float", number>;
+
 const loader = new GLTFLoader();
 type N = ReturnType<typeof float>;
 
@@ -124,7 +126,7 @@ function runeMaterial() {
   return m;
 }
 /** The turning core: spiral bands that visibly rotate, brighter toward the middle. */
-function coreMaterial(swirl: ReturnType<typeof uniform>, pulse: ReturnType<typeof uniform>, inner: boolean) {
+function coreMaterial(swirl: UNum, pulse: UNum, inner: boolean) {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: inner ? DoubleSide : BackSide });
   const p = positionLocal.normalize();
   const lon = atan(p.x, p.z), lat = p.y;
@@ -142,7 +144,7 @@ function coreMaterial(swirl: ReturnType<typeof uniform>, pulse: ReturnType<typeo
   }
   return m;
 }
-function haloMaterial(pulse: ReturnType<typeof uniform>) {
+function haloMaterial(pulse: UNum) {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
   const d = length(uv().sub(0.5)).mul(2);
   m.colorNode = mix(color("#c9b8ff"), color("#ffe0a8"), fade(0.2, 0.9, d as N));
@@ -287,15 +289,15 @@ function leavesMaterial(map: import("three/webgpu").Texture | null) {
   if (map) m.opacityNode = texture(map, uv()).a.mul(cutawayOpacity());
   return m;
 }
-function warmGlass(glow: ReturnType<typeof uniform>) {
+function warmGlass(glow: UNum) {
   const m = new MeshBasicNodeMaterial();
   m.colorNode = mix(color("#ffb45c"), color("#ffe2a8"), sin(time.mul(2.2)).mul(0.5).add(0.5).mul(0.3)).mul(glow.mul(1.4));
   return m;
 }
-function paperMaterial(glow: ReturnType<typeof uniform>, tinted = true) {
+function paperMaterial(glow: UNum, tinted = true) {
   const m = new MeshBasicNodeMaterial();
   const vc = tinted ? attribute("color", "vec3") : vec3(1, 0.85, 0.6);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  m.colorNode = color("#ffc978").mul(mix(vec3(1, 1, 1), vc as any, 0.6)).mul(glow.mul(1.3).add(sin(time.mul(1.7).add(positionWorld.x)).mul(0.06)));
+  m.colorNode = color("#ffc978").mul(mix(vec3(1, 1, 1), vc as any, 0.6) as any).mul(glow.mul(1.3).add(sin(time.mul(1.7).add(positionWorld.x)).mul(0.06)));
   return m;
 }

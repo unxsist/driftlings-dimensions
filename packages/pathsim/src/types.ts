@@ -120,6 +120,10 @@ export type Input =
   | { tick: number; kind: "point"; lemming: number; edge: number }
   /** Let a guide go: it rejoins the crowd along the way it points. */
   | { tick: number; kind: "release"; lemming: number }
+  /** Plant a signpost at junction `node` pointing along `edge` (or point the guide there). */
+  | { tick: number; kind: "post"; node: number; edge: number }
+  /** Pull up a waiting signpost, or let go of the guide standing at `node`. */
+  | { tick: number; kind: "unpost"; node: number }
   /** Release rate, 1 (slowest) … 99 (fastest). */
   | { tick: number; kind: "rate"; rate: number }
   | { tick: number; kind: "nuke" };
@@ -132,6 +136,8 @@ export type SimEvent =
   | { t: "assign"; id: number; skill: Skill }
   | { t: "guide"; id: number; node: number; edge: number }
   | { t: "release"; id: number }
+  | { t: "post"; node: number; edge: number }
+  | { t: "unpost"; node: number }
   | { t: "turn"; id: number }
   /** Work on a link: `k` of `n` steps done at `pos` (the renderer lays a plank, carves…). */
   | { t: "work"; id: number; edge: number; kind: EdgeKind; k: number; n: number; pos: QVec }

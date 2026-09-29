@@ -118,6 +118,7 @@ export interface Snapshot {
   lem: Lemmings;
   open: Uint8Array;
   taken: Uint8Array;
+  posts: Int16Array;
   skills: Partial<Record<Skill, number>>;
   stats: Stats;
   rate: number;
@@ -141,6 +142,11 @@ export class PathSim {
   open: Uint8Array;
   /** Collectibles already picked up. */
   taken: Uint8Array;
+  /**
+   * Signposts planted at junctions, waiting for a guide: the edge each points along (-1: none).
+   * The next plain walker to reach the junction takes the post and stands there as its guide.
+   */
+  posts: Int16Array;
   skills: Partial<Record<Skill, number>>;
   stats: Stats;
   /** Release rate 1…99 (50 = the level's interval). */
@@ -157,6 +163,7 @@ export class PathSim {
     this.lem = new Lemmings(level.lemmings);
     this.open = new Uint8Array(level.edges.map((e) => (e.kind === "bridge" || e.kind === "tunnel" || e.kind === "dig" || e.kind === "blast" ? 0 : 1)));
     this.taken = new Uint8Array(level.collectibles?.length ?? 0);
+    this.posts = new Int16Array(level.nodes.length).fill(-1);
     this.skills = { ...level.skills };
     this.stats = { spawned: 0, saved: 0, dead: 0, skillsUsed: 0, exitTicks: [], linksOpened: 0, heroes: 0, collected: 0, routes: [0, 0, 0] };
   }
@@ -174,7 +181,22 @@ export class PathSim {
     const s = L.state[i]!;
     if (s === LState.DEAD || s === LState.SAVED || s === LState.EXITING) return "gone";
     const r = this.stateBlock(i, skill, s);
-    return r ?? ((this.skills[skill] ?? 0) <= 0 ? "none-left" : null);
+    return r ?? (this.left(skill) <= 0 ? "none-left" : null);
+  }
+  /** How many of a skill are left to give (guides waiting at planted posts are spoken for). */
+  left(skill: Skill): number {
+    const n = this.skills[skill] ?? 0;
+    return skill === "guide" ? n - this.postsWaiting() : n;
+  }
+  postsWaiting(): number {
+    let k = 0;
+    for (const p of this.posts) if (p >= 0) k++;
+    return k;
+  }
+  /** The guide standing at node n (or -1). */
+  guideAt(n: number): number {
+    for (let j = 0; j < this.stats.spawned; j++) if (this.lem.state[j] === LState.GUIDE && this.lem.gNode[j] === n) return j;
+    return -1;
   }
   canAssign(i: number, skill: Skill) {
     return this.whyNot(i, skill) === null;
@@ -249,7 +271,7 @@ export class PathSim {
 
   snapshot(): Snapshot {
     return {
-      tick: this.tick, lem: this.lem.clone(), open: this.open.slice(), taken: this.taken.slice(), skills: { ...this.skills },
+      tick: this.tick, lem: this.lem.clone(), open: this.open.slice(), taken: this.taken.slice(), posts: this.posts.slice(), skills: { ...this.skills },
       stats: { ...this.stats, exitTicks: [...this.stats.exitTicks], routes: [...this.stats.routes] as Stats["routes"] }, rate: this.rate, nextSpawn: this.nextSpawn, nuked: this.nuked, finished: this.finished,
     };
   }
@@ -259,6 +281,7 @@ export class PathSim {
     this.lem = s.lem.clone();
     this.open = s.open.slice();
     this.taken = s.taken.slice();
+    this.posts = s.posts.slice();
     this.skills = { ...s.skills };
     this.stats = { ...s.stats, exitTicks: [...s.stats.exitTicks], routes: [...s.stats.routes] as Stats["routes"] };
     this.rate = s.rate;
@@ -281,6 +304,7 @@ export class PathSim {
       mix(L.kit[i]! | (L.flags[i]! << 4)); mix(L.fuse[i]!); mix(L.gNode[i]!); mix(L.gEdge[i]!);
     }
     for (let k = 0; k < this.open.length; k++) mix(this.open[k]!);
+    for (let k = 0; k < this.posts.length; k++) if (this.posts[k]! >= 0) mix(k * 4096 + this.posts[k]!);
     mix(this.tick); mix(this.stats.saved); mix(this.stats.dead);
     return h >>> 0;
   }
@@ -313,6 +337,33 @@ export class PathSim {
           L.gEdge[i] = inp.edge;
           this.emit({ t: "guide", id: i, node: L.gNode[i]!, edge: inp.edge });
         }
+        return;
+      }
+      case "post": {
+        // A guide already stands there: point it. Else plant (or re-point) a signpost.
+        const n = inp.node;
+        if (n < 0 || n >= this.posts.length || !this.edgesAt(n).some((x) => x.edge === inp.edge)) return;
+        const g = this.guideAt(n);
+        if (g >= 0) {
+          L.gEdge[g] = inp.edge;
+          this.emit({ t: "guide", id: g, node: n, edge: inp.edge });
+          return;
+        }
+        if (this.posts[n]! < 0 && this.left("guide") <= 0) return;
+        this.posts[n] = inp.edge;
+        this.emit({ t: "post", node: n, edge: inp.edge });
+        return;
+      }
+      case "unpost": {
+        const n = inp.node;
+        if (n < 0 || n >= this.posts.length) return;
+        if (this.posts[n]! >= 0) {
+          this.posts[n] = -1;
+          this.emit({ t: "unpost", node: n });
+          return;
+        }
+        const g = this.guideAt(n);
+        if (g >= 0) this.apply({ tick: inp.tick, kind: "release", lemming: g });
         return;
       }
       case "release": {
@@ -492,6 +543,19 @@ export class PathSim {
       this.stats.routes[Math.min(2, L.route[i]!) as 0 | 1 | 2]++;
       this.stats.exitTicks.push(this.tick);
       this.emit({ t: "saved", id: i, tick: this.tick });
+      return;
+    }
+    // A signpost planted here: the first plain walker along takes it (not one carrying a kit,
+    // an umbrella, a rope, a wisp or a fuse — they have jobs of their own).
+    if (!leaving && this.posts[n]! >= 0 && !L.pendingGuide[i] && !L.kit[i] && !L.flags[i] && L.fuse[i]! < 0 && (this.skills.guide ?? 0) > 0) {
+      this.skills.guide = this.skills.guide! - 1;
+      this.stats.skillsUsed++;
+      L.state[i] = LState.GUIDE;
+      L.gNode[i] = n;
+      L.gEdge[i] = this.posts[n]!;
+      this.posts[n] = -1;
+      this.emit({ t: "assign", id: i, skill: "guide" });
+      this.emit({ t: "guide", id: i, node: n, edge: L.gEdge[i]! });
       return;
     }
     if (L.pendingGuide[i]) {

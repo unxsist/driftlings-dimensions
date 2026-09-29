@@ -1,7 +1,9 @@
-import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, Shape, ShapeGeometry, Vector3, type Camera } from "three/webgpu";
-import { color, float, sin, time, uniform } from "three/tsl";
-import { LState, edgePoint, type PathLevel, type PathSim } from "@lr/pathsim";
+import { AdditiveBlending, BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, Shape, ShapeGeometry, Vector3, type Camera } from "three/webgpu";
+import { color, float, mix, sin, time, uniform } from "three/tsl";
+import { edgePoint, type PathLevel, type PathSim } from "@lr/pathsim";
 import { departHeading } from "./pathView";
+
+type UNum = import("three/webgpu").UniformNode<"float", number>;
 
 const Q = 1024;
 
@@ -21,26 +23,54 @@ function arrowGeometry(len = 0.7, w = 0.42) {
   return g;
 }
 
-export interface ArrowTarget {
-  lemming: number;
+/** Something clickable at a junction: one of its ways out, or (edge -1) its signpost. */
+export interface JunctionTarget {
+  node: number;
   edge: number;
   x: number;
   y: number;
 }
 
+type Arrow = { mesh: Mesh; node: number; edge: number; on: UNum; hot: UNum; show: number };
+type Post = { group: Group; node: number; plank: Group; glow: UNum; heading: number };
+
 /**
- * Arrows at the junctions. Faint golden chevrons show which way each junction sends people
- * by default. A guide standing at a junction gets a ring of big arrows, one per way out;
- * the one it points along glows, and clicking another points it there.
+ * The junctions, where the guide skill is played.
+ *
+ * Faint golden chevrons always show which way each junction sends people by default. With the
+ * guide skill in hand, every junction you could post at breathes a soft ring; bring the cursor
+ * near one and it opens into big arrows, one per way out. Click an arrow: a signpost is planted
+ * there (glowing until the next plain walker comes by and takes it up as its guide). Click
+ * another arrow to re-point it; click the signpost to pull it up (or let its guide go).
  */
 export class BranchArrows {
   readonly group = new Group();
-  private guideArrows: { mesh: Mesh; lemming: number; edge: number; mat: MeshBasicNodeMaterial; on: ReturnType<typeof uniform> }[] = [];
-  private geo = arrowGeometry();
+  /** Nodes where three or more paths meet. */
+  readonly junctions: number[];
+  private arrows: Arrow[] = [];
+  private rings = new Map<number, { mesh: Mesh; show: UNum }>();
+  private posts = new Map<number, Post>();
+  private geo = arrowGeometry(1.15, 0.62);
+  private rim = (() => {
+    const g = arrowGeometry(1.4, 0.8);
+    g.translate(0, -0.012, -0.12);
+    return g;
+  })();
   private hints = new Group();
+  private pos = new Map<number, Vector3>();
 
   constructor(private level: PathLevel) {
     this.group.add(this.hints);
+    const degree = new Map<number, number>();
+    for (const e of level.edges) {
+      degree.set(e.a, (degree.get(e.a) ?? 0) + 1);
+      degree.set(e.b, (degree.get(e.b) ?? 0) + 1);
+    }
+    this.junctions = [...degree].filter(([n, d]) => d >= 3 && !level.nodes[n]!.exit).map(([n]) => n);
+    for (const n of this.junctions) {
+      const p = level.nodes[n]!.pos;
+      this.pos.set(n, new Vector3(p[0] / Q, p[1] / Q, p[2] / Q));
+    }
     // Default cues: a soft chevron a little way along each default way out.
     const mat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
     mat.colorNode = color("#ffd98a");
@@ -56,6 +86,43 @@ export class BranchArrows {
         this.hints.add(m);
       }
     }
+    // Per junction: a breathing ring (shown while the guide is in hand) and its arrows.
+    const ringGeo = new RingGeometry(1.25, 1.55, 48);
+    ringGeo.rotateX(-Math.PI / 2);
+    for (const n of this.junctions) {
+      const show = uniform(0);
+      const rm = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
+      rm.colorNode = color("#ffe3a0");
+      rm.opacityNode = show.mul(float(0.3).add(sin(time.mul(3)).mul(0.12)));
+      const ring = new Mesh(ringGeo, rm);
+      ring.position.copy(this.pos.get(n)!).setY(this.pos.get(n)!.y + 0.08);
+      ring.renderOrder = 6;
+      ring.visible = false;
+      this.group.add(ring);
+      this.rings.set(n, { mesh: ring, show });
+      level.edges.forEach((E, e) => {
+        if (E.a !== n && E.b !== n) return;
+        if (E.a !== n && E.oneWay) return; // can't send anyone up a one-way link backwards
+        const on = uniform(0), hot = uniform(0);
+        // A gold arrow on a dark wooden rim, so it reads on bright grass; the way it points
+        // (and the one under the cursor) glows.
+        const am = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
+        am.colorNode = mix(color("#f3e2b8"), color("#ffc94a"), on.max(hot)).mul(float(1).add(on.mul(0.6)).add(hot.mul(0.35)).add(sin(time.mul(4)).mul(0.08).mul(on)));
+        am.opacityNode = float(0.82).add(on.mul(0.18));
+        const rm = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
+        rm.colorNode = color("#5a3f26");
+        rm.opacityNode = float(0.55);
+        const mesh = new Mesh(this.geo, am);
+        const rim = new Mesh(this.rim, rm);
+        rim.renderOrder = 6;
+        mesh.add(rim);
+        this.place(mesh, n, e, 1.7, 0.12);
+        mesh.renderOrder = 7;
+        mesh.visible = false;
+        this.group.add(mesh);
+        this.arrows.push({ mesh, node: n, edge: e, on, hot, show: 0 });
+      });
+    }
   }
 
   /** Put an arrow `dist` along edge e from node n, lying on the path, pointing out. */
@@ -67,46 +134,115 @@ export class BranchArrows {
     m.rotation.y = (departHeading(this.level, e, n) / 4096) * Math.PI * 2;
   }
 
-  /** Guides' arrow rings, following the sim. */
-  update(sim: PathSim) {
-    const want: { lemming: number; node: number; edge: number; on: boolean }[] = [];
-    for (let i = 0; i < sim.stats.spawned; i++) {
-      if (sim.lem.state[i] !== LState.GUIDE) continue;
-      const n = sim.lem.gNode[i]!;
-      if (n < 0) continue;
-      for (const x of sim.edgesAt(n)) want.push({ lemming: i, node: n, edge: x.edge, on: x.edge === sim.lem.gEdge[i] });
-    }
-    // Rebuild when the set changes (rare: guides come and go), else just restyle.
-    const key = want.map((w) => `${w.lemming}:${w.edge}`).join(",");
-    if (key !== this.key) {
-      this.key = key;
-      for (const a of this.guideArrows) this.group.remove(a.mesh);
-      this.guideArrows = want.map((w) => {
-        const on = uniform(0);
-        const mat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
-        mat.colorNode = color("#fff1b8").mul(on.mul(0.9).add(0.55));
-        mat.opacityNode = on.mul(0.5).add(0.35).add(sin(time.mul(4)).mul(0.08).mul(on));
-        const mesh = new Mesh(this.geo, mat);
-        this.place(mesh, w.node, w.edge, 1.35, 0.1);
-        mesh.renderOrder = 7;
-        this.group.add(mesh);
-        return { mesh, lemming: w.lemming, edge: w.edge, mat, on };
-      });
-    }
-    this.guideArrows.forEach((a, k) => {
-      const w = want[k]!;
-      a.on.value += ((w.on ? 1 : 0) - (a.on.value as number)) * 0.2;
-      a.mesh.scale.setScalar(w.on ? 1.15 : 0.9);
-    });
+  /** A little wooden signpost: a stake, and a plank arrow that swings round to the way it points. */
+  private makePost(n: number): Post {
+    const g = new Group();
+    const glow = uniform(1);
+    const wood = new MeshStandardNodeMaterial({ roughness: 0.85 });
+    wood.colorNode = mix(color("#b58a5a"), color("#ffd98a"), glow.mul(0.6));
+    wood.emissiveNode = color("#ffb347").mul(glow.mul(0.9));
+    const stake = new Mesh(new CylinderGeometry(0.06, 0.08, 1.3, 7), wood);
+    stake.position.y = 0.65;
+    g.add(stake);
+    const plank = new Group();
+    const board = new Mesh(new BoxGeometry(0.16, 0.2, 0.7), wood);
+    board.position.set(0, 0, 0.3);
+    const tip = new Mesh(new CylinderGeometry(0, 0.16, 0.24, 3), wood);
+    tip.rotation.x = Math.PI / 2;
+    tip.rotation.y = Math.PI / 2;
+    tip.position.set(0, 0, 0.75);
+    plank.add(board, tip);
+    plank.position.y = 1.1;
+    g.add(plank);
+    const lantern = new MeshBasicNodeMaterial();
+    lantern.colorNode = color("#ffcf6a").mul(glow.mul(0.6).add(1.2));
+    const bulb = new Mesh(new BoxGeometry(0.14, 0.16, 0.14), lantern);
+    bulb.position.y = 1.4;
+    g.add(bulb);
+    // Stand just beside the junction so the guide can stand on it.
+    const p = this.pos.get(n)!;
+    g.position.set(p.x + 0.55, p.y, p.z + 0.35);
+    g.scale.setScalar(1.15);
+    this.group.add(g);
+    return { group: g, node: n, plank, glow, heading: 0 };
   }
-  private key = "";
 
-  /** Screen positions of the clickable guide arrows. */
-  targets(camera: Camera): ArrowTarget[] {
+  /**
+   * Follow the sim. `near`: the junction the cursor is near while the guide skill is in hand
+   * (-1: none); `armed`: the guide skill is in hand (rings breathe); `hotKey`: the arrow under
+   * the cursor ("node:edge").
+   */
+  update(sim: PathSim, dt: number, near: number, armed: boolean, hotKey: string) {
+    const k = Math.min(1, dt * 10);
+    const pointing = new Map<number, { edge: number; waiting: boolean }>();
+    for (const n of this.junctions) {
+      const g = sim.guideAt(n);
+      if (g >= 0) pointing.set(n, { edge: sim.lem.gEdge[g]!, waiting: false });
+      else if (sim.posts[n]! >= 0) pointing.set(n, { edge: sim.posts[n]!, waiting: true });
+    }
+    for (const n of this.junctions) {
+      const r = this.rings.get(n)!;
+      const want = armed && !pointing.has(n) ? (n === near ? 0.5 : 1) : 0;
+      r.show.value += (want - (r.show.value as number)) * k;
+      r.mesh.visible = (r.show.value as number) > 0.01;
+      // The signpost.
+      const pt = pointing.get(n);
+      let post = this.posts.get(n);
+      if (pt && !post) {
+        post = this.makePost(n);
+        this.posts.set(n, post);
+        post.heading = (departHeading(this.level, pt.edge, n) / 4096) * Math.PI * 2;
+        post.plank.rotation.y = post.heading;
+      }
+      if (!pt && post) {
+        this.group.remove(post.group);
+        this.posts.delete(n);
+      }
+      if (pt && post) {
+        const target = (departHeading(this.level, pt.edge, n) / 4096) * Math.PI * 2;
+        let d = target - post.heading;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        post.heading += d * Math.min(1, dt * 8);
+        post.plank.rotation.y = post.heading;
+        post.glow.value += ((pt.waiting ? 1 : 0.15) - (post.glow.value as number)) * k;
+        post.group.position.y = this.pos.get(n)!.y + (pt.waiting ? 0.05 + Math.sin(performance.now() / 300) * 0.04 : 0);
+      }
+    }
+    for (const a of this.arrows) {
+      const pt = pointing.get(a.node);
+      const show = a.node === near || (pt !== undefined && a.node === near) ? 1 : pt ? 0.55 : 0;
+      a.show += (show - a.show) * k;
+      a.mesh.visible = a.show > 0.02;
+      const on = pt?.edge === a.edge ? 1 : 0;
+      a.on.value += (on - (a.on.value as number)) * k;
+      const hot = hotKey === `${a.node}:${a.edge}` ? 1 : 0;
+      a.hot.value += (hot - (a.hot.value as number)) * Math.min(1, dt * 16);
+      a.mesh.scale.setScalar(a.show * (0.85 + 0.2 * on + 0.15 * hot));
+    }
+  }
+
+  /** Screen positions of the junctions. */
+  junctionsOnScreen(camera: Camera): { node: number; x: number; y: number }[] {
     const v = new Vector3();
-    return this.guideArrows.map((a) => {
+    return this.junctions.map((n) => {
+      v.copy(this.pos.get(n)!).project(camera);
+      return { node: n, x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, behind: v.z > 1 };
+    }).filter((j) => !j.behind);
+  }
+
+  /** What's clickable at a junction: its arrows (while shown) and its signpost. */
+  targets(camera: Camera): JunctionTarget[] {
+    const v = new Vector3();
+    const out: JunctionTarget[] = [];
+    for (const a of this.arrows) {
+      if (a.show < 0.4) continue;
       v.copy(a.mesh.position).project(camera);
-      return { lemming: a.lemming, edge: a.edge, x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight };
-    });
+      out.push({ node: a.node, edge: a.edge, x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight });
+    }
+    for (const p of this.posts.values()) {
+      v.copy(p.group.position).setY(p.group.position.y + 1.1).project(camera);
+      out.push({ node: p.node, edge: -1, x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight });
+    }
+    return out;
   }
 }

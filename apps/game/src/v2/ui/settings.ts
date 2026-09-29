@@ -1,0 +1,167 @@
+export type CamScheme = "strategy" | "orbit" | "glade";
+export interface CamPrefs {
+  scheme: CamScheme;
+  pan: number;
+  rotate: number;
+  zoom: number;
+  edgePan: boolean;
+  invertY: boolean;
+}
+export const DEFAULT_PREFS: CamPrefs = { scheme: "orbit", pan: 1, rotate: 1, zoom: 1, edgePan: false, invertY: false };
+
+/**
+ * Everything the player can set, kept in localStorage (`lr.settings`) and shared by the main
+ * menu, the galaxy and the game. Listeners hear every change, so settings apply live.
+ */
+export type Preset = "low" | "medium" | "high" | "ultra" | "custom";
+
+export interface Graphics {
+  preset: Preset;
+  /** Render resolution as a share of the screen's (0.5 … 1). */
+  resolution: number;
+  bloom: number;
+  tiltShift: number;
+  godrays: number;
+  vignette: number;
+  /** Grass density (0.2 … 1.5 × the default). */
+  grass: number;
+  shadows: boolean;
+  /** Frames per second cap (0 = none). */
+  fpsCap: 0 | 30 | 60 | 120;
+}
+export interface Audio {
+  master: number;
+  music: number;
+  sfx: number;
+  voices: number;
+  muteInBackground: boolean;
+}
+export type Action =
+  | "pause" | "speed" | "rewind" | "restart" | "nuke" | "rateDown" | "rateUp"
+  | "panUp" | "panDown" | "panLeft" | "panRight" | "turnLeft" | "turnRight" | "menu"
+  | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "skill6" | "skill7" | "skill8";
+export interface Controls {
+  camera: CamPrefs;
+  keys: Record<Action, string>;
+}
+export interface Gameplay {
+  /** Time eases a little while you aim a skill at a lemming. */
+  aimSlowmo: boolean;
+  /** Show the faint chevrons for each junction's default way. */
+  showDefaults: boolean;
+  /** Tips on how to play (first levels). */
+  hints: boolean;
+  /** Pause when the window loses focus. */
+  autoPause: boolean;
+  /** Start levels at 2× speed. */
+  fastStart: boolean;
+}
+export interface Access {
+  uiScale: number;
+  reduceMotion: boolean;
+  screenShake: boolean;
+  /** A stronger outline round lemmings and a bolder cursor ring. */
+  highContrast: boolean;
+  /** Skill colours chosen to stay distinct for colour-blind players. */
+  colorSafe: boolean;
+}
+export interface Settings {
+  graphics: Graphics;
+  audio: Audio;
+  controls: Controls;
+  gameplay: Gameplay;
+  access: Access;
+}
+
+export const PRESETS: Record<Exclude<Preset, "custom">, Omit<Graphics, "preset" | "fpsCap">> = {
+  low: { resolution: 0.6, bloom: 0.5, tiltShift: 0, godrays: 0, vignette: 0.4, grass: 0.35, shadows: false },
+  medium: { resolution: 0.8, bloom: 0.65, tiltShift: 0.7, godrays: 0, vignette: 0.5, grass: 0.7, shadows: true },
+  high: { resolution: 1, bloom: 0.75, tiltShift: 1, godrays: 0.35, vignette: 0.55, grass: 1, shadows: true },
+  ultra: { resolution: 1, bloom: 0.8, tiltShift: 1, godrays: 0.45, vignette: 0.55, grass: 1.4, shadows: true },
+};
+
+export const DEFAULT_KEYS: Record<Action, string> = {
+  pause: "p", speed: "f", rewind: "z", restart: "r", nuke: "n", rateDown: "-", rateUp: "=",
+  panUp: "w", panDown: "s", panLeft: "a", panRight: "d", turnLeft: "q", turnRight: "e", menu: "escape",
+  skill1: "1", skill2: "2", skill3: "3", skill4: "4", skill5: "5", skill6: "6", skill7: "7", skill8: "8",
+};
+export const ACTION_NAME: Record<Action, string> = {
+  pause: "Pause", speed: "Fast forward", rewind: "Rewind 5 s", restart: "Restart", nuke: "Nuke (press twice)", rateDown: "Release slower", rateUp: "Release faster",
+  panUp: "Pan forward", panDown: "Pan back", panLeft: "Pan left", panRight: "Pan right", turnLeft: "Turn left", turnRight: "Turn right", menu: "Menu / settings",
+  skill1: "Skill 1", skill2: "Skill 2", skill3: "Skill 3", skill4: "Skill 4", skill5: "Skill 5", skill6: "Skill 6", skill7: "Skill 7", skill8: "Skill 8",
+};
+
+export const DEFAULTS: Settings = {
+  graphics: { preset: "high", ...PRESETS.high, fpsCap: 0 },
+  audio: { master: 0.8, music: 0.7, sfx: 0.85, voices: 0.8, muteInBackground: true },
+  controls: { camera: { ...DEFAULT_PREFS }, keys: { ...DEFAULT_KEYS } },
+  gameplay: { aimSlowmo: true, showDefaults: true, hints: true, autoPause: true, fastStart: false },
+  access: { uiScale: 1, reduceMotion: false, screenShake: true, highContrast: false, colorSafe: false },
+};
+
+const KEY = "lr.settings";
+type Listener = (s: Settings) => void;
+const listeners = new Set<Listener>();
+
+function merge<T extends object>(base: T, over: unknown): T {
+  if (!over || typeof over !== "object") return structuredClone(base);
+  const out = structuredClone(base) as Record<string, unknown>;
+  for (const [k, v] of Object.entries(base)) {
+    const o = (over as Record<string, unknown>)[k];
+    if (o === undefined) continue;
+    out[k] = v && typeof v === "object" && !Array.isArray(v) ? merge(v as object, o) : typeof o === typeof v ? o : v;
+  }
+  return out as T;
+}
+
+let current: Settings = (() => {
+  try {
+    return merge(DEFAULTS, JSON.parse(localStorage.getItem(KEY) ?? "null"));
+  } catch {
+    return structuredClone(DEFAULTS);
+  }
+})();
+
+export function settings(): Settings {
+  return current;
+}
+export function saveSettings(next: Settings) {
+  current = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    /* private mode: settings last this visit only */
+  }
+  for (const l of listeners) l(current);
+}
+/** Change part of the settings: `update(s => { s.audio.music = 0.5 })`. */
+export function updateSettings(f: (s: Settings) => void) {
+  const next = structuredClone(current);
+  f(next);
+  saveSettings(next);
+}
+export function onSettings(l: Listener): () => void {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+/** The action a key press means (keys as KeyboardEvent.key, lower-cased). */
+export function actionOf(key: string): Action | null {
+  const k = key.toLowerCase();
+  for (const [a, v] of Object.entries(current.controls.keys)) if (v === k) return a as Action;
+  // Arrow keys always pan, "+" is "=" unshifted, Backspace also rewinds.
+  if (k === "arrowup") return "panUp";
+  if (k === "arrowdown") return "panDown";
+  if (k === "arrowleft") return "panLeft";
+  if (k === "arrowright") return "panRight";
+  if (k === "+") return "rateUp";
+  if (k === "_") return "rateDown";
+  if (k === "backspace") return "rewind";
+  return null;
+}
+
+/** How a key reads on a keycap. */
+export function keyLabel(k: string): string {
+  const names: Record<string, string> = { " ": "Space", escape: "Esc", arrowup: "↑", arrowdown: "↓", arrowleft: "←", arrowright: "→", backspace: "⌫", enter: "Enter", tab: "Tab", shift: "Shift", control: "Ctrl", alt: "Alt", meta: "⌘" };
+  return names[k] ?? (k.length === 1 ? k.toUpperCase() : k[0]!.toUpperCase() + k.slice(1));
+}

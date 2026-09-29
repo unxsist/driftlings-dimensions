@@ -1,0 +1,126 @@
+/*
+ * Lantern-lit felt — the UI kit (docs/art/ART_DIRECTION.md §2, ref/ui-*-lantern-felt.png).
+ * Pale birch wood, pastel felt with a running stitch, hemp rope, paper lanterns, warm glow.
+ * Everything here is built from CSS and inline SVG: no bitmaps.
+ */
+:root {
+  --lf-ink: #4a3526;
+  --lf-ink-soft: #7a5f48;
+  --lf-wood-hi: #ecdcbf;
+  --lf-wood: #d9c4a3;
+  --lf-wood-lo: #b9976f;
+  --lf-wood-edge: #8f6f4c;
+  --lf-cream: #f4ead6;
+  --lf-sage: #a8b98a;
+  --lf-moss: #7c9a55;
+  --lf-rose: #dc9f93;
+  --lf-sky: #9bb6cf;
+  --lf-butter: #e8cc7c;
+  --lf-lilac: #b9a3cf;
+  --lf-peach: #efb48f;
+  --lf-rope: #b99c6e;
+  --lf-glow: #ffc76a;
+  --lf-ui-scale: 1;
+  --lf-title: "Fredoka", "Nunito", system-ui, sans-serif;
+  --lf-hand: "Patrick Hand", "Comic Sans MS", cursive;
+}
+
+.lf { font-family: var(--lf-hand); color: var(--lf-ink); user-select: none; -webkit-user-select: none; }
+.lf :where(button) { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; padding: 0; }
+.lf button:focus-visible { outline: 3px dashed var(--lf-glow); outline-offset: 4px; }
+
+/* ── Wood: pale birch with grain, soft rounded plank ends ───────────────────── */
+.lf-wood {
+  position: relative;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='80'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.22' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.3 0 0 0 0 0.15 0 0 0 0.55 -0.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, var(--lf-wood-hi), var(--lf-wood) 45%, var(--lf-wood-lo));
+  border-radius: 22px / 50%;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 250, 235, 0.7),
+    inset 0 -3px 0 rgba(110, 80, 45, 0.35),
+    0 0 0 2px var(--lf-wood-edge),
+    0 10px 22px rgba(60, 35, 20, 0.28);
+}
+.lf-wood.flat { border-radius: 14px; }
+/* A knot or two. */
+.lf-wood .knot { position: absolute; width: 14px; height: 9px; border-radius: 50%; background: radial-gradient(ellipse, #9b7a52 0 30%, #c5a67c 55%, transparent 70%); opacity: 0.7; pointer-events: none; }
+
+/* ── Felt: pastel wool, fibre noise, running stitch ─────────────────────────── */
+.lf-felt {
+  position: relative;
+  background-color: var(--c, var(--lf-cream));
+  border-radius: 18px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.1), 0 4px 0 rgba(70, 45, 25, 0.16), 0 8px 16px rgba(60, 35, 20, 0.2);
+}
+.lf-felt::before { content: ""; position: absolute; inset: 5px; border-radius: inherit; border: 2px dashed var(--stitch, rgba(255, 255, 255, 0.75)); pointer-events: none; }
+.lf-felt::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0.5; mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.45 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+}
+.lf-felt.round, .lf-felt.round::before, .lf-felt.round::after { border-radius: 50%; }
+.lf-felt.cream { --c: var(--lf-cream); --stitch: rgba(160, 120, 80, 0.45); }
+.lf-felt > * { position: relative; z-index: 1; }
+
+/* ── Rope and paper ─────────────────────────────────────────────────────────── */
+.lf-rope { position: absolute; width: 5px; border-radius: 3px; pointer-events: none;
+  background: repeating-linear-gradient(160deg, #cdb286 0 3px, #9c7f52 3px 5px, #b99c6e 5px 8px);
+  box-shadow: 1px 1px 2px rgba(60, 35, 20, 0.3); }
+.lf-paper { position: relative; background: #f6ecd8; border-radius: 6px; box-shadow: 0 6px 14px rgba(60, 35, 20, 0.22);
+  background-image: radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.6), transparent 60%); }
+
+/* ── Paper lantern ─────────────────────────────────────────────────────────── */
+.lf-lantern { position: absolute; width: 38px; pointer-events: none; transform-origin: 50% 0; animation: lf-sway 5.5s ease-in-out infinite; }
+.lf-lantern svg { width: 100%; display: block; overflow: visible; filter: drop-shadow(0 0 14px rgba(255, 180, 80, 0.75)) drop-shadow(0 0 34px rgba(255, 170, 70, 0.35)); }
+.lf-lantern .flick { animation: lf-flicker 3.2s ease-in-out infinite; transform-origin: center; }
+@keyframes lf-sway { 0%, 100% { transform: rotate(-3.5deg); } 50% { transform: rotate(3.5deg); } }
+@keyframes lf-flicker { 0%, 100% { opacity: 1; } 40% { opacity: 0.86; } 55% { opacity: 1; } 70% { opacity: 0.92; } }
+
+/* ── Leaves on plank ends ──────────────────────────────────────────────────── */
+.lf-sprig { position: absolute; width: 46px; height: 34px; pointer-events: none; }
+
+/* ── Buttons ───────────────────────────────────────────────────────────────── */
+.lf-round { width: 50px; height: 50px; display: grid; place-items: center; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; }
+.lf-round svg { width: 24px; height: 24px; }
+.lf-round:hover { transform: translateY(-2px) rotate(-4deg) scale(1.05); }
+.lf-round.on { filter: brightness(0.92); transform: translateY(2px); }
+.lf-round .badge { position: absolute; right: -6px; bottom: -5px; z-index: 2; min-width: 20px; text-align: center; font-size: 14px; line-height: 20px; padding: 0 4px; color: var(--lf-ink); border-radius: 7px; }
+.lf-pill { padding: 10px 24px 12px; font-size: 22px; display: inline-flex; align-items: center; gap: 10px; transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.lf-pill:hover { transform: translateY(-2px) rotate(-1deg); }
+.lf-pill.glow, .lf-pill:hover { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 0 0 3px rgba(255, 210, 120, 0.7), 0 0 22px rgba(255, 190, 90, 0.65), 0 8px 16px rgba(60, 35, 20, 0.2); }
+
+/* ── Form controls (settings) ──────────────────────────────────────────────── */
+.lf-slider { position: relative; height: 26px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+.lf-slider .track { position: absolute; left: 0; right: 0; height: 14px; border-radius: 8px; background: #eadcc2; box-shadow: inset 0 2px 3px rgba(90, 60, 30, 0.25); }
+.lf-slider .fill { position: absolute; left: 0; height: 14px; border-radius: 8px; background: var(--c, var(--lf-moss));
+  background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.8) 0 6px, transparent 6px 10px); background-size: 100% 2px; background-repeat: repeat-x; background-position: 0 50%; }
+.lf-slider .knob { position: absolute; width: 28px; height: 28px; margin-left: -14px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f0dcb8, #c9a57a 70%, #a27c52); box-shadow: 0 0 0 2px var(--lf-wood-edge), 0 3px 6px rgba(60, 35, 20, 0.35); display: grid; place-items: center; }
+.lf-slider .knob svg { width: 16px; height: 16px; }
+.lf-slider:focus-visible { outline: 3px dashed var(--lf-glow); outline-offset: 4px; border-radius: 10px; }
+
+.lf-toggle { width: 74px; height: 32px; border-radius: 18px; position: relative; flex-shrink: 0; transition: background 0.2s;
+  background: #e5d6bb; box-shadow: inset 0 2px 4px rgba(90, 60, 30, 0.28); font-size: 15px; }
+.lf-toggle::before { content: ""; position: absolute; inset: 3px; border-radius: 16px; border: 1.5px dashed rgba(140, 100, 60, 0.4); }
+.lf-toggle .knob { position: absolute; top: 2px; left: 3px; width: 28px; height: 28px; border-radius: 50%; transition: left 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
+  background: radial-gradient(circle at 35% 30%, #f0dcb8, #c9a57a 70%, #a27c52); box-shadow: 0 0 0 2px var(--lf-wood-edge), 0 2px 4px rgba(60, 35, 20, 0.3); display: grid; place-items: center; }
+.lf-toggle .knob svg { width: 14px; height: 14px; }
+.lf-toggle .lbl { position: absolute; top: 5px; right: 11px; color: var(--lf-ink-soft); }
+.lf-toggle.on { background: var(--lf-moss); }
+.lf-toggle.on::before { border-color: rgba(255, 255, 255, 0.6); }
+.lf-toggle.on .knob { left: 43px; }
+.lf-toggle.on .lbl { left: 12px; right: auto; color: #fff; }
+
+.lf-key { display: inline-grid; place-items: center; min-width: 34px; height: 32px; padding: 0 9px; border-radius: 8px; font-size: 16px;
+  background: linear-gradient(180deg, #ecdcbf, #cfb48d); box-shadow: inset 0 -3px 0 rgba(110, 80, 45, 0.35), 0 0 0 1.5px var(--lf-wood-edge), 0 3px 4px rgba(60, 35, 20, 0.25); }
+.lf-key.listening { background: var(--lf-butter); animation: lf-pulse 0.9s ease-in-out infinite; }
+@keyframes lf-pulse { 50% { box-shadow: inset 0 -3px 0 rgba(110, 80, 45, 0.35), 0 0 0 3px var(--lf-glow), 0 0 14px var(--lf-glow); } }
+
+.lf-seg { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.lf-seg button { padding: 4px 14px 5px; border-radius: 14px; font-size: 16px; background: #eadcc2; box-shadow: inset 0 -2px 0 rgba(110, 80, 45, 0.2); }
+.lf-seg button.on { background: var(--lf-moss); color: #fff; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.15), 0 0 0 2px rgba(255, 255, 255, 0.5); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lf-lantern, .lf-lantern .flick { animation: none; }
+}
+:root.lf-still .lf-lantern, :root.lf-still .lf-lantern .flick { animation: none; }

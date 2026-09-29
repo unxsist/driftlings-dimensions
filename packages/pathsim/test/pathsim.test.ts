@@ -76,6 +76,41 @@ describe("path sim", () => {
     expect(sim.lem.state[1]).toBe(LState.GUIDE);
   });
 
+  it("a signpost planted at a junction is taken by the next plain walker", () => {
+    const sim = new PathSim(toy());
+    // Before anyone arrives: plant a post at node 1 pointing over the (closed) blast edge… no,
+    // along e3 — and give lemming 0 a builder so it opens the bridge first.
+    sim.push({ tick: 0, kind: "post", node: 1, edge: 3 });
+    run(sim, 60 * 60, (s) => {
+      if (s.stats.spawned === 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "builder")) s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "builder" });
+    });
+    // The builder (carrying a kit) walks past the post; lemming 1 takes it.
+    expect(sim.lem.state[1]).toBe(LState.GUIDE);
+    expect(sim.lem.gNode[1]).toBe(1);
+    expect(sim.skills.guide).toBe(1);
+    expect(sim.stats.saved).toBe(4);
+  });
+
+  it("a waiting post reserves a guide; pulling it up gives it back", () => {
+    const sim = new PathSim(toy());
+    sim.push({ tick: 0, kind: "post", node: 1, edge: 3 });
+    sim.push({ tick: 0, kind: "post", node: 2, edge: 1 });
+    sim.step();
+    expect(sim.left("guide")).toBe(0);
+    // A third post doesn't fit.
+    sim.push({ tick: 1, kind: "post", node: 3, edge: 4 });
+    sim.step();
+    expect(sim.posts[3]).toBe(-1);
+    sim.push({ tick: 2, kind: "unpost", node: 2 });
+    sim.step();
+    expect(sim.left("guide")).toBe(1);
+    // Snapshots carry the posts.
+    const snap = sim.snapshot();
+    const b = new PathSim(toy());
+    b.restore(snap);
+    expect(b.hash()).toBe(sim.hash());
+  });
+
   it("a released guide rejoins the crowd along the way it pointed", () => {
     const sim = new PathSim(toy());
     let step = 0;

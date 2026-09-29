@@ -148,7 +148,7 @@ export class FeltHud {
     }
     this.btnPause.innerHTML = svg(st.paused ? TOOL.play : TOOL.pause, "#fff", 2.4);
     this.btnPause.classList.toggle("on", st.paused);
-    this.btnSpeed.querySelector(".badge")!.textContent = `${st.speed}×`;
+    this.btnSpeed.querySelector(".badge")!.textContent = `${st.speed >= 1 ? st.speed : 1}×`;
     this.btnSpeed.classList.toggle("on", st.speed > 1);
     this.btnNuke.classList.toggle("on", st.nukeArmed);
   }

@@ -146,13 +146,18 @@ def surface(bvh, d, hc):
 
 
 # ------------------------------------------------------------------------------------ hair
-def hair_cap(bvh, hc, boundary, thick):
+def hair_cap(bvh, hc, boundary, thick, lumps=None):
+    """a felt scalp cap following the head, rim at boundary(azimuth). lumps: (amplitude, count) soft
+    thickness waves around the head."""
     rim, crown = thick
     NA, NR = 64, 10
     bm = bmesh.new()
 
-    def off(f):
-        return rim + (crown - rim) * (1 - f * f)
+    def off(f, a=0.0):
+        o = rim + (crown - rim) * (1 - f * f)
+        if lumps:
+            o += lumps[0] * math.sin(a * lumps[1] + 0.7) * math.sin(f * math.pi * 0.9)
+        return o
 
     top, _ = surface(bvh, (0, 0, 1), hc)
     vtop = bm.verts.new(top + Vector((0, 0, off(0))))
@@ -166,7 +171,7 @@ def hair_cap(bvh, hc, boundary, thick):
             th = thb * f if ri < NR else thb + (f - 1.0)
             d = Vector((math.sin(th) * math.sin(a), -math.sin(th) * math.cos(a), math.cos(th)))
             p, n = surface(bvh, d, hc)
-            ring.append(bm.verts.new(p + n * (off(min(f, 1.0)) if fixed is None else fixed)))
+            ring.append(bm.verts.new(p + n * (off(min(f, 1.0), a) if fixed is None else fixed)))
         rings.append(ring)
     for j in range(NA):
         bm.faces.new((vtop, rings[0][j], rings[0][(j + 1) % NA]))
@@ -238,8 +243,8 @@ def lock_mesh(bvh, hc, spec, name, seg=24, ring=12, base_off=0.003):
             if spec.get("round_start"):
                 ts = 1.0 - t0
                 e = max(e, (ts - t) / ts)
-            w = w0 * (0.66 + 0.34 * smoothstep(0.0, 0.2, t) if not spec.get("round_start") else w0) * \
-                math.sqrt(max(0.02, 1 - e * e))
+            base = 1.0 if spec.get("round_start") else 0.66 + 0.34 * smoothstep(0.0, 0.2, t)
+            w = w0 * base * math.sqrt(max(0.02, 1 - e * e))
             th = th0 * (1 - 0.2 * t) * math.sqrt(max(0.08, 1 - e ** 2.5))
         else:
             w = w0 * (0.6 + 0.4 * smoothstep(0.0, 0.22, t)) * max(0.04, (1 - t ** 2.2)) ** 0.75
@@ -275,7 +280,7 @@ def lock_mesh(bvh, hc, spec, name, seg=24, ring=12, base_off=0.003):
 def build_hair(C, bvh):
     H = C["hair"]
     hc = V(C["head_c"])
-    objs = [hair_cap(bvh, hc, H["cap"], H["cap_thick"])]
+    objs = [hair_cap(bvh, hc, H["cap"], H["cap_thick"], H.get("cap_lumps"))]
     for i, spec in enumerate(H["locks"]):
         objs.append(lock_mesh(bvh, hc, spec, "lock%d" % i))
     hair = join(objs, "hair")

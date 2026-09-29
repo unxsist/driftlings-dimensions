@@ -149,8 +149,8 @@ V2 = dict(
               catch=[], hidden_shine=True,
               mouth=dict(z=0.707, hw=0.009, curve=0.0032, thick=0.0028),
               cheek=dict(x=0.112, z=0.72, r=0.05, amount=0.55), nose=None),
-    hair=dict(cap=hairline(46, 80, 106, fringe=(5, 3.2, -0.3)), cap_thick=(0.016, 0.028), locks=_v2_locks(),
-              tip_clamp=False, voxel=0.0045, smooth=6, faces=1500,
+    hair=dict(cap=hairline(46, 80, 106, fringe=(6, 3.4, -0.3)), cap_thick=(0.016, 0.03), cap_lumps=(0.005, 5),
+              locks=[], tip_clamp=False, voxel=0.0045, smooth=6, faces=1400,
               tuft=[dict(path=[(180, 12, 0.0), (170, 2, 0.03), (-4, 14, 0.058), (-10, 32, 0.058), (-15, 46, 0.036)],
                          w=0.056, th=0.026),
                     dict(path=[(180, 14, 0.0), (70, 8, 0.03), (48, 24, 0.042)], w=0.034, th=0.02)],
@@ -175,7 +175,7 @@ def _v3_locks():
         locks.append(dict(path=[("s", u, 32, 0.0), ("s", u * 1.02, 58, 0.018 + 0.014 * m),
                                 ("s", u * 1.04, 92, 0.034 + 0.03 * m), ("s", u * 1.02, 124, 0.036 + 0.03 * m),
                                 ("s", u * 0.96, 148, 0.022 + 0.02 * m), ("s", u * 0.9, 166, 0.008 + 0.006 * m)],
-                          w=0.05, th=0.03 + 0.006 * m, round_start=True))
+                          w=0.033, th=0.034 + 0.006 * m, round_start=True))
     hl = hairline(52, 90, 118)
     for az in range(70, 300, 32):
         a = math.radians(az)

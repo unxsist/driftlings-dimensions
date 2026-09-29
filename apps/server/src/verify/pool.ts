@@ -1,3 +1,4 @@
+import { SIM_VERSION } from "@lr/sim";
 import type { VerifyJob, VerifyJob2, VerifyResult, VerifyResult2, WorkerRequest, WorkerResponse } from "./protocol";
 
 export class VerifyTimeoutError extends Error {
@@ -112,6 +113,10 @@ export class VerifyPool implements Verifier {
   }
 
   verify(job: VerifyJob): Promise<VerifyResult> {
+    // Reject what we can on this thread. Besides being cheaper, it sidesteps a bun quirk: a
+    // worker's instant error reply is occasionally never delivered, so a replay that should
+    // bounce at once would instead sit until the time budget runs out.
+    if (job.simVersion !== SIM_VERSION) return Promise.reject(new VerifyFailedError(`Unsupported sim version ${job.simVersion}`));
     return this.enqueue(job);
   }
 

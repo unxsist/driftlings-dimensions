@@ -95,7 +95,6 @@ const BANK_ROCKS: [number, number, number, number, number, number][] = [
   [22.5, 17.3, 16.6, 1.2, 0.9, 1.0],
   [26, 16.1, 23.9, 1.0, 0.8, 1.1],
   [12, 17, 23.4, 0.9, 0.7, 0.8],
-  [36.5, 15.2, 16.4, 1.3, 1.0, 1.1],
 ];
 function rocksSdf(x: number, y: number, z: number): number {
   let d = Infinity;

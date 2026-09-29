@@ -108,8 +108,8 @@ export class LanternHud {
         <div class="name">${o.name}</div>
         <div class="faces"></div>
         <div class="count"></div>
+        <div class="clock lf-paper"><span class="t">0:00</span><small class="p"></small></div>
       </div>
-      <div class="clock lf-paper"><span class="t">0:00</span><small class="p"></small></div>
       <div class="branch lf-wood">
         <span class="lf-rope" style="left:26px"></span><span class="lf-rope" style="right:30px"></span>${sprig(true, "#f5e3a8")}
         ${btn("b-pause", "#9bb6cf", ICONS.pause, "Pause (Space)")}
@@ -208,7 +208,7 @@ export class LanternHud {
       });
     }
     const extra = Math.max(0, st.saved - st.quota);
-    this.text(".count", `<b>${st.saved}</b> home · ${st.saved >= st.quota ? `<span class="ok">enough! ✓</span>` : `need ${st.quota}`}${extra ? ` · +${extra} extra` : ""} · ${st.out}/${st.total} out${st.lost ? ` · ${st.lost} lost` : ""}`, true);
+    this.text(".count", `<b>${st.saved}</b> home${st.saved >= st.quota ? ` <span class="ok">✓${extra ? ` +${extra}` : ""}</span>` : ` · need ${st.quota}`}${st.out < st.total ? ` · ${st.out}/${st.total} out` : ""}${st.lost ? ` · ${st.lost} lost` : ""}`, true);
     const secs = Math.max(0, Math.ceil(st.timeLeft / 60));
     this.text(".clock .t", `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`);
     this.q<HTMLElement>(".clock .t").classList.toggle("low", secs < 30);
@@ -228,7 +228,7 @@ export class LanternHud {
       pause.innerHTML = stitched(st.paused ? ICONS.play : ICONS.pause, INK, 2.2);
     }
     pause.classList.toggle("on", st.paused);
-    this.text(".b-speed .badge", `${st.speed}×`);
+    this.text(".b-speed .badge", `${Math.max(1, Math.round(st.speed))}×`);
     this.q<HTMLElement>(".b-speed").classList.toggle("on", st.speed > 1);
     this.q<HTMLElement>(".b-nuke").classList.toggle("on", st.nukeArmed);
     this.text(".b-rewind .badge", String(Math.max(0, st.rewinds)));

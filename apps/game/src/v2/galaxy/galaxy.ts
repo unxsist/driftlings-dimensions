@@ -404,7 +404,17 @@ const project = (p: Vector3) => {
   const v = p.clone().project(camera);
   return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, behind: v.z > 1 };
 };
-(window as unknown as Record<string, unknown>).__galaxy = { flyTo: (id: string | null) => flyTo(worlds.find((w) => w.id === id) ?? null), worlds, camera, goal, view };
+(window as unknown as Record<string, unknown>).__galaxy = {
+  flyTo: (id: string | null) => flyTo(worlds.find((w) => w.id === id) ?? null), worlds, camera, goal, view,
+  /** Where a level's shrine is on screen (for scripted walkthroughs). */
+  shrineAt: (level: string) => {
+    const s = shrines.find((x) => x.level === level);
+    if (!s) return null;
+    const w = new Vector3();
+    s.hit.getWorldPosition(w);
+    return project(w);
+  },
+};
 let last = performance.now();
 renderer.setAnimationLoop(() => {
   const now = performance.now();

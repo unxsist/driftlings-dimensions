@@ -21,7 +21,7 @@
 .lh .sign .lf-sprig { right: -14px; top: -12px; }
 
 /* The clock: a paper tag on a string below the sign. */
-.lh .clock { position: absolute; top: 150px; left: 300px; padding: 6px 14px 7px; text-align: center; transform: rotate(3deg); pointer-events: none; min-width: 74px; }
+.lh .clock { position: absolute; top: calc(100% + 30px); right: 26px; padding: 6px 14px 7px; text-align: center; transform: rotate(3deg); pointer-events: none; min-width: 74px; }
 .lh .clock::before { content: ""; position: absolute; top: -34px; left: 50%; width: 1.5px; height: 34px; background: #8b6b45; }
 .lh .clock::after { content: ""; position: absolute; top: 5px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #b08a5a; }
 .lh .clock .t { display: block; font-size: 27px; line-height: 1.1; margin-top: 6px; }

@@ -1,0 +1,53 @@
+// Glimmer Mine — the first cave level. A mine cart waits by the fork: it rattles down to the
+// lower cavern and home, quick and safe — but left alone the lemmings follow the glow to a
+// crystal ledge and step off it. A basher can tunnel through the crystal wall ahead for a
+// shorter, braver way (with a treasure in the tunnel).
+{
+  id: "v3-glimmer-mine",
+  name: "Glimmer Mine",
+  world: "crystal",
+  hint: "Mine carts carry anyone who climbs in. Point the way with a guide.",
+  lemmings: 14, quota: 10, release: 1.8, time: 240, par: 70, stars: [13000, 16000],
+  skills: { guide: 2, basher: 1 },
+  nodes: {
+    start:   { at: [8, 22], h: 3, entrance: true },
+    fork:    { at: [18, 22], h: 3 },
+    glow:    { at: [25, 14], h: 3 },
+    sky:     { at: [27, 9], h: -8, void: true },
+    cartTop: { at: [21, 31], h: 3 },
+    cartEnd: { at: [40, 33], h: -1 },
+    wallA:   { at: [28, 22.5], h: 3 },
+    wallB:   { at: [35, 22.5], h: 3 },
+    low:     { at: [46, 27], h: -1 },
+    home:    { at: [52, 22], h: -1, exit: true },
+  },
+  edges: [
+    { from: "start", to: "fork", via: [[13, 21.5]] },
+    { from: "fork", to: "glow", via: [[21, 17]] },
+    { from: "glow", to: "sky", kind: "drop" },
+    { from: "fork", to: "cartTop", via: [[18.5, 28]] },
+    { name: "rails", from: "cartTop", to: "cartEnd", kind: "cart", via: [[27, 34], [33, 35]] },
+    { from: "cartEnd", to: "low", via: [[43, 31]] },
+    { from: "fork", to: "wallA", via: [[23, 22.8]] },
+    { name: "crystal-wall", from: "wallA", to: "wallB", kind: "tunnel", route: "hard" },
+    { from: "wallB", to: "low", via: [[41, 24]], route: "hard" },
+    { from: "low", to: "home", via: [[49, 24.5]] },
+  ],
+  defaults: [
+    { node: "fork", from: "start", to: "glow" },
+    { node: "fork", from: "wallA", to: "glow" },
+    { node: "fork", from: "cartTop", to: "glow" },
+  ],
+  collectibles: [{ edge: "crystal-wall", at: 0.5 }],
+  lands: [
+    { at: [12, 30], r: 4.5, h: 3 },
+    { at: [30, 28], r: 4, h: 1 },
+    { at: [47, 33], r: 4, h: -1 },
+  ],
+  decor: { bigTrees: [[31, 16, 7], [12, 14, 6]] },
+  solution: [
+    // A guide at the fork points everyone at the crystal wall; the next one tunnels through it.
+    { lemming: 0, guide: "fork", point: "wallA" },
+    { lemming: 1, skill: "basher" },
+  ],
+}

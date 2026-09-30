@@ -25,7 +25,7 @@ export interface Compiled {
   edges: EdgeGeo[];
 }
 
-const ONE_WAY: EdgeKind[] = ["drop", "dig", "climb", "lift"];
+const ONE_WAY: EdgeKind[] = ["drop", "dig", "climb", "lift", "bounce", "cart", "gust"];
 
 /** Turn a written level into the path graph the sim walks (and shapes for the generator). */
 export function compile(spec: LevelSpec): Compiled {
@@ -126,6 +126,29 @@ function shape(kind: EdgeKind, a: V3, b: V3, via: ([number, number] | [number, n
       return [a, at(0.25, lerp(a[1], b[1], 0.2)), at(0.5, lerp(a[1], b[1], 0.6)), at(0.75, lerp(a[1], b[1], 0.92)), b];
     case "dig":
       return [a, at(0.5, lerp(a[1], b[1], 0.5)), b];
+    case "bounce": {
+      // Thrown up in a high arc over the lip, landing on the ledge.
+      const out: V3[] = [];
+      const peak = Math.max(a[1], b[1]) + 2.2;
+      for (let k = 0; k <= 10; k++) {
+        const t = k / 10;
+        // A parabola through a (t=0), the peak (t≈0.6) and b (t=1).
+        const y = (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * (peak * 1.25 - 0.125 * (a[1] + b[1])) + t * t * b[1];
+        out.push(at(t, y));
+      }
+      out[10] = b;
+      return out;
+    }
+    case "gust": {
+      // Lifted a little by the wind, drifting across, settling onto the far side.
+      const out: V3[] = [];
+      for (let k = 0; k <= 10; k++) {
+        const t = k / 10;
+        out.push(at(t, lerp(a[1], b[1], t) + Math.sin(t * Math.PI) * 1.6));
+      }
+      out[10] = b;
+      return out;
+    }
     default: {
       // Walks, bridges, tunnels: through the bends; heights blend smoothly by distance.
       const xz: [number, number, number | undefined][] = [[a[0], a[2], a[1]], ...via.map((v) => [v[0], v[1], v[2] === undefined ? undefined : v[2] + BASE_Y] as [number, number, number | undefined]), [b[0], b[2], b[1]]];

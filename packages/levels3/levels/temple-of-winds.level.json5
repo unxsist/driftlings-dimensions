@@ -1,0 +1,84 @@
+// Temple of Winds — three terraces of ruins. The portal sets them on the middle terrace; home
+// is the temple on top. From the three-way:
+//   north: fallen pillars block the rune lift (blast them), which lifts everyone to the top
+//   east:  a gust across the chasm to the far ruins and their rune stone (umbrellas only)
+//   west:  a tall column of light, lifting only lemmings who carry a wisp
+// Left alone they try the gust (and won't step off), the wisp column (it won't take them),
+// then drift south to the terrace edge and fall.
+{
+  id: "v3-temple-of-winds",
+  name: "Temple of Winds",
+  world: "cloud",
+  hint: "Fallen pillars bar the rune lift. Wind and light carry the few you equip.",
+  lemmings: 30, quota: 20, release: 1.2, time: 400, par: 170, stars: [34000, 43000],
+  skills: { guide: 3, bomber: 1, floater: 4, wisp: 2 },
+  nodes: {
+    start:    { at: [12, 42], h: 6, entrance: true },
+    x:        { at: [24, 42], h: 6 },
+    n1:       { at: [26, 32], h: 6 },
+    pillars:  { at: [30, 27], h: 6 },
+    liftFoot: { at: [35, 24], h: 6 },
+    liftTop:  { at: [40, 20], h: 12 },
+    top1:     { at: [52, 20], h: 12 },
+    e1:       { at: [34, 44], h: 6 },
+    gustLip:  { at: [40, 45], h: 6 },
+    gustFar:  { at: [52, 46], h: 6 },
+    ruin:     { at: [58, 42], h: 6 },
+    ruinTop:  { at: [62, 36], h: 12 },
+    w1:       { at: [18, 32], h: 6 },
+    wispFoot: { at: [16, 25], h: 6 },
+    wispTop:  { at: [20, 18], h: 12 },
+    w2:       { at: [32, 14], h: 12 },
+    s1:       { at: [26, 52], h: 6 },
+    edge:     { at: [30, 58], h: 6 },
+    sky:      { at: [31, 63], h: -8, void: true },
+    home:     { at: [70, 26], h: 12, exit: true },
+  },
+  edges: [
+    { from: "start", to: "x", via: [[18, 41.5]] },
+    // North: the blocked rune lift.
+    { from: "x", to: "n1", via: [[25, 37]] },
+    { from: "n1", to: "pillars", via: [[28, 29.5]] },
+    { name: "fallen-pillars", from: "pillars", to: "liftFoot", kind: "blast" },
+    { name: "rune-lift", from: "liftFoot", to: "liftTop", kind: "lift", stone: true },
+    { from: "liftTop", to: "top1", via: [[46, 19]] },
+    { from: "top1", to: "home", via: [[61, 22]] },
+    // East: the gust to the far ruins.
+    { from: "x", to: "e1", via: [[29, 43]] },
+    { from: "e1", to: "gustLip", via: [[37, 44.5]] },
+    { name: "crosswind", from: "gustLip", to: "gustFar", kind: "gust", route: "secret" },
+    { from: "gustFar", to: "ruin", via: [[55, 45]], route: "secret" },
+    { name: "ruin-lift", from: "ruin", to: "ruinTop", kind: "lift", stone: true, route: "secret" },
+    { from: "ruinTop", to: "home", via: [[66, 31]], route: "secret" },
+    // West: the wisp column.
+    { from: "x", to: "w1", via: [[21, 37]] },
+    { from: "w1", to: "wispFoot", via: [[17, 28]] },
+    { name: "wisp-column", from: "wispFoot", to: "wispTop", kind: "lift", route: "hard" },
+    { from: "wispTop", to: "w2", via: [[26, 15]], route: "hard" },
+    { from: "w2", to: "top1", via: [[42, 15]], route: "hard" },
+    // South: the terrace edge.
+    { from: "x", to: "s1", via: [[25, 47]] },
+    { from: "s1", to: "edge", via: [[28, 55]] },
+    { from: "edge", to: "sky", kind: "drop" },
+  ],
+  defaults: [
+    { node: "x", from: "start", to: "e1" },
+    { node: "x", from: "e1", to: "w1" },
+    { node: "x", from: "w1", to: "n1" },
+    { node: "x", from: "n1", to: "s1" },
+    { node: "x", from: "s1", to: "e1" },
+  ],
+  collectibles: [{ edge: "crosswind", at: 0.5 }],
+  lands: [
+    { at: [14, 52], r: 5, h: 6 },
+    { at: [44, 32], r: 6, h: 12 },
+    { at: [60, 16], r: 5, h: 12 },
+    { at: [46, 52], r: 4, h: 6 },
+  ],
+  decor: { bigTrees: [[44, 30, 8], [12, 34, 7], [60, 50, 7], [66, 16, 8]] },
+  solution: [
+    // A guide sends everyone north; a bomber lit ~5 s from the pillars clears them.
+    { lemming: 0, guide: "x", point: "n1" },
+    { lemming: 1, skill: "bomber", near: "pillars", within: 5.6 },
+  ],
+}

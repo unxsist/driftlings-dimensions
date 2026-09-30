@@ -5,6 +5,7 @@ import { BASE_Y, CAMPAIGN3, generate, parseSpec, type Generated } from "@lr/leve
 import type { WorldDef } from "../world/worldDefs";
 import { makeStream } from "../world/water";
 import { Mist } from "../world/particles";
+import { themeOf } from "../world/theme";
 
 /** Every written level, by file name (the dev server reloads when one changes). */
 const FILES = import.meta.glob("../../../../../packages/levels3/levels/*.level.json5", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -38,7 +39,9 @@ export function worldDefOf(gen: Generated, fieldUrl: string): WorldDef {
     fieldUrl,
     size: t.size,
     heightAt,
-    sun: { az: 0.3, el: 0.42, tod: gen.spec.decor?.tod ?? 0.55 },
+    sun: { az: 0.3, el: 0.42, tod: gen.spec.decor?.tod ?? themeOf(gen.spec.world).tod },
+    theme: gen.spec.world,
+    onLand: (x, z) => !Number.isNaN(t.heightAt(x, z)) && t.edgeAt(x, z) < -1.2,
     trees: d.trees,
     rocks: () => d.rocks,
     mushrooms: d.mushrooms,

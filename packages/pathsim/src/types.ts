@@ -7,7 +7,7 @@
  */
 export type QVec = [number, number, number];
 
-export const SKILLS = ["guide", "builder", "basher", "digger", "floater", "climber", "bomber", "wisp"] as const;
+export const SKILLS = ["guide", "builder", "basher", "digger", "floater", "climber", "bomber", "wisp", "lantern"] as const;
 export type Skill = (typeof SKILLS)[number];
 
 /**
@@ -20,8 +20,14 @@ export type Skill = (typeof SKILLS)[number];
  * - climb: up a wall; only climbers take it.
  * - lift: up a column of floating light. Open to all if a float stone powers it (`stone`),
  *   otherwise only for lemmings carrying a wisp.
+ * - spirit: a spirit-glass bridge, faint and unwalkable until a lemming carrying a lantern
+ *   walks onto it; then it stays solid for everyone (Mushroom Forest).
+ * - bounce: a springy mushroom that throws anyone up to a higher ledge (one way).
+ * - cart: a mine-cart ride along rails — quick, one way (Crystal Caverns).
+ * - gust: a wind current across a gap; lemmings with an umbrella glide over it, the rest
+ *   won't step off (one way; Cloud Sea).
  */
-export type EdgeKind = "walk" | "bridge" | "tunnel" | "dig" | "blast" | "drop" | "climb" | "lift";
+export type EdgeKind = "walk" | "bridge" | "tunnel" | "dig" | "blast" | "drop" | "climb" | "lift" | "spirit" | "bounce" | "cart" | "gust";
 
 /** How hard (or hidden) a stretch of path is: scoring rewards the brave routes. */
 export type Route = "easy" | "hard" | "secret";
@@ -97,6 +103,12 @@ export const enum LState {
   EXITING = 10,
   SAVED = 11,
   DEAD = 12,
+  /** Thrown up by a bounce mushroom. */
+  BOUNCE = 13,
+  /** Riding a mine cart. */
+  RIDE = 14,
+  /** Gliding on a gust under an umbrella. */
+  GLIDE = 15,
 }
 
 export const enum Cause {
@@ -145,4 +157,9 @@ export type SimEvent =
   | { t: "explode"; id: number; pos: QVec; opened: number[] }
   | { t: "collect"; id: number; k: number }
   | { t: "float"; id: number }
-  | { t: "lift"; id: number; stone: boolean };
+  | { t: "lift"; id: number; stone: boolean }
+  | { t: "bounce"; id: number }
+  | { t: "ride"; id: number; edge: number }
+  | { t: "glide"; id: number }
+  /** A lantern lit a spirit bridge. */
+  | { t: "lit"; edge: number; by: number };

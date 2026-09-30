@@ -2,12 +2,15 @@ import {
   AdditiveBlending, CylinderGeometry, DodecahedronGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OctahedronGeometry, PointLight,
   RingGeometry, TubeGeometry, CatmullRomCurve3, Vector3, type Object3D,
 } from "three/webgpu";
-import { color, float, mix, positionLocal, sin, time, uv } from "three/tsl";
-import { edgeLen, edgePoint, type PathLevel, type PathSim } from "@lr/pathsim";
+import { color, float, mix, positionLocal, positionWorld, sin, time, uniform, uv } from "three/tsl";
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, SphereGeometry } from "three/webgpu";
+import { LState, edgeLen, edgePoint, type PathLevel, type PathSim } from "@lr/pathsim";
+import { loadKit, partNow } from "../world/kits";
 import { GlowParticles } from "../world/particles";
 import { aurora } from "../world/portals";
 
 const Q = 1024;
+type UNum = import("three/webgpu").UniformNode<"float", number>;
 const wv = (p: [number, number, number]) => new Vector3(p[0] / Q, p[1] / Q, p[2] / Q);
 
 /**
@@ -18,6 +21,10 @@ const wv = (p: [number, number, number]) => new Vector3(p[0] / Q, p[1] / Q, p[2]
  *   digs: a cracked, mossy ring in the ground
  *   bridges: two posts on each bank with a sagging rope between (the bridge-to-be)
  *   treasures: a golden acorn turning in the air above the path (gone once collected)
+ *   spirit bridges: faint glass shimmering over the gap until a lantern lights them, then solid
+ *   bounce mushrooms: a springy glowing cap at the foot of the ledge, squashing as it throws
+ *   mine carts: rails along the ride; each rider gets a cart under it
+ *   gusts: ribbons of wind blowing across the gap
  */
 export class LinkProps {
   readonly group = new Group();
@@ -25,6 +32,10 @@ export class LinkProps {
   private columns: { a: Vector3; b: Vector3; strong: boolean }[] = [];
   private life: Float32Array;
   private treasures: { m: Object3D; k: number; base: Vector3 }[] = [];
+  private spirits: { e: number; lit: UNum }[] = [];
+  private bouncers: { e: number; m: Object3D; squash: number }[] = [];
+  private carts: Object3D[] = [];
+  private cartSrc: Object3D | null = null;
 
   constructor(private level: PathLevel) {
     const stone = new MeshStandardNodeMaterial({ roughness: 0.85 });
@@ -87,6 +98,70 @@ export class LinkProps {
           this.group.add(ring);
           break;
         }
+        case "spirit": {
+          // Spirit glass: a ribbon over the gap, faint until a lantern wakes it.
+          const lit = uniform(0);
+          this.group.add(this.ribbon(E.pts.map((p) => wv(p)), 1.5, this.spiritMat(lit)));
+          for (const end of [a, b]) {
+            const lamp = new Mesh(new CylinderGeometry(0.08, 0.12, 1.2, 6), stone);
+            lamp.position.copy(end).setY(end.y + 0.6);
+            const orb = new Mesh(new SphereGeometry(0.14, 12, 8), this.glowMat("#9fe8ff", lit));
+            orb.position.copy(end).setY(end.y + 1.3);
+            this.group.add(lamp, orb);
+          }
+          this.spirits.push({ e: this.level.edges.indexOf(E), lit });
+          break;
+        }
+        case "bounce": {
+          // A squat springy mushroom where the throw begins.
+          const m = new Group();
+          const stem = new Mesh(new CylinderGeometry(0.28, 0.4, 0.7, 12), this.flat("#efe3cf"));
+          stem.position.y = 0.35;
+          const cap = new Mesh(new SphereGeometry(0.95, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), this.glowCap());
+          cap.scale.y = 0.55;
+          cap.position.y = 0.62;
+          m.add(stem, cap);
+          m.position.copy(a);
+          this.group.add(m);
+          this.bouncers.push({ e: this.level.edges.indexOf(E), m, squash: 0 });
+          break;
+        }
+        case "cart": {
+          // Iron rails on wooden sleepers along the ride.
+          const pts = E.pts.map((p) => wv(p));
+          const iron = this.flat("#7c7f86", 0.5, 0.6);
+          for (const off of [-0.34, 0.34]) {
+            const rail = pts.map((p, k) => {
+              const q = pts[Math.min(pts.length - 1, k + 1)]!, r = pts[Math.max(0, k - 1)]!;
+              const d = new Vector3(q.x - r.x, 0, q.z - r.z).normalize();
+              return p.clone().add(new Vector3(-d.z, 0, d.x).multiplyScalar(off)).setY(p.y + 0.08);
+            });
+            this.group.add(new Mesh(new TubeGeometry(new CatmullRomCurve3(rail), Math.max(8, pts.length * 2), 0.04, 5), iron));
+          }
+          const len = edgeLen(E) / Q;
+          for (let d = 0.3; d < len; d += 0.6) {
+            const p = wv(edgePoint(E, Math.trunc(d * Q))), q = wv(edgePoint(E, Math.trunc(Math.min(len, d + 0.2) * Q)));
+            const sl = new Mesh(new BoxGeometry(1.0, 0.07, 0.18), wood);
+            sl.position.copy(p).setY(p.y + 0.03);
+            sl.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) + Math.PI / 2;
+            this.group.add(sl);
+          }
+          break;
+        }
+        case "gust": {
+          // Wind: pale ribbons streaming across the gap.
+          const pts = E.pts.map((p) => wv(p));
+          for (let k = 0; k < 5; k++) {
+            const dy = -0.3 + k * 0.35, side = (k - 2) * 0.35;
+            const curve = new CatmullRomCurve3(pts.map((p, j) => {
+              const q = pts[Math.min(pts.length - 1, j + 1)]!, r = pts[Math.max(0, j - 1)]!;
+              const d = new Vector3(q.x - r.x, 0, q.z - r.z).normalize();
+              return p.clone().add(new Vector3(-d.z, 0, d.x).multiplyScalar(side + Math.sin(j * 1.3 + k) * 0.15)).setY(p.y + dy + 0.6);
+            }));
+            this.group.add(new Mesh(new TubeGeometry(curve, 48, 0.03, 4), this.windMat(k)));
+          }
+          break;
+        }
         case "bridge": {
           // Posts on each bank and a sagging rope: a bridge could go here.
           const dir = new Vector3(b.x - a.x, 0, b.z - a.z).normalize();
@@ -128,6 +203,35 @@ export class LinkProps {
     this.group.add(this.motes.mesh);
   }
 
+  private makeCart(): Object3D {
+    const kit = partNow(this.crystalKit, "mine_cart");
+    if (kit) {
+      kit.rotation.y = Math.PI / 2;
+      const g = new Group();
+      g.add(kit);
+      return g;
+    }
+    const g = new Group();
+    const body = new Mesh(new BoxGeometry(0.8, 0.5, 1.1), this.flat("#8a5a36"));
+    body.position.y = 0.4;
+    const trim = new Mesh(new BoxGeometry(0.86, 0.08, 1.16), this.flat("#6d7078", 0.5, 0.6));
+    trim.position.y = 0.66;
+    g.add(body, trim);
+    for (const x of [-0.42, 0.42]) for (const z of [-0.35, 0.35]) {
+      const w = new Mesh(new CylinderGeometry(0.16, 0.16, 0.08, 10), this.flat("#4b4d52", 0.5, 0.7));
+      w.rotation.z = Math.PI / 2;
+      w.position.set(x, 0.16, z);
+      g.add(w);
+    }
+    return g;
+  }
+
+  private crystalKit: Map<string, Object3D> | undefined;
+  /** Swap in the Blender kit's parts when they've loaded. */
+  async loadKits() {
+    this.crystalKit = await loadKit("crystal");
+  }
+
   private column(a: Vector3, b: Vector3, strong: boolean) {
     const h = b.y - a.y + 1.2;
     const g = new CylinderGeometry(0.75, 0.9, h, 24, 1, true);
@@ -141,6 +245,72 @@ export class LinkProps {
     return mesh;
   }
 
+  private flat(hex: string, rough = 0.85, metal = 0) {
+    const m = new MeshStandardNodeMaterial({ roughness: rough, metalness: metal });
+    m.colorNode = color(hex);
+    return m;
+  }
+
+  private glowMat(hex: string, lit: UNum) {
+    const m = new MeshBasicNodeMaterial();
+    m.colorNode = color(hex).mul(lit.mul(2.5).add(0.6));
+    return m;
+  }
+
+  private glowCap() {
+    const m = new MeshStandardNodeMaterial({ roughness: 0.6 });
+    m.colorNode = color("#35c7b6");
+    const spots = sin(positionLocal.x.mul(9)).mul(sin(positionLocal.z.mul(9))).mul(0.5).add(0.5).pow(8);
+    m.emissiveNode = mix(color("#1c8f86"), color("#e6fff9"), spots).mul(sin(time.mul(2)).mul(0.25).add(1.1));
+    return m;
+  }
+
+  private spiritMat(lit: UNum) {
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
+    const v = uv();
+    const swirl = sin(v.x.mul(30).sub(time.mul(1.5)).add(sin(v.y.mul(8)).mul(2))).mul(0.5).add(0.5).pow(4);
+    const edge = v.y.sub(0.5).abs().mul(2).pow(3);
+    m.colorNode = mix(color("#7fd8ff"), color("#e7f7ff"), swirl.add(edge.mul(0.8)));
+    m.opacityNode = mix(float(0.08).add(swirl.mul(0.12)), float(0.45).add(swirl.mul(0.3)).add(edge.mul(0.3)), lit);
+    return m;
+  }
+
+  private windMat(k: number) {
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
+    const u = uv().x;
+    const dash = sin(u.mul(14).sub(time.mul(3.2 + k * 0.4)).add(k)).mul(0.5).add(0.5).pow(3);
+    m.colorNode = color("#ffffff");
+    m.opacityNode = dash.mul(0.35).mul(sin(u.mul(Math.PI)));
+    return m;
+  }
+
+  /** A flat ribbon of `width` following a line of points (for spirit bridges). */
+  private ribbon(pts: Vector3[], width: number, mat: MeshBasicNodeMaterial) {
+    const pos: number[] = [], uvs: number[] = [], idx: number[] = [];
+    let run = 0;
+    pts.forEach((p, k) => {
+      const q = pts[Math.min(pts.length - 1, k + 1)]!, r = pts[Math.max(0, k - 1)]!;
+      const d = new Vector3(q.x - r.x, 0, q.z - r.z).normalize();
+      const side = new Vector3(-d.z, 0, d.x).multiplyScalar(width / 2);
+      if (k) run += p.distanceTo(pts[k - 1]!);
+      pos.push(p.x + side.x, p.y + 0.02, p.z + side.z, p.x - side.x, p.y + 0.02, p.z - side.z);
+      uvs.push(run / 4, 0, run / 4, 1);
+      if (k) idx.push((k - 1) * 2, k * 2, (k - 1) * 2 + 1, (k - 1) * 2 + 1, k * 2, k * 2 + 1);
+    });
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return new Mesh(g, mat);
+  }
+
+  /** A bounce mushroom squashes as it throws someone (called on the sim's bounce events). */
+  bounced(e: number) {
+    const b = this.bouncers.find((x) => x.e === e);
+    if (b) b.squash = 1;
+  }
+
   private crackMat() {
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
     const p = uv().sub(0.5);
@@ -150,7 +320,38 @@ export class LinkProps {
     return m;
   }
 
-  update(dt: number, t: number, sim: PathSim) {
+  update(dt: number, t: number, sim: PathSim, posOf?: (i: number) => Vector3 | null) {
+    for (const sp of this.spirits) {
+      const want = sim.open[sp.e] ? 1 : 0;
+      sp.lit.value += (want - (sp.lit.value as number)) * Math.min(1, dt * 2);
+    }
+    for (const b of this.bouncers) {
+      b.squash *= Math.exp(-dt * 6);
+      const s = Math.sin(t * 20) * b.squash * 0.25;
+      b.m.scale.set(1 + s, 1 - s * 1.4, 1 + s);
+    }
+    // Carts: one under each rider.
+    if (posOf) {
+      let n = 0;
+      for (let i = 0; i < sim.stats.spawned; i++) {
+        if (sim.lem.state[i] !== LState.RIDE) continue;
+        const p = posOf(i);
+        if (!p) continue;
+        let c = this.carts[n];
+        if (!c) {
+          c = this.makeCart();
+          this.carts.push(c);
+          this.group.add(c);
+        }
+        const E = sim.level.edges[sim.lem.edge[i]!]!;
+        const ahead = wv(edgePoint(E, sim.lem.s[i]! + sim.lem.dir[i]! * 300));
+        c.visible = true;
+        c.position.copy(p).setY(p.y - 0.05);
+        c.rotation.y = Math.atan2(ahead.x - p.x, ahead.z - p.z);
+        n++;
+      }
+      for (let k = n; k < this.carts.length; k++) this.carts[k]!.visible = false;
+    }
     const P = this.motes.pos, C = this.motes.col, n = this.columns.length;
     for (let i = 0; i < this.motes.count && n; i++) {
       const c = this.columns[i % n]!;

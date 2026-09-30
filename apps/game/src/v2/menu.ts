@@ -8,7 +8,8 @@ import { Campfire } from "./world/campfire";
 import { PathView } from "./path/pathView";
 import { levelNames, loadLevel } from "./path/levelWorld";
 import { stageLevel } from "./path/stage";
-import { ICONS, knots, lantern, lemmingFace, loadFonts, sprig, stitched } from "./ui/kit";
+import { ICONS, loadFonts, plain, spLantern, spRope } from "./ui/kit";
+import { MENU_ART } from "./ui/icons";
 import { openSettings } from "./ui/settingsPanel";
 import { bindSettings } from "./ui/applySettings";
 import { settings } from "./ui/settings";
@@ -77,27 +78,33 @@ const playLevel = (name: string) => (location.href = `/play.html?level=${campaig
 
 const ui = document.createElement("div");
 ui.className = "mm lf";
-const TAGS: { id: string; label: string; sub: string; icon: string; color: string; disabled?: boolean }[] = [
-  { id: "play", label: "Play", sub: firstUnstarred === campaign[0] && !bestOf(campaign[0]!) ? "start the meadow" : "next level", icon: ICONS.play, color: "#f4ead6" },
-  { id: "continue", label: "Continue", sub: last && campaign.includes(last) ? `back to ${gen.spec && last.replace(/-/g, " ")}` : "nothing yet", icon: ICONS.lemming, color: "#efc2a4", disabled: !last || !campaign.includes(last) },
-  { id: "galaxy", label: "Galaxy", sub: "the worlds", icon: ICONS.planet, color: "#e3b3b9" },
-  { id: "settings", label: "Settings", sub: "look, sound, controls", icon: ICONS.gear, color: "#c9b6dd" },
-  { id: "credits", label: "Credits", sub: "who made this", icon: ICONS.book, color: "#b9cfe2" },
+const TAGS: { id: string; label: string; icon: string; color: string; disabled?: boolean }[] = [
+  { id: "play", label: "Play", icon: MENU_ART.play!, color: "cream" },
+  { id: "continue", label: "Continue", icon: `<img src="/ui/lemming_head.png" alt="">`, color: "peach", disabled: !last || !campaign.includes(last) },
+  { id: "galaxy", label: "Galaxy", icon: MENU_ART.galaxy!, color: "pink" },
+  { id: "settings", label: "Settings", icon: MENU_ART.settings!, color: "cream" },
+  { id: "credits", label: "Credits", icon: MENU_ART.credits!, color: "slate" },
 ];
 ui.innerHTML = `
+  <div class="fg">
+    ${spLantern({ left: "3vw", top: -20, drop: 70, size: 70, cls: "bokeh" })}
+    ${spLantern({ left: "17vw", top: -20, drop: 20, size: 44, delay: -1.8, cls: "bokeh far" })}
+    <img class="bokeh-fl l" src="/ui/flowers.png" alt=""><img class="bokeh-fl r" src="/ui/flowers.png" alt="">
+  </div>
   <div class="col">
-    <div class="logo">
-      <div class="branch lf-wood flat">${knots(2, 3)}${sprig(false)}${sprig(true, "#f5e3a8").replace('class="lf-sprig"', 'class="lf-sprig" style="right:-10px;left:auto"')}</div>
-      <div class="ropes"><span class="lf-rope" style="left:22%"></span><span class="lf-rope" style="left:76%"></span></div>
-      ${bannerSvg()}
-      ${lantern({ right: "-34px", top: 18, drop: 60, delay: -1.5 })}
+    <div class="hang">
+      <div class="sp-branch"></div>
+      <img class="sitter" src="/ui/lemming_head.png" alt="">
+      ${spRope("24%", 18, 30)}${spRope("74%", 18, 30)}
+      <img class="logo" src="/ui/logo.png" alt="Driftlings">
+      ${spLantern({ right: "-18px", top: 22, drop: 150, size: 46, delay: -1.5 })}
     </div>
     <nav class="menu" aria-label="Main menu">
-      <span class="lf-rope" style="left:34px"></span><span class="lf-rope" style="right:34px"></span>
-      ${TAGS.map((t) => `<button class="tag lf-felt" data-id="${t.id}" style="--c:${t.color};--stitch:rgba(140,100,60,0.4)" ${t.disabled ? "disabled" : ""}>${stitched(t.icon, "#6b4b2e", 2.2)}<span>${t.label}<small>${t.sub}</small></span></button>`).join("")}
+      <span class="sp-rope" style="left:18px;top:-18px;bottom:40px"></span><span class="sp-rope" style="right:18px;top:-18px;bottom:40px"></span>
+      ${TAGS.map((t) => `<button class="tag sp-pill ${t.color}${t.id === "play" ? " glow" : ""}" data-id="${t.id}" ${t.disabled ? "disabled" : ""}><span class="ic">${t.icon}</span><span class="lb">${t.label}</span></button>`).join("")}
     </nav>
   </div>
-  <div class="foot">Driftlings · v2 preview</div>`;
+  <div class="foot">Driftlings · v2 preview${last && campaign.includes(last) ? ` · last played: ${last.replace(/-/g, " ")}` : ""}</div>`;
 document.body.appendChild(ui);
 const tags = [...ui.querySelectorAll<HTMLButtonElement>(".tag")];
 for (const t of tags) {
@@ -134,12 +141,12 @@ addEventListener("pointerdown", () => void initAudio().then(() => {
 function credits() {
   const w = document.createElement("div");
   w.className = "card-wrap";
-  w.innerHTML = `<div class="card lf-wood flat" role="dialog" aria-label="Credits"><div class="board lf-felt cream">
+  w.innerHTML = `<div class="card" role="dialog" aria-label="Credits"><div class="board sp-panel">
     <h2>Credits</h2>
     <p>A love letter to <b>Lemmings</b> (DMA Design, 1991), rebuilt as a cozy floating-island puzzle.</p>
     <p>Design & direction — unxsist<br>Code, models & music — made together with Claude</p>
     <p>Built with three.js (WebGPU), Blender and the Web Audio API.</p>
-    <div class="actions"><button class="lf-felt lf-pill" style="--c:#a8b98a;color:#fff">lovely ${stitched(ICONS.check, "#fff", 2.4).replace("<svg ", '<svg width="22" height="22" ')}</button></div>
+    <div class="actions"><button class="sp-pill moss">${plain(ICONS.check, "#fff", 2.6).replace("<svg ", '<svg width="22" height="22" ')} lovely</button></div>
   </div></div>`;
   ui.appendChild(w);
   const close = () => {
@@ -149,26 +156,6 @@ function credits() {
   (w.querySelector("button") as HTMLButtonElement).onclick = close;
   w.onclick = (e) => e.target === w && close();
   (w.querySelector("button") as HTMLButtonElement).focus();
-}
-
-/** The felt banner: "Lemmings" in fluffy green felt letters, "Reignited" in rust, stitched. */
-function bannerSvg() {
-  const felt = (text: string, x: number, y: number, size: number, fill: string, edge: string, stitch: string) => `
-    <text x="${x}" y="${y}" font-family="Fredoka, Nunito, sans-serif" font-weight="700" font-size="${size}" text-anchor="middle" fill="${fill}" stroke="${edge}" stroke-width="${size * 0.09}" stroke-linejoin="round" paint-order="stroke" filter="url(#fuzz)">${text}</text>
-    <text x="${x}" y="${y}" font-family="Fredoka, Nunito, sans-serif" font-weight="700" font-size="${size}" text-anchor="middle" fill="none" stroke="${stitch}" stroke-width="1.6" stroke-dasharray="4 3" transform="translate(0 0)" style="transform-box:fill-box;transform-origin:center;scale:0.94">${text}</text>`;
-  return `<svg class="banner" viewBox="0 0 520 200" role="img" aria-label="Driftlings">
-    <defs>
-      <filter id="fuzz" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2.2"/></filter>
-      <filter id="wool"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="3" result="n"/><feColorMatrix in="n" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.18 0" result="w"/><feComposite in="w" in2="SourceGraphic" operator="in" result="wf"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="wf"/></feMerge></filter>
-    </defs>
-    <path d="M14 6h492c4 0 7 3 7 7v150l-22-10-22 14-22-12-22 14-22-12-22 14-22-12-22 14-22-12-22 14-22-12-22 14-22-12-22 14-22-12-22 14-22-12-22 14-22-12-22 14-22-12-24 12V13c0-4 3-7 7-7z" fill="#f4ead6" filter="url(#wool)"/>
-    <path d="M22 14h476v137l-14-6-22 13-22-11-22 13-22-11-22 13-22-11-22 13-22-11-22 13-22-11-22 13-22-11-22 13-22-11-22 13-22-11-22 13-22-11-22 13-22-11-16 8z" fill="none" stroke="rgba(150,110,70,0.5)" stroke-width="2" stroke-dasharray="6 4"/>
-    ${felt("Lemmings", 262, 92, 86, "#88b851", "#5c8a33", "#d9edb4")}
-    ${felt("Reignited", 262, 146, 50, "#dc7d42", "#a9552a", "#f8d2b0")}
-    <g transform="translate(34 34)"><circle r="5" fill="#f2b8c6"/><circle r="5" cx="8" cy="3" fill="#f2b8c6"/><circle r="5" cx="3" cy="9" fill="#f2b8c6"/><circle r="3" cx="4" cy="4" fill="#f5d36b"/></g>
-    <g transform="translate(470 120)"><circle r="4.5" fill="#bcd3f0"/><circle r="4.5" cx="7" cy="2" fill="#bcd3f0"/><circle r="4.5" cx="3" cy="8" fill="#bcd3f0"/><circle r="2.6" cx="3.5" cy="3.5" fill="#f5d36b"/></g>
-    <g transform="translate(404 -8) rotate(8)"><g transform="scale(1.9)">${lemmingFace("home").replace(/<\/?svg[^>]*>/g, "")}</g></g>
-  </svg>`;
 }
 
 // ─── Loop ───────────────────────────────────────────────────────────────────

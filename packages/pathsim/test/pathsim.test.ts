@@ -209,3 +209,56 @@ describe("path sim", () => {
     expect(stones.stats.saved).toBe(3);
   });
 });
+
+describe("world mechanics", () => {
+  /** start ──e0── fork ──e1 (kind k)── far (exit); fork ──e2── cliff ~~e3 drop~~> sky (death). Default: to the cliff. */
+  function two(kind: import("../src").EdgeKind, extra: Partial<PathLevel> = {}, far = [12, 10, 0]): PathLevel {
+    const e0 = bakeEdge(0, 1, "walk", [[0, 10, 0], [6, 10, 0]]);
+    const e1 = bakeEdge(1, 2, kind, [[6, 10, 0], [9, (10 + far[1]!) / 2 + (kind === "bounce" ? 2 : 0), 0], far as [number, number, number]], { oneWay: kind !== "spirit" });
+    const e2 = bakeEdge(1, 3, "walk", [[6, 10, 0], [6, 10, 5]]);
+    const e3 = bakeEdge(3, 4, "drop", [[6, 10, 5], [6.5, 6, 6], [7, 0, 6]], { oneWay: true, drop: 10 });
+    return {
+      id: "w", name: "W",
+      nodes: [{ pos: [0, 10240, 0] }, { pos: [6144, 10240, 0] }, { pos: far.map((v) => v * 1024) as [number, number, number], exit: true }, { pos: [6144, 10240, 5120] }, { pos: [7168, 0, 6144] }],
+      edges: [e0, e1, e2, e3], defaults: { 1: { 0: 2 } }, entrance: { node: 0, edge: 0 },
+      lemmings: 4, saveQuota: 3, releaseInterval: 60, skills: { lantern: 1, floater: 4 }, timeLimit: 60 * 60, parTime: 30 * 60, stars: [1, 2],
+      ...extra,
+    };
+  }
+  it("a spirit bridge waits for a lantern; once lit, everyone crosses", () => {
+    const idle = run(new PathSim(two("spirit")));
+    expect(idle.stats.saved).toBe(0);
+    const sim = new PathSim(two("spirit"));
+    run(sim, 60 * 60, (s) => {
+      if (s.stats.spawned === 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "lantern")) s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "lantern" });
+    });
+    expect(sim.open[1]).toBe(1);
+    // The lantern-bearer lit it; the rest follow the default… unless it points there: the
+    // default here is the cliff, so only the bearer gets home (the others need a guide).
+    expect(sim.stats.saved).toBeGreaterThanOrEqual(1);
+    const lit = new PathSim(two("spirit", { defaults: { 1: { 0: 1 } } }));
+    run(lit, 60 * 60, (s) => {
+      if (s.stats.spawned === 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "lantern")) s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "lantern" });
+    });
+    expect(lit.stats.saved).toBe(4);
+  });
+  it("a bounce mushroom throws everyone up to the ledge", () => {
+    const sim = run(new PathSim(two("bounce", { defaults: { 1: { 0: 1 } } }, [12, 14, 0])));
+    expect(sim.stats.saved).toBe(4);
+  });
+  it("a mine cart is quicker than walking", () => {
+    const walk = run(new PathSim(two("walk", { defaults: { 1: { 0: 1 } } }, [30, 10, 0])));
+    const cart = run(new PathSim(two("cart", { defaults: { 1: { 0: 1 } } }, [30, 10, 0])));
+    expect(cart.stats.saved).toBe(4);
+    expect(cart.stats.exitTicks[0]!).toBeLessThan(walk.stats.exitTicks[0]!);
+  });
+  it("a gust carries only umbrella-holders across", () => {
+    const idle = run(new PathSim(two("gust", { defaults: { 1: { 0: 1 } } })));
+    expect(idle.stats.saved).toBe(0);
+    const sim = new PathSim(two("gust", { defaults: { 1: { 0: 1 } } }));
+    run(sim, 60 * 60, (s) => {
+      for (let i = 0; i < s.stats.spawned; i++) if (s.lem.state[i] === LState.WALK && s.canAssign(i, "floater")) s.push({ tick: s.tick, kind: "assign", lemming: i, skill: "floater" });
+    });
+    expect(sim.stats.saved).toBe(4);
+  });
+});

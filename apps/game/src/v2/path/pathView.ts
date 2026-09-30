@@ -1,5 +1,5 @@
-import { FLAG_BUBBLE, FLAG_CLIMBER as C2, FLAG_FLOATER as F2, LState as S2, SIGNPOST, type Sim2 } from "@lr/sim2";
-import { FLAG_CLIMBER, FLAG_FLOATER, LState, edgePoint, h32, type PathLevel, type PathSim } from "@lr/pathsim";
+import { FLAG_BUBBLE, FLAG_CLIMBER as C2, FLAG_FLOATER as F2, FLAG_LANTERN as LN2, LState as S2, SIGNPOST, type Sim2 } from "@lr/sim2";
+import { FLAG_CLIMBER, FLAG_FLOATER, FLAG_LANTERN, LState, edgePoint, h32, type PathLevel, type PathSim } from "@lr/pathsim";
 
 const Q = 1024;
 /** How far above its node the portal hangs (lemmings drift down from it). */
@@ -74,6 +74,7 @@ export class PathView {
       let state: number = S2.WALK, flags = 0, count = 0, timer = 0, fallStart = y;
       if (L.flags[i]! & FLAG_FLOATER) flags |= F2;
       if (L.flags[i]! & FLAG_CLIMBER) flags |= C2;
+      if (L.flags[i]! & FLAG_LANTERN) flags |= LN2;
       switch (st) {
         case LState.ARRIVE: {
           // Drifting out of the portal's core in a bubble, down onto the path.
@@ -97,6 +98,9 @@ export class PathView {
         case LState.FLOAT: state = S2.FALL; flags |= F2; fallStart = y + 5000; break;
         case LState.LIFT: state = S2.FALL; flags |= F2; fallStart = y + 5000; break;
         case LState.CLIMB: state = S2.CLIMB; break;
+        case LState.BOUNCE: state = S2.FALL; fallStart = y + 5000; break;
+        case LState.GLIDE: state = S2.FALL; flags |= F2; fallStart = y + 5000; break;
+        case LState.RIDE: state = S2.WALK; break;
         case LState.EXITING: state = S2.EXITING; timer = L.timer[i]!; break;
         case LState.SAVED: state = S2.SAVED; break;
         case LState.DEAD: state = S2.DEAD; break;
@@ -109,7 +113,7 @@ export class PathView {
       V.y[i] = y;
       V.heading[i] = heading; V.face[i] = heading;
       V.state[i] = state; V.flags[i] = flags; V.fuse[i] = L.fuse[i]!; V.count[i] = count; V.timer[i] = timer;
-      V.speed[i] = L.speed[i]!; V.fallStart[i] = fallStart;
+      V.speed[i] = st === LState.RIDE ? 0 : L.speed[i]!; V.fallStart[i] = fallStart;
     }
   }
 

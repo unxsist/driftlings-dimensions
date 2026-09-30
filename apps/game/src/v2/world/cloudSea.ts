@@ -1,4 +1,5 @@
 import { fade } from "../gfx/tslUtil";
+import { palette } from "./theme";
 import { DoubleSide, Mesh, MeshBasicNodeMaterial, PlaneGeometry } from "three/webgpu";
 import { color, mix, mx_fractal_noise_float, positionWorld, smoothstep, time, vec3, length, vec2, float } from "three/tsl";
 
@@ -13,8 +14,8 @@ export function makeCloudSea(cx: number, cz: number, y: number) {
   const big = mx_fractal_noise_float(p.mul(0.012).add(drift.mul(0.012)), 4, 2.1, 0.55);
   const small = mx_fractal_noise_float(p.mul(0.05).add(drift.mul(0.05)), 3, 2.0, 0.5);
   const dens = smoothstep(-0.1, 0.45, big.add(small.mul(0.35)));
-  const lit = mix(color("#f0b99a"), color("#fff0d6"), smoothstep(0.2, 0.9, small.mul(0.5).add(big)));
-  const shade = mix(color("#b89ac8"), lit, dens);
+  const lit = mix(palette.cloudLit, palette.cloudBright, smoothstep(0.2, 0.9, small.mul(0.5).add(big)));
+  const shade = mix(palette.cloudShade, lit, dens);
   const r = length(vec2(p.x.sub(cx), p.z.sub(cz)));
   const edgeFade = fade(900, 250, r);
   m.colorNode = shade;

@@ -1,0 +1,80 @@
+import { Box3, Color, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three/webgpu";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+/**
+ * The Blender prop kits (tools/blender/props_<kit>.py → /assets/<kit>.glb): named parts, each
+ * with its pivot at the base centre. Loaded once, cloned per use. A kit that isn't there (yet)
+ * just yields nothing, and callers fall back to their own simple shapes.
+ */
+export type KitName = "meadow" | "crystal" | "cloud" | "mushroom" | "items" | "galaxy";
+
+const loader = new GLTFLoader();
+const cache = new Map<KitName, Promise<Map<string, Object3D>>>();
+
+function prepare(root: Object3D) {
+  root.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.isMesh) return;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    for (const mat of mats as MeshStandardMaterial[]) {
+      // The kits bake ambient occlusion into COLOR_0: multiply it in.
+      if (m.geometry.getAttribute("color")) mat.vertexColors = true;
+      // Glowing bits: let them bloom a little.
+      if (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.05) mat.emissiveIntensity = Math.max(mat.emissiveIntensity ?? 1, 2.2);
+    }
+  });
+}
+
+export function loadKit(kit: KitName): Promise<Map<string, Object3D>> {
+  let p = cache.get(kit);
+  if (!p) {
+    p = loader.loadAsync(`/assets/${kit}.glb`).then(
+      (g) => {
+        const parts = new Map<string, Object3D>();
+        for (const c of g.scene.children) {
+          prepare(c);
+          c.position.set(0, 0, 0);
+          parts.set(c.name, c);
+        }
+        return parts;
+      },
+      () => new Map<string, Object3D>(),
+    );
+    cache.set(kit, p);
+  }
+  return p;
+}
+
+/** A fresh copy of a kit part (or null if the kit or part isn't there). */
+export async function part(kit: KitName, name: string): Promise<Object3D | null> {
+  const parts = await loadKit(kit);
+  const src = parts.get(name);
+  return src ? src.clone(true) : null;
+}
+
+/** Sync access once a kit has loaded (null otherwise). */
+export function partNow(parts: Map<string, Object3D> | undefined, name: string): Object3D | null {
+  const src = parts?.get(name);
+  return src ? src.clone(true) : null;
+}
+
+export function sizeOf(o: Object3D): Vector3 {
+  return new Box3().setFromObject(o).getSize(new Vector3());
+}
+
+/** Tint every mesh of a part (used to vary crystal colours and the like). */
+export function tint(o: Object3D, hex: string, k = 0.5) {
+  const c = new Color(hex);
+  o.traverse((x) => {
+    const m = x as Mesh;
+    if (!m.isMesh) return;
+    const mats = (Array.isArray(m.material) ? m.material : [m.material]).map((mt) => {
+      const n = (mt as MeshStandardMaterial).clone();
+      n.color.lerp(c, k);
+      return n;
+    });
+    m.material = Array.isArray(m.material) ? mats : mats[0]!;
+  });
+}

@@ -33,9 +33,13 @@ const KINDS: { id: EdgeKind; name: string; color: string; what: string }[] = [
   { id: "drop", name: "drop", color: "#e67d95", what: "Over a cliff (one way): high drops need an umbrella." },
   { id: "climb", name: "climb", color: "#4fa56e", what: "Up a wall (one way): only climbers take it." },
   { id: "lift", name: "lift", color: "#5fb8cc", what: "A column of light (one way): wisps float up it — or anyone, with a float stone." },
+  { id: "spirit", name: "spirit glass", color: "#7fc8e8", what: "A spirit-glass bridge: faint until a lantern-bearer walks onto it, then solid for everyone." },
+  { id: "bounce", name: "bounce", color: "#35c7b6", what: "A bounce mushroom (one way): throws everyone up to the higher end." },
+  { id: "cart", name: "mine cart", color: "#8c8f96", what: "A mine-cart ride (one way): quick." },
+  { id: "gust", name: "gust", color: "#c9d9ec", what: "A wind current across a gap (one way): only lemmings with an umbrella glide over." },
 ];
 const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k])) as Record<EdgeKind, (typeof KINDS)[number]>;
-const ONE_WAY: EdgeKind[] = ["drop", "dig", "climb", "lift"];
+const ONE_WAY: EdgeKind[] = ["drop", "dig", "climb", "lift", "bounce", "cart", "gust"];
 const TOOLS: { id: Tool; key: string; name: string; icon: string; color: string; help: string }[] = [
   { id: "select", key: "V", name: "Select & move", icon: '<path d="M5 3l14 8-6 2-2 6z"/>', color: "#efe3cc", help: "Click to pick · drag points and bends to move them · drag a path to bend it · drag the ground to pan" },
   { id: "path", key: "P", name: "Draw paths", icon: '<path d="M4 19c4-8 8 2 16-12"/><circle cx="4" cy="19" r="1.8"/><circle cx="20" cy="7" r="1.8"/>', color: "#a8c48a", help: "Click a point or the ground to start · click to bend · click a point to join (keep going from there) · double-click to end at a new point · Esc stops" },
@@ -940,7 +944,7 @@ function edgeBlock(k: number) {
     <div class="f"><span>Name (for treasures)</span><input type="text" id="eName" value="${e.name ?? ""}" placeholder="optional" style="width:130px"></div></div>`;
 }
 function levelBlock(open: boolean) {
-  const S = ["guide", "builder", "basher", "digger", "floater", "climber", "bomber", "wisp"] as const;
+  const S = ["guide", "builder", "basher", "digger", "floater", "climber", "bomber", "wisp", "lantern"] as const;
   return `<details class="blk lf-felt cream" ${open ? "open" : ""}><summary>The level</summary>
     <div class="f"><span>Name</span><input type="text" id="lName" value="${spec.name}" style="width:170px"></div>
     <div class="f"><span>Tip shown at the start</span></div><input type="text" id="lHint" value="${(spec.hint ?? "").replace(/"/g, "&quot;")}">

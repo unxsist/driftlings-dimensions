@@ -1,4 +1,5 @@
 import { cutawayOpacity } from "../gfx/cutaway";
+import { palette } from "./theme";
 import { fade } from "../gfx/tslUtil";
 import {
   BufferAttribute, DataTexture, DoubleSide, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, Vector3,
@@ -117,9 +118,9 @@ export class Grass {
 
     // Colour: dark rich roots to sunlit yellow-green tips, per-blade hue variation.
     const seed = shape.w;
-    const rootCol = mix(color("#153f22"), color("#1f5128"), seed);
-    const tipCol = mix(color("#3f9a45"), color("#78b84a"), seed.mul(seed));
-    const dry = mix(tipCol, color("#d8d070"), smoothstep(0.9, 1.0, seed).mul(0.6));
+    const rootCol = mix(palette.bladeRootA, palette.bladeRootB, seed);
+    const tipCol = mix(palette.bladeTipA, palette.bladeTipB, seed.mul(seed));
+    const dry = mix(tipCol, palette.bladeDry, smoothstep(0.9, 1.0, seed).mul(0.6));
     mat.colorNode = mix(rootCol, dry, smoothstep(0.0, 0.9, t));
     // Blades between the camera and what you're looking at give way with the terrain.
     mat.opacityNode = cutawayOpacity();
@@ -129,7 +130,7 @@ export class Grass {
     if (dbg !== "2") mat.normalNode = transformNormalToView(normalize(vec3(0, 1, 0)));
     // Backlit glow: tips facing away from the sun glow warm (translucency fake).
     const back = max(dot(normalize(vec3(this.sunDir.x.negate(), 0.2, this.sunDir.z.negate())), vec3(0.5, 0.2, 0.5)), 0);
-    if (dbg !== "1") mat.emissiveNode = color("#ffb45a").mul(pow(t, float(3))).mul(back.mul(0.35).add(0.05)).mul(seed.mul(0.6).add(0.4));
+    if (dbg !== "1") mat.emissiveNode = palette.bladeGlow.mul(pow(t, float(3))).mul(back.mul(0.35).add(0.05)).mul(seed.mul(0.6).add(0.4));
 
     this.mesh = new Mesh(geo, mat);
     this.mesh.frustumCulled = false;

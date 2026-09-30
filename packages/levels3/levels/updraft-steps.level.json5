@@ -1,0 +1,58 @@
+// Updraft Steps — ruins in the clouds. A rune stone's column of wind lifts everyone up to the
+// temple terrace, whose path runs on to the edge of the world unless a guide turns it home.
+// Across the chasm below, a gust blows toward a short cut — but only lemmings holding an
+// umbrella will step into the wind.
+{
+  id: "v3-updraft-steps",
+  name: "Updraft Steps",
+  world: "cloud",
+  hint: "Rune stones lift anyone. The wind only carries those with an umbrella.",
+  lemmings: 18, quota: 12, release: 1.6, time: 300, par: 110, stars: [16000, 19500],
+  skills: { guide: 2, floater: 5 },
+  nodes: {
+    start:    { at: [10, 30], h: 0, entrance: true },
+    j1:       { at: [20, 30], h: 0 },
+    liftFoot: { at: [25, 22], h: 0 },
+    liftTop:  { at: [30, 18], h: 6 },
+    t1:       { at: [40, 17], h: 6 },
+    ledge:    { at: [46, 10], h: 6 },
+    sky:      { at: [48, 6], h: -8, void: true },
+    t2:       { at: [52, 22], h: 6 },
+    gustLip:  { at: [27, 36], h: 0 },
+    gustFar:  { at: [38, 37], h: 0 },
+    g2:       { at: [46, 34], h: 0 },
+    stair:    { at: [54, 30], h: 6 },
+    home:     { at: [62, 24], h: 6, exit: true },
+  },
+  edges: [
+    { from: "start", to: "j1", via: [[15, 29.5]] },
+    { from: "j1", to: "liftFoot", via: [[22, 25]] },
+    { name: "rune-lift", from: "liftFoot", to: "liftTop", kind: "lift", stone: true },
+    { from: "liftTop", to: "t1", via: [[35, 16.5]] },
+    { from: "t1", to: "ledge", via: [[44, 13]] },
+    { from: "ledge", to: "sky", kind: "drop" },
+    { from: "t1", to: "t2", via: [[46, 19]] },
+    { from: "t2", to: "home", via: [[57, 22.5]] },
+    { from: "j1", to: "gustLip", via: [[23, 34]] },
+    { name: "updraft", from: "gustLip", to: "gustFar", kind: "gust", route: "hard" },
+    { from: "gustFar", to: "g2", via: [[42, 36.5]], route: "hard" },
+    { name: "old-stair", from: "g2", to: "stair", via: [[50, 33, 2], [52, 31.5, 4.5]], route: "hard" },
+    { from: "stair", to: "home", via: [[58, 27]] },
+  ],
+  defaults: [
+    { node: "j1", from: "start", to: "liftFoot" },
+    { node: "j1", from: "gustLip", to: "liftFoot" },
+    { node: "t1", from: "liftTop", to: "ledge" },
+  ],
+  collectibles: [{ edge: "old-stair", at: 0.5 }],
+  lands: [
+    { at: [12, 22], r: 5, h: 0 },
+    { at: [36, 24], r: 5, h: 6 },
+    { at: [60, 32], r: 4.5, h: 6 },
+  ],
+  decor: { bigTrees: [[34, 26, 7], [14, 38, 6], [58, 15, 7]] },
+  solution: [
+    // Everyone up the rune lift; a guide at the terrace turns them home.
+    { lemming: 0, guide: "t1", point: "t2" },
+  ],
+}

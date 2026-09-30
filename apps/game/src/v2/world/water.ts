@@ -1,3 +1,4 @@
+import { palette } from "./theme";
 import { fade } from "../gfx/tslUtil";
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, Mesh, MeshStandardNodeMaterial, Vector3 } from "three/webgpu";
 import { color, float, mix, mx_noise_float, normalize, smoothstep, time, transformNormalToView, uv, vec3, abs, pow, max } from "three/tsl";
@@ -45,7 +46,7 @@ export function makeStream(points: Vector3[], halfWidth: (t: number, p: Vector3)
   const n2 = mx_noise_float(vec3(across.mul(9), scroll.mul(4), 3));
   const streaks = smoothstep(0.35, 0.8, mx_noise_float(vec3(across.mul(14), scroll.mul(0.6), 7)));
 
-  const deep = color("#1f6f86"), shallow = color("#63c7c4"), foamCol = color("#f4fbf7");
+  const deep = palette.waterDeep, shallow = palette.waterShallow, foamCol = color("#f4fbf7");
   const body = mix(deep, shallow, pow(edge, float(1.6)).add(n1.mul(0.15)));
   // On the fall the water turns white and ropy: streaks + a foamy lip + mist fading at the bottom.
   const lip = smoothstep(edgeT - 0.015, edgeT + 0.01, flow.div(along)).mul(fade(edgeT + 0.06, edgeT + 0.01, flow.div(along)));

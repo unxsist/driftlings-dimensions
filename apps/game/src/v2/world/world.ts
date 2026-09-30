@@ -16,6 +16,8 @@ import { BloomFlowers, Butterflies, loadBridge, makeFlowers, makeMushrooms } fro
 import { Grass, scatterGrass } from "./grass";
 import { Dirt } from "./dirt";
 import type { WorldDef } from "./worldDefs";
+import { applyPalette, palette, themeOf } from "./theme";
+import { nightSky, scatterTheme, themedBigs, tintRock } from "./themeDecor";
 
 export interface WorldOptions {
   renderer: WebGPURenderer;
@@ -35,14 +37,18 @@ export interface WorldOptions {
 export async function buildWorld(o: WorldOptions, def: WorldDef) {
   const { renderer } = o;
   const SIZE = def.size, groundHeight = def.heightAt;
-  terrainLook.stoneMoss.value = def.stoneMoss ?? 0.85;
+  const theme = themeOf(def.theme);
+  applyPalette(theme);
+  terrainLook.stoneMoss.value = def.stoneMoss ?? theme.stoneMoss;
   const q = new URLSearchParams(location.search);
   const scene = new Scene();
   const sunAz = Number(q.get("sunAz") ?? def.sun.az), sunEl = Number(q.get("sunEl") ?? def.sun.el);
   const sunDir = new Vector3(Math.sin(sunAz) * Math.cos(sunEl), Math.sin(sunEl), Math.cos(sunAz) * Math.cos(sunEl)).normalize();
 
   const sky = makeSky(sunDir);
+  sky.below.value.set(theme.sky.below);
   scene.add(sky.mesh);
+  if (theme.night) scene.add(nightSky(sunDir));
   {
     const envScene = new Scene();
     envScene.add(makeSky(sunDir).mesh);
@@ -66,9 +72,9 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
 
-  const hazeAmt = uniform(0.85);
+  const hazeAmt = uniform(0.85 * theme.haze);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  scene.fogNode = fog(color("#f3dcc4"), (rangeFogFactor(float(140), float(520)) as any).mul(hazeAmt).max((exponentialHeightFogFactor(float(0.0035), float(3)) as any).mul(hazeAmt)));
+  scene.fogNode = fog(palette.fog, (rangeFogFactor(float(140), float(520)) as any).mul(hazeAmt).max((exponentialHeightFogFactor(float(0.0035), float(3)) as any).mul(hazeAmt)));
 
   const fieldBytes = new Uint8Array(await (await fetch(def.fieldUrl)).arrayBuffer());
   const spiritBytes = def.spiritFieldUrl ? new Uint8Array(await (await fetch(def.spiritFieldUrl)).arrayBuffer()) : null;
@@ -117,7 +123,17 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   const treeSrc = await loadTree();
   const treeH = heightOf(treeSrc);
   const trees: Tree[] = [];
+  // The worlds' "trees": oaks in the Meadow; giant crystals, ruins and giant mushrooms elsewhere
+  // (from the Blender kits; oaks if a kit isn't there).
+  const bigs = await themedBigs(theme);
   for (const [x, z, h, rot, seed] of def.trees) {
+    const big = bigs?.(seed, h);
+    if (big) {
+      big.position.set(x, groundHeight(x, z) - 0.1, z);
+      big.rotation.y = rot;
+      scene.add(big);
+      continue;
+    }
     const tr = placeTree(treeSrc, new Vector3(x, groundHeight(x, z) - 0.15, z), h / treeH, rot, seed);
     trees.push(tr);
     scene.add(tr.group);
@@ -131,6 +147,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     for (const p of pathPts) d = Math.min(d, (p.x - x) ** 2 + (p.z - z) ** 2);
     return Math.sqrt(d);
   };
+  if (theme.rockTint !== "#ffffff") for (const r of rockSrc) tintRock(r, theme.rockTint);
   for (const [x, z, sc] of def.rocks(rr, pathDist)) {
     const r = rockSrc[Math.floor(rr() * rockSrc.length)]!.clone();
     r.position.set(x, groundHeight(x, z) - 0.08, z);
@@ -178,7 +195,8 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   const mushrooms = await makeMushrooms(mushSpots);
   scene.add(mushrooms.group);
 
-  const butterflies = await Butterflies.create(Array.from({ length: 14 }, (_, i) => {
+  await scatterTheme(scene, theme, def, pathDist);
+  const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
     const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
     return sp.clone().setY(sp.y + 1.1);
   }));
@@ -194,9 +212,10 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
       if (Math.hypot((x - cx) / rx, (z - cz) / rz) < 1) return new Vector3(x, groundHeight(x, z) + 0.6 + Math.random() * 2.5, z);
     }
   };
-  const fireflies = new Fireflies(140, onIsland);
+  const fireflies = new Fireflies(theme.fireflies[0], onIsland);
   scene.add(fireflies.fx.mesh);
   const motes = new Motes(420, center.clone().setY(14), new Vector3(SIZE[0], 10, SIZE[2]));
+  motes.tint = theme.motes;
   scene.add(motes.fx.mesh);
   const dirt = new Dirt();
   scene.add(dirt.fx.mesh);
@@ -213,8 +232,8 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     rig.camera.updateProjectionMatrix();
   });
 
-  const dayCols = { zen: new Color("#6f9fd8"), mid: new Color("#f2b98f"), hor: new Color("#ffd9a8") };
-  const duskCols = { zen: new Color("#1d2458"), mid: new Color("#7a4f9a"), hor: new Color("#f08a7a") };
+  const dayCols = { zen: new Color(theme.sky.day.zen), mid: new Color(theme.sky.day.mid), hor: new Color(theme.sky.day.hor) };
+  const duskCols = { zen: new Color(theme.sky.dusk.zen), mid: new Color(theme.sky.dusk.mid), hor: new Color(theme.sky.dusk.hor) };
   function setTimeOfDay(tod: number) {
     const el = -0.06 + tod * 0.9;
     const d = new Vector3(Math.sin(sunAz) * Math.cos(el), Math.sin(el), Math.cos(sunAz) * Math.cos(el)).normalize();
@@ -225,15 +244,17 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     sky.zenith.value.lerpColors(duskCols.zen, dayCols.zen, k);
     sky.mid.value.lerpColors(duskCols.mid, dayCols.mid, k);
     sky.horizon.value.lerpColors(duskCols.hor, dayCols.hor, k);
-    sun.intensity = 0.4 + 5.1 * k;
+    sun.intensity = (0.4 + 5.1 * k) * theme.sunK;
     sun.color.setHSL(0.07 + 0.03 * k, 0.9 - 0.3 * Math.max(0, tod - 0.5), 0.6 + 0.15 * k);
-    hemi.intensity = 0.35 + 0.45 * k;
-    hemi.color.lerpColors(new Color("#8a7ab8"), new Color("#ffe2c2"), k);
-    fireflies.fx.intensity.value = 0.3 + (1 - k) * 2.5;
-    mushrooms.setGlow((1 - k) * 1.6);
+    if (theme.sunColor) sun.color.set(theme.sunColor);
+    hemi.intensity = (0.35 + 0.45 * k) * theme.hemiK;
+    hemi.color.lerpColors(new Color("#8a7ab8"), new Color(theme.hemi[0]), k);
+    hemi.groundColor.set(theme.hemi[1]);
+    fireflies.fx.intensity.value = (0.3 + (1 - k) * 2.5) * theme.fireflies[1];
+    mushrooms.setGlow(Math.max((1 - k) * 1.6, theme.mushroomGlow));
     grass.sunDir.value.copy(d);
   }
-  setTimeOfDay(Number(q.get("tod") ?? def.sun.tod));
+  setTimeOfDay(Number(q.get("tod") ?? def.sun.tod ?? theme.tod));
 
   const ray = new Raycaster();
   /** Terrain point under a screen position (NDC). */

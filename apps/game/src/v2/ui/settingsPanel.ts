@@ -1,5 +1,6 @@
 import "./settingsPanel.css";
-import { ICONS, knots, lantern, loadFonts, plain, sprig, stitched } from "./kit";
+import { ICONS, loadFonts, plain, spFlowers, spLantern } from "./kit";
+import { BUTTON_ART } from "./icons";
 import { ACTION_NAME, DEFAULTS, DEFAULT_KEYS, PRESETS, keyLabel, saveSettings, settings, type Action, type Preset, type Settings } from "./settings";
 
 type Tab = "graphics" | "audio" | "controls" | "gameplay" | "access";
@@ -10,7 +11,7 @@ const TABS: { id: Tab; name: string; icon: string }[] = [
   { id: "gameplay", name: "Gameplay", icon: ICONS.lemming },
   { id: "access", name: "Accessibility", icon: ICONS.person },
 ];
-const FILL = ["#7c9a55", "#d98a8a", "#7ea3c4", "#d4b15a", "#a88fc4", "#e0a070"];
+const FILL = ["moss", "rose", "sky", "butter", "lilac", "peach"];
 const SCHEME_HELP = {
   orbit: "Drag to turn round the view · scroll or pinch to zoom · right-drag or Shift-drag to pan · double-click the ground to look there.",
   strategy: "Right-drag to turn · scroll or pinch to zoom · Space-drag or the screen edges to pan.",
@@ -68,21 +69,22 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     if (e.target === root) close(false);
   });
 
+  // Felt sliders with a stitched coloured ribbon and a wooden leaf knob; felt toggles; felt pills.
   const slider = (key: string, v: number, min: number, max: number, color: string) =>
-    `<div class="lf-slider" tabindex="0" role="slider" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${v}" data-k="${key}" data-min="${min}" data-max="${max}" style="--c:${color}">
-      <div class="track"></div><div class="fill" style="width:${((v - min) / (max - min)) * 100}%"></div>
-      <div class="knob" style="left:${((v - min) / (max - min)) * 100}%">${plain(ICONS.leaf, "#6b4b2e", 2)}</div></div>`;
+    `<div class="ss" tabindex="0" role="slider" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${v}" data-k="${key}" data-min="${min}" data-max="${max}">
+      <div class="track sp-pill stone"></div><div class="fill sp-pill ${color}" style="width:calc(${((v - min) / (max - min)) * 100}% + 14px)"></div>
+      <img class="knob" src="/ui/knob.png" alt="" style="left:${((v - min) / (max - min)) * 100}%"></div>`;
   const toggle = (key: string, on: boolean) =>
-    `<button class="lf-toggle ${on ? "on" : ""}" role="switch" aria-checked="${on}" data-t="${key}"><span class="lbl">${on ? "On" : "Off"}</span><span class="knob">${plain(ICONS.leaf, "#6b4b2e", 2)}</span></button>`;
+    `<button class="tg sp-pill ${on ? "moss on" : "stone"}" role="switch" aria-checked="${on}" data-t="${key}"><span class="lbl">${on ? "On" : "Off"}</span><img class="knob" src="/ui/knob.png" alt=""></button>`;
   const seg = (key: string, options: [string, string][], v: string) =>
-    `<div class="lf-seg" data-seg="${key}">${options.map(([id, name]) => `<button data-v="${id}" class="${id === v ? "on" : ""}">${name}</button>`).join("")}</div>`;
+    `<div class="sg" data-seg="${key}">${options.map(([id, name]) => `<button data-v="${id}" class="sp-pill ${id === v ? "moss on" : "stone"}">${name}</button>`).join("")}</div>`;
   let fi = 0;
   const srow = (icon: string, label: string, key: string, v: number, min: number, max: number, fmt: (v: number) => string, sub = "") =>
-    `<div class="row"><span class="ic">${plain(icon)}</span><span class="lbl">${label}${sub ? `<small>${sub}</small>` : ""}</span>${slider(key, v, min, max, FILL[fi++ % FILL.length]!)}<span class="val" data-val="${key}">${fmt(v)}</span></div>`;
+    `<div class="row sp-pill"><span class="ic">${plain(icon)}</span><span class="lbl">${label}${sub ? `<small>${sub}</small>` : ""}</span>${slider(key, v, min, max, FILL[fi++ % FILL.length]!)}<span class="val" data-val="${key}">${fmt(v)}</span></div>`;
   const trow = (icon: string, label: string, key: string, on: boolean, sub = "") =>
-    `<div class="row wide"><span class="ic">${plain(icon)}</span><span class="lbl">${label}${sub ? `<small>${sub}</small>` : ""}</span>${toggle(key, on)}</div>`;
+    `<div class="row wide sp-pill"><span class="ic">${plain(icon)}</span><span class="lbl">${label}${sub ? `<small>${sub}</small>` : ""}</span>${toggle(key, on)}</div>`;
   const grow = (icon: string, label: string, control: string, sub = "") =>
-    `<div class="row wide"><span class="ic">${plain(icon)}</span><span class="lbl">${label}${sub ? `<small>${sub}</small>` : ""}</span>${control}</div>`;
+    `<div class="row wide sp-pill"><span class="ic">${plain(icon)}</span><span class="lbl">${label}${sub ? `<small>${sub}</small>` : ""}</span>${control}</div>`;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const times = (v: number) => `${v.toFixed(1)}×`;
   const signed = (v: number) => `${v >= 0 ? "+" : ""}${Math.round(v * 100)}`;
@@ -154,7 +156,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
           </div>
           <div>
             <h3>${plain(ICONS.keys)} Keys</h3>
-            <div class="keys">${acts.map((k) => `<span>${ACTION_NAME[k]}</span><button class="lf-key ${listening === k ? "listening" : ""}" data-key="${k}">${listening === k ? "press a key…" : draft.controls.keys[k] ? keyLabel(draft.controls.keys[k]) : "—"}</button>`).join("")}</div>
+            <div class="keys">${acts.map((k) => `<span>${ACTION_NAME[k]}</span><button class="kc ${listening === k ? "listening" : ""}" data-key="${k}">${listening === k ? "press a key…" : draft.controls.keys[k] ? keyLabel(draft.controls.keys[k]) : "—"}</button>`).join("")}</div>
             <p class="note">Click a key to change it. Space pauses too; arrow keys always pan. <button class="reset" data-resetkeys>Reset keys</button></p>
           </div></div>`;
       }
@@ -180,19 +182,24 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
   }
 
   function render() {
+    const scroll = root.querySelector(".board")?.scrollTop ?? 0;
     root.innerHTML = `
-      <div class="frame lf-wood flat">
-        ${knots(21, 4)}${sprig(false).replace("lf-sprig", "lf-sprig tl")}${sprig(true, "#f5e3a8").replace("lf-sprig", "lf-sprig br")}
-        ${lantern({ left: "-30px", top: 40, drop: 40, delay: -1.3 })}${lantern({ right: "-30px", top: 40, drop: 70, size: 34, delay: -3.1 })}
-        <h1>Settings</h1>
-        <div class="tabs" role="tablist">${TABS.map((t) => `<button class="tab lf-felt ${t.id === tab ? "on" : ""}" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}">${stitched(t.icon, t.id === tab ? "#fff" : "#6b4b2e", 2)}${t.name}</button>`).join("")}</div>
-        <div class="board lf-felt cream">${body()}</div>
+      <div class="frame">
+        ${spLantern({ left: "-18px", top: -30, drop: 60, delay: -1.3 })}${spLantern({ right: "-18px", top: -30, drop: 100, size: 42, delay: -3.1 })}
+        <div class="tabs" role="tablist">${TABS.map((t) => `<button class="tab ${t.id === tab ? "on" : ""}" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}">${plain(t.icon, t.id === tab ? "#fff" : "#6b4b2e", 2.2)}${t.name}</button>`).join("")}
+          <img class="peeker" src="/ui/lemming_head.png" alt=""></div>
+        <div class="logs"></div>
+        <div class="board sp-panel">${body()}</div>
+        ${spFlowers("fl")}${spFlowers("fr")}
         <div class="foot">
-          <button class="lf-pill lf-wood flat back">${plain(ICONS.back, "#4a3526", 2.4).replace("<svg ", '<svg width="22" height="22" ')} Back</button>
+          <button class="sp-pbtn back">${BUTTON_ART.back!.replace("<svg ", '<svg width="24" height="24" ')} Back</button>
           <button class="reset" data-resettab>Defaults for this tab</button>
-          <button class="lf-pill lf-felt apply">${plain(ICONS.check, "#fff", 2.6).replace("<svg ", '<svg width="22" height="22" ')} Apply Changes</button>
+          <button class="peek sp-pill stone" title="Hold to see the game">${plain(ICONS.eye, "#4a3526", 2.2)} hold to peek</button>
+          <button class="sp-pill moss apply">${BUTTON_ART.check!.replace("<svg ", '<svg width="24" height="24" ')} Apply Changes</button>
         </div>
       </div>`;
+    const b = root.querySelector(".board");
+    if (b) b.scrollTop = scroll;
     bind();
   }
 
@@ -243,13 +250,16 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       render();
     };
     (root.querySelector(".back") as HTMLButtonElement).onclick = () => close(false);
+    const peek = root.querySelector(".peek") as HTMLButtonElement;
+    peek.onpointerdown = () => root.classList.add("peek", "peek-all");
+    peek.onpointerup = peek.onpointerleave = () => root.classList.remove("peek", "peek-all");
     (root.querySelector(".apply") as HTMLButtonElement).onclick = () => close(true);
-    root.querySelectorAll<HTMLElement>(".lf-slider").forEach((el) => {
+    root.querySelectorAll<HTMLElement>(".ss").forEach((el) => {
       const k = el.dataset.k!, min = Number(el.dataset.min), max = Number(el.dataset.max);
       const step = (max - min) / 20;
       const show = (v: number) => {
         const f = ((v - min) / (max - min)) * 100;
-        (el.querySelector(".fill") as HTMLElement).style.width = `${f}%`;
+        (el.querySelector(".fill") as HTMLElement).style.width = `calc(${f}% + 14px)`;
         (el.querySelector(".knob") as HTMLElement).style.left = `${f}%`;
         el.setAttribute("aria-valuenow", String(v));
         const val = root.querySelector(`[data-val="${k}"]`);
@@ -260,7 +270,12 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
         set(k, Number(v.toFixed(3)));
         show(v);
         const seg = root.querySelector('[data-seg="graphics.preset"]');
-        if (seg && k.startsWith("graphics.")) seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === "custom"));
+        if (seg && k.startsWith("graphics.")) seg.querySelectorAll("button").forEach((b) => {
+          const on = b.dataset.v === "custom";
+          b.classList.toggle("on", on);
+          b.classList.toggle("moss", on);
+          b.classList.toggle("stone", !on);
+        });
       };
       const at = (e: PointerEvent) => {
         const r = el.getBoundingClientRect();
@@ -270,8 +285,12 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
         el.setPointerCapture(e.pointerId);
         at(e);
         el.onpointermove = at;
+        if (k.startsWith("graphics.")) root.classList.add("peek");
       };
-      el.onpointerup = () => (el.onpointermove = null);
+      el.onpointerup = () => {
+        el.onpointermove = null;
+        root.classList.remove("peek");
+      };
       el.onkeydown = (e) => {
         const v = get(k) as number;
         if (e.key === "ArrowRight" || e.key === "ArrowUp") setV(v + step);

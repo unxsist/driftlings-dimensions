@@ -6,7 +6,7 @@ import { CAMPAIGN3, generate, parseSpec, runPlan } from "../src";
 
 const load = (n: string) => generate(parseSpec(readFileSync(new URL(`../levels/${n}.level.json5`, import.meta.url), "utf8")));
 
-describe("meadow levels", () => {
+describe("campaign levels", () => {
   for (const name of CAMPAIGN3) {
     it(`${name}: lost if you do nothing, three stars with the reference solution`, () => {
       const g = load(name);

@@ -1,0 +1,36 @@
+/*
+ * Rendered sprites (tools/blender/ui_sprites.py → /ui/*.png) as reusable pieces.
+ * Planks, pills and panels are 9-slices (border-image) so they stretch without distorting
+ * their rounded, weathered ends.
+ */
+.sp-plank { border-style: solid; border-width: 22px 30px; border-image: url(/ui/plank_sign.png) 60 70 fill / 22px 30px stretch; filter: drop-shadow(0 6px 8px rgba(50, 30, 15, 0.35)); }
+.sp-shelf { border-style: solid; filter: drop-shadow(0 6px 8px rgba(50, 30, 15, 0.35)); border-width: 30px 44px; border-image: url(/ui/plank_shelf.png) 70 110 fill / 30px 44px stretch; }
+.sp-rail { border-style: solid; filter: drop-shadow(0 6px 8px rgba(50, 30, 15, 0.35)); border-width: 18px 30px; border-image: url(/ui/plank_rail.png) 55 80 fill / 18px 30px stretch; }
+.sp-tag { border-style: solid; border-width: 12px 14px; border-image: url(/ui/plank_tag.png) 34 40 fill / 12px 14px stretch; filter: drop-shadow(0 3px 3px rgba(50, 30, 15, 0.35)); }
+.sp-pbtn { border-style: solid; filter: drop-shadow(0 4px 5px rgba(50, 30, 15, 0.3)); border-width: 16px 24px; border-image: url(/ui/plank_btn.png) 45 60 fill / 16px 24px stretch; }
+.sp-beam { border-style: solid; border-width: 0 70px; border-image: url(/ui/log_beam.png) 0 140 fill / 0 70px stretch; filter: drop-shadow(0 5px 6px rgba(50, 30, 15, 0.4)); }
+.sp-pill { border-style: solid; border-width: 20px 24px; border-image: url(/ui/felt_pill_cream.png) 56 60 fill / 20px 24px stretch; filter: drop-shadow(0 4px 5px rgba(50, 30, 15, 0.28)); }
+.sp-pill.peach { border-image-source: url(/ui/felt_pill_peach.png); }
+.sp-pill.pink { border-image-source: url(/ui/felt_pill_pink.png); }
+.sp-pill.lilac { border-image-source: url(/ui/felt_pill_lilac.png); }
+.sp-pill.sky { border-image-source: url(/ui/felt_pill_sky.png); }
+.sp-pill.slate { border-image-source: url(/ui/felt_pill_slate.png); }
+.sp-pill.sage { border-image-source: url(/ui/felt_pill_sage.png); }
+.sp-pill.moss { border-image-source: url(/ui/felt_pill_moss.png); }
+.sp-pill.butter { border-image-source: url(/ui/felt_pill_butter.png); }
+.sp-pill.stone { border-image-source: url(/ui/felt_pill_stone.png); }
+.sp-pill.gold { border-image-source: url(/ui/felt_pill_gold.png); }
+.sp-plank, .sp-shelf, .sp-rail, .sp-tag, .sp-pbtn, .sp-beam, .sp-pill, .sp-panel, .sp-branch { border-color: transparent; }
+.sp-panel { border-style: solid; border-width: 40px; border-image: url(/ui/felt_panel.png) 90 fill / 40px stretch; filter: drop-shadow(0 10px 18px rgba(50, 30, 15, 0.35)); }
+.sp-disc { background: center / contain no-repeat; filter: drop-shadow(0 4px 4px rgba(50, 30, 15, 0.35)); }
+.sp-rope { position: absolute; width: 7px; background: url(/ui/rope_v.png) center top / 7px auto repeat-y; pointer-events: none; filter: drop-shadow(1px 2px 1px rgba(40, 25, 10, 0.35)); }
+.sp-lantern { position: absolute; width: 46px; pointer-events: none; transform-origin: 50% 0; animation: sp-sway 5.5s ease-in-out infinite; z-index: 2; }
+.sp-lantern::before { content: ""; position: absolute; left: 50%; top: calc(100% - 38px); width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 196, 110, 0.55), rgba(255, 170, 80, 0.18) 45%, transparent 70%); pointer-events: none; animation: sp-flicker 3.4s ease-in-out infinite; }
+.sp-lantern .str { width: 7px; margin: 0 auto; background: url(/ui/rope_v.png) center top / 7px auto repeat-y; }
+.sp-lantern img { display: block; width: 100%; position: relative; filter: drop-shadow(0 0 10px rgba(255, 190, 90, 0.9)); }
+@keyframes sp-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes sp-flicker { 0%, 100% { opacity: 1; } 45% { opacity: 0.82; } 60% { opacity: 0.95; } }
+.sp-flowers { position: absolute; width: 64px; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.3)); }
+.sp-branch { position: absolute; height: 40px; border-style: solid; border-width: 0 60px; border-image: url(/ui/branch.png) 0 140 fill / 0 60px stretch; filter: drop-shadow(0 5px 5px rgba(40, 25, 10, 0.35)); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .sp-lantern, .sp-lantern::before { animation: none; } }
+:root.lf-still .sp-lantern, :root.lf-still .sp-lantern::before { animation: none; }

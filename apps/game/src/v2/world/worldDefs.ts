@@ -3,6 +3,10 @@ import type { Object3D } from "three/webgpu";
 /** Everything level-specific about how a world looks; the builder does the rest. */
 export interface WorldDef {
   fieldUrl: string;
+  /** Which world's look (meadow, crystal, cloud, mushroom). */
+  theme?: string;
+  /** On the island, away from its rim (for scattering props). */
+  onLand?(x: number, z: number): boolean;
   /** Spirit structures (levels with lanterns). */
   spiritFieldUrl?: string;
   size: [number, number, number];

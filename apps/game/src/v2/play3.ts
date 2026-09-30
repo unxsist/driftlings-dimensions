@@ -68,6 +68,7 @@ showDefaults();
 onSettings(showDefaults);
 const links = new LinkProps(level);
 world.scene.add(links.group);
+void links.loadKits();
 
 // ─── Game state ─────────────────────────────────────────────────────────────
 let sim: PathSim;
@@ -356,6 +357,25 @@ function handle(events: SimEvent[]) {
         hud.banner("found a treasure!", "#e9b24a");
         break;
       }
+      case "bounce":
+        links.bounced(sim.lem.edge[e.id]!);
+        audio.sfx("land", { pos: at(lemWorld(e.id)), pitch: 1.7 });
+        world.dirt.burst(lemWorld(e.id), 18, 0.6, [0.6, 1.0, 0.95]);
+        break;
+      case "lit": {
+        const E = level.edges[e.edge]!;
+        const m = wv(edgePoint(E, Math.trunc(edgeLen(E) / 2)));
+        world.dirt.burst(m.add(new Vector3(0, 0.6, 0)), 60, 1.2, [0.6, 0.9, 1.0]);
+        audio.sfx("collectGolden", { pos: at(m), pitch: 1.4 });
+        hud.banner("the spirit glass wakes!");
+        break;
+      }
+      case "ride":
+        audio.sfx("brick", { pos: at(lemWorld(e.id)), pitch: 0.6 });
+        break;
+      case "glide":
+        audio.sfx("gravityFlip", { pos: at(lemWorld(e.id)), pitch: 0.8 });
+        break;
       case "lift":
         audio.sfx("gravityFlip", { pos: at(lemWorld(e.id)), pitch: 1.3 });
         world.dirt.burst(lemWorld(e.id), 20, 0.7, [0.75, 0.9, 1.0]);
@@ -523,6 +543,7 @@ const WHAT: Record<Skill, string> = {
   climber: "takes a rope: climbs the next wall",
   wisp: "takes a wisp: floats up the next column of light",
   bomber: "goes boom in 5 s: blasts crumbly walls open",
+  lantern: "takes a lantern: lights spirit-glass bridges as it walks",
 };
 const INTRO: Record<Skill, string> = {
   guide: "Guide: point near a junction and click an arrow to plant a signpost",
@@ -533,6 +554,7 @@ const INTRO: Record<Skill, string> = {
   climber: "Climber: click a lemming to give it a rope",
   wisp: "Wisp: click a lemming to give it a wisp",
   bomber: "Bomber: click a lemming to light its fuse",
+  lantern: "Lantern: click a lemming to give it a lantern",
 };
 function whyNotText(i: number, s: Skill): string | null {
   const why = sim.whyNot(i, s);
@@ -685,7 +707,9 @@ renderer.setAnimationLoop(() => {
   entrance.update(t, dt, rig.camera.position);
   for (const h of homes) h.tree.update(dt, t);
   planks.update(dt);
-  links.update(dt, t, sim);
+  links.update(dt, t, sim, (i) => lemmings.positionOf(i) ?? null);
+  // Lantern-bearers light their surroundings (and any spirit glass they near).
+  world.setLanterns(lemmings.lanternSpots(view.asSim2));
   // The ring under the target lemming, the badge over it, the line of guidance on the shelf.
   const g = guidance();
   const ok = g.tone !== "no";

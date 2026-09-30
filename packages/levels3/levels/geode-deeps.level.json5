@@ -1,0 +1,82 @@
+// Geode Deeps — a big hollow island. From the three-way under the portal:
+//   north: a crystal rockfall blocks the mine-cart station (bomb it); the cart runs down to the
+//          deep cavern, where a second fork leads on home or off a broken rail into the dark
+//   east:  a crystal floor over a hidden geode cave (dig through: the secret, with a treasure)
+//   south: a lip over the lower cavern — a long fall without an umbrella
+// Left alone they wander south and over the lip.
+{
+  id: "v3-geode-deeps",
+  name: "Geode Deeps",
+  world: "crystal",
+  hint: "Crystals block the station. Some doors only open with a bang.",
+  lemmings: 30, quota: 22, release: 1.2, time: 360, par: 150, stars: [34000, 41000],
+  skills: { guide: 3, bomber: 1, digger: 1, floater: 3 },
+  nodes: {
+    start:   { at: [10, 40], h: 8, entrance: true },
+    x:       { at: [22, 40], h: 8 },
+    n1:      { at: [25, 30], h: 8 },
+    gate:    { at: [29, 25], h: 8 },
+    station: { at: [34, 22], h: 8 },
+    deep:    { at: [52, 22], h: 1 },
+    d2:      { at: [58, 28], h: 1 },
+    broken:  { at: [62, 18], h: 1 },
+    dark:    { at: [65, 13], h: -8, void: true },
+    e1:      { at: [33, 41], h: 8 },
+    crack:   { at: [40, 42], h: 8 },
+    under:   { at: [40.5, 42], h: 2 },
+    geode:   { at: [52, 46], h: 2 },
+    s1:      { at: [24, 51], h: 8 },
+    lip:     { at: [30, 56], h: 8 },
+    landing: { at: [36, 58], h: 1 },
+    v1:      { at: [52, 57], h: 1 },
+    home:    { at: [72, 36], h: 1, exit: true },
+  },
+  edges: [
+    { from: "start", to: "x", via: [[16, 39]] },
+    // North: the station behind the rockfall, the cart down to the deep cavern.
+    { from: "x", to: "n1", via: [[23, 35]] },
+    { from: "n1", to: "gate", via: [[27, 27.5]] },
+    { name: "rockfall", from: "gate", to: "station", kind: "blast" },
+    { name: "rails", from: "station", to: "deep", kind: "cart", via: [[40, 19], [47, 19.5]] },
+    { from: "deep", to: "d2", via: [[56, 24]] },
+    { from: "d2", to: "broken", via: [[61, 23]] },
+    { from: "broken", to: "dark", kind: "drop" },
+    { from: "d2", to: "home", via: [[65, 32]] },
+    // East: the crystal floor, the geode cave.
+    { from: "x", to: "e1", via: [[28, 40.5]] },
+    { from: "e1", to: "crack", via: [[37, 41.5]] },
+    { from: "crack", to: "under", kind: "dig", route: "secret" },
+    { name: "geode", from: "under", to: "geode", via: [[45, 44], [49, 46]], cave: true, route: "secret" },
+    { from: "geode", to: "v1", via: [[52, 52]], route: "secret" },
+    // South: the lip, the lower cavern.
+    { from: "x", to: "s1", via: [[23, 46]] },
+    { from: "s1", to: "lip", via: [[27, 54]] },
+    { from: "lip", to: "landing", kind: "drop", route: "hard" },
+    { from: "landing", to: "v1", via: [[44, 59]] },
+    { from: "v1", to: "home", via: [[62, 50], [69, 42]] },
+  ],
+  defaults: [
+    { node: "x", from: "start", to: "s1" },
+    { node: "x", from: "s1", to: "e1" },
+    { node: "x", from: "e1", to: "n1" },
+    { node: "x", from: "n1", to: "s1" },
+    { node: "d2", from: "deep", to: "broken" },
+    { node: "v1", from: "landing", to: "home" },
+    { node: "v1", from: "geode", to: "home" },
+  ],
+  collectibles: [{ edge: "geode", at: 0.55 }],
+  lands: [
+    { at: [12, 28], r: 6, h: 8 },
+    { at: [14, 52], r: 5, h: 8 },
+    { at: [44, 30], r: 6, h: 1 },
+    { at: [60, 44], r: 6, h: 1 },
+  ],
+  decor: { bigTrees: [[14, 28, 9], [46, 32, 8], [60, 46, 7]] },
+  solution: [
+    // A guide sends everyone north; a bomber lit ~5 s from the rockfall goes off right at it;
+    // a second guide down in the deep cavern turns them home.
+    { lemming: 0, guide: "x", point: "n1" },
+    { lemming: 1, skill: "bomber", near: "gate", within: 5.6 },
+    { lemming: 2, guide: "d2", point: "home" },
+  ],
+}

@@ -1,6 +1,7 @@
 import { fade } from "../gfx/tslUtil";
 import { cutawayOpacity } from "../gfx/cutaway";
 import { DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
+import { palette } from "../world/theme";
 import { abs, attribute, cameraPosition, color, dot, float, frontFacing, min, mix, normalize, uniform, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, normalWorld, positionWorld, sin, smoothstep, vec3 } from "three/tsl";
 
 /**
@@ -25,12 +26,13 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
   const n2 = mx_noise_float(p.mul(2.2));
   const n3 = mx_noise_float(p.mul(7.5));
 
-  const grassA = color("#6fae4a"), grassB = color("#a8c95a"), grassC = color("#3f7d3a");
+  const P = palette;
+  const grassA = P.grassA, grassB = P.grassB, grassC = P.grassC;
   const grass = mix(mix(grassA, grassB, smoothstep(-0.2, 0.5, n1)), grassC, smoothstep(0.2, 0.7, n2).mul(0.35));
-  const soil = mix(color("#6e4a36"), color("#94684a"), smoothstep(-0.3, 0.4, n1.add(n3.mul(0.3))));
-  const stoneBase = mix(color("#7d7a86"), color("#a49e98"), smoothstep(-0.4, 0.5, n1.add(n3.mul(0.4))));
-  const moss = mix(color("#4f7f36"), color("#8fb04c"), smoothstep(-0.3, 0.6, n2));
-  const sand = mix(color("#c9a877"), color("#e0c99b"), smoothstep(-0.3, 0.4, n3));
+  const soil = mix(P.soilA, P.soilB, smoothstep(-0.3, 0.4, n1.add(n3.mul(0.3))));
+  const stoneBase = mix(P.stoneA, P.stoneB, smoothstep(-0.4, 0.5, n1.add(n3.mul(0.4))));
+  const moss = mix(P.mossA, P.mossB, smoothstep(-0.3, 0.6, n2));
+  const sand = mix(P.sandA, P.sandB, smoothstep(-0.3, 0.4, n3));
   const wood = color("#a0703f");
 
   // Grass on gentle slopes of soil; moss on upward-facing stone.

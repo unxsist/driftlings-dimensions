@@ -578,16 +578,22 @@ def plank(name, w, h, seed=1, light="#e6d3b3", mid="#cdb48e", dark="#8f6e4c", re
     wm = wood_mat("wood", light, mid, dark)
     r = min(h * 0.28, 0.35)
     out = rounded_rect(w, h, r, 10, wobble=0.045, seed=seed)
-    out = densify(out, 0.05)
+    # (Keep the outline under ~250 points: the bevel gets very slow on long n-gons.)
+    out = densify(out, max(0.05, 2 * (w + h) / 250))
     rng = random.Random(seed)
     # Chip the corners a little.
     out = [(x + rng.uniform(-0.008, 0.008), y + rng.uniform(-0.008, 0.008)) for x, y in out]
+    print("PLANK outline", len(out), flush=True)
     board = outline_prism("board", out, depth, wm, bevel=0.05, segs=3)
+    print("PLANK prism", len(board.data.vertices), flush=True)
     # Subdivide the top face a little and dent it so light rakes across the grain.
-    mod = board.modifiers.new("sub", 'SUBSURF')
-    mod.levels = 2
-    mod.render_levels = 2
+    # Even topology for the dents (subsurf chokes on the long n-gon caps).
+    mod = board.modifiers.new("rm", 'REMESH')
+    mod.mode = 'VOXEL'
+    mod.voxel_size = max(0.018, w / 400)
     apply_modifiers(board)
+    shade_smooth(board)
+    print("PLANK subsurf", len(board.data.vertices), flush=True)
     for v in board.data.vertices:
         if v.co.z > depth * 0.5:
             v.co.z += noise.noise(Vector((v.co.x * 0.8, v.co.y * 3.0, seed))) * 0.035
@@ -914,6 +920,42 @@ def logo(name):
     render(name)
 
 
+def log_frame(name, w=9.0, h=6.0, r=0.28):
+    """A frame of four weathered logs, overlapping and lashed with rope at the corners
+    (the settings board's frame, as a 9-slice with an empty middle)."""
+    new_scene()
+    wm = wood_mat("wood", light="#dcc39c", mid="#b99a70", dark="#7e603f", grain_scale=2.2)
+    rm = rope_mat()
+    rng = random.Random(21)
+
+    def log(a, b, rad, seed):
+        d = (b - a)
+        L = d.length
+        prof = [(0.0, 0), (rad * 0.8, 0), (rad * 0.97, 0.05)] + [(rad * (1 + 0.04 * math.sin(i * 1.3 + seed)), 0.1 + (L - 0.2) * i / 30) for i in range(31)] + [(rad * 0.97, L - 0.05), (rad * 0.8, L), (0.0, L)]
+        ob = lathe(f"log{seed}", prof, seg=24, mat=wm)
+        rot = Vector((0, 0, 1)).rotation_difference(d.normalized())
+        ob.matrix_basis = Matrix.Translation(a) @ rot.to_matrix().to_4x4()
+        apply_transform_(ob)
+        for v in ob.data.vertices:
+            v.co += v.normal * noise.noise(v.co * 3 + Vector((seed, 0, 0))) * 0.025
+        return ob
+    ext = 0.45
+    log(Vector((-w / 2 - ext, h / 2, 0)), Vector((w / 2 + ext, h / 2, 0)), r, 1)
+    log(Vector((-w / 2 - ext * 0.6, -h / 2, 0)), Vector((w / 2 + ext * 0.6, -h / 2, 0)), r * 1.05, 2)
+    log(Vector((-w / 2, h / 2 + ext * 0.6, -0.1)), Vector((-w / 2, -h / 2 - ext * 0.6, -0.1)), r * 0.92, 3)
+    log(Vector((w / 2, h / 2 + ext * 0.6, -0.1)), Vector((w / 2, -h / 2 - ext * 0.6, -0.1)), r * 0.92, 4)
+    # Rope lashings at the corners: a few X-wraps.
+    for cx in (-w / 2, w / 2):
+        for cy in (-h / 2, h / 2):
+            for k in range(4):
+                a = math.radians(45 + 90 * (k % 2)) + rng.uniform(-0.1, 0.1)
+                R = r * 1.25
+                pts = [Vector((cx + math.cos(a) * t * R * 1.6, cy + math.sin(a) * t * R * 1.6, (1 - t * t) * 0.08 + r * 0.9)) for t in [i / 8 * 2 - 1 for i in range(9)]]
+                tube(f"lash{cx}{cy}{k}", pts, 0.045, rm, res=4)
+    ortho_cam(w + 1.4, h + 1.4, res=(int((w + 1.4) * 110), int((h + 1.4) * 110)))
+    render(name)
+
+
 # ---------------------------------------------------------------- main
 def main():
     os.makedirs(OUT, exist_ok=True)
@@ -946,6 +988,7 @@ def main():
         ("knob", lambda: knob("knob")),
         ("flowers", lambda: flowers("flowers")),
         ("logo", lambda: logo("logo")),
+        ("log_frame", lambda: log_frame("log_frame")),
     ]
     for name, fn in jobs:
         if wanted(name):

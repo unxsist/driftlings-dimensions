@@ -1,31 +1,45 @@
-/* The main menu (docs/art/ref/ui-main-menu-lantern-felt.png). */
-.mm { position: fixed; inset: 0; pointer-events: none; zoom: var(--lf-ui-scale); }
+/* The main menu (docs/art/ref/ui-main-menu-lantern-felt.png): the felt banner hangs from a
+   birch branch on the right, the menu's felt tags hang below it on two ropes, lanterns and
+   flowers blur in the foreground. */
+.mm { position: fixed; inset: 0; pointer-events: none; font-family: var(--lf-body); color: var(--lf-ink); }
 .mm > * { pointer-events: auto; }
-.mm .col { position: absolute; left: clamp(16px, 5vw, 90px); top: 22px; display: flex; flex-direction: column; align-items: flex-start; pointer-events: none; }
+.mm .col { position: absolute; right: clamp(16px, 4vw, 70px); top: 0; width: min(540px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: center; pointer-events: none; zoom: var(--lf-ui-scale); }
 .mm .col > * { pointer-events: auto; }
-.mm .logo { position: relative; width: min(520px, calc(100vw - 32px)); pointer-events: none; animation: mm-sway 7s ease-in-out infinite; transform-origin: 50% 0; }
-@keyframes mm-sway { 50% { transform: rotate(0.8deg); } 0%, 100% { transform: rotate(-0.8deg); } }
-.mm .logo .branch { position: relative; height: 22px; margin: 0 -24px; border-radius: 12px; }
-.mm .logo .branch .lf-sprig { top: -18px; }
-.mm .logo .ropes { position: relative; height: 26px; }
-.mm .logo .ropes .lf-rope { top: -4px; height: 32px; }
-.mm .logo svg.banner { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 14px rgba(60, 35, 60, 0.3)); }
-.mm .menu { position: relative; margin: 0 0 0 clamp(24px, 8vw, 110px); display: flex; flex-direction: column; gap: 14px; padding-top: 14px; }
-.mm .menu > .lf-rope { top: -8px; bottom: 30px; }
-.mm .menu .tag { position: relative; display: flex; align-items: center; gap: 12px; width: 250px; padding: 11px 22px 13px; font-family: var(--lf-title); font-weight: 600; font-size: 25px; color: var(--lf-ink); transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.25s; }
-.mm .menu .tag:nth-child(odd) { transform: rotate(-1.2deg); }
-.mm .menu .tag:nth-child(even) { transform: rotate(1deg); }
-.mm .menu .tag svg { width: 28px; height: 28px; flex-shrink: 0; }
-.mm .menu .tag small { display: block; font-family: var(--lf-hand); font-weight: normal; font-size: 15px; color: var(--lf-ink-soft); margin-top: -3px; }
-.mm .menu .tag:hover, .mm .menu .tag:focus-visible { transform: translateX(8px) rotate(-0.5deg); outline: none; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 0 0 3px rgba(255, 214, 130, 0.9), 0 0 26px rgba(255, 190, 90, 0.8), 0 8px 16px rgba(60, 35, 20, 0.22); }
-.mm .menu .tag[disabled] { opacity: 0.55; cursor: default; }
-.mm .menu .tag[disabled]:hover { transform: none; box-shadow: none; }
-.mm .foot { position: absolute; right: 18px; bottom: 14px; font-family: var(--lf-hand); font-size: 15px; color: rgba(255, 250, 240, 0.85); text-shadow: 0 1px 3px rgba(60, 35, 60, 0.5); pointer-events: none; }
+.mm .hang { position: relative; width: 100%; padding-top: 18px; animation: mm-sway 7s ease-in-out infinite; transform-origin: 50% 0; pointer-events: none; }
+@keyframes mm-sway { 0%, 100% { transform: rotate(-0.7deg); } 50% { transform: rotate(0.7deg); } }
+.mm .hang .sp-branch { position: relative; left: -30px; width: calc(100% + 80px); }
+.mm .hang .sitter { position: absolute; right: 40px; top: -8px; width: 60px; transform: rotate(10deg); filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.4)); }
+.mm .hang .sp-rope { z-index: 0; }
+.mm .hang .logo { position: relative; display: block; width: 100%; margin-top: -2px; filter: drop-shadow(0 12px 14px rgba(50, 30, 50, 0.35)); z-index: 1; }
+.mm .menu { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: -4px; padding: 16px 0 0; width: 300px; }
+.mm .menu .tag { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; width: 270px; height: 66px; padding: 0 6px; font-family: var(--lf-title); font-weight: 600; font-size: 25px; color: #5b3f27; cursor: pointer; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.25s; }
+.mm .menu .tag:nth-of-type(odd) { transform: rotate(-1deg); }
+.mm .menu .tag:nth-of-type(even) { transform: rotate(0.8deg); }
+.mm .menu .tag .ic { width: 38px; height: 38px; flex-shrink: 0; display: grid; place-items: center; }
+.mm .menu .tag .ic svg, .mm .menu .tag .ic img { width: 38px; height: 38px; }
+.mm .menu .tag .lb { flex: 1; text-align: center; margin-right: 38px; }
+.mm .menu .tag::before, .mm .menu .tag::after { content: ""; position: absolute; top: 50%; width: 16px; height: 10px; margin-top: -5px; border-radius: 6px; background: url(/ui/rope_v.png) center / 7px auto repeat-y; transform: rotate(90deg); }
+.mm .menu .tag::before { left: -10px; }
+.mm .menu .tag::after { right: -10px; }
+.mm .menu .tag:hover, .mm .menu .tag:focus-visible, .mm .menu .tag.glow { outline: none; filter: drop-shadow(0 0 5px #fff3c0) drop-shadow(0 0 16px rgba(255, 200, 100, 0.9)); }
+.mm .menu .tag:hover, .mm .menu .tag:focus-visible { transform: translateX(-6px) rotate(-0.5deg) scale(1.03); }
+.mm .menu .tag[disabled] { opacity: 0.6; cursor: default; filter: saturate(0.6); }
+.mm .menu .tag[disabled]:hover { transform: none; }
+.mm .foot { position: absolute; left: 18px; bottom: 12px; font-size: 13px; font-weight: 700; color: rgba(255, 250, 240, 0.85); text-shadow: 0 1px 3px rgba(60, 35, 60, 0.6); pointer-events: none; }
+/* Foreground: big soft lanterns and flowers, out of focus. */
+.mm .fg { position: absolute; inset: 0; pointer-events: none; }
+.mm .fg .bokeh { filter: blur(3px); opacity: 0.95; }
+.mm .fg .bokeh.far { filter: blur(1.5px); }
+.mm .fg .bokeh img { filter: drop-shadow(0 0 22px rgba(255, 190, 90, 0.95)); }
+.mm .fg .bokeh-fl { position: absolute; width: 280px; filter: blur(5px) brightness(0.95); opacity: 0.9; }
+.mm .fg .bokeh-fl.l { left: -60px; bottom: -70px; transform: rotate(12deg); }
+.mm .fg .bokeh-fl.r { right: 38vw; bottom: -90px; width: 220px; transform: scaleX(-1) rotate(-8deg); opacity: 0.7; }
 .mm .card-wrap { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(40, 25, 50, 0.4); padding: 16px; }
-.mm .card { width: min(520px, 100%); padding: 16px; border-radius: 26px; }
-.mm .card .board { padding: 22px 28px; border-radius: 16px; font-size: 19px; line-height: 1.35; }
+.mm .card { width: min(520px, 100%); }
+.mm .card .board { padding: 20px 26px; font-size: 16px; font-weight: 700; line-height: 1.45; color: #5b3f27; }
 .mm .card h2 { margin: 0 0 8px; font-family: var(--lf-title); font-weight: 600; font-size: 30px; text-align: center; }
-.mm .card .actions { text-align: center; margin-top: 14px; }
-@media (max-width: 700px) { .mm .menu .tag { width: 210px; font-size: 21px; } }
-@media (prefers-reduced-motion: reduce) { .mm .logo { animation: none; } }
-:root.lf-still .mm .logo { animation: none; }
+.mm .card .actions { text-align: center; margin-top: 12px; }
+.mm .card .actions button { display: inline-flex; align-items: center; gap: 8px; font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: #fff; cursor: pointer; padding: 0 6px; }
+@media (max-width: 800px) { .mm .col { width: min(360px, calc(100vw - 32px)); } .mm .menu .tag { width: 230px; height: 56px; font-size: 21px; } }
+@media (prefers-reduced-motion: reduce) { .mm .hang { animation: none; } }
+:root.lf-still .mm .hang { animation: none; }

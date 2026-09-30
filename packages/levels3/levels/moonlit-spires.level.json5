@@ -1,0 +1,73 @@
+// Moonlit Spires — three tiers of giant mushrooms at night. Home is the lit hollow at the top.
+// Bounce mushrooms throw anyone up a tier; two spirit bridges wait for a lantern. From the
+// portal's fork, north bounces up to a middle terrace whose path runs off its edge (unless the
+// spirit bridge there is lit and a guide points to it); south crosses low spirit glass to a
+// second bounce that joins the way up.
+{
+  id: "v3-moonlit-spires",
+  name: "Moonlit Spires",
+  world: "mushroom",
+  hint: "Bounce caps throw you up. A lantern lights the glass — and the way.",
+  lemmings: 28, quota: 20, release: 1.3, time: 360, par: 140, stars: [27000, 34000],
+  skills: { lantern: 2, guide: 3, floater: 2 },
+  nodes: {
+    start:   { at: [10, 40], h: 0, entrance: true },
+    a:       { at: [20, 40], h: 0 },
+    b1:      { at: [25, 33], h: 0 },
+    b1top:   { at: [30, 28], h: 4 },
+    c:       { at: [40, 28], h: 4 },
+    g1a:     { at: [45, 24], h: 4 },
+    g1b:     { at: [54, 23], h: 4 },
+    d:       { at: [60, 27], h: 4 },
+    dtop:    { at: [65, 33], h: 8 },
+    home:    { at: [72, 36], h: 8, exit: true },
+    c2:      { at: [44, 35], h: 4 },
+    brink:   { at: [48, 41], h: 4 },
+    sky:     { at: [50, 45], h: -8, void: true },
+    a2:      { at: [24, 48], h: 0 },
+    g2a:     { at: [30, 51], h: 0 },
+    g2b:     { at: [40, 53], h: 0 },
+    e:       { at: [50, 52], h: 0 },
+    etop:    { at: [55, 45], h: 4 },
+  },
+  edges: [
+    { from: "start", to: "a", via: [[15, 39.5]] },
+    { from: "a", to: "b1", via: [[22, 36]] },
+    { name: "cap-1", from: "b1", to: "b1top", kind: "bounce" },
+    { from: "b1top", to: "c", via: [[35, 27.5]] },
+    { from: "c", to: "g1a", via: [[43, 25.5]] },
+    { name: "high-glass", from: "g1a", to: "g1b", kind: "spirit", route: "hard" },
+    { from: "g1b", to: "d", via: [[57, 24.5]] },
+    { name: "cap-3", from: "d", to: "dtop", kind: "bounce" },
+    { from: "dtop", to: "home", via: [[69, 35]] },
+    { from: "c", to: "c2", via: [[42, 32]] },
+    { from: "c2", to: "brink", via: [[46, 38.5]] },
+    { from: "brink", to: "sky", kind: "drop" },
+    { from: "a", to: "a2", via: [[21, 45]] },
+    { from: "a2", to: "g2a", via: [[27, 50.5]] },
+    { name: "low-glass", from: "g2a", to: "g2b", kind: "spirit" },
+    { from: "g2b", to: "e", via: [[45, 54]] },
+    { name: "cap-2", from: "e", to: "etop", kind: "bounce" },
+    { from: "etop", to: "d", via: [[58, 37]] },
+  ],
+  defaults: [
+    { node: "a", from: "start", to: "b1" },
+    { node: "a", from: "a2", to: "b1" },
+    { node: "c", from: "b1top", to: "c2" },
+    { node: "d", from: "g1b", to: "dtop" },
+    { node: "d", from: "etop", to: "dtop" },
+  ],
+  lands: [
+    { at: [12, 30], r: 5, h: 0 },
+    { at: [14, 52], r: 5, h: 0 },
+    { at: [34, 40], r: 5, h: 0 },
+    { at: [52, 32], r: 5, h: 4 },
+    { at: [70, 44], r: 4, h: 8 },
+  ],
+  decor: { bigTrees: [[12, 30, 9], [34, 41, 8], [70, 44, 8], [52, 32, 7]] },
+  solution: [
+    // A guide at the fork sends everyone south; the next one carries a lantern to the glass.
+    { lemming: 0, guide: "a", point: "a2" },
+    { lemming: 1, skill: "lantern" },
+  ],
+}

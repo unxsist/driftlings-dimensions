@@ -1,0 +1,45 @@
+// Lantern Glade — night in the mushroom forest. Home is across a gap spanned by spirit glass:
+// faint and untouchable until a lantern walks onto it; then solid for everyone. Left alone the
+// lemmings wander down the glade and off the island's edge.
+{
+  id: "v3-lantern-glade",
+  name: "Lantern Glade",
+  world: "mushroom",
+  hint: "Spirit glass wakes when a lantern touches it.",
+  lemmings: 12, quota: 8, release: 2.0, time: 240, par: 75, stars: [11000, 13500],
+  skills: { lantern: 1, guide: 2 },
+  nodes: {
+    start:   { at: [9, 22], h: 0, entrance: true },
+    fork:    { at: [19, 22], h: 0 },
+    glassA:  { at: [26, 21], h: 0 },
+    glassB:  { at: [35, 21], h: 0 },
+    home:    { at: [46, 24], h: 1, exit: true },
+    glen:    { at: [23, 31], h: 0 },
+    brink:   { at: [28, 37], h: 0 },
+    sky:     { at: [30, 41], h: -8, void: true },
+  },
+  edges: [
+    { from: "start", to: "fork", via: [[14, 21.5]] },
+    { from: "fork", to: "glassA", via: [[22.5, 21]] },
+    { name: "spirit-glass", from: "glassA", to: "glassB", kind: "spirit" },
+    { from: "glassB", to: "home", via: [[41, 22]] },
+    { from: "fork", to: "glen", via: [[20, 27]] },
+    { from: "glen", to: "brink", via: [[25, 34.5]] },
+    { from: "brink", to: "sky", kind: "drop" },
+  ],
+  defaults: [
+    { node: "fork", from: "start", to: "glen" },
+    { node: "fork", from: "glassA", to: "glen" },
+  ],
+  lands: [
+    { at: [14, 30], r: 5, h: 0 },
+    { at: [42, 31], r: 4.5, h: 0.6 },
+    { at: [13, 14], r: 4, h: 0.3 },
+  ],
+  decor: { bigTrees: [[14, 13, 7], [43, 32, 6]] },
+  solution: [
+    // A guide at the fork sends everyone to the glass; the next one carries the lantern.
+    { lemming: 0, guide: "fork", point: "glassA" },
+    { lemming: 1, skill: "lantern" },
+  ],
+}

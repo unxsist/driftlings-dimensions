@@ -1,0 +1,152 @@
+import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicNodeMaterial, MeshStandardMaterial, PlaneGeometry, PointLight, Points, PointsNodeMaterial, Vector3, type Object3D, type Scene } from "three/webgpu";
+import { color, float, length, positionWorld, sin, smoothstep, time, uv } from "three/tsl";
+import { loadKit, partNow, sizeOf } from "./kits";
+import type { Theme } from "./theme";
+import type { WorldDef } from "./worldDefs";
+
+/**
+ * How each world dresses its islands from the Blender kits (props_<world>.py): what stands in
+ * for trees, what's scattered off the paths, and — at night — the stars and the moon.
+ */
+
+/** What stands where a level's trees go, per world: part names and their rough heights. */
+const BIGS: Record<Theme["trees"], { kit: "crystal" | "cloud" | "mushroom"; parts: string[] } | null> = {
+  oak: null,
+  crystal: { kit: "crystal", parts: ["crystal_giant", "crystal_cluster_b", "crystal_giant", "stalagmite_b", "crystal_cluster_a"] },
+  ruin: { kit: "cloud", parts: ["arch", "pillar", "pillar_broken_a", "sail", "pillar"] },
+  mushroom: { kit: "mushroom", parts: ["giant_mushroom_a", "giant_mushroom_b", "giant_mushroom_a", "mushroom_house", "giant_mushroom_b"] },
+};
+
+/** A maker for the world's big props (seed, wanted height) → a placed copy; null → use an oak. */
+export async function themedBigs(theme: Theme): Promise<((seed: number, h: number) => Object3D | null) | null> {
+  const b = BIGS[theme.trees];
+  if (!b) return null;
+  const parts = await loadKit(b.kit);
+  if (!parts.size) return null;
+  const heights = new Map<string, number>();
+  return (seed, h) => {
+    const name = b.parts[seed % b.parts.length]!;
+    const o = partNow(parts, name);
+    if (!o) return null;
+    let nat = heights.get(name);
+    if (nat === undefined) heights.set(name, (nat = sizeOf(o).y || 1));
+    // Trees want 4.8–9.3 tall; the big props keep closer to their own size.
+    const want = name === "mushroom_house" ? 3.6 : name.startsWith("pillar") ? 3.5 : Math.min(h, nat * 1.5);
+    o.scale.setScalar(Math.max(0.6, want / nat));
+    return o;
+  };
+}
+
+/** Rocks take on the world's stone (a multiply tint on their materials). */
+export function tintRock(o: Object3D, hex: string) {
+  const c = new Color(hex);
+  o.traverse((x) => {
+    const m = x as Mesh;
+    if (!m.isMesh) return;
+    const mat = (m.material as MeshStandardMaterial).clone();
+    mat.color.multiply(c);
+    m.material = mat;
+  });
+}
+
+/** Props scattered off the paths, per world: which parts, how many per 100 m² of land. */
+const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mushroom"; parts: string[]; per100: number; clear: number; scale: [number, number]; light?: string }[]> = {
+  meadow: [
+    { kit: "meadow", parts: ["boulder_a", "boulder_b"], per100: 0.9, clear: 2.2, scale: [0.8, 1.3] },
+    { kit: "meadow", parts: ["beehive_skep", "beehive_box", "sheep", "sheep"], per100: 0.35, clear: 2.6, scale: [0.9, 1.1] },
+    { kit: "meadow", parts: ["reeds", "stepping_stones"], per100: 0.3, clear: 2, scale: [0.9, 1.2] },
+    { kit: "meadow", parts: ["windmill_body"], per100: 0.06, clear: 4, scale: [1, 1] },
+  ],
+  crystal: [
+    { kit: "crystal", parts: ["crystal_cluster_a", "crystal_cluster_b", "crystal_cluster_c"], per100: 1.6, clear: 2, scale: [0.7, 1.4], light: "#8fdfff" },
+    { kit: "crystal", parts: ["glow_mushrooms", "glow_moss", "glow_moss"], per100: 1.2, clear: 1.8, scale: [0.8, 1.3] },
+    { kit: "crystal", parts: ["stalagmite_a", "stalagmite_b", "geode"], per100: 0.5, clear: 2.6, scale: [0.8, 1.2] },
+    { kit: "crystal", parts: ["lantern_post"], per100: 0.25, clear: 2, scale: [1, 1] },
+  ],
+  cloud: [
+    { kit: "cloud", parts: ["pillar_broken_a", "pillar_broken_b", "pillar"], per100: 0.8, clear: 2.4, scale: [0.8, 1.2] },
+    { kit: "cloud", parts: ["banner", "wind_chime", "bird_nest"], per100: 0.4, clear: 2.2, scale: [0.9, 1.1] },
+    { kit: "cloud", parts: ["steps", "rune_pedestal"], per100: 0.2, clear: 2.6, scale: [1, 1] },
+  ],
+  mushroom: [
+    { kit: "mushroom", parts: ["shelf_fungi", "glow_plants", "moss_rock", "glow_plants"], per100: 1.7, clear: 1.8, scale: [0.8, 1.3], light: "#5fe8d8" },
+    { kit: "mushroom", parts: ["lantern_string"], per100: 0.2, clear: 3.4, scale: [1, 1], light: "#ffb45a" },
+    { kit: "mushroom", parts: ["spirit_post"], per100: 0.2, clear: 2, scale: [1, 1] },
+  ],
+};
+
+export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number) {
+  const list = SCATTER[theme.id];
+  const kits = new Map<string, Map<string, Object3D>>();
+  for (const s of list) if (!kits.has(s.kit)) kits.set(s.kit, await loadKit(s.kit));
+  if ([...kits.values()].every((k) => !k.size)) return;
+  const { cx, cz, rx, rz } = def.island;
+  const area = Math.PI * rx * rz;
+  let seed = Math.round(cx * 131 + cz * 71) + 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const placed: { x: number; z: number; r: number }[] = [];
+  const g = new Group();
+  let lights = 0;
+  for (const s of list) {
+    const parts = kits.get(s.kit)!;
+    if (!parts.size) continue;
+    const want = Math.max(s.parts.length > 3 ? 2 : 0, Math.round((area / 100) * s.per100));
+    for (let k = 0, tries = 0; k < want && tries < want * 60; tries++) {
+      const x = cx + (rnd() * 2 - 1) * rx, z = cz + (rnd() * 2 - 1) * rz;
+      if (def.onLand && !def.onLand(x, z)) continue;
+      if (pathDist(x, z) < s.clear) continue;
+      if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + s.clear * 0.6)) continue;
+      const h = def.heightAt(x, z);
+      if ([[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(([dx, dz]) => Math.abs(def.heightAt(x + dx!, z + dz!) - h) > 0.8)) continue;
+      const o = partNow(parts, s.parts[Math.floor(rnd() * s.parts.length)]!);
+      if (!o) continue;
+      const sc = s.scale[0] + rnd() * (s.scale[1] - s.scale[0]);
+      o.scale.setScalar(sc);
+      o.position.set(x, h - 0.05, z);
+      o.rotation.y = rnd() * Math.PI * 2;
+      g.add(o);
+      placed.push({ x, z, r: s.clear * 0.6 });
+      if (s.light && lights < 6 && rnd() < 0.35) {
+        const l = new PointLight(s.light, 3, 7, 1.8);
+        l.position.set(x, h + 1.2, z);
+        g.add(l);
+        lights++;
+      }
+      k++;
+    }
+  }
+  scene.add(g);
+}
+
+/** Night: a dome of twinkling stars and a big soft moon opposite the (low) sun. */
+export function nightSky(sunDir: Vector3): Group {
+  const g = new Group();
+  const n = 1400, pos: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const u = Math.random(), a = Math.random() * Math.PI * 2;
+    const y = 0.08 + u * 0.92, r = Math.sqrt(1 - y * y);
+    pos.push(Math.cos(a) * r * 800, y * 800, Math.sin(a) * r * 800);
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  const sm = new PointsNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, sizeAttenuation: false, fog: false });
+  sm.colorNode = color("#fff6e8").mul(sin(time.mul(1.7).add(positionWorld.x.mul(0.37))).mul(0.35).add(0.75));
+  sm.size = 2.0;
+  const stars = new Points(geo, sm);
+  stars.renderOrder = -9;
+  g.add(stars);
+  // The moon: a pale disc with a soft halo, high over the far side.
+  const dir = new Vector3(-sunDir.x, 0.45, -sunDir.z).normalize();
+  const mm = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
+  const d = length(uv().sub(0.5)).mul(2);
+  const disc = smoothstep(0.42, 0.38, d);
+  const halo = smoothstep(1.0, 0.3, d).pow(2).mul(0.35);
+  mm.colorNode = color("#e8eeff").mul(float(1.6));
+  mm.opacityNode = disc.add(halo);
+  const plane = new Mesh(new PlaneGeometry(90, 90), mm);
+  plane.position.copy(dir.multiplyScalar(700));
+  plane.lookAt(0, 0, 0);
+  plane.renderOrder = -8;
+  g.add(plane);
+  return g;
+}

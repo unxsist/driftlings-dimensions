@@ -1,34 +1,68 @@
-/* Settings, lantern-lit felt (docs/art/ref/ui-settings-lantern-felt.png). */
-.ls { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse at center, rgba(70, 45, 70, 0.25), rgba(40, 25, 50, 0.55)); backdrop-filter: blur(3px); animation: ls-fade 0.3s; }
+/* Settings (docs/art/ref/ui-settings-lantern-felt.png): a felt board in a frame of lashed logs,
+   felt tabs, stitched felt rows, ribbon sliders with wooden leaf knobs, felt toggles, keycaps. */
+.ls { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 12px; background: radial-gradient(ellipse at center, rgba(70, 45, 70, 0.2), rgba(40, 25, 50, 0.55)); backdrop-filter: blur(2px); animation: ls-fade 0.3s; font-family: var(--lf-body); color: var(--lf-ink); transition: background 0.25s, backdrop-filter 0.25s; }
 @keyframes ls-fade { from { opacity: 0; } }
-.ls .frame { position: relative; width: min(1020px, 100%); max-height: calc((100vh - 40px) / var(--lf-ui-scale)); display: flex; flex-direction: column; padding: 18px 18px 16px; border-radius: 30px; zoom: var(--lf-ui-scale); animation: ls-drop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); }
-@keyframes ls-drop { from { transform: translateY(-30px) rotate(-1.5deg); opacity: 0; } }
-.ls .frame > .lf-sprig.tl { left: -14px; top: -14px; }
-.ls .frame > .lf-sprig.br { right: -14px; bottom: -10px; transform: scaleX(-1) rotate(180deg); }
-.ls h1 { margin: 0 0 10px; text-align: center; font-family: var(--lf-title); font-weight: 600; font-size: 34px; color: var(--lf-ink); text-shadow: 0 1px 0 rgba(255, 250, 235, 0.7); }
-.ls .tabs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: -4px; position: relative; z-index: 2; }
-.ls .tab { display: flex; align-items: center; gap: 7px; padding: 8px 16px 12px; font-size: 20px; border-radius: 16px 16px 6px 6px; --c: #eadcc2; --stitch: rgba(140, 100, 60, 0.35); transition: transform 0.2s; }
-.ls .tab svg { width: 20px; height: 20px; }
-.ls .tab:hover { transform: translateY(-2px); }
-.ls .tab.on { --c: var(--lf-moss); --stitch: rgba(255, 255, 255, 0.7); color: #fff; transform: translateY(-4px); box-shadow: 0 0 18px rgba(255, 200, 110, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.3); }
-.ls .board { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 26px; border-radius: 18px; }
-.ls .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px 36px; }
-.ls .cols.one { grid-template-columns: minmax(0, 1fr); max-width: 640px; margin: 0 auto; }
-@media (max-width: 760px) { .ls .cols { grid-template-columns: minmax(0, 1fr); } }
-.ls h3 { margin: 4px 0 6px; font-family: var(--lf-title); font-weight: 600; font-size: 20px; color: var(--lf-ink); display: flex; align-items: center; gap: 8px; }
-.ls h3 svg { width: 18px; height: 18px; color: var(--lf-moss); }
-.ls .row { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(120px, 1.2fr) 46px; align-items: center; gap: 10px; min-height: 42px; padding: 2px 0; border-bottom: 1.5px dashed rgba(140, 100, 60, 0.18); }
-.ls .row.wide { grid-template-columns: 26px minmax(0, 1fr) auto; }
-.ls .row .ic svg { width: 22px; height: 22px; color: var(--lf-ink-soft); }
-.ls .row .lbl { font-size: 19px; line-height: 1.1; }
-.ls .row .lbl small { display: block; font-size: 14px; color: var(--lf-ink-soft); }
-.ls .row .val { text-align: right; font-size: 17px; color: var(--lf-ink-soft); font-variant-numeric: tabular-nums; }
-.ls .keys { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; font-size: 17px; }
-.ls .keys .lf-key { justify-self: end; }
-.ls .note { font-size: 15px; color: var(--lf-ink-soft); margin: 6px 0 0; }
-.ls .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
-.ls .foot .lf-pill { font-size: 20px; padding: 8px 20px 10px; }
-.ls .foot .back { --c: transparent; }
-.ls .foot .apply { --c: var(--lf-moss); color: #fff; }
-.ls .foot .reset { font-size: 16px; color: var(--lf-ink-soft); text-decoration: underline dotted; }
-.ls .scheme-help { font-size: 15px; color: var(--lf-ink-soft); margin: -2px 0 6px 36px; }
+.ls.peek { background: transparent; backdrop-filter: none; }
+.ls.peek .frame { opacity: 0.16; }
+.ls.peek-all .frame { opacity: 0; }
+.ls.peek .frame .peek { opacity: 1; }
+.ls .frame { position: relative; width: min(1060px, 100%); height: min(calc((100vh - 24px) / var(--lf-ui-scale)), 760px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 0 30px 10px; zoom: var(--lf-ui-scale); animation: ls-drop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); transition: opacity 0.25s; }
+@keyframes ls-drop { from { transform: translateY(-30px) rotate(-1deg); opacity: 0; } }
+/* The log frame around the board (9-slice, empty middle), drawn over the board's edges. */
+.ls .logs { position: absolute; left: 0; right: 0; top: 50px; bottom: 58px; border-style: solid; border-width: 52px; border-image: url(/ui/log_frame.png) 150 / 52px stretch; pointer-events: none; z-index: 2; filter: drop-shadow(0 8px 10px rgba(40, 25, 10, 0.4)); }
+.ls .board { position: relative; margin: 14px 12px 0; min-height: 0; overflow-y: auto; padding: 8px 18px 10px; z-index: 1; scrollbar-width: thin; scrollbar-color: #c8ad86 transparent; }
+.ls .tabs { position: relative; display: flex; gap: 6px; justify-content: center; align-items: flex-end; z-index: 3; height: 64px; padding: 0 60px; margin-bottom: -18px; }
+.ls .tab { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px; font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: #5b3f27; border-style: solid; border-width: 16px 22px 6px; border-image: url(/ui/felt_tab_stone.png) 40 50 10 fill / 16px 22px 6px stretch; transition: transform 0.2s, filter 0.2s; filter: drop-shadow(0 3px 4px rgba(40, 25, 10, 0.3)); background: none; cursor: pointer; }
+.ls .tab > * { margin: -12px 0 0; }
+.ls .tab svg { width: 22px; height: 22px; }
+.ls .tab:hover { transform: translateY(-3px); }
+.ls .tab:focus-visible { outline: none; }
+.ls .tab.on { height: 60px; color: #fff; border-image-source: url(/ui/felt_tab_moss.png); filter: drop-shadow(0 0 6px rgba(255, 230, 160, 0.8)) drop-shadow(0 0 16px rgba(255, 200, 110, 0.55)); text-shadow: 0 1px 2px rgba(40, 60, 20, 0.5); }
+.ls .tabs .peeker { position: absolute; left: 22px; bottom: 6px; width: 64px; filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.35)); transform: rotate(-8deg); }
+.ls .cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 4px 22px; }
+.ls .cols.one { grid-template-columns: minmax(0, 1fr); max-width: 680px; margin: 0 auto; }
+@media (max-width: 800px) { .ls .cols { grid-template-columns: minmax(0, 1fr); } }
+.ls h3 { display: inline-flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-family: var(--lf-title); font-weight: 600; font-size: 21px; color: #5b3f27; }
+.ls h3 svg { width: 20px; height: 20px; color: #6f8f45; }
+.ls .row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(120px, 1.25fr) 50px; align-items: center; gap: 8px; min-height: 44px; margin: 5px 0; padding: 4px 14px; border: 0; border-image: none; border-radius: 24px; background: linear-gradient(180deg, rgba(255, 252, 244, 0.55), rgba(245, 234, 214, 0.45)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -2px 3px rgba(150, 110, 70, 0.12), 0 1px 2px rgba(120, 85, 50, 0.12); outline: 1.6px dashed rgba(160, 120, 80, 0.38); outline-offset: -5px; filter: none; }
+.ls .row.wide { grid-template-columns: 24px minmax(0, 1fr) auto; }
+.ls .row .ic svg { width: 21px; height: 21px; color: #7a5b3d; }
+.ls .row .lbl { font-size: 16px; font-weight: 800; line-height: 1.15; color: #5b3f27; }
+.ls .row .lbl small { display: block; font-size: 12.5px; font-weight: 700; color: #8a6d52; }
+.ls .row .val { text-align: right; font-family: var(--lf-title); font-weight: 600; font-size: 16px; color: #6b4b2e; font-variant-numeric: tabular-nums; }
+/* Slider: a felt track, a stitched coloured ribbon, a wooden leaf knob. */
+.ls .ss { position: relative; height: 30px; cursor: pointer; touch-action: none; }
+.ls .ss .track { position: absolute; left: 0; right: 0; top: 6px; height: 18px; border-width: 9px 12px; border-image-width: 9px 12px; box-sizing: border-box; filter: none; opacity: 0.9; }
+.ls .ss .fill { position: absolute; left: 0; top: 6px; height: 18px; min-width: 24px; max-width: 100%; border-width: 9px 12px; border-image-width: 9px 12px; box-sizing: border-box; filter: none; }
+.ls .ss .knob { position: absolute; top: -2px; width: 34px; height: 34px; margin-left: -17px; filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.45)); pointer-events: none; }
+.ls .ss:focus-visible { outline: 3px dashed #e8b64a; outline-offset: 4px; border-radius: 10px; }
+/* Toggle: felt pill, On/Off, knob slides across. */
+.ls .tg { position: relative; width: 84px; height: 36px; border-width: 12px 16px; border-image-width: 14px 18px; box-sizing: border-box; font-family: var(--lf-title); font-weight: 600; font-size: 15px; color: #6b4b2e; cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.25)); }
+.ls .tg .lbl { position: absolute; top: -3px; right: -4px; }
+.ls .tg.on { color: #fff; }
+.ls .tg.on .lbl { left: -4px; right: auto; }
+.ls .tg .knob { position: absolute; top: -10px; left: -14px; width: 34px; height: 34px; transition: left 0.22s cubic-bezier(0.3, 1.5, 0.5, 1); filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.4)); }
+.ls .tg.on .knob { left: 34px; }
+/* Segmented choices: small felt pills. */
+.ls .sg { display: inline-flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; }
+.ls .sg button { height: 32px; border-width: 10px 12px; border-image-width: 12px 14px; box-sizing: border-box; font-family: var(--lf-title); font-weight: 600; font-size: 14px; color: #6b4b2e; line-height: 10px; cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.2)); padding: 0; }
+.ls .sg button.on { color: #fff; text-shadow: 0 1px 2px rgba(40, 60, 20, 0.5); }
+/* Keys: wooden keycaps. */
+.ls .keys { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; font-size: 15px; font-weight: 800; color: #5b3f27; }
+.ls .kc { justify-self: end; min-width: 36px; height: 34px; padding: 0 4px; border-style: solid; border-width: 10px; border-image: url(/ui/keycap.png) 30 fill / 10px stretch; font-family: var(--lf-title); font-weight: 600; font-size: 15px; color: #5b3f27; line-height: 12px; cursor: pointer; filter: drop-shadow(0 3px 2px rgba(40, 25, 10, 0.35)); }
+.ls .kc.listening { filter: drop-shadow(0 0 6px #ffe3a0) drop-shadow(0 0 12px rgba(255, 190, 90, 0.8)); animation: ls-pulse 0.9s ease-in-out infinite; }
+@keyframes ls-pulse { 50% { transform: scale(1.08); } }
+.ls .note { font-size: 13px; font-weight: 700; color: #8a6d52; margin: 6px 0 0; }
+.ls .scheme-help { font-size: 13px; font-weight: 700; color: #8a6d52; margin: -2px 0 6px 34px; }
+/* Foot: a wooden Back plank, reset, peek, a green felt Apply. */
+.ls .foot { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; flex-wrap: wrap; }
+.ls .foot button { display: inline-flex; align-items: center; gap: 8px; font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: #5b3f27; cursor: pointer; transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; }
+.ls .foot button:hover { transform: translateY(-2px); filter: drop-shadow(0 0 6px #fff1c0) drop-shadow(0 0 12px rgba(255, 190, 90, 0.7)); }
+.ls .foot .back { padding: 0 8px; }
+.ls .foot .apply { color: #fff; text-shadow: 0 1px 2px rgba(40, 60, 20, 0.5); padding: 0 6px; }
+.ls .foot .peek { font-size: 15px; padding: 0 4px; margin-left: auto; }
+.ls .foot .peek svg { width: 18px; height: 18px; }
+.ls .foot .reset { font-family: var(--lf-body); font-weight: 800; font-size: 14px; color: #fff4dc; text-decoration: underline dotted; text-shadow: 0 1px 2px rgba(40, 20, 5, 0.8); }
+.ls .frame > .sp-flowers.fl { left: -6px; bottom: 60px; width: 96px; z-index: 3; transform: scaleX(-1); }
+.ls .frame > .sp-flowers.fr { right: -8px; bottom: 60px; width: 96px; z-index: 3; }
+.ls .frame > .sp-lantern { z-index: 4; }

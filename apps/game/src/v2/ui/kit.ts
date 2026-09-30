@@ -1,4 +1,6 @@
 import "./lantern.css";
+import "./sprites.css";
+import { ensureAppliqueDefs } from "./icons";
 
 /** Shared pieces of the lantern-lit felt UI: fonts, icons, lanterns, leaves, felt lemming faces. */
 
@@ -8,8 +10,9 @@ export function loadFonts() {
   fontsLoaded = true;
   const link = document.createElement("link");
   link.rel = "stylesheet";
-  link.href = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Patrick+Hand&display=swap";
+  link.href = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&family=Patrick+Hand&display=swap";
   document.head.appendChild(link);
+  ensureAppliqueDefs();
 }
 
 /** An embroidered icon: dashed stroke like thread. */
@@ -120,3 +123,16 @@ export function applyUiPrefs(p: { uiScale: number; reduceMotion: boolean }) {
   document.documentElement.style.setProperty("--lf-ui-scale", String(p.uiScale));
   document.documentElement.classList.toggle("lf-still", p.reduceMotion);
 }
+
+// ---------------------------------------------------------------- rendered sprites
+export type FeltColor = "cream" | "sage" | "moss" | "rose" | "pink" | "sky" | "lilac" | "butter" | "peach" | "coral" | "teal" | "stone" | "slate" | "gold";
+export const disc = (c: FeltColor) => `url(/ui/felt_disc_${c}.png)`;
+
+/** A glowing paper lantern hanging on a rope `drop` px long (position with left/right/top). */
+export function spLantern(o: { left?: string; right?: string; top: number; drop: number; size?: number; delay?: number; cls?: string }) {
+  const side = o.left !== undefined ? `left:${o.left}` : `right:${o.right}`;
+  return `<div class="sp-lantern ${o.cls ?? ""}" style="${side};top:${o.top}px;width:${o.size ?? 46}px;animation-delay:${o.delay ?? 0}s"><div class="str" style="height:${o.drop}px"></div><img src="/ui/lantern.png" alt=""></div>`;
+}
+/** A rope hanging at `x` (px from the left of its container). */
+export const spRope = (left: string, top: number, height: number) => `<span class="sp-rope" style="left:${left};top:${top}px;height:${height}px"></span>`;
+export const spFlowers = (cls = "") => `<img class="sp-flowers ${cls}" src="/ui/flowers.png" alt="">`;

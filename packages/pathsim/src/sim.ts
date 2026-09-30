@@ -13,6 +13,9 @@ const GRAVITY = 2;
 const FALL_MAX = 110;
 const FLOAT_SPEED = 7;
 const LIFT_SPEED = 8;
+const BOUNCE_SPEED = 30;
+const CART_SPEED = 62;
+const GLIDE_SPEED = 13;
 const CLIMB_SPEED = 9;
 const ARRIVE_TICKS = 50;
 const EXIT_TICKS = 30;
@@ -31,6 +34,7 @@ const WORK: Record<"bridge" | "tunnel" | "dig", { span: number; ticks: number }>
 export const FLAG_FLOATER = 1;
 export const FLAG_CLIMBER = 2;
 export const FLAG_WISP = 4;
+export const FLAG_LANTERN = 8;
 
 /** Route tiers a saved lemming went by (easy 0, hard 1, secret 2). */
 const ROUTE_TIER: Record<string, number> = { easy: 0, hard: 1, secret: 2 };
@@ -161,7 +165,7 @@ export class PathSim {
     this.level = level;
     this.seed = seed;
     this.lem = new Lemmings(level.lemmings);
-    this.open = new Uint8Array(level.edges.map((e) => (e.kind === "bridge" || e.kind === "tunnel" || e.kind === "dig" || e.kind === "blast" ? 0 : 1)));
+    this.open = new Uint8Array(level.edges.map((e) => (e.kind === "bridge" || e.kind === "tunnel" || e.kind === "dig" || e.kind === "blast" || e.kind === "spirit" ? 0 : 1)));
     this.taken = new Uint8Array(level.collectibles?.length ?? 0);
     this.posts = new Int16Array(level.nodes.length).fill(-1);
     this.skills = { ...level.skills };
@@ -210,6 +214,7 @@ export class PathSim {
       case "floater": return L.flags[i]! & FLAG_FLOATER ? "already" : null;
       case "climber": return L.flags[i]! & FLAG_CLIMBER ? "already" : null;
       case "wisp": return L.flags[i]! & FLAG_WISP ? "already" : null;
+      case "lantern": return L.flags[i]! & FLAG_LANTERN ? "already" : null;
       case "bomber": return L.fuse[i]! >= 0 ? "already" : null;
     }
   }
@@ -403,6 +408,7 @@ export class PathSim {
           case "floater": L.flags[i] = L.flags[i]! | FLAG_FLOATER; return;
           case "climber": L.flags[i] = L.flags[i]! | FLAG_CLIMBER; return;
           case "wisp": L.flags[i] = L.flags[i]! | FLAG_WISP; return;
+          case "lantern": L.flags[i] = L.flags[i]! | FLAG_LANTERN; return;
           case "bomber": L.fuse[i] = BOMB_FUSE; return;
         }
       }
@@ -452,6 +458,9 @@ export class PathSim {
       case LState.FLOAT: return this.move(i, FLOAT_SPEED);
       case LState.LIFT: return this.move(i, LIFT_SPEED);
       case LState.CLIMB: return this.move(i, CLIMB_SPEED);
+      case LState.BOUNCE: return this.move(i, BOUNCE_SPEED);
+      case LState.RIDE: return this.move(i, CART_SPEED);
+      case LState.GLIDE: return this.move(i, GLIDE_SPEED);
       case LState.BUILD: case LState.BASH: case LState.DIG: return this.doWork(i);
       case LState.EXITING:
         if (--L.timer[i]! <= 0) L.state[i] = LState.SAVED;
@@ -524,6 +533,9 @@ export class PathSim {
     if (E.kind === "blast" && !this.open[e]) return { dir, open: false, opener: false };
     if (E.kind === "climb") return { dir, open: (L.flags[i]! & FLAG_CLIMBER) !== 0, opener: false };
     if (E.kind === "lift" && !E.stone) return { dir, open: (L.flags[i]! & FLAG_WISP) !== 0, opener: false };
+    // An unlit spirit bridge: only a lantern-bearer can step onto it (and lights it).
+    if (E.kind === "spirit" && !this.open[e]) return { dir, open: false, opener: (L.flags[i]! & FLAG_LANTERN) !== 0 };
+    if (E.kind === "gust") return { dir, open: (L.flags[i]! & FLAG_FLOATER) !== 0, opener: false };
     return { dir, open: true, opener: false };
   }
 
@@ -604,7 +616,7 @@ export class PathSim {
       const E = lv.edges[o.edge]!, w = this.way(i, o.edge, n);
       if (!w) continue;
       if (w.opener) return o.edge;
-      if (w.open && ((E.kind === "climb") || (E.kind === "lift" && !E.stone))) return o.edge;
+      if (w.open && ((E.kind === "climb") || (E.kind === "lift" && !E.stone) || E.kind === "gust")) return o.edge;
     }
     // 3. The junction's default.
     const d = inc >= 0 ? lv.defaults[n]?.[inc] : undefined;
@@ -639,6 +651,15 @@ export class PathSim {
     L.s[i] = dir > 0 ? 0 : edgeLen(E);
     L.vel[i] = 0;
     if (E.route) L.route[i] = Math.max(L.route[i]!, ROUTE_TIER[E.route]!);
+    if (!open && E.kind === "spirit") {
+      // A lantern touches the spirit glass: it wakes and stays solid.
+      this.open[e] = 1;
+      this.stats.linksOpened++;
+      this.emit({ t: "lit", edge: e, by: i });
+      this.emit({ t: "open", edge: e, by: i });
+      L.state[i] = LState.WALK;
+      return;
+    }
     if (!open) {
       // Open the link: builders lay planks, bashers tunnel, diggers dig down — step by step.
       const kind = E.kind as "bridge" | "tunnel" | "dig";
@@ -661,6 +682,18 @@ export class PathSim {
         this.emit({ t: "lift", id: i, stone: !!E.stone });
         return;
       case "climb": L.state[i] = LState.CLIMB; return;
+      case "bounce":
+        L.state[i] = LState.BOUNCE;
+        this.emit({ t: "bounce", id: i });
+        return;
+      case "cart":
+        L.state[i] = LState.RIDE;
+        this.emit({ t: "ride", id: i, edge: e });
+        return;
+      case "gust":
+        L.state[i] = LState.GLIDE;
+        this.emit({ t: "glide", id: i });
+        return;
       default: L.state[i] = LState.WALK;
     }
   }

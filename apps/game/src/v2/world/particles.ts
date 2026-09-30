@@ -115,6 +115,8 @@ export class Fireflies {
 /** Sunlit pollen and dust motes drifting on the breeze. */
 export class Motes {
   readonly fx: GlowParticles;
+  /** Colour (r, g, b, each ~0…1). */
+  tint: [number, number, number] = [1, 0.85, 0.56];
   private base: Float32Array;
 
   constructor(count: number, center: Vector3, extent: Vector3) {
@@ -134,9 +136,9 @@ export class Motes {
       P[i * 4 + 2] = B[i * 4 + 2]! + Math.cos(t * 0.11 + s) * 2;
       P[i * 4 + 3] = 0.05 + (s % 1) * 0.05;
       const tw = 0.5 + 0.5 * Math.sin(t * 2 + s * 7);
-      C[i * 4] = 1.6 * tw;
-      C[i * 4 + 1] = 1.35 * tw;
-      C[i * 4 + 2] = 0.9 * tw;
+      C[i * 4] = 1.6 * tw * this.tint[0];
+      C[i * 4 + 1] = 1.6 * tw * this.tint[1];
+      C[i * 4 + 2] = 1.6 * tw * this.tint[2];
       C[i * 4 + 3] = 0.8;
     }
     this.fx.commit();

@@ -163,7 +163,7 @@ export class LinkProps {
               const d = new Vector3(q.x - r.x, 0, q.z - r.z).normalize();
               return p.clone().add(new Vector3(-d.z, 0, d.x).multiplyScalar(side + Math.sin(j * 1.3 + k) * 0.15)).setY(p.y + dy + 0.6);
             }));
-            this.group.add(new Mesh(new TubeGeometry(curve, 48, 0.03, 4), this.windMat(k)));
+            this.group.add(new Mesh(new TubeGeometry(curve, 48, 0.055, 5), this.windMat(k)));
           }
           break;
         }
@@ -305,8 +305,8 @@ export class LinkProps {
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
     const u = uv().x;
     const dash = sin(u.mul(14).sub(time.mul(3.2 + k * 0.4)).add(k)).mul(0.5).add(0.5).pow(3);
-    m.colorNode = color("#ffffff");
-    m.opacityNode = dash.mul(0.35).mul(sin(u.mul(Math.PI)));
+    m.colorNode = color("#dff1ff").mul(1.6);
+    m.opacityNode = dash.mul(0.75).add(0.08).mul(sin(u.mul(Math.PI)));
     return m;
   }
 

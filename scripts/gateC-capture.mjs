@@ -32,6 +32,17 @@ const lookNode = (page, name, yaw, zoom, pitch = 0.15, dy = 0) =>
   }, [name, yaw, zoom, pitch, dy]);
 const overview = (page, zoom = 0.08, yaw = 0.6) =>
   page.evaluate(([zoom, yaw]) => { const v = window.__v2, i = v.gen.decor.island; v.cam.follow = null; v.rig.goal.set(i.cx, v.gen.terrain.heightAt(i.cx, i.cz) || 14, i.cz); v.rig.target.copy(v.rig.goal); v.rig.yaw = yaw; v.rig.pitchBias = 0.18; v.rig.zoom = v.rig.zoomGoal = zoom; }, [zoom, yaw]);
+/** Point the camera at the first lemming in `state` and follow it. */
+const followState = (page, state, zoom = 0.62) =>
+  page.evaluate(([state, zoom]) => {
+    const v = window.__v2, L = v.sim.lem;
+    for (let i = 0; i < v.sim.stats.spawned; i++) if (L.state[i] === state) {
+      v.cam.follow = () => v.lemmings.positionOf(i)?.clone() ?? null;
+      v.rig.zoom = v.rig.zoomGoal = zoom;
+      return i;
+    }
+    return -1;
+  }, [state, zoom]);
 async function runTo(page, cond, speed = 4, timeout = 200000) {
   await page.evaluate((s) => window.__v2.setSpeed(s), speed);
   await page.waitForFunction(cond, null, { timeout });
@@ -129,14 +140,20 @@ if (want("mech")) {
   await page.evaluate(() => window.__v2.solve());
   await lookNode(page, "e", 0.9, 0.5, 0.15);
   await runTo(page, () => { const v = window.__v2, L = v.sim.lem; for (let i = 0; i < v.sim.stats.spawned; i++) if (L.state[i] === 13) return true; return false; }, 3);
+  await followState(page, 13, 0.45);
+  await page.evaluate(() => { window.__v2.rig.pitchBias = 0.05; window.__v2.setSpeed(0.4); });
+  await page.waitForTimeout(700);
+  await page.evaluate(() => window.__v2.setSpeed(0.0001));
+  await page.waitForTimeout(500);
   await shot(page, "21-bounce");
   // Mine cart (Glimmer Mine: guide pointing to the cart instead).
   await level(page, 4);
   await page.evaluate(() => { const v = window.__v2, c = v.gen.compiled; const f = c.nodeNames.indexOf("fork"), e = v.gen.level.edges.findIndex((E) => (E.a === f && c.nodeNames[E.b] === "cartTop") || (E.b === f && c.nodeNames[E.a] === "cartTop")); v.send({ tick: v.sim.tick, kind: "post", node: f, edge: e }); });
   await lookNode(page, "cartTop", 1.2, 0.45, 0.2);
   await runTo(page, () => { const v = window.__v2, L = v.sim.lem; for (let i = 0; i < v.sim.stats.spawned; i++) if (L.state[i] === 14) return true; return false; }, 3);
-  await page.evaluate(() => window.__v2.setSpeed(1));
-  await page.waitForTimeout(700);
+  await followState(page, 14, 0.62);
+  await page.evaluate(() => window.__v2.setSpeed(0.5));
+  await page.waitForTimeout(1200);
   await page.evaluate(() => window.__v2.setSpeed(0.0001));
   await shot(page, "22-mine-cart");
   // Gust (Updraft Steps: umbrellas, guide pointing at the gust).
@@ -146,8 +163,9 @@ if (want("mech")) {
   await page.evaluate(() => { const v = window.__v2, c = v.gen.compiled; const f = c.nodeNames.indexOf("j1"), e = v.gen.level.edges.findIndex((E) => (E.a === f && c.nodeNames[E.b] === "gustLip") || (E.b === f && c.nodeNames[E.a] === "gustLip")); v.__umb = setInterval(() => { for (let i = 0; i < v.sim.stats.spawned; i++) if (v.sim.lem.edge[i] === e && v.sim.canAssign(i, "floater") && v.sim.lem.state[i] === 1) v.send({ tick: v.sim.tick, kind: "assign", lemming: i, skill: "floater" }); }, 100); });
   await lookNode(page, "gustLip", 0.2, 0.42, 0.25);
   await runTo(page, () => { const v = window.__v2, L = v.sim.lem; for (let i = 0; i < v.sim.stats.spawned; i++) if (L.state[i] === 15) return true; return false; }, 3);
-  await page.evaluate(() => window.__v2.setSpeed(1));
-  await page.waitForTimeout(900);
+  await followState(page, 15, 0.5);
+  await page.evaluate(() => window.__v2.setSpeed(0.5));
+  await page.waitForTimeout(1200);
   await page.evaluate(() => window.__v2.setSpeed(0.0001));
   await shot(page, "23-gust");
   // HUD close-up with the guide armed at a junction (Temple of Winds), then results.

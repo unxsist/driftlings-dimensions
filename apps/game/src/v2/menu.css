@@ -3,15 +3,16 @@
    flowers blur in the foreground. */
 .mm { position: fixed; inset: 0; pointer-events: none; font-family: var(--lf-body); color: var(--lf-ink); }
 .mm > * { pointer-events: auto; }
-.mm .col { position: absolute; right: clamp(16px, 4vw, 70px); top: 0; width: min(540px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: center; pointer-events: none; zoom: var(--lf-ui-scale); }
+.mm .col { position: absolute; right: clamp(8px, 3vw, 60px); top: 0; width: min(600px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: center; pointer-events: none; zoom: var(--lf-ui-scale); }
 .mm .col > * { pointer-events: auto; }
-.mm .hang { position: relative; width: 100%; padding-top: 18px; animation: mm-sway 7s ease-in-out infinite; transform-origin: 50% 0; pointer-events: none; }
-@keyframes mm-sway { 0%, 100% { transform: rotate(-0.7deg); } 50% { transform: rotate(0.7deg); } }
+/* The logo floats (it's a floating island of its own): a slow bob and a soft violet glow. */
+.mm .hang { position: relative; width: min(100%, 64vh); margin: 6px auto 0; animation: mm-float 6s ease-in-out infinite; pointer-events: none; }
+@keyframes mm-float { 0%, 100% { transform: translateY(0) rotate(-0.4deg); } 50% { transform: translateY(-8px) rotate(0.4deg); } }
 .mm .hang .sp-branch { position: relative; left: -30px; width: calc(100% + 80px); }
 .mm .hang .sitter { position: absolute; right: 40px; top: -8px; width: 60px; transform: rotate(10deg); filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.4)); }
 .mm .hang .sp-rope { z-index: 0; }
-.mm .hang .logo { position: relative; display: block; width: 100%; margin-top: -2px; filter: drop-shadow(0 12px 14px rgba(50, 30, 50, 0.35)); z-index: 1; }
-.mm .menu { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: -4px; padding: 16px 0 0; width: 300px; }
+.mm .hang .logo { position: relative; display: block; width: 100%; filter: drop-shadow(0 14px 18px rgba(60, 30, 80, 0.35)) drop-shadow(0 0 26px rgba(190, 150, 255, 0.35)); z-index: 1; }
+.mm .menu { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: -14px; padding: 16px 0 0; width: 300px; }
 .mm .menu .tag { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; width: 270px; height: 66px; padding: 0 6px; font-family: var(--lf-title); font-weight: 600; font-size: 25px; color: #5b3f27; cursor: pointer; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.25s; }
 .mm .menu .tag:nth-of-type(odd) { transform: rotate(-1deg); }
 .mm .menu .tag:nth-of-type(even) { transform: rotate(0.8deg); }

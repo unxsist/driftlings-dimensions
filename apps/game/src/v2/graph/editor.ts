@@ -36,7 +36,7 @@ const KINDS: { id: EdgeKind; name: string; color: string; what: string }[] = [
   { id: "spirit", name: "spirit glass", color: "#7fc8e8", what: "A spirit-glass bridge: faint until a lantern-bearer walks onto it, then solid for everyone." },
   { id: "bounce", name: "bounce", color: "#35c7b6", what: "A bounce mushroom (one way): throws everyone up to the higher end." },
   { id: "cart", name: "mine cart", color: "#8c8f96", what: "A mine-cart ride (one way): quick." },
-  { id: "gust", name: "gust", color: "#c9d9ec", what: "A wind current across a gap (one way): only lemmings with an umbrella glide over." },
+  { id: "gust", name: "gust", color: "#c9d9ec", what: "A wind current across a gap (one way): only driftlings with an umbrella glide over." },
 ];
 const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k])) as Record<EdgeKind, (typeof KINDS)[number]>;
 const ONE_WAY: EdgeKind[] = ["drop", "dig", "climb", "lift", "bounce", "cart", "gust"];
@@ -238,7 +238,7 @@ function check() {
   for (const n of names) if (degree(n) === 0) problems.push({ tone: "warn", text: `“${n}” isn't on any path.`, sel: { kind: "node", name: n } });
   for (const n of names) {
     if (degree(n) < 3 || (spec.defaults ?? []).some((d) => d.node === n)) continue;
-    problems.push({ tone: "info", text: `Junction “${n}” has no default way set — unguided lemmings go straightest (J sets one).`, sel: { kind: "node", name: n } });
+    problems.push({ tone: "info", text: `Junction “${n}” has no default way set — unguided driftlings go straightest (J sets one).`, sel: { kind: "node", name: n } });
   }
   if (!problems.some((p) => p.tone === "bad" || p.tone === "warn")) problems.unshift({ tone: "ok", text: "Looks playable." });
 }
@@ -937,7 +937,7 @@ function edgeBlock(k: number) {
     ${ONE_WAY.includes(kind) ? `<div class="f"><span>One way: ${e.from} → ${e.to}</span><button class="sp-pill stone small" id="eFlip">flip</button></div>` : ""}
     ${kind === "lift" ? `<div class="f"><span>Powered by a float stone (anyone floats up)</span>${chips("stone", [["no", "no"], ["yes", "yes"]], e.stone ? "yes" : "no")}</div>` : ""}
     <h3>Route</h3>${chips("route", [["", "ordinary"], ["easy", "easy"], ["hard", "hard"], ["secret", "secret"]], e.route ?? "")}
-    <p>Hard and secret routes score a bonus for each lemming home by them.</p>
+    <p>Hard and secret routes score a bonus for each driftling home by them.</p>
     <div class="f"><span>Inside the island (a cave)</span>${chips("cave", [["no", "no"], ["yes", "yes"]], e.cave ? "yes" : "no")}</div>
     <div class="f"><span>A little bridge (over a brook)</span>${chips("deck", [["no", "no"], ["yes", "yes"]], e.deck ? "yes" : "no")}</div>
     <div class="f"><span>${(e.via ?? []).length} bend${(e.via ?? []).length === 1 ? "" : "s"}</span><button class="sp-pill stone small" id="eStraight">straighten</button></div>
@@ -949,7 +949,7 @@ function levelBlock(open: boolean) {
     <div class="f"><span>Name</span><input type="text" id="lName" value="${spec.name}" style="width:170px"></div>
     <div class="f"><span>Tip shown at the start</span></div><input type="text" id="lHint" value="${(spec.hint ?? "").replace(/"/g, "&quot;")}">
     <h3>World</h3>${chips("world", [["meadow", "meadow"], ["crystal", "crystal"], ["cloud", "cloud"], ["mushroom", "mushroom"]], spec.world)}
-    <div class="f"><span>Lemmings</span>${stepper("lemmings", spec.lemmings)}</div>
+    <div class="f"><span>Driftlings</span>${stepper("lemmings", spec.lemmings)}</div>
     <div class="f"><span>To save</span>${stepper("quota", spec.quota)}</div>
     <div class="f"><span>Seconds between releases</span>${stepper("release", spec.release, 0.1)}</div>
     <div class="f"><span>Time limit (s)</span>${stepper("time", spec.time, 10)}</div>

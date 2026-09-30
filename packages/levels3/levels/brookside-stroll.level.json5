@@ -3,7 +3,7 @@
   id: 'v3-brookside-stroll',
   name: 'Brookside Stroll',
   world: 'meadow',
-  hint: 'Lemmings go the way the path leads them. A guide at a junction can point them elsewhere.',
+  hint: 'Driftlings go the way the path leads them. A guide at a junction can point them elsewhere.',
   lemmings: 12,
   quota: 8,
   release: 2,

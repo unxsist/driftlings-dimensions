@@ -138,7 +138,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
           ${srow(ICONS.sound, "Master", "audio.master", a.master, 0, 1, pct)}
           ${srow(ICONS.music, "Music", "audio.music", a.music, 0, 1, pct)}
           ${srow(ICONS.spark, "Sound effects", "audio.sfx", a.sfx, 0, 1, pct)}
-          ${srow(ICONS.voice, "Lemming voices", "audio.voices", a.voices, 0, 1, pct)}
+          ${srow(ICONS.voice, "Driftling voices", "audio.voices", a.voices, 0, 1, pct)}
           ${trow(ICONS.mute, "Quiet in the background", "audio.muteInBackground", a.muteInBackground, "when you switch to another window")}
         </div>`;
       case "controls": {
@@ -163,7 +163,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       case "gameplay":
         return `<div class="cols one">
           <h3>${plain(ICONS.lemming)} Play</h3>
-          ${trow(ICONS.eye, "Slow time while aiming", "gameplay.aimSlowmo", p.aimSlowmo, "time eases a little while a skill hovers over a lemming")}
+          ${trow(ICONS.eye, "Slow time while aiming", "gameplay.aimSlowmo", p.aimSlowmo, "time eases a little while a skill hovers over a driftling")}
           ${trow(ICONS.map, "Show junction defaults", "gameplay.showDefaults", p.showDefaults, "the faint golden chevrons")}
           ${trow(ICONS.book, "Tips", "gameplay.hints", p.hints, "how-to-play notes on the first levels")}
           ${trow(ICONS.pause, "Pause when away", "gameplay.autoPause", p.autoPause, "when the window loses focus")}
@@ -175,7 +175,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
           ${srow(ICONS.plus, "Interface size", "access.uiScale", x.uiScale, 0.8, 1.4, pct)}
           ${trow(ICONS.wind, "Reduce motion", "access.reduceMotion", x.reduceMotion, "still lanterns, gentler camera")}
           ${trow(ICONS.nuke, "Screen shake", "access.screenShake", x.screenShake)}
-          ${trow(ICONS.eye, "High contrast", "access.highContrast", x.highContrast, "bolder rings round lemmings and targets")}
+          ${trow(ICONS.eye, "High contrast", "access.highContrast", x.highContrast, "bolder rings round driftlings and targets")}
           ${trow(ICONS.star, "Colour-safe skills", "access.colorSafe", x.colorSafe, "skill colours that stay distinct for colour-blind players")}
         </div>`;
     }

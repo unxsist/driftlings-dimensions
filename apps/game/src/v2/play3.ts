@@ -37,7 +37,7 @@ const levelIndex = (() => {
 const fileName = q.get("file") ?? names[levelIndex]!;
 const { gen, fieldBytes, def } = loadLevel(fileName);
 const level = gen.level, spec = gen.spec;
-document.title = `${level.name} · Driftlings`;
+document.title = `${level.name} · Driftlings: Dimensions`;
 
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 const { renderer, webgpu } = await createRenderer(canvas);
@@ -548,14 +548,14 @@ const WHAT: Record<Skill, string> = {
 };
 const INTRO: Record<Skill, string> = {
   guide: "Guide: point near a junction and click an arrow to plant a signpost",
-  builder: "Builder: click a lemming to give it planks",
-  basher: "Basher: click a lemming to give it a pickaxe",
-  digger: "Digger: click a lemming to give it a shovel",
-  floater: "Floater: click a lemming to give it an umbrella",
-  climber: "Climber: click a lemming to give it a rope",
-  wisp: "Wisp: click a lemming to give it a wisp",
-  bomber: "Bomber: click a lemming to light its fuse",
-  lantern: "Lantern: click a lemming to give it a lantern",
+  builder: "Builder: click a driftling to give it planks",
+  basher: "Basher: click a driftling to give it a pickaxe",
+  digger: "Digger: click a driftling to give it a shovel",
+  floater: "Floater: click a driftling to give it an umbrella",
+  climber: "Climber: click a driftling to give it a rope",
+  wisp: "Wisp: click a driftling to give it a wisp",
+  bomber: "Bomber: click a driftling to light its fuse",
+  lantern: "Lantern: click a driftling to give it a lantern",
 };
 function whyNotText(i: number, s: Skill): string | null {
   const why = sim.whyNot(i, s);
@@ -570,7 +570,7 @@ function guidance(): { text: string | null; tone: "ok" | "no" | "" } {
     const has = sim.guideAt(nearJunction) >= 0 || sim.posts[nearJunction]! >= 0;
     if (target?.kind === "post") return { text: sim.guideAt(nearJunction) >= 0 ? "Let the guide go (it follows its own sign)" : "Pull up the signpost", tone: "ok" };
     if (!has && sim.left("guide") <= 0) return { text: "No guides left — pull up a signpost to move it", tone: "no" };
-    if (target?.kind === "arrow") return { text: has ? "Point the signpost this way" : "Plant a signpost this way — the next lemming along stands guide", tone: "ok" };
+    if (target?.kind === "arrow") return { text: has ? "Point the signpost this way" : "Plant a signpost this way — the next driftling along stands guide", tone: "ok" };
     return { text: has ? "Click another arrow to re-point · click the sign to pull it up" : "Click an arrow to send everyone that way", tone: "" };
   }
   if (target?.kind === "lemming") {

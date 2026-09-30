@@ -19,7 +19,8 @@ rendered here, each on a transparent background, and the game lays them out with
   star_on/off       felt stars
   keycap, knob      a wooden keycap (9-slice) and a leaf-carved knob
   flowers, leaves   little corner decorations
-  logo              the felt banner with felt letters
+  logo              a felt banner with felt letters (superseded by the Driftlings: Dimensions
+                    logo in docs/art/ref; the menu uses /ui/logo_driftlings.webp)
 
 Cycles, orthographic cameras, transparent film, Standard view transform (colours as picked).
 Run: Blender -b --factory-startup -P tools/blender/ui_sprites.py -- [--only name,name] [--samples N]
@@ -907,8 +908,8 @@ def logo(name):
         add_fuzz(tob, count=16000, length=0.028)
         return tob
 
-    felt_text("Lemmings", 1.72, 0.5, "#7fb04c", "#5b8a33", 1)
-    felt_text("Reignited", 1.25, -1.1, "#d8763c", "#a9552a", 2)
+    felt_text("Driftlings", 1.62, 0.5, "#7fb04c", "#5b8a33", 1)
+    felt_text("Dimensions", 1.15, -1.1, "#d8763c", "#a9552a", 2)
     # Vines at the corners, little felt flowers.
     vine = felt_mat("vine", "#6f9a45", fuzz=0.3)
     rng = random.Random(3)

@@ -1,6 +1,9 @@
-# Driftlings — Art Direction Reference
+# Driftlings: Dimensions — Art Direction Reference
 
 Chosen UI direction: **B · Lantern-lit felt** (picked 2026-09-29).
+The game is called **Driftlings: Dimensions** (renamed 2026-09-30); its logo is
+`ref/logo-driftlings-dimensions.png` (transparent) — `ref/logo-driftlings-dimensions-impression.png`
+shows it in context. The creatures are **Driftlings**: round, fluffy green felt heads, cream faces.
 Reference images live in [`docs/art/ref/`](ref/). This document is the written analysis of them:
 the things to match, to borrow, and to avoid. When in doubt, look at the picture.
 

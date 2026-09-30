@@ -94,18 +94,14 @@ ui.innerHTML = `
   </div>
   <div class="col">
     <div class="hang">
-      <div class="sp-branch"></div>
-      <img class="sitter" src="/ui/lemming_head.png" alt="">
-      ${spRope("24%", 18, 30)}${spRope("74%", 18, 30)}
-      <img class="logo" src="/ui/logo.png" alt="Driftlings">
-      ${spLantern({ right: "-18px", top: 22, drop: 150, size: 46, delay: -1.5 })}
+      <img class="logo" src="/ui/logo_driftlings.webp" alt="Driftlings: Dimensions">
     </div>
     <nav class="menu" aria-label="Main menu">
       <span class="sp-rope" style="left:18px;top:-18px;bottom:40px"></span><span class="sp-rope" style="right:18px;top:-18px;bottom:40px"></span>
       ${TAGS.map((t) => `<button class="tag sp-pill ${t.color}${t.id === "play" ? " glow" : ""}" data-id="${t.id}" ${t.disabled ? "disabled" : ""}><span class="ic">${t.icon}</span><span class="lb">${t.label}</span></button>`).join("")}
     </nav>
   </div>
-  <div class="foot">Driftlings · v2 preview${last && campaign.includes(last) ? ` · last played: ${last.replace(/-/g, " ")}` : ""}</div>`;
+  <div class="foot">Driftlings: Dimensions · preview${last && campaign.includes(last) ? ` · last played: ${last.replace(/-/g, " ")}` : ""}</div>`;
 document.body.appendChild(ui);
 const tags = [...ui.querySelectorAll<HTMLButtonElement>(".tag")];
 for (const t of tags) {
@@ -144,7 +140,7 @@ function credits() {
   w.className = "card-wrap";
   w.innerHTML = `<div class="card" role="dialog" aria-label="Credits"><div class="board sp-panel">
     <h2>Credits</h2>
-    <p>A love letter to <b>Lemmings</b> (DMA Design, 1991), rebuilt as a cozy floating-island puzzle.</p>
+    <p><b>Driftlings: Dimensions</b> — a love letter to <i>Lemmings</i> (DMA Design, 1991), rebuilt as a cozy floating-island puzzle across the dimensions.</p>
     <p>Design & direction — unxsist<br>Code, models & music — made together with Claude</p>
     <p>Built with three.js (WebGPU), Blender and the Web Audio API.</p>
     <div class="actions"><button class="sp-pill moss">${plain(ICONS.check, "#fff", 2.6).replace("<svg ", '<svg width="22" height="22" ')} lovely</button></div>

@@ -1,5 +1,5 @@
 import {
-  AnimationMixer, BoxGeometry, CylinderGeometry, Group, LoopOnce, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Matrix4, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3,
+  AnimationMixer, Box3, BoxGeometry, CylinderGeometry, Group, LoopOnce, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Matrix4, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3,
   type AnimationAction, type AnimationClip, type Camera, type Object3D,
 } from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -65,6 +65,8 @@ export class SimLemmings {
   exitHub: Vector3 | null = null;
   private bubbleMat = bubbleMaterial();
   private stride = 0.1;
+  private ropeCoil: Object3D | null = null;
+  private handLantern: Object3D | null = null;
 
   static async create(modelUrl: string): Promise<SimLemmings> {
     const s = new SimLemmings();
@@ -75,6 +77,33 @@ export class SimLemmings {
     const umb = await loader.loadAsync("/assets/umbrella.glb");
     for (const g of [tools.scene, umb.scene]) g.traverse((o) => ((o as Mesh).isMesh ? ((o as Mesh).castShadow = true) : null));
     s.tools = { shovel: tools.scene.getObjectByName("shovel")!, mallet: tools.scene.getObjectByName("mallet")!, umbrella: umb.scene.getObjectByName("umbrella")! };
+    // The Blender items kit (props_items.py): the ribboned pickaxe, the shovel, the patched
+    // umbrella and a rope coil, each sized to the tool it replaces (same grip conventions).
+    try {
+      const items = await loader.loadAsync("/assets/items.glb");
+      items.scene.traverse((o) => ((o as Mesh).isMesh ? ((o as Mesh).castShadow = true) : null));
+      const fit = (next: Object3D | undefined, old: Object3D): Object3D => {
+        if (!next) return old;
+        const a = new Box3().setFromObject(old).getSize(new Vector3()), b = new Box3().setFromObject(next).getSize(new Vector3());
+        next.scale.multiplyScalar(Math.max(a.x, a.y, a.z) / Math.max(b.x, b.y, b.z, 1e-3));
+        next.position.set(0, 0, 0);
+        return next;
+      };
+      s.tools = {
+        shovel: fit(items.scene.getObjectByName("shovel"), s.tools.shovel),
+        mallet: fit(items.scene.getObjectByName("pickaxe"), s.tools.mallet),
+        // (The patched umbrella's crook handle makes it long for its canopy: a touch bigger.)
+        umbrella: (() => {
+          const u = fit(items.scene.getObjectByName("umbrella"), s.tools.umbrella);
+          u.scale.multiplyScalar(1.3);
+          return u;
+        })(),
+      };
+      s.ropeCoil = items.scene.getObjectByName("rope_coil") ?? null;
+      s.handLantern = items.scene.getObjectByName("hand_lantern") ?? null;
+    } catch {
+      /* no items kit: keep the old tools */
+    }
     return s;
   }
 
@@ -133,10 +162,18 @@ export class SimLemmings {
     umbrellaBack.scale.set(0.32, 0.62, 0.32);
     umbrellaBack.position.set(0.05, 0.36, -0.2);
     umbrellaBack.rotation.set(0, 0, 0.55);
-    // Climber: a coil of rope over the shoulder.
-    const rope = new Mesh(new TorusGeometry(0.11, 0.03, 8, 20), felt("#c9a36b"));
-    rope.position.set(-0.08, 0.62, -0.13);
-    rope.rotation.set(0.3, 0.9, 0.2);
+    // Climber: a coil of rope (with its hook) over the shoulder.
+    let rope: Object3D;
+    if (this.ropeCoil) {
+      rope = this.ropeCoil.clone();
+      rope.scale.setScalar(0.55);
+      rope.position.set(-0.1, 0.72, -0.12);
+      rope.rotation.set(0.25, 0.9, 0.35);
+    } else {
+      rope = new Mesh(new TorusGeometry(0.11, 0.03, 8, 20), felt("#c9a36b"));
+      rope.position.set(-0.08, 0.62, -0.13);
+      rope.rotation.set(0.3, 0.9, 0.2);
+    }
     // Builder: a stack of planks on the back that shrinks as they're laid.
     const planks = Array.from({ length: 5 }, (_, k) => {
       const m = new Mesh(new BoxGeometry(0.34, 0.035, 0.12), felt(k % 2 ? "#b07c48" : "#9c6a3e"));
@@ -159,6 +196,19 @@ export class SimLemmings {
     spark.position.set(0, 1.06, 0);
     // Lantern bearer: a glowing paper lantern hung from a crook over the shoulder.
     const lantern = new Group();
+    if (this.handLantern) {
+      // The kit's hand lantern: a ribbed paper lantern on a crooked stick, over the shoulder.
+      const hl = this.handLantern.clone();
+      hl.scale.setScalar(1.25);
+      hl.position.set(0.16, 0.62, -0.05);
+      hl.rotation.set(0, Math.PI / 2, -0.28);
+      const glow = new Mesh(new SphereGeometry(0.07, 10, 8), new MeshBasicNodeMaterial({ color: "#ffd48a" }));
+      glow.position.set(0.3, 1.3, -0.05);
+      glow.visible = false;
+      lantern.add(hl, glow);
+      for (const o of [umbrellaBack, rope, sign, spark, lantern, ...planks]) o.visible = false;
+      return { umbrellaBack, rope, planks, sign, spark, lantern };
+    }
     const crook = new Mesh(new CylinderGeometry(0.014, 0.018, 0.9, 6), felt("#6b4526"));
     crook.position.set(0.16, 0.95, -0.05);
     crook.rotation.z = -0.25;

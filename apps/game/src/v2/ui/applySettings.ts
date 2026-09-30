@@ -4,6 +4,9 @@ import { audio } from "../../audio";
 import { applyUiPrefs } from "./kit";
 import { onSettings, settings, type Settings } from "./settings";
 
+/** The game's own grade (the Sunset Portal look), under the player's colour settings. */
+const GRADE = { saturation: 0.3, contrast: 1.1, bloom: 1, vignette: 0.85, exposure: 1.02, haze: 0.45 };
+
 const SHADOW_SIZE = { off: 0, low: 1024, medium: 2048, high: 3072, ultra: 4096 } as const;
 
 /**
@@ -27,15 +30,15 @@ export function bindSettings(o: {
       o.renderer.setSize(innerWidth, innerHeight, false);
     }
     o.post?.configure({ aa: g.antialias, ao: g.ao, dof: g.dof, godrays: g.godrays > 0 && g.shadows !== "off", sharpen: g.sharpen, renderScale: g.renderScale, upscaler: g.upscaler });
-    look.bloomStrength.value = g.bloom;
+    look.bloomStrength.value = g.bloom * GRADE.bloom;
     look.tilt.value = g.dof === "off" ? 0 : g.dofStrength;
     look.godrays.value = g.godrays;
-    look.vignette.value = g.vignette;
-    look.vibrance.value = g.saturation;
-    look.contrast.value = g.contrast;
+    look.vignette.value = g.vignette * GRADE.vignette;
+    look.vibrance.value = g.saturation + GRADE.saturation;
+    look.contrast.value = g.contrast * GRADE.contrast;
     look.warmth.value = g.warmth;
     look.grain.value = g.grain;
-    o.renderer.toneMappingExposure = g.exposure;
+    o.renderer.toneMappingExposure = g.exposure * GRADE.exposure;
     // Shadows: on/off, map size, soft or crisp (a changed size needs a fresh shadow map).
     const key = `${g.shadows}|${g.softShadows}`;
     if (o.sun && key !== shadowKey) {
@@ -48,7 +51,7 @@ export function bindSettings(o: {
       if (size > 0) o.sun.shadow.mapSize.set(size, size);
       o.sun.shadow.radius = g.softShadows ? 3 : 1;
     }
-    o.world?.setHaze?.(g.haze);
+    o.world?.setHaze?.(g.haze * GRADE.haze);
     o.world?.setGrass?.(g.grass);
     if (o.world?.grass) o.world.grass.wind.value = g.wind;
     fps.hidden = !g.showFps;

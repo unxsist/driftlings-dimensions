@@ -14,9 +14,10 @@ const FELT: Record<Skill, FeltColor> = {
 const FELT_SAFE: Record<Skill, FeltColor> = {
   guide: "butter", builder: "peach", basher: "pink", digger: "sky", floater: "teal", climber: "stone", bomber: "coral", wisp: "lilac", lantern: "gold",
 };
+
 const HEX: Record<FeltColor, string> = {
-  cream: "#efe3cc", sage: "#a9bf8a", moss: "#7c9a55", rose: "#dca096", pink: "#e8a6b4", sky: "#9fbcd6", lilac: "#bca7d2", butter: "#ecd07e",
-  peach: "#eeb08e", coral: "#e38f7c", teal: "#a3d8d2", stone: "#cfc6b8", slate: "#aab4c4", gold: "#f1c661",
+  cream: "#f7e4c2", sage: "#8cc860", moss: "#4e9a2c", rose: "#f27c8c", pink: "#ff8cc0", sky: "#58b2f2", lilac: "#a57cf2", butter: "#ffc93c",
+  peach: "#ffa56c", coral: "#ff6e58", teal: "#3ecfc6", stone: "#dcc8b0", slate: "#8c9ed8", gold: "#ffbf2a",
 };
 const feltOf = (s: Skill): FeltColor => (settings().access.colorSafe ? FELT_SAFE : FELT)[s];
 /** A skill's colour (for rings and cursors). */

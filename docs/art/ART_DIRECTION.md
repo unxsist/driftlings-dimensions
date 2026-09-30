@@ -4,6 +4,9 @@ Chosen UI direction: **B · Lantern-lit felt** (picked 2026-09-29).
 The game is called **Driftlings: Dimensions** (renamed 2026-09-30); its logo is
 `ref/logo-driftlings-dimensions.png` (transparent) — `ref/logo-driftlings-dimensions-impression.png`
 shows it in context. The creatures are **Driftlings**: round, fluffy green felt heads, cream faces.
+Colour: **Sunset Portal** (picked 2026-09-30, from three directions in `docs/palette/review/`):
+the logo's own palette, a lilac-to-peach sunset, violet and cyan portal magic, deep moss felt
+and honey wood, replacing the earlier dusty pastels.
 Reference images live in [`docs/art/ref/`](ref/). This document is the written analysis of them:
 the things to match, to borrow, and to avoid. When in doubt, look at the picture.
 
@@ -26,8 +29,9 @@ the things to match, to borrow, and to avoid. When in doubt, look at the picture
 
 - **Cozy, glowing, handmade.** Everything looks touchable: felt, pale birch and driftwood,
   rope, paper lanterns, mossy stone. Nothing is glossy, sharp or plastic.
-- **Warm light against a pastel sky.** Golden-hour peach and lavender skies, warm amber
-  lantern light as the accent, soft bloom. Distant floating islands fade into haze.
+- **Warm light against a sunset sky.** Golden-hour peach, pink and lilac skies (daytime worlds
+  never go past golden hour), warm amber lantern light, violet and cyan portal glow, soft
+  bloom. Colours are rich, not dusty: the game should sit comfortably next to the logo.
 - **Dioramas.** Each level is a floating island seen from above at an angle, richly dressed,
   with waterfalls spilling off the edges, and roots and vines hanging underneath.
 - **Life everywhere.** Lemmings in little groups, campfires, fireflies, birds, sheep,
@@ -36,17 +40,18 @@ the things to match, to borrow, and to avoid. When in doubt, look at the picture
 ## 2. UI — Lantern-lit felt
 
 ### Materials and palette
-- **Wood:** pale, weathered birch/driftwood (`#d9c4a3` → `#b9976f`), *not* dark brown. Rounded
+- **Wood:** warm honey wood (`#f6dcb0` → `#e4b87c` → `#c08448`), *not* dark brown. Rounded
   plank ends, visible grain, small knots. Leaves and vines creep over the ends.
-- **Felt:** soft pastel felt with visible fibres and a **dashed running stitch** 3–5 px inside
-  the edge. Felt colours: cream `#efe3cc`, sage `#a8b98a`, moss `#6f8f4e`, dusty rose `#d99a8f`,
-  sky blue `#9bb6cf`, butter `#e6c97a`, lilac `#b9a3cf`, sunset pink `#e7a6a0`.
+- **Felt:** rich felt with visible fibres and a **dashed running stitch** 3–5 px inside
+  the edge. Felt colours: cream `#f7e4c2`, sage `#8cc860`, moss `#4e9a2c`, rose `#f27c8c`,
+  pink `#ff8cc0`, sky `#58b2f2`, lilac `#a57cf2`, butter `#ffc93c`, peach `#ffa56c`, coral
+  `#ff6e58`, teal `#3ecfc6`, gold `#ffbf2a` (the sprites: `tools/blender/ui_sprites.py`).
 - **Rope:** twisted hemp (`#b99c6e`), used to hang things.
-- **Lantern glow:** warm amber `#ffc76a` with a soft halo; small paper lanterns hang in the UI's
+- **Lantern glow:** warm amber `#ffc04a` with a soft halo; small paper lanterns hang in the UI's
   corners.
 - **Type:** rounded, friendly handwritten serif for headings (the mock looks like a soft
   hand-lettered face; Google Fonts candidates are *Patrick Hand* for labels and *Fredoka* or
-  *Grandstander* for headings). Dark brown ink `#4a3526`, never black.
+  *Grandstander* for headings). Warm brown ink `#4a2818` / `#52291a`, never black.
 
 ### HUD (`ref/ui-hud-lantern-felt.png`)
 - **Top beam:** a thin horizontal wooden beam across the top edge. Paper lanterns hang from it
@@ -76,9 +81,11 @@ the things to match, to borrow, and to avoid. When in doubt, look at the picture
     the path.
   - A plank bridge to the left, waterfalls off the front edge, twilight lavender/peach sky
     with distant floating castles.
-- **Logo:** a cream felt banner hanging from a birch branch by ropes. "Lemmings" is in fluffy
-  **green felt letters**, "Reignited" in **rust/orange felt letters**, with little flowers
-  stitched on and a lemming peeking over the top. A lantern hangs at its side.
+- **Logo:** `ref/logo-driftlings-dimensions.png`, floating over the scene with a slow bob.
+  "Driftlings" in fluffy **moss-green felt letters** with gold stitching, "Dimensions" in
+  **rust felt** on a cream felt banner, framed by a mossy stone arch around a **violet, magenta
+  and cyan galaxy swirl**, with lanterns, stars, flowers, two Driftlings peeking over the top
+  and a sparkle trail orbiting the whole thing. Its colours set the game's palette.
 - **Menu:** felt tags (cream, peach, rose, lilac) hanging one below another on a rope ladder
   down from the banner. Each has an icon at the left (gold play triangle, lemming face,
   planet, gear, book). The hovered item gets a warm golden glowing edge. Items: Play,
@@ -104,7 +111,12 @@ the things to match, to borrow, and to avoid. When in doubt, look at the picture
 ## 3. Maps
 
 ### Galaxy (`ref/map-galaxy-full.png`)
-- A **pastel cloud sea** (pink, lavender, peach) with deep blue starry space above.
+- A **sunset cloud sea** (pink, peach, violet) with a **spiral galaxy** (the logo's swirl)
+  glowing up through the gaps, and violet starry space with nebulae above.
+- **Alive:** a sparkle comet trail orbits all four worlds (the logo's swoosh), shooting stars,
+  drifting cloud puffs, each world's own motes (fireflies, crystal sparkles, wind wisps, glowing
+  spores), dust trickling off island roots, waterfalls, turning windmill sails, islands bobbing
+  on their own, and Driftlings strolling the home islands.
 - Four **world clusters**:
   - **Meadow** (front-left): green, with the great lantern tree and brooks.
   - **Crystal Caverns** (left-mid): purple and teal crystals glowing inside dark rock, with

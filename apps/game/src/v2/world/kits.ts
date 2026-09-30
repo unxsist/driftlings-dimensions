@@ -35,7 +35,8 @@ export function loadKit(kit: KitName): Promise<Map<string, Object3D>> {
         const parts = new Map<string, Object3D>();
         for (const c of g.scene.children) {
           prepare(c);
-          c.position.set(0, 0, 0);
+          // Parts pivot at the origin; marker empties (a windmill's hub) keep where they are.
+          if (!c.name.endsWith("_hub")) c.position.set(0, 0, 0);
           parts.set(c.name, c);
         }
         return parts;

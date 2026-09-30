@@ -254,7 +254,9 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     mushrooms.setGlow(Math.max((1 - k) * 1.6, theme.mushroomGlow));
     grass.sunDir.value.copy(d);
   }
-  setTimeOfDay(Number(q.get("tod") ?? def.sun.tod ?? theme.tod));
+  // Daytime worlds sit in the golden hour at the latest (the logo's sunset); night stays night.
+  const tod = def.sun.tod ?? theme.tod;
+  setTimeOfDay(Number(q.get("tod") ?? (!theme.night && tod > 0.3 ? Math.min(tod, 0.5) : tod)));
 
   const ray = new Raycaster();
   /** Terrain point under a screen position (NDC). */

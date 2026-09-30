@@ -13,7 +13,7 @@
 .mm .hang .sp-rope { z-index: 0; }
 .mm .hang .logo { position: relative; display: block; width: 100%; filter: drop-shadow(0 14px 18px rgba(60, 30, 80, 0.35)) drop-shadow(0 0 26px rgba(190, 150, 255, 0.35)); z-index: 1; }
 .mm .menu { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: -14px; padding: 16px 0 0; width: 300px; }
-.mm .menu .tag { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; width: 270px; height: 66px; padding: 0 6px; font-family: var(--lf-title); font-weight: 600; font-size: 25px; color: #5b3f27; cursor: pointer; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.25s; }
+.mm .menu .tag { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; width: 270px; height: 66px; padding: 0 6px; font-family: var(--lf-title); font-weight: 600; font-size: 25px; color: var(--lf-ink-strong); cursor: pointer; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.25s; }
 .mm .menu .tag:nth-of-type(odd) { transform: rotate(-1deg); }
 .mm .menu .tag:nth-of-type(even) { transform: rotate(0.8deg); }
 .mm .menu .tag .ic { width: 38px; height: 38px; flex-shrink: 0; display: grid; place-items: center; }
@@ -35,9 +35,9 @@
 .mm .fg .bokeh-fl { position: absolute; width: 280px; filter: blur(5px) brightness(0.95); opacity: 0.9; }
 .mm .fg .bokeh-fl.l { left: -60px; bottom: -70px; transform: rotate(12deg); }
 .mm .fg .bokeh-fl.r { right: 38vw; bottom: -90px; width: 220px; transform: scaleX(-1) rotate(-8deg); opacity: 0.7; }
-.mm .card-wrap { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(40, 25, 50, 0.4); padding: 16px; }
+.mm .card-wrap { position: absolute; inset: 0; display: grid; place-items: center; background: var(--lf-overlay); padding: 16px; }
 .mm .card { width: min(520px, 100%); }
-.mm .card .board { padding: 20px 26px; font-size: 16px; font-weight: 700; line-height: 1.45; color: #5b3f27; }
+.mm .card .board { padding: 20px 26px; font-size: 16px; font-weight: 700; line-height: 1.45; color: var(--lf-ink-strong); }
 .mm .card h2 { margin: 0 0 8px; font-family: var(--lf-title); font-weight: 600; font-size: 30px; text-align: center; }
 .mm .card .actions { text-align: center; margin-top: 12px; }
 .mm .card .actions button { display: inline-flex; align-items: center; gap: 8px; font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: #fff; cursor: pointer; padding: 0 6px; }

@@ -1,25 +1,31 @@
 /*
  * Lantern-lit felt — the UI kit (docs/art/ART_DIRECTION.md §2, ref/ui-*-lantern-felt.png).
- * Pale birch wood, pastel felt with a running stitch, hemp rope, paper lanterns, warm glow.
+ * Honey wood, rich felt with a running stitch, hemp rope, paper lanterns, warm glow.
  * Everything here is built from CSS and inline SVG: no bitmaps.
  */
 :root {
-  --lf-ink: #4a3526;
+  /* The Sunset Portal palette, after the Driftlings: Dimensions logo: rich felt, honey wood, warm brown ink. */
+  --lf-ink: #4a2818;
   --lf-ink-soft: #7a5f48;
-  --lf-wood-hi: #ecdcbf;
-  --lf-wood: #d9c4a3;
-  --lf-wood-lo: #b9976f;
-  --lf-wood-edge: #8f6f4c;
-  --lf-cream: #f4ead6;
-  --lf-sage: #a8b98a;
-  --lf-moss: #7c9a55;
-  --lf-rose: #dc9f93;
-  --lf-sky: #9bb6cf;
-  --lf-butter: #e8cc7c;
-  --lf-lilac: #b9a3cf;
-  --lf-peach: #efb48f;
+  --lf-ink-strong: #52291a;
+  --lf-ink-2: #8f5236;
+  --lf-ink-3: #6e3a22;
+  --lf-ok: #3f8a22;
+  --lf-wood-hi: #f6dcb0;
+  --lf-wood: #e4b87c;
+  --lf-wood-lo: #c08448;
+  --lf-wood-edge: #8a5428;
+  --lf-cream: #f9e6c8;
+  --lf-sage: #8cc860;
+  --lf-moss: #4e9a2c;
+  --lf-rose: #f27c8c;
+  --lf-sky: #58b2f2;
+  --lf-butter: #ffc93c;
+  --lf-lilac: #a57cf2;
+  --lf-peach: #ffa56c;
   --lf-rope: #b99c6e;
-  --lf-glow: #ffc76a;
+  --lf-glow: #ffc04a;
+  --lf-overlay: rgba(70, 30, 90, 0.45);
   --lf-ui-scale: 1;
   --lf-title: "Fredoka", "Nunito", system-ui, sans-serif;
   --lf-body: "Nunito", "Fredoka", system-ui, sans-serif;

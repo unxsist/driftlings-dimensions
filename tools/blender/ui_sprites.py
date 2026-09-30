@@ -48,12 +48,24 @@ for a in ARGS:
         SAMPLES = int(a.split("=", 1)[1])
 TAU = 2 * math.pi
 
-# The felt palette (docs/art/ART_DIRECTION.md §2): name -> hex.
+# The felt palette (docs/art/ART_DIRECTION.md §2, the Sunset Portal look): name -> hex.
 PALETTE = {
-    "cream": "#efe3cc", "sage": "#a9bf8a", "moss": "#7c9a55", "rose": "#dca096", "pink": "#e8a6b4",
-    "sky": "#9fbcd6", "lilac": "#bca7d2", "butter": "#ecd07e", "peach": "#eeb08e", "coral": "#e38f7c",
-    "teal": "#a3d8d2", "stone": "#cfc6b8", "slate": "#aab4c4", "gold": "#f1c661",
+    "cream": "#f7e4c2", "sage": "#8cc860", "moss": "#4e9a2c", "rose": "#f27c8c", "pink": "#ff8cc0",
+    "sky": "#58b2f2", "lilac": "#a57cf2", "butter": "#ffc93c", "peach": "#ffa56c", "coral": "#ff6e58",
+    "teal": "#3ecfc6", "stone": "#dcc8b0", "slate": "#8c9ed8", "gold": "#ffbf2a",
 }
+
+
+def honey(h):
+    """Warm a birch colour to honey wood: the hue/saturation/value shift that takes birch
+    #cdb48e to honey #dcaa6c, applied to every wood, bark and rope colour."""
+    import colorsys
+    rgb = lambda x: [int(x.lstrip('#')[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    hb, sb, vb = colorsys.rgb_to_hsv(*rgb("#cdb48e"))
+    ht, st, vt = colorsys.rgb_to_hsv(*rgb("#dcaa6c"))
+    hh, ss, vv = colorsys.rgb_to_hsv(*rgb(h))
+    r, g, b = colorsys.hsv_to_rgb((hh + ht - hb) % 1, min(1, ss * min(st / sb, 4)), min(1, vv * vt / vb))
+    return "#%02x%02x%02x" % tuple(round(x * 255) for x in (r, g, b))
 
 
 def srgb(h):
@@ -198,7 +210,8 @@ def thread_mat(name, hexcol):
 
 
 def wood_mat(name, light="#e6d3b2", mid="#cdb28c", dark="#a3825d", grain_scale=1.0, weather=1.0):
-    """Pale weathered driftwood: grain bands along X, knots, darker worn edges."""
+    """Honey-warm weathered wood: grain bands along X, knots, darker worn edges."""
+    light, mid, dark = honey(light), honey(mid), honey(dark)
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -285,8 +298,8 @@ def rope_mat(name="rope"):
     n.inputs["Detail"].default_value = 6
     nt.links.new(tc.outputs["Object"], n.inputs["Vector"])
     ramp = node(nt, "ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (*srgb("#8f7248"), 1)
-    ramp.color_ramp.elements[1].color = (*srgb("#d6bd8c"), 1)
+    ramp.color_ramp.elements[0].color = (*srgb(honey("#8f7248")), 1)
+    ramp.color_ramp.elements[1].color = (*srgb(honey("#d6bd8c")), 1)
     nt.links.new(n.outputs["Fac"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], b.inputs["Base Color"])
     b.inputs["Roughness"].default_value = 0.9
@@ -526,7 +539,7 @@ def felt_pill(name, hexcol, thread="#fbf3e2", w=4.0, h=1.0):
     render(name)
 
 
-def felt_panel(name, hexcol="#f2e8d4", thread="#c9ac84"):
+def felt_panel(name, hexcol="#f9e6c8", thread="#c9ac84"):
     new_scene()
     fm = felt_mat("felt", hexcol, fuzz=0.7)
     tm = thread_mat("thread", thread)
@@ -976,7 +989,7 @@ def main():
     for c in ("stone", "moss"):
         jobs.append((f"felt_tab_{c}", lambda c=c: felt_tab(f"felt_tab_{c}", PALETTE[c])))
     for c in ("cream", "stone"):
-        jobs.append((f"felt_tex_{c}", lambda c=c: felt_tex(f"felt_tex_{c}", "#f2e8d4" if c == "cream" else PALETTE[c])))
+        jobs.append((f"felt_tex_{c}", lambda c=c: felt_tex(f"felt_tex_{c}", "#f9e6c8" if c == "cream" else PALETTE[c])))
     jobs += [
         ("plank_shelf", lambda: plank("plank_shelf", 10.0, 1.7, seed=2, depth=0.35, knots=3)),
         ("plank_sign", lambda: plank("plank_sign", 5.0, 1.6, seed=5)),

@@ -292,10 +292,12 @@ export class LinkProps {
   private spiritMat(lit: UNum) {
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
     const v = uv();
-    const swirl = sin(v.x.mul(30).sub(time.mul(1.5)).add(sin(v.y.mul(8)).mul(2))).mul(0.5).add(0.5).pow(4);
-    const edge = v.y.sub(0.5).abs().mul(2).pow(3);
-    m.colorNode = mix(color("#7fd8ff"), color("#e7f7ff"), swirl.add(edge.mul(0.8)));
-    m.opacityNode = mix(float(0.08).add(swirl.mul(0.12)), float(0.45).add(swirl.mul(0.3)).add(edge.mul(0.3)), lit);
+    // Soft flowing light inside the glass, bright rims, a few drifting sparkles.
+    const flowA = sin(v.x.mul(6).sub(time.mul(0.8)).add(sin(v.y.mul(5).add(time.mul(0.6))).mul(1.5))).mul(0.5).add(0.5);
+    const sparkle = sin(v.x.mul(53).add(time.mul(2))).mul(sin(v.y.mul(37).sub(time.mul(1.3)))).mul(0.5).add(0.5).pow(24);
+    const edge = v.y.sub(0.5).abs().mul(2).pow(4);
+    m.colorNode = mix(color("#6fcfff"), color("#effaff"), flowA.mul(0.4).add(edge.mul(0.8)).add(sparkle));
+    m.opacityNode = mix(float(0.06).add(edge.mul(0.12)).add(sparkle.mul(0.3)), float(0.34).add(flowA.mul(0.16)).add(edge.mul(0.35)).add(sparkle), lit);
     return m;
   }
 

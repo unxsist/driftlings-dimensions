@@ -51,8 +51,9 @@ export interface Theme {
   fireflies: [number, number];
   motes: [number, number, number];
   haze: number;
-  /** Grass tips glowing on their own (0 … 1). */
+  /** Grass tips glowing on their own (0 … 1), and how thick the grass grows (× the setting). */
   grassGlow: number;
+  grassK: number;
 }
 
 const MEADOW_COLORS: Theme["colors"] = {
@@ -68,7 +69,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     sky: { dusk: { zen: "#1d2458", mid: "#7a4f9a", hor: "#f08a7a" }, day: { zen: "#6f9fd8", mid: "#f2b98f", hor: "#ffd9a8" }, below: "#b9a7d6" },
     hemi: ["#ffe2c2", "#7a5f8a"], hemiK: 1, sunK: 1, night: false,
     colors: MEADOW_COLORS, stoneMoss: 0.85, trees: "oak", rockTint: "#ffffff", mushroomGlow: 0,
-    butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 1, grassGlow: 0,
+    butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 1, grassGlow: 0, grassK: 1,
   },
   crystal: {
     id: "crystal", name: "Crystal Caverns", tod: 0.16,
@@ -81,7 +82,7 @@ export const THEMES: Record<ThemeId, Theme> = {
       waterDeep: "#1b3f6e", waterShallow: "#3fc7c9", cloudLit: "#7a6ab8", cloudBright: "#c9a8e8", cloudShade: "#2c2a5e", fog: "#4a3f78",
     },
     stoneMoss: 0.45, trees: "crystal", rockTint: "#6f6fa8", mushroomGlow: 1.6,
-    butterflies: false, fireflies: [220, 1.8], motes: [0.55, 0.95, 1], haze: 0.9, grassGlow: 0.45,
+    butterflies: false, fireflies: [220, 1.8], motes: [0.55, 0.95, 1], haze: 0.9, grassGlow: 0.18, grassK: 0.35,
   },
   cloud: {
     id: "cloud", name: "Cloud Sea Ruins", tod: 0.72,
@@ -94,7 +95,7 @@ export const THEMES: Record<ThemeId, Theme> = {
       waterDeep: "#4f9fd8", waterShallow: "#9fe0f0", cloudLit: "#eef2ff", cloudBright: "#ffffff", cloudShade: "#a8b8e0", fog: "#cfdcf0",
     },
     stoneMoss: 0.35, trees: "ruin", rockTint: "#f4ecdc", mushroomGlow: 0,
-    butterflies: true, fireflies: [40, 0.5], motes: [1, 0.85, 0.9], haze: 0.45, grassGlow: 0,
+    butterflies: true, fireflies: [40, 0.5], motes: [1, 0.85, 0.9], haze: 0.45, grassGlow: 0, grassK: 0.85,
   },
   mushroom: {
     id: "mushroom", name: "Mushroom Forest", tod: 0.04,
@@ -107,7 +108,7 @@ export const THEMES: Record<ThemeId, Theme> = {
       waterDeep: "#1a2a6e", waterShallow: "#3a8fd8", cloudLit: "#3a3f8a", cloudBright: "#6a70c0", cloudShade: "#141a44", fog: "#1a1f4a",
     },
     stoneMoss: 0.7, trees: "mushroom", rockTint: "#5a6090", mushroomGlow: 2.4,
-    butterflies: false, fireflies: [320, 2.6], motes: [0.5, 1, 0.9], haze: 0.7, grassGlow: 0.6,
+    butterflies: false, fireflies: [320, 2.6], motes: [0.5, 1, 0.9], haze: 0.7, grassGlow: 0.22, grassK: 0.6,
   },
 };
 

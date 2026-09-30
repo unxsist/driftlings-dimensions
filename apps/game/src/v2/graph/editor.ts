@@ -2,7 +2,7 @@ import "./editor.css";
 import { LState, PathSim, score3, type EdgeKind } from "@lr/pathsim";
 import { BASE_Y, generate, parseSpec, runPlan, stringifySpec, type EdgeSpec, type Generated, type LevelSpec, type NodeSpec } from "@lr/levels3";
 import { allLevelFiles, levelText } from "../path/levelWorld";
-import { ICONS, knots, loadFonts, plain, stitched } from "../ui/kit";
+import { ICONS, disc, loadFonts, plain, type FeltColor } from "../ui/kit";
 
 /**
  * The level editor: a top-down map of a level (the island the generator grows under it) that
@@ -40,13 +40,13 @@ const KINDS: { id: EdgeKind; name: string; color: string; what: string }[] = [
 ];
 const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k])) as Record<EdgeKind, (typeof KINDS)[number]>;
 const ONE_WAY: EdgeKind[] = ["drop", "dig", "climb", "lift", "bounce", "cart", "gust"];
-const TOOLS: { id: Tool; key: string; name: string; icon: string; color: string; help: string }[] = [
-  { id: "select", key: "V", name: "Select & move", icon: '<path d="M5 3l14 8-6 2-2 6z"/>', color: "#efe3cc", help: "Click to pick · drag points and bends to move them · drag a path to bend it · drag the ground to pan" },
-  { id: "path", key: "P", name: "Draw paths", icon: '<path d="M4 19c4-8 8 2 16-12"/><circle cx="4" cy="19" r="1.8"/><circle cx="20" cy="7" r="1.8"/>', color: "#a8c48a", help: "Click a point or the ground to start · click to bend · click a point to join (keep going from there) · double-click to end at a new point · Esc stops" },
-  { id: "link", key: "L", name: "Paint links", icon: '<path d="M3 15c4-4 14-4 18 0"/><path d="M6 12.5v5M10 11v7M14 11v7M18 12.5v5"/>', color: "#e9a77f", help: "Pick a kind above, then click paths to make them that kind · Shift-click flips a one-way link" },
-  { id: "way", key: "J", name: "Junction ways", icon: '<path d="M12 21V11"/><path d="M12 11L6 4M12 11l6-7"/><path d="M15 4h3v3"/>', color: "#e8cc7c", help: "Point near a junction · click the path it should send people along when nobody guides them" },
-  { id: "height", key: "H", name: "Heights", icon: '<path d="M4 20h16"/><path d="M7 20V12l5-7 5 7v8"/><path d="M12 9v6M9.5 11.5L12 9l2.5 2.5"/>', color: "#9bbfd9", help: "Click a point to raise it · Shift-click or right-click to lower · scroll over a point to nudge" },
-  { id: "erase", key: "E", name: "Erase", icon: '<path d="M4 16l8-8 6 6-5 5H8z"/><path d="M13 19h7"/>', color: "#e8a6b4", help: "Click a point, a path or a bend to remove it" },
+const TOOLS: { id: Tool; key: string; name: string; icon: string; color: string; felt: FeltColor; help: string }[] = [
+  { id: "select", key: "V", name: "Select & move", icon: '<path d="M5 3l14 8-6 2-2 6z"/>', color: "#efe3cc", felt: "cream" as FeltColor, help: "Click to pick · drag points and bends to move them · drag a path to bend it · drag the ground to pan" },
+  { id: "path", key: "P", name: "Draw paths", icon: '<path d="M4 19c4-8 8 2 16-12"/><circle cx="4" cy="19" r="1.8"/><circle cx="20" cy="7" r="1.8"/>', color: "#a8c48a", felt: "sage" as FeltColor, help: "Click a point or the ground to start · click to bend · click a point to join (keep going from there) · double-click to end at a new point · Esc stops" },
+  { id: "link", key: "L", name: "Paint links", icon: '<path d="M3 15c4-4 14-4 18 0"/><path d="M6 12.5v5M10 11v7M14 11v7M18 12.5v5"/>', color: "#e9a77f", felt: "peach" as FeltColor, help: "Pick a kind above, then click paths to make them that kind · Shift-click flips a one-way link" },
+  { id: "way", key: "J", name: "Junction ways", icon: '<path d="M12 21V11"/><path d="M12 11L6 4M12 11l6-7"/><path d="M15 4h3v3"/>', color: "#e8cc7c", felt: "butter" as FeltColor, help: "Point near a junction · click the path it should send people along when nobody guides them" },
+  { id: "height", key: "H", name: "Heights", icon: '<path d="M4 20h16"/><path d="M7 20V12l5-7 5 7v8"/><path d="M12 9v6M9.5 11.5L12 9l2.5 2.5"/>', color: "#9bbfd9", felt: "sky" as FeltColor, help: "Click a point to raise it · Shift-click or right-click to lower · scroll over a point to nudge" },
+  { id: "erase", key: "E", name: "Erase", icon: '<path d="M4 16l8-8 6 6-5 5H8z"/><path d="M13 19h7"/>', color: "#e8a6b4", felt: "pink" as FeltColor, help: "Click a point, a path or a bend to remove it" },
 ];
 
 // ─── State ──────────────────────────────────────────────────────────────────
@@ -74,27 +74,27 @@ const view = { s: 12, ox: 0, oz: 0 };
 const app = document.createElement("div");
 app.className = "ed lf";
 app.innerHTML = `
-  <header class="top lf-wood flat">${knots(9, 4)}
+  <header class="top sp-rail">
     <h1>Level editor</h1>
     <select id="file" aria-label="Level file"></select>
-    <button class="lf-felt lf-pill" id="new" style="--c:#efe3cc">${plain(ICONS.plus)} new</button>
+    <button class="sp-pill stone" id="new">${plain(ICONS.plus)} new</button>
     <span class="dirty" id="dirty"></span>
     <span class="sp"></span>
-    <button class="lf-felt lf-pill" id="undo" style="--c:#efe3cc" title="Undo (⌘Z)">${plain(ICONS.back)} undo</button>
-    <button class="lf-felt lf-pill" id="redo" style="--c:#efe3cc" title="Redo (⇧⌘Z)">redo ${plain('<path d="M14 6l6 6-6 6"/><path d="M20 12H4"/>')}</button>
-    <button class="lf-felt lf-pill" id="fit" style="--c:#efe3cc" title="Fit the island (F)">${plain(ICONS.eye)} fit</button>
-    <button class="lf-felt lf-pill" id="save" style="--c:#a8c48a" title="Save (⌘S)">${plain(ICONS.check)} save</button>
-    <button class="lf-felt lf-pill" id="play" style="--c:#e9a77f" title="Save and play">${plain(ICONS.play)} play</button>
-    <button class="lf-felt lf-pill" id="help" style="--c:#b9a3cf" title="Help (?)">?</button>
+    <button class="sp-pill stone" id="undo" title="Undo (⌘Z)">${plain(ICONS.back)} undo</button>
+    <button class="sp-pill stone" id="redo" title="Redo (⇧⌘Z)">redo ${plain('<path d="M14 6l6 6-6 6"/><path d="M20 12H4"/>')}</button>
+    <button class="sp-pill stone" id="fit" title="Fit the island (F)">${plain(ICONS.eye)} fit</button>
+    <button class="sp-pill sage" id="save" title="Save (⌘S)">${plain(ICONS.check)} save</button>
+    <button class="sp-pill peach" id="play" title="Save and play">${plain(ICONS.play)} play</button>
+    <button class="sp-pill lilac" id="help" title="Help (?)">?</button>
   </header>
-  <nav class="tools lf-wood flat">${TOOLS.map((t) => `<button class="tool lf-felt round" data-tool="${t.id}" style="--c:${t.color}" aria-label="${t.name}">${stitched(t.icon, "#4a3526", 2)}<span class="k">${t.key}</span><span class="tt">${t.name} (${t.key})</span></button>`).join("")}<span class="gap"></span></nav>
+  <nav class="tools sp-rail">${TOOLS.map((t) => `<button class="tool" data-tool="${t.id}" style="background-image:${disc(t.felt)}" aria-label="${t.name}">${plain(t.icon, "#4a3526", 2.2)}<span class="k">${t.key}</span><span class="tt">${t.name} (${t.key})</span></button>`).join("")}<span class="gap"></span></nav>
   <main>
     <canvas id="cv"></canvas>
-    <div class="palette" id="palette" hidden>${KINDS.map((k) => `<button class="lf-felt" data-kind="${k.id}" style="--c:#f6ecd8;--k:${k.color}"><i></i>${k.name}</button>`).join("")}</div>
-    <div class="flows"><button class="lf-felt" id="fIdle" style="--c:#f6ecd8"><i style="background:#d63c3c"></i>left alone</button><button class="lf-felt" id="fSol" style="--c:#f6ecd8"><i style="background:#1e8c46"></i>solution</button></div>
+    <div class="palette" id="palette" hidden>${KINDS.map((k) => `<button class="sp-pill cream" data-kind="${k.id}" style="--k:${k.color}"><i></i>${k.name}</button>`).join("")}</div>
+    <div class="flows"><button class="sp-pill cream" id="fIdle"><i style="background:#d63c3c"></i>left alone</button><button class="sp-pill cream" id="fSol"><i style="background:#1e8c46"></i>solution</button></div>
     <div id="banner"></div>
   </main>
-  <aside class="inspect lf-wood flat" id="inspect"></aside>
+  <aside class="inspect" id="inspect"></aside>
   <footer class="status"><b id="toolName"></b><span id="toolHelp"></span><span class="msg" id="msg"></span></footer>`;
 document.body.appendChild(app);
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -133,7 +133,7 @@ function offerDraft() {
     d = null;
   }
   if (!d || d.text === stringifySpec(spec)) return;
-  b.innerHTML = `<div class="banner lf-paper">An unsaved draft of this level from ${new Date(d.t).toLocaleString()} <button id="dRestore">restore it</button><button id="dDrop">throw it away</button></div>`;
+  b.innerHTML = `<div class="banner sp-pill butter">An unsaved draft of this level from ${new Date(d.t).toLocaleString()} <button id="dRestore">restore it</button><button id="dDrop">throw it away</button></div>`;
   $<HTMLButtonElement>("dRestore").onclick = () => {
     mutate(() => (spec = parseSpec(d!.text)));
     b.innerHTML = "";
@@ -884,7 +884,7 @@ $<HTMLButtonElement>("new").onclick = () => {
 function help() {
   const w = document.createElement("div");
   w.className = "help";
-  w.innerHTML = `<div class="card lf-wood flat"><div class="board lf-felt cream">
+  w.innerHTML = `<div class="card"><div class="board sp-panel">
     <h2>How the editor works</h2>
     <dl>
       ${TOOLS.map((t) => `<dt>${t.key} · ${t.name}</dt><dd>${t.help}</dd>`).join("")}
@@ -892,7 +892,7 @@ function help() {
       <dt>The map</dt><dd>Colours show height (lighter is higher) and cliffs (brown). ◎ is the portal, ⌂ a way home, gold points are junctions. Gold arrows: where each junction sends people when nobody guides them. Red dots: where an unguided crowd goes; green: the reference solution.</dd>
       <dt>The panel</dt><dd>Edit what's picked in plain words; the problems list says what still needs doing (and flags a level that's too easy). Your work is kept as a draft as you go.</dd>
     </dl>
-    <p style="text-align:center;margin:14px 0 0"><button class="lf-felt lf-pill" style="--c:#a8c48a;color:#fff">got it</button></p></div></div>`;
+    <p style="text-align:center;margin:14px 0 0"><button class="sp-pill moss" style="color:#fff">got it</button></p></div></div>`;
   app.appendChild(w);
   const close = () => w.remove();
   (w.querySelector("button") as HTMLButtonElement).onclick = close;
@@ -905,9 +905,9 @@ function panel() {
   const blocks: string[] = [];
   if (sel?.kind === "node" && spec.nodes[sel.name]) blocks.push(nodeBlock(sel.name));
   else if (sel?.kind === "edge" && spec.edges[sel.index]) blocks.push(edgeBlock(sel.index));
-  blocks.push(`<div class="blk lf-felt cream"><h2>Checks</h2><p>${testLine}</p><div class="probs">${problems.map((x, i) => `<button class="prob ${x.tone}" data-prob="${i}">${x.text}</button>`).join("")}</div></div>`);
+  blocks.push(`<div class="blk sp-panel"><h2>Checks</h2><p>${testLine}</p><div class="probs">${problems.map((x, i) => `<button class="prob ${x.tone}" data-prob="${i}">${x.text}</button>`).join("")}</div></div>`);
   blocks.push(levelBlock(!sel));
-  blocks.push(`<details class="blk lf-felt cream"><summary>The level file (JSON5)</summary><textarea id="text" spellcheck="false">${stringifySpec(spec).replace(/</g, "&lt;")}</textarea><p><button class="lf-felt lf-pill" id="apply" style="--c:#efe3cc;font-size:16px;padding:3px 12px">apply the text</button></p></details>`);
+  blocks.push(`<details class="blk sp-panel"><summary>The level file (JSON5)</summary><textarea id="text" spellcheck="false">${stringifySpec(spec).replace(/</g, "&lt;")}</textarea><p><button class="sp-pill stone small" id="apply">apply the text</button></p></details>`);
   p.innerHTML = blocks.join("");
   bind(p);
 }
@@ -919,7 +919,7 @@ function nodeBlock(nm: string) {
   const role = n.entrance ? "entrance" : n.exit ? "exit" : n.void ? "void" : "point";
   const around = spec.edges.filter((e) => e.from === nm || e.to === nm);
   const other = (e: EdgeSpec) => (e.from === nm ? e.to : e.from);
-  return `<div class="blk lf-felt cream"><h2>Point <input type="text" id="nName" value="${nm}" style="width:130px"></h2>
+  return `<div class="blk sp-panel"><h2>Point <input type="text" id="nName" value="${nm}" style="width:130px"></h2>
     <p>${around.length} path${around.length === 1 ? "" : "s"} meet here${around.length >= 3 ? " — a junction" : ""}.</p>
     <h3>What it is</h3>${chips("role", [["point", "path point"], ["entrance", "the portal"], ["exit", "a way home"], ["void", "out in the sky"]], role)}
     <div class="f"><span>Height (tier)</span>${stepper("h", n.h, 0.5)}</div>
@@ -931,21 +931,21 @@ function nodeBlock(nm: string) {
 }
 function edgeBlock(k: number) {
   const e = spec.edges[k]!, kind = e.kind ?? "walk";
-  return `<div class="blk lf-felt cream"><h2>Path ${e.from} → ${e.to}</h2>
+  return `<div class="blk sp-panel"><h2>Path ${e.from} → ${e.to}</h2>
     <h3>Kind</h3>${chips("kind", KINDS.map((x) => [x.id, x.name, x.color]), kind)}
     <p>${KIND[kind].what}</p>
-    ${ONE_WAY.includes(kind) ? `<div class="f"><span>One way: ${e.from} → ${e.to}</span><button class="lf-felt lf-pill" id="eFlip" style="--c:#efe3cc;font-size:15px;padding:2px 10px">flip</button></div>` : ""}
+    ${ONE_WAY.includes(kind) ? `<div class="f"><span>One way: ${e.from} → ${e.to}</span><button class="sp-pill stone small" id="eFlip">flip</button></div>` : ""}
     ${kind === "lift" ? `<div class="f"><span>Powered by a float stone (anyone floats up)</span>${chips("stone", [["no", "no"], ["yes", "yes"]], e.stone ? "yes" : "no")}</div>` : ""}
     <h3>Route</h3>${chips("route", [["", "ordinary"], ["easy", "easy"], ["hard", "hard"], ["secret", "secret"]], e.route ?? "")}
     <p>Hard and secret routes score a bonus for each lemming home by them.</p>
     <div class="f"><span>Inside the island (a cave)</span>${chips("cave", [["no", "no"], ["yes", "yes"]], e.cave ? "yes" : "no")}</div>
     <div class="f"><span>A little bridge (over a brook)</span>${chips("deck", [["no", "no"], ["yes", "yes"]], e.deck ? "yes" : "no")}</div>
-    <div class="f"><span>${(e.via ?? []).length} bend${(e.via ?? []).length === 1 ? "" : "s"}</span><button class="lf-felt lf-pill" id="eStraight" style="--c:#efe3cc;font-size:15px;padding:2px 10px">straighten</button></div>
+    <div class="f"><span>${(e.via ?? []).length} bend${(e.via ?? []).length === 1 ? "" : "s"}</span><button class="sp-pill stone small" id="eStraight">straighten</button></div>
     <div class="f"><span>Name (for treasures)</span><input type="text" id="eName" value="${e.name ?? ""}" placeholder="optional" style="width:130px"></div></div>`;
 }
 function levelBlock(open: boolean) {
   const S = ["guide", "builder", "basher", "digger", "floater", "climber", "bomber", "wisp", "lantern"] as const;
-  return `<details class="blk lf-felt cream" ${open ? "open" : ""}><summary>The level</summary>
+  return `<details class="blk sp-panel" ${open ? "open" : ""}><summary>The level</summary>
     <div class="f"><span>Name</span><input type="text" id="lName" value="${spec.name}" style="width:170px"></div>
     <div class="f"><span>Tip shown at the start</span></div><input type="text" id="lHint" value="${(spec.hint ?? "").replace(/"/g, "&quot;")}">
     <h3>World</h3>${chips("world", [["meadow", "meadow"], ["crystal", "crystal"], ["cloud", "cloud"], ["mushroom", "mushroom"]], spec.world)}

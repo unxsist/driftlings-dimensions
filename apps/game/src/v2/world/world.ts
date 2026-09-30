@@ -160,7 +160,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   const GRASS_MAX = 1.5;
   const scattered = scatterGrass(terrain.initial, Math.round((o.grassDensity ?? Number(q.get("grass") ?? 150)) * GRASS_MAX), def.grassExclude, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)), def.steepGrass);
   const grass = new Grass(scattered.blades, scattered.shapes);
-  grass.setDensity(1 / GRASS_MAX);
+  grass.setDensity(theme.grassK / GRASS_MAX);
   grass.sunDir.value.copy(sunDir);
   scene.add(grass.mesh);
 
@@ -302,7 +302,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     /** Haze/fog amount (0 … 1.5 × the default). */
     setHaze: (k: number) => (hazeAmt.value = 0.85 * k),
     /** Grass density as a share of the default (0.2 … 1.5). */
-    setGrass: (k: number) => grass.setDensity(k / GRASS_MAX),
+    setGrass: (k: number) => grass.setDensity((k * theme.grassK) / GRASS_MAX),
     render: () => pipeline.render(),
     /** Called when a lantern first wakes a spirit structure (with a point on it). */
     onSpiritWake: undefined as ((at: Vector3) => void) | undefined,

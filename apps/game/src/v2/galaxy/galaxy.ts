@@ -14,6 +14,7 @@ import { openSettings } from "../ui/settingsPanel";
 import { settings } from "../ui/settings";
 import { bestOf, unlocked } from "../ui/progress";
 import { levelNames, levelText } from "../path/levelWorld";
+import { loadKit, partNow } from "../world/kits";
 import { parseSpec } from "@lr/levels3";
 import { audio, initAudio } from "../../audio";
 
@@ -128,6 +129,16 @@ for (const n of campaign) {
 }
 const rng = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
+/** Which kit parts dress each world's islands, and how big (the galaxy is small-scale). */
+const DRESS: Record<string, { names: string[]; scale: number }> = {
+  meadow: { names: ["windmill_body", "boulder_b", "beehive_skep", "sheep", "lantern_post"], scale: 0.75 },
+  crystal: { names: ["crystal_giant", "crystal_cluster_b", "crystal_cluster_a", "stalagmite_b", "geode"], scale: 0.8 },
+  cloud: { names: ["arch", "pillar", "sail", "pillar_broken_a", "banner"], scale: 0.62 },
+  mushroom: { names: ["giant_mushroom_a", "mushroom_house", "giant_mushroom_b", "shelf_fungi", "lantern_string"], scale: 0.6 },
+};
+const worldKits = new Map<string, Map<string, Object3D>>();
+for (const id of ["meadow", "crystal", "cloud", "mushroom"] as const) worldKits.set(id, await loadKit(id));
+
 function buildWorld(id: string, name: string, centre: Vector3, seed: number): World {
   const p = PALETTE[id]!, r = rng(seed);
   const group = new Group();
@@ -149,11 +160,21 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
     const size = k === 0 ? 1.7 : 0.75 + r() * 0.3;
     group.add(place(part(`isle_${v}`), iMat, s, size, r() * 6));
     group.add(place(part(`roots_${v}`), rootMat, s, size, 0));
-    // Dressing per world.
+    // Dressing per world: the worlds' own Blender kits (the simple galaxy props if a kit isn't there).
     const top = s.clone().setY(s.y + 0.2 * size);
+    const kitParts = DRESS[id]!;
     for (let j = 0; j < (k === 0 ? 5 : 2); j++) {
       const a = r() * Math.PI * 2, d = (0.8 + r() * 1.6) * size;
       const at = top.clone().add(new Vector3(Math.cos(a) * d, 0, Math.sin(a) * d));
+      const kitName = kitParts.names[(k + j) % kitParts.names.length]!;
+      const fromKit = partNow(worldKits.get(id), kitName);
+      if (fromKit) {
+        fromKit.position.copy(at);
+        fromKit.rotation.y = r() * 6;
+        fromKit.scale.setScalar(kitParts.scale * (0.8 + r() * 0.4));
+        group.add(fromKit);
+        continue;
+      }
       if (id === "meadow") group.add(place(part("puff_tree"), flat("#8fbf5a"), at, 0.8 + r() * 0.5, r() * 6, { bark: flat("#7a5436") }));
       if (id === "crystal") group.add(place(part("crystal"), flat(j % 2 ? p.accent : p.glow, j % 2 ? p.accent : p.glow, 0.9), at, 0.6 + r() * 0.6, r() * 6));
       if (id === "mushroom") {

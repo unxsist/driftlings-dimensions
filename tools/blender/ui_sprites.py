@@ -642,6 +642,15 @@ def log_beam(name, length=12.0, r=0.42, seed=3):
     render(name)
 
 
+def blob(name, loc, scale, rotz, mat, seg=(12, 8)):
+    """A squashed sphere (petal, leaf) rotated about its own centre, then placed."""
+    ob = uvsphere(name, 1.0, seg, (0, 0, 0), scale, mat=mat)
+    ob.rotation_euler = (0, 0, rotz)
+    ob.location = loc
+    apply_transform_(ob)
+    return ob
+
+
 def apply_transform_(ob):
     me = ob.data
     me.transform(ob.matrix_basis)
@@ -818,8 +827,7 @@ def branch(name, length=8.0):
         x = rng.uniform(-length / 2, length / 2)
         a = rng.uniform(0.6, 2.5) * (1 if k % 2 else -1)
         L = rng.uniform(0.28, 0.42)
-        lf = uvsphere(f"leaf{k}", 1.0, (12, 8), (x + math.cos(a) * L * 0.9, 0.16 * math.copysign(1, a) + math.sin(a) * L * 0.5, 0.1), (L, L * 0.42, 0.03), mat=leafm)
-        lf.rotation_euler = (0, 0, a)
+        blob(f"leaf{k}", (x + math.cos(a) * L * 0.9, 0.16 * math.copysign(1, a) + math.sin(a) * L * 0.5, 0.1), (L, L * 0.42, 0.03), a, leafm)
     rm = rope_mat()
     ortho_cam(length + 0.6, 1.4, res=(int((length + 0.6) * 90), int(1.4 * 90)))
     render(name)
@@ -832,16 +840,14 @@ def flowers(name, cols=("#ffffff", "#f6c6d4", "#f1d173")):
     for k in range(9):
         a = rng.uniform(0, TAU)
         L = rng.uniform(0.35, 0.6)
-        lf = uvsphere(f"leaf{k}", 1.0, (12, 8), (math.cos(a) * L * 0.8, math.sin(a) * L * 0.6, -0.05), (L * 0.6, L * 0.25, 0.03), mat=leafm)
-        lf.rotation_euler = (0, 0, a)
+        blob(f"leaf{k}", (math.cos(a) * L * 0.8, math.sin(a) * L * 0.6, -0.05), (L * 0.6, L * 0.25, 0.03), a, leafm)
     centre = pbr("centre", srgb("#f2c14e"), rough=0.7)
     for f in range(4):
         cx, cy = rng.uniform(-0.45, 0.45), rng.uniform(-0.3, 0.3)
         pm = felt_mat(f"petal{f}", cols[f % len(cols)], fuzz=0.5)
         for p in range(6):
             a = TAU * p / 6 + f
-            pe = uvsphere(f"p{f}{p}", 1.0, (12, 8), (cx + math.cos(a) * 0.13, cy + math.sin(a) * 0.13, 0.05 + f * 0.01), (0.12, 0.07, 0.03), mat=pm)
-            pe.rotation_euler = (0, 0, a)
+            blob(f"p{f}{p}", (cx + math.cos(a) * 0.13, cy + math.sin(a) * 0.13, 0.05 + f * 0.01), (0.12, 0.07, 0.03), a, pm)
         uvsphere(f"c{f}", 1.0, (10, 8), (cx, cy, 0.09 + f * 0.01), (0.06, 0.06, 0.04), mat=centre)
     ortho_cam(1.8, 1.4, res=(180, 140))
     render(name)
@@ -854,14 +860,16 @@ def logo(name):
     cloth = felt_mat("cloth", "#f1e6cf", fuzz=0.8)
     tm = thread_mat("thread", "#b99a73")
     w, h = 8.0, 3.8
-    ban = outline_prism("banner", densify(rounded_rect(w, h, 0.35, 10, wobble=0.04, seed=5), 0.05), 0.12, cloth, bevel=0.05)
-    mod = ban.modifiers.new("sub", 'SUBSURF')
-    mod.levels = 1
+    ban = outline_prism("banner", densify(rounded_rect(w, h, 0.35, 10, wobble=0.04, seed=5), 0.08), 0.12, cloth, bevel=0.04)
+    mod = ban.modifiers.new("rm", 'REMESH')
+    mod.mode = 'VOXEL'
+    mod.voxel_size = 0.03
     apply_modifiers(ban)
+    shade_smooth(ban)
     for v in ban.data.vertices:
         v.co.z += noise.noise(Vector((v.co.x * 0.5, v.co.y * 0.5, 1))) * 0.08
     ban.data.update()
-    add_fuzz(ban, count=30000, length=0.025)
+    add_fuzz(ban, count=16000, length=0.022)
     stitches("st", densify(rounded_rect(w - 0.36, h - 0.36, 0.22, 10), 0.03), 0.2, tm, length=0.09, gap=0.06, radius=0.016)
 
     def felt_text(body, size, y, hexcol, edge_hex, seed):
@@ -889,17 +897,18 @@ def logo(name):
         tob.location = (0, y, 0.22)
         mod = tob.modifiers.new("rm", 'REMESH')
         mod.mode = 'VOXEL'
-        mod.voxel_size = 0.018
+        mod.voxel_size = 0.022
         apply_modifiers(tob)
+        print("LOGO text verts", body, len(tob.data.vertices), flush=True)
         for v in tob.data.vertices:
             v.co += v.normal * noise.noise(v.co * 9 + Vector((seed, 0, 0))) * 0.012
         tob.data.update()
         shade_smooth(tob)
-        add_fuzz(tob, count=40000, length=0.03)
+        add_fuzz(tob, count=16000, length=0.028)
         return tob
 
-    felt_text("Lemmings", 2.05, 0.55, "#7fb04c", "#5b8a33", 1)
-    felt_text("Reignited", 1.2, -1.05, "#d8763c", "#a9552a", 2)
+    felt_text("Lemmings", 1.72, 0.5, "#7fb04c", "#5b8a33", 1)
+    felt_text("Reignited", 1.25, -1.1, "#d8763c", "#a9552a", 2)
     # Vines at the corners, little felt flowers.
     vine = felt_mat("vine", "#6f9a45", fuzz=0.3)
     rng = random.Random(3)
@@ -907,14 +916,12 @@ def logo(name):
         pts = [Vector((side * (w / 2 - 0.1 - i * 0.12), h / 2 - 0.25 - i * 0.28 + math.sin(i) * 0.1, 0.25)) for i in range(8)]
         tube(f"vine{side}", pts, 0.035, vine, res=6)
         for i, p in enumerate(pts[1:]):
-            lf = uvsphere("lf", 1.0, (10, 8), (p.x + rng.uniform(-0.15, 0.15), p.y + rng.uniform(-0.1, 0.1), 0.3), (0.16, 0.07, 0.02), mat=vine)
-            lf.rotation_euler = (0, 0, rng.uniform(0, TAU))
+            blob("lf", (p.x + rng.uniform(-0.15, 0.15), p.y + rng.uniform(-0.1, 0.1), 0.3), (0.2, 0.09, 0.025), rng.uniform(0, TAU), vine)
     for k, (x, y, c) in enumerate([(-w / 2 + 0.6, -h / 2 + 0.5, "#f3b9c9"), (w / 2 - 0.55, -h / 2 + 0.6, "#ffffff"), (w / 2 - 0.9, h / 2 - 0.55, "#f7d36e"), (-w / 2 + 1.1, h / 2 - 0.5, "#ffffff")]):
         pm = felt_mat(f"fl{k}", c, fuzz=0.5)
         for p in range(5):
             a = TAU * p / 5
-            pe = uvsphere("pe", 1.0, (10, 8), (x + math.cos(a) * 0.14, y + math.sin(a) * 0.14, 0.3), (0.13, 0.08, 0.03), mat=pm)
-            pe.rotation_euler = (0, 0, a)
+            blob("pe", (x + math.cos(a) * 0.15, y + math.sin(a) * 0.15, 0.3), (0.15, 0.08, 0.03), a, pm)
         uvsphere("fc", 1.0, (8, 6), (x, y, 0.34), (0.06, 0.06, 0.04), mat=pbr("fcm", srgb("#f2c14e"), rough=0.7))
     ortho_cam(w + 0.3, h + 0.3, res=(int((w + 0.3) * 150), int((h + 0.3) * 150)))
     render(name)

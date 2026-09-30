@@ -40,21 +40,22 @@ const lemmings = await SimLemmings.create("/assets/lemming_v4.glb");
 world.scene.add(lemmings.group);
 const { entrance, homes } = await stageLevel(world.scene, level);
 lemmings.exitHub = homes[0]?.tree.hub ?? null;
-const fireAt = new Vector3(22, def.heightAt(22, 17), 17);
+const fireAt = new Vector3(24, def.heightAt(24, 33), 33);
 const fire = new Campfire(fireAt);
 fire.group.scale.setScalar(1.5);
 world.scene.add(fire.group);
 
 // The view: the island sits to the right of the menu, the camera drifting slowly round it.
-const mid = new Vector3(26.5, def.heightAt(26.5, 24) + 0.5, 24);
+const mid = new Vector3(24, def.heightAt(24, 25) + 0.5, 25);
 const focusFor = (yaw: number) => {
   // Slide the focus to the camera's left so the island sits right of the menu.
-  const shift = innerWidth > 900 ? 4 : 0;
+  // Slide the focus to the camera's right so the island sits left of the banner and menu.
+  const shift = innerWidth > 900 ? -8 : 0;
   return mid.clone().add(new Vector3(-Math.cos(yaw) * shift, 0, Math.sin(yaw) * shift));
 };
 rig.goal.copy(focusFor(0));
 rig.target.copy(rig.goal);
-rig.zoom = rig.zoomGoal = 0.26;
+rig.zoom = rig.zoomGoal = 0.36;
 rig.pitchBias = 0.04;
 let yaw = 0;
 let drift = 0;
@@ -184,7 +185,8 @@ renderer.setAnimationLoop(() => {
   }
   // A slow sway to and fro (the portal stays left, the home right).
   if (!still()) drift += dt;
-  yaw = Math.sin(drift * 0.07) * 0.28 + 0.05;
+  // A slow sway, the home staying on the left and the portal in the middle.
+  yaw = Math.sin(drift * 0.07) * 0.2 + 0.12;
   rig.yaw = yaw + mouse.x * 0.08;
   rig.goal.copy(focusFor(rig.yaw));
   rig.pitchBias = 0.04 - mouse.y * 0.03;

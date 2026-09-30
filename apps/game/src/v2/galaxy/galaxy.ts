@@ -8,7 +8,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createRenderer } from "../gfx/renderer";
 import { buildPipeline, look } from "../gfx/pipeline";
 import { bindSettings } from "../ui/applySettings";
-import { ICONS, feltStar, knots, lantern, loadFonts, sprig, stitched } from "../ui/kit";
+import { disc, loadFonts, spFlowers, spLantern, spRope } from "../ui/kit";
+import { BUTTON_ART, MENU_ART } from "../ui/icons";
 import { openSettings } from "../ui/settingsPanel";
 import { settings } from "../ui/settings";
 import { bestOf, unlocked } from "../ui/progress";
@@ -119,6 +120,12 @@ interface World { id: string; name: string; centre: Vector3; group: Group; shrin
 const worlds: World[] = [];
 const shrines: Shrine[] = [];
 const campaign = levelNames();
+/** The campaign's levels grouped by world, in order (a world's first level is always open). */
+const byWorld = new Map<string, string[]>();
+for (const n of campaign) {
+  const wid = parseSpec(levelText(n)).world;
+  byWorld.set(wid, [...(byWorld.get(wid) ?? []), n]);
+}
 const rng = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 function buildWorld(id: string, name: string, centre: Vector3, seed: number): World {
@@ -135,7 +142,8 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
     const d = k === 0 ? 0 : 10.5 + r() * 5;
     spots.push(new Vector3(Math.cos(a) * d, (r() - 0.5) * 4 + (k === 0 ? 0 : 1), Math.sin(a) * d * 0.8));
   }
-  const w: World = { id, name, centre, group, shrines: [], open: id === "meadow" };
+  const own = byWorld.get(id) ?? [];
+  const w: World = { id, name, centre, group, shrines: [], open: own.length > 0 };
   spots.forEach((s, k) => {
     const v = k % 3;
     const size = k === 0 ? 1.7 : 0.75 + r() * 0.3;
@@ -163,8 +171,8 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
     }
     // The level's shrine on the island's top.
     const sh = top.clone().add(new Vector3(k === 0 ? 1.4 : 0, 0, 0));
-    const levelName = id === "meadow" ? campaign[k] ?? null : null;
-    const lit = !!levelName && unlocked(campaign, levelName);
+    const levelName = own[k] ?? null;
+    const lit = !!levelName && unlocked(own, levelName);
     const shrineMesh = place(part("shrine"), flat(lit ? "#d8cdb9" : "#a39d92"), sh, 1.2, 0, { roof: flat(lit ? "#8a5a3c" : "#6d6470") });
     group.add(shrineMesh);
     const lm = new MeshBasicNodeMaterial();
@@ -281,17 +289,18 @@ function updateCamera(dt: number) {
 const ui = document.createElement("div");
 ui.className = "gx lf";
 ui.innerHTML = `
-  ${lantern({ left: "14px", top: 0, drop: 30 })}
-  <div class="sign lf-wood flat"><span class="lf-rope" style="left:28px"></span><span class="lf-rope" style="right:30px"></span>${knots(5)}${sprig(false)}
-    <h1>The Galaxy</h1><p>~ pick a world, then a lantern ~</p></div>
-  <div class="branch lf-wood"><span class="lf-rope" style="left:22px"></span><span class="lf-rope" style="right:24px"></span>
-    <button class="lf-felt round lf-round b-home" style="--c:#a8b98a" title="Main menu" aria-label="Main menu">${stitched(ICONS.home, "#4a3526")}</button>
-    <button class="lf-felt round lf-round b-all" style="--c:#9bb6cf" title="See every world" aria-label="See every world">${stitched(ICONS.planet, "#4a3526")}</button>
-    <button class="lf-felt round lf-round b-set" style="--c:#efe3cc" title="Settings" aria-label="Settings">${stitched(ICONS.gear, "#4a3526")}</button>
+  <div class="beam sp-beam"></div>
+  ${spLantern({ left: "22px", top: 22, drop: 20, size: 46 })}${spLantern({ right: "20px", top: 22, drop: 96, size: 42, delay: -2 })}
+  <div class="sign sp-plank">${spRope("30px", -58, 60)}${spRope("calc(100% - 36px)", -58, 60)}${spFlowers()}
+    <h1>The Galaxy</h1><p>pick a world, then a lantern</p></div>
+  <div class="rail sp-rail">${spRope("28px", -48, 50)}${spRope("calc(100% - 34px)", -48, 50)}
+    <button class="btn b-home" style="background-image:${disc("coral")}" title="Main menu" aria-label="Main menu">${BUTTON_ART.home}</button>
+    <button class="btn b-all" style="background-image:${disc("sky")}" title="See every world" aria-label="See every world">${MENU_ART.galaxy}</button>
+    <button class="btn b-set" style="background-image:${disc("cream")}" title="Settings" aria-label="Settings">${BUTTON_ART.gear}</button>
   </div>
   <div class="labels"></div>
-  <div class="card lf-felt cream" hidden></div>
-  <div class="hint lf-paper">Drag to look round · scroll to zoom · click a world to fly there</div>`;
+  <div class="card sp-panel" hidden></div>
+  <div class="hint sp-pill">Drag to look round · scroll to zoom · click a world to fly there</div>`;
 document.body.appendChild(ui);
 (ui.querySelector(".b-home") as HTMLButtonElement).onclick = () => (location.href = "/");
 (ui.querySelector(".b-all") as HTMLButtonElement).onclick = () => flyTo(null);
@@ -302,15 +311,14 @@ const levelTitle = (n: string) => parseSpec(levelText(n)).name;
 const worldLabels = worlds.map((w) => {
   const el = document.createElement("div");
   const stars = w.shrines.reduce((s, x) => s + (x.level ? bestOf(x.level)?.stars ?? 0 : 0), 0);
-  el.className = `wl lf-felt ${w.open ? "" : "locked"}`;
-  el.style.setProperty("--c", w.open ? "#f4ead6" : "#e3dbe9");
+  el.className = `wl sp-pill ${w.open ? "cream" : "stone locked"}`;
   el.innerHTML = `${w.name}<small>${w.open ? `${stars} / ${w.shrines.filter((s) => s.level).length * 3} stars` : "coming soon"}</small>`;
   el.onclick = () => flyTo(w);
   labels.appendChild(el);
   return { w, el };
 });
 const mysteryLabel = document.createElement("div");
-mysteryLabel.className = "wl lf-felt mystery";
+mysteryLabel.className = "wl sp-pill lilac mystery";
 mysteryLabel.innerHTML = `???<small>something waits at the edge</small>`;
 labels.appendChild(mysteryLabel);
 
@@ -321,7 +329,7 @@ function showCard(s: Shrine | null) {
   const title = s.level ? levelTitle(s.level) : "A lantern yet to be lit";
   const worldName = worlds.find((w) => w.id === s.world)!.name;
   card.innerHTML = `<h3>${title}</h3><div class="n">${worldName} · ${s.slot + 1} of 8</div>
-    <div class="stars">${[0, 1, 2].map((i) => feltStar(i < (best?.stars ?? 0), 26)).join("")}</div>
+    <div class="stars">${[0, 1, 2].map((i) => `<img src="/ui/${i < (best?.stars ?? 0) ? "star_on" : "star_off"}.png" alt="">`).join("")}</div>
     ${best ? `<div class="best">best ${best.score.toLocaleString()} · ${best.saved} home</div>` : ""}
     <div class="go ${s.lit ? "" : "no"}">${!s.level ? "coming soon" : s.lit ? "click to play" : "earn a star on the one before"}</div>`;
 }

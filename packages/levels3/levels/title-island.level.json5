@@ -1,28 +1,28 @@
-// The title island (main menu backdrop, not in the campaign): the portal, a winding path over a
-// brook, the lantern-tree home, a campfire glade. Lemmings stroll home forever.
+// The title island (main menu backdrop, not in the campaign), laid out for the menu's camera
+// (from the south, the menu on the right): the lantern-tree home on the left, the portal in the
+// middle, a campfire glade in front, a brook falling off the right. Lemmings stroll home forever.
 {
   id: "v3-title-island",
   name: "Driftlings",
   world: "meadow",
-  lemmings: 40, quota: 1, release: 3.2, time: 900, par: 600, stars: [1, 2],
+  lemmings: 40, quota: 1, release: 3.0, time: 900, par: 600, stars: [1, 2],
   skills: {},
   nodes: {
-    start: { at: [16, 25], h: 0.5, entrance: true },
-    bend:  { at: [22, 30.5], h: 0 },
-    ford:  { at: [30, 27], h: 0 },
-    home:  { at: [37, 21], h: 1, exit: true },
+    start: { at: [33, 20], h: 1, entrance: true },
+    bend:  { at: [27, 27], h: 0.5 },
+    home:  { at: [14, 22], h: 1, exit: true },
   },
   edges: [
-    { from: "start", to: "bend", via: [[18, 29]] },
-    { from: "bend", to: "ford", via: [[26, 31.5]], deck: true },
-    { from: "ford", to: "home", via: [[33, 25]] },
+    { from: "start", to: "bend", via: [[31, 24.5]] },
+    { from: "bend", to: "home", via: [[21, 28], [17, 25.5]] },
   ],
   lands: [
-    { at: [22, 17], r: 6.5, h: 0.2 },
-    { at: [31, 15], r: 5, h: 0.8 },
-    { at: [16, 17], r: 4.5, h: 0.4 },
-    { at: [39, 29], r: 4, h: 0.3 },
+    { at: [24, 17], r: 6.5, h: 1 },
+    { at: [22, 33], r: 6, h: 0.3 },
+    { at: [36, 30], r: 6, h: 0.3 },
+    { at: [12, 30], r: 5, h: 0.6 },
+    { at: [42, 20], r: 5, h: 1.2 },
   ],
-  brooks: [[[26, 12], [27, 20], [26.5, 28], [27.5, 36], [28, 40]]],
-  decor: { bigTrees: [[18, 12, 8]], tod: 0.22, trees: 7 },
+  brooks: [[[44, 12], [42, 20], [41, 28], [43, 36], [44, 41]]],
+  decor: { bigTrees: [[26, 12, 8], [37, 12, 7]], tod: 0.28, trees: 3 },
 }

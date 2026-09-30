@@ -1,26 +1,29 @@
-/* The galaxy map's UI (docs/art/ref/map-galaxy-full.png, map-world-cluster.png). */
-.gx { position: fixed; inset: 0; pointer-events: none; }
+/* The galaxy map's UI (docs/art/ref/map-galaxy-full.png, map-world-cluster.png): the same
+   rendered wood, felt and lanterns as the HUD. */
+.gx { position: fixed; inset: 0; pointer-events: none; font-family: var(--lf-body); color: var(--lf-ink); }
 .gx > * { pointer-events: auto; }
-.gx .sign { position: absolute; top: 34px; left: 40px; padding: 10px 28px 12px 22px; transform: rotate(-1.2deg); pointer-events: none; zoom: var(--lf-ui-scale); }
-.gx .sign .lf-rope { top: -34px; height: 40px; }
-.gx .sign h1 { margin: 0; font-family: var(--lf-title); font-weight: 600; font-size: 30px; color: var(--lf-ink); }
-.gx .sign p { margin: 0; font-size: 17px; color: var(--lf-ink-soft); }
-.gx .sign .lf-sprig { right: -14px; top: -12px; }
-.gx .branch { position: absolute; top: 30px; right: 36px; padding: 9px 14px; display: flex; gap: 10px; zoom: var(--lf-ui-scale); }
-.gx .branch > .lf-rope { top: -26px; height: 28px; }
+.gx .beam { position: absolute; top: -10px; left: -40px; right: -40px; height: 46px; pointer-events: none; zoom: var(--lf-ui-scale); }
+.gx .sign { position: absolute; top: 44px; left: 70px; padding: 0 14px 2px; transform: rotate(-1deg); pointer-events: none; zoom: var(--lf-ui-scale); }
+.gx .sign h1 { margin: -4px 0 0; font-family: var(--lf-title); font-weight: 600; font-size: 30px; color: #5b3f27; text-shadow: 0 1px 0 rgba(255, 244, 220, 0.8); }
+.gx .sign p { margin: 0; font-size: 14px; font-weight: 800; color: #8a6a48; letter-spacing: 0.04em; }
+.gx .sign .sp-flowers { left: -34px; bottom: -34px; width: 60px; }
+.gx .rail { position: absolute; top: 36px; right: 40px; display: flex; gap: 6px; padding: 0 2px; zoom: var(--lf-ui-scale); }
+.gx .btn { position: relative; width: 58px; height: 58px; border: 0; padding: 0; background: center / contain no-repeat; cursor: pointer; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); filter: drop-shadow(0 4px 4px rgba(50, 30, 15, 0.4)); }
+.gx .btn svg { position: absolute; inset: 26%; width: 48%; height: 48%; }
+.gx .btn:hover { transform: translateY(-3px) rotate(-5deg) scale(1.05); }
 .gx .labels { position: fixed; inset: 0; pointer-events: none; }
-.gx .wl { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); padding: 5px 16px 7px; text-align: center; white-space: nowrap; font-family: var(--lf-title); font-weight: 600; font-size: 20px; color: var(--lf-ink); pointer-events: auto; cursor: pointer; transition: box-shadow 0.2s, scale 0.2s; }
-.gx .wl small { display: block; font-family: var(--lf-hand); font-weight: normal; font-size: 15px; color: var(--lf-ink-soft); margin-top: -2px; }
-.gx .wl:hover, .gx .wl.on { box-shadow: 0 0 0 3px rgba(255, 214, 130, 0.9), 0 0 22px rgba(255, 190, 90, 0.75), 0 8px 16px rgba(60, 35, 20, 0.25); scale: 1.05; }
-.gx .wl.locked { opacity: 0.85; }
-.gx .wl.mystery { --c: #3a2d52; --stitch: rgba(200, 170, 255, 0.5); color: #e6dcff; }
-.gx .wl.mystery small { color: #bfb0e6; }
-.gx .card { position: absolute; left: 0; top: 0; width: 250px; transform: translate(-50%, calc(-100% - 22px)); padding: 12px 16px 14px; text-align: center; pointer-events: none; transition: opacity 0.15s; }
+.gx .wl { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: #5b3f27; pointer-events: auto; cursor: pointer; transition: filter 0.2s, scale 0.2s; padding: 0 12px; }
+.gx .wl small { display: block; font-family: var(--lf-body); font-weight: 800; font-size: 12.5px; color: #8a6a48; margin-top: -3px; }
+.gx .wl:hover, .gx .wl.on { filter: drop-shadow(0 0 5px #fff3c0) drop-shadow(0 0 14px rgba(255, 200, 100, 0.9)); scale: 1.05; }
+.gx .wl.mystery { color: #fff; text-shadow: 0 1px 2px rgba(40, 20, 60, 0.6); }
+.gx .wl.mystery small { color: #f4ecff; }
+.gx .card { position: absolute; left: 0; top: 0; width: 270px; transform: translate(-50%, calc(-100% - 22px)); padding: 6px 4px 8px; text-align: center; pointer-events: none; transition: opacity 0.15s; }
 .gx .card[hidden] { display: block !important; opacity: 0; }
-.gx .card h3 { margin: 0; font-family: var(--lf-title); font-weight: 600; font-size: 21px; }
-.gx .card .n { font-size: 15px; color: var(--lf-ink-soft); }
-.gx .card .stars { display: flex; justify-content: center; gap: 3px; margin: 4px 0 2px; }
-.gx .card .best { font-size: 16px; color: var(--lf-ink-soft); }
-.gx .card .go { margin-top: 6px; font-size: 17px; color: #5b8a3a; }
+.gx .card h3 { margin: 0; font-family: var(--lf-title); font-weight: 600; font-size: 21px; color: #5b3f27; }
+.gx .card .n { font-size: 13px; font-weight: 800; color: #8a6a48; }
+.gx .card .stars { display: flex; justify-content: center; gap: 2px; margin: 2px 0; }
+.gx .card .stars img { width: 34px; height: 34px; }
+.gx .card .best { font-size: 14px; font-weight: 700; color: #7a5b3d; }
+.gx .card .go { margin-top: 4px; font-size: 15px; font-weight: 800; color: #4f7a2f; }
 .gx .card .go.no { color: #a0674a; }
-.gx .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 6px 18px 8px; font-size: 17px; pointer-events: none; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }
+.gx .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 15px; font-weight: 800; color: #5b3f27; pointer-events: none; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; padding: 0 12px; }

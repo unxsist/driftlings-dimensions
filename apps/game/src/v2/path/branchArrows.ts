@@ -1,7 +1,8 @@
-import { AdditiveBlending, BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, Shape, ShapeGeometry, Vector3, type Camera } from "three/webgpu";
+import { AdditiveBlending, BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, RingGeometry, Shape, ShapeGeometry, Vector3, type Camera, type Object3D } from "three/webgpu";
 import { color, float, mix, sin, time, uniform } from "three/tsl";
 import { edgePoint, type PathLevel, type PathSim } from "@lr/pathsim";
 import { departHeading } from "./pathView";
+import { loadKit, partNow } from "../world/kits";
 
 type UNum = import("three/webgpu").UniformNode<"float", number>;
 
@@ -134,10 +135,32 @@ export class BranchArrows {
     m.rotation.y = (departHeading(this.level, e, n) / 4096) * Math.PI * 2;
   }
 
+  private guideSrc: Map<string, Object3D> | undefined;
+  /** The Blender kit's glowing guide-arrow marker (used for planted signposts once loaded). */
+  async loadKits() {
+    this.guideSrc = await loadKit("meadow");
+  }
+
   /** A little wooden signpost: a stake, and a plank arrow that swings round to the way it points. */
   private makePost(n: number): Post {
     const g = new Group();
     const glow = uniform(1);
+    const kit = partNow(this.guideSrc, "guide_arrow");
+    if (kit) {
+      // The kit's marker: a glowing golden arrow on a stake in a stump (it points +X).
+      const plank = new Group();
+      kit.rotation.y = -Math.PI / 2;
+      plank.add(kit);
+      g.add(plank);
+      const light = new PointLight("#ffc76a", 2.5, 5, 1.6);
+      light.position.y = 1.3;
+      g.add(light);
+      const p = this.pos.get(n)!;
+      g.position.set(p.x + 0.55, p.y, p.z + 0.35);
+      g.scale.setScalar(0.95);
+      this.group.add(g);
+      return { group: g, node: n, plank, glow, heading: 0 };
+    }
     const wood = new MeshStandardNodeMaterial({ roughness: 0.85 });
     wood.colorNode = mix(color("#b58a5a"), color("#ffd98a"), glow.mul(0.6));
     wood.emissiveNode = color("#ffb347").mul(glow.mul(0.9));

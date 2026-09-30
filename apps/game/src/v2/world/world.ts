@@ -195,7 +195,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   const mushrooms = await makeMushrooms(mushSpots);
   scene.add(mushrooms.group);
 
-  await scatterTheme(scene, theme, def, pathDist);
+  const themeUpdate = await scatterTheme(scene, theme, def, pathDist);
   const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
     const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
     return sp.clone().setY(sp.y + 1.1);
@@ -291,6 +291,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     swayTrees(trees, t, grass.wind.value);
     grass.setTramplers(lemmings);
     dirt.update(dt);
+    themeUpdate(dt);
     birds.update(t, dt);
     butterflies.update(t, dt, lemmings);
     if (++fireflyTick % 3 === 0) fireflies.attract = pickGround(cursor);

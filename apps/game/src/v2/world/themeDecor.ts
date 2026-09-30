@@ -75,11 +75,13 @@ const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mush
   ],
 };
 
-export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number) {
+/** Scatter the world's props; returns a per-frame updater (windmill sails turn). */
+export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number): Promise<(dt: number) => void> {
+  const spinners: Object3D[] = [];
   const list = SCATTER[theme.id];
   const kits = new Map<string, Map<string, Object3D>>();
   for (const s of list) if (!kits.has(s.kit)) kits.set(s.kit, await loadKit(s.kit));
-  if ([...kits.values()].every((k) => !k.size)) return;
+  if ([...kits.values()].every((k) => !k.size)) return () => {};
   const { cx, cz, rx, rz } = def.island;
   const area = Math.PI * rx * rz;
   let seed = Math.round(cx * 131 + cz * 71) + 7;
@@ -98,8 +100,19 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
       if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + s.clear * 0.6)) continue;
       const h = def.heightAt(x, z);
       if ([[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(([dx, dz]) => Math.abs(def.heightAt(x + dx!, z + dz!) - h) > 0.8)) continue;
-      const o = partNow(parts, s.parts[Math.floor(rnd() * s.parts.length)]!);
+      const name = s.parts[Math.floor(rnd() * s.parts.length)]!;
+      const o = partNow(parts, name);
       if (!o) continue;
+      if (name === "windmill_body") {
+        // Mount the sails on the hub (the kit marks it with an empty) and let them turn.
+        const hub = parts.get("windmill_hub");
+        const blades = partNow(parts, "windmill_blades");
+        if (hub && blades) {
+          blades.position.copy(hub.position);
+          o.add(blades);
+          spinners.push(blades);
+        }
+      }
       const sc = s.scale[0] + rnd() * (s.scale[1] - s.scale[0]);
       o.scale.setScalar(sc);
       o.position.set(x, h - 0.05, z);
@@ -116,6 +129,9 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
     }
   }
   scene.add(g);
+  return (dt) => {
+    for (const b of spinners) b.rotation.z += dt * 0.6;
+  };
 }
 
 /** Night: a dome of twinkling stars and a big soft moon opposite the (low) sun. */

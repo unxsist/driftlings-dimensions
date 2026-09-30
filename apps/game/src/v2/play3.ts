@@ -63,6 +63,7 @@ const planks = new Planks(plank.clone(true));
 world.scene.add(planks.group);
 const arrows = new BranchArrows(level);
 world.scene.add(arrows.group);
+void arrows.loadKits();
 const showDefaults = () => (arrows.group.children[0]!.visible = settings().gameplay.showDefaults);
 showDefaults();
 onSettings(showDefaults);

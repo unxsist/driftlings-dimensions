@@ -85,14 +85,14 @@ export const THEMES: Record<ThemeId, Theme> = {
     butterflies: false, fireflies: [220, 1.8], motes: [0.55, 0.95, 1], haze: 0.9, grassGlow: 0.18, grassK: 0.35,
   },
   cloud: {
-    id: "cloud", name: "Cloud Sea Ruins", tod: 0.72,
-    sky: { dusk: { zen: "#4a6fb8", mid: "#e8a8b8", hor: "#fbd0b0" }, day: { zen: "#5f9fe0", mid: "#a8d0f0", hor: "#fbe8d6" }, below: "#dfe6f5" },
+    id: "cloud", name: "Cloud Sea Ruins", tod: 0.62,
+    sky: { dusk: { zen: "#3a5fb0", mid: "#e8a8b8", hor: "#fbd0b0" }, day: { zen: "#3a78cc", mid: "#86b8e8", hor: "#f4e6d8" }, below: "#b8cde8" },
     hemi: ["#fff4e6", "#8fa0c8"], hemiK: 0.85, sunColor: "#fff0d8", sunK: 0.85, night: false,
     colors: {
       grassA: "#86b35a", grassB: "#b9d27a", grassC: "#5f8f45", soilA: "#a88a62", soilB: "#c4a97c", stoneA: "#c9bda6", stoneB: "#e6dcc8",
       mossA: "#8fb05a", mossB: "#b9d07a", sandA: "#e6d6b3", sandB: "#f5ead0",
       bladeRootA: "#2f5a2a", bladeRootB: "#3f6a32", bladeTipA: "#86b858", bladeTipB: "#c8dc88", bladeDry: "#f2d98a", bladeGlow: "#fff0c8",
-      waterDeep: "#4f9fd8", waterShallow: "#9fe0f0", cloudLit: "#eef2ff", cloudBright: "#ffffff", cloudShade: "#a8b8e0", fog: "#cfdcf0",
+      waterDeep: "#4f9fd8", waterShallow: "#9fe0f0", cloudLit: "#e6eeff", cloudBright: "#ffffff", cloudShade: "#98acd8", fog: "#b4c8e6",
     },
     stoneMoss: 0.35, trees: "ruin", rockTint: "#f4ecdc", mushroomGlow: 0,
     butterflies: true, fireflies: [40, 0.5], motes: [1, 0.85, 0.9], haze: 0.45, grassGlow: 0, grassK: 0.85,

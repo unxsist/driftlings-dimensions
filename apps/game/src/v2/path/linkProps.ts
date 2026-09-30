@@ -64,6 +64,8 @@ export class LinkProps {
             const side = new Vector3(b.x - a.x, 0, b.z - a.z).normalize();
             r.position.copy(a).addScaledVector(new Vector3(-side.z, 0, side.x), 0.9).setY(a.y + 0.6);
             r.rotation.y = Math.atan2(side.x, side.z);
+            this.swaps.push({ kit: "cloud", part: "rune_stone", stand: r, at: r.position.clone().setY(a.y + 1.3), rot: r.rotation.y, float: true });
+            this.swaps.push({ kit: "cloud", part: "rune_pedestal", stand: null, at: a.clone().setY(a.y - 0.02), rot: 0, float: false });
             const glow = new PointLight("#bda9ff", 2.2, 6, 1.6);
             glow.position.copy(a).setY(a.y + 1.4);
             this.group.add(r, glow);
@@ -105,6 +107,8 @@ export class LinkProps {
           for (const end of [a, b]) {
             const lamp = new Mesh(new CylinderGeometry(0.08, 0.12, 1.2, 6), stone);
             lamp.position.copy(end).setY(end.y + 0.6);
+            const side = new Vector3(b.x - a.x, 0, b.z - a.z).normalize();
+            this.swaps.push({ kit: "mushroom", part: "spirit_post", stand: lamp, at: end.clone().addScaledVector(new Vector3(-side.z, 0, side.x), 0.95), rot: 0, float: false });
             const orb = new Mesh(new SphereGeometry(0.14, 12, 8), this.glowMat("#9fe8ff", lit));
             orb.position.copy(end).setY(end.y + 1.3);
             this.group.add(lamp, orb);
@@ -124,6 +128,7 @@ export class LinkProps {
           m.position.copy(a);
           this.group.add(m);
           this.bouncers.push({ e: this.level.edges.indexOf(E), m, squash: 0 });
+          this.swaps.push({ kit: "mushroom", part: "bounce_mushroom", stand: m, at: a.clone(), rot: 0, float: false, into: m });
           break;
         }
         case "cart": {
@@ -227,9 +232,28 @@ export class LinkProps {
   }
 
   private crystalKit: Map<string, Object3D> | undefined;
-  /** Swap in the Blender kit's parts when they've loaded. */
+  /** Placeholders that the Blender kits' parts replace once loaded. */
+  private swaps: { kit: "cloud" | "mushroom"; part: string; stand: Object3D | null; at: Vector3; rot: number; float: boolean; into?: Group }[] = [];
+  private floaters: { o: Object3D; y: number; k: number }[] = [];
+  /** Swap in the Blender kits' parts when they've loaded. */
   async loadKits() {
     this.crystalKit = await loadKit("crystal");
+    for (const s of this.swaps) {
+      const kit = await loadKit(s.kit);
+      const o = partNow(kit, s.part);
+      if (!o) continue;
+      if (s.into) {
+        // Keep the group (it squashes on bounces); swap its contents.
+        s.into.clear();
+        s.into.add(o);
+        continue;
+      }
+      if (s.stand) s.stand.visible = false;
+      o.position.copy(s.at);
+      o.rotation.y = s.rot;
+      this.group.add(o);
+      if (s.float) this.floaters.push({ o, y: s.at.y, k: this.floaters.length });
+    }
   }
 
   private column(a: Vector3, b: Vector3, strong: boolean) {
@@ -321,6 +345,10 @@ export class LinkProps {
   }
 
   update(dt: number, t: number, sim: PathSim, posOf?: (i: number) => Vector3 | null) {
+    for (const f of this.floaters) {
+      f.o.position.y = f.y + Math.sin(t * 1.3 + f.k) * 0.15;
+      f.o.rotation.y += dt * 0.5;
+    }
     for (const sp of this.spirits) {
       const want = sim.open[sp.e] ? 1 : 0;
       sp.lit.value += (want - (sp.lit.value as number)) * Math.min(1, dt * 2);

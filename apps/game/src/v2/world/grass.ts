@@ -1,5 +1,5 @@
 import { cutawayOpacity } from "../gfx/cutaway";
-import { palette } from "./theme";
+import { grassGlow, palette } from "./theme";
 import { fade } from "../gfx/tslUtil";
 import {
   BufferAttribute, DataTexture, DoubleSide, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, Vector3,
@@ -130,7 +130,7 @@ export class Grass {
     if (dbg !== "2") mat.normalNode = transformNormalToView(normalize(vec3(0, 1, 0)));
     // Backlit glow: tips facing away from the sun glow warm (translucency fake).
     const back = max(dot(normalize(vec3(this.sunDir.x.negate(), 0.2, this.sunDir.z.negate())), vec3(0.5, 0.2, 0.5)), 0);
-    if (dbg !== "1") mat.emissiveNode = palette.bladeGlow.mul(pow(t, float(3))).mul(back.mul(0.35).add(0.05)).mul(seed.mul(0.6).add(0.4));
+    if (dbg !== "1") mat.emissiveNode = palette.bladeGlow.mul(pow(t, float(3))).mul(back.mul(0.35).add(0.05).add(grassGlow)).mul(seed.mul(0.6).add(0.4));
 
     this.mesh = new Mesh(geo, mat);
     this.mesh.frustumCulled = false;

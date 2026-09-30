@@ -22,6 +22,8 @@ export const palette = {
   cloudLit: c("#f0b99a"), cloudBright: c("#fff0d6"), cloudShade: c("#b89ac8"),
   fog: c("#f3dcc4"),
 };
+/** How much grass tips glow on their own (the cave moss, the night forest). */
+export const grassGlow = uniform(0);
 
 export interface SkyTone { zen: string; mid: string; hor: string }
 export interface Theme {
@@ -49,6 +51,8 @@ export interface Theme {
   fireflies: [number, number];
   motes: [number, number, number];
   haze: number;
+  /** Grass tips glowing on their own (0 … 1). */
+  grassGlow: number;
 }
 
 const MEADOW_COLORS: Theme["colors"] = {
@@ -64,7 +68,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     sky: { dusk: { zen: "#1d2458", mid: "#7a4f9a", hor: "#f08a7a" }, day: { zen: "#6f9fd8", mid: "#f2b98f", hor: "#ffd9a8" }, below: "#b9a7d6" },
     hemi: ["#ffe2c2", "#7a5f8a"], hemiK: 1, sunK: 1, night: false,
     colors: MEADOW_COLORS, stoneMoss: 0.85, trees: "oak", rockTint: "#ffffff", mushroomGlow: 0,
-    butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 1,
+    butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 1, grassGlow: 0,
   },
   crystal: {
     id: "crystal", name: "Crystal Caverns", tod: 0.16,
@@ -77,20 +81,20 @@ export const THEMES: Record<ThemeId, Theme> = {
       waterDeep: "#1b3f6e", waterShallow: "#3fc7c9", cloudLit: "#7a6ab8", cloudBright: "#c9a8e8", cloudShade: "#2c2a5e", fog: "#4a3f78",
     },
     stoneMoss: 0.45, trees: "crystal", rockTint: "#6f6fa8", mushroomGlow: 1.6,
-    butterflies: false, fireflies: [220, 1.8], motes: [0.55, 0.95, 1], haze: 1.1,
+    butterflies: false, fireflies: [220, 1.8], motes: [0.55, 0.95, 1], haze: 0.9, grassGlow: 0.45,
   },
   cloud: {
     id: "cloud", name: "Cloud Sea Ruins", tod: 0.72,
     sky: { dusk: { zen: "#4a6fb8", mid: "#e8a8b8", hor: "#fbd0b0" }, day: { zen: "#5f9fe0", mid: "#a8d0f0", hor: "#fbe8d6" }, below: "#dfe6f5" },
-    hemi: ["#fff4e6", "#a8b8d8"], hemiK: 1.15, sunColor: "#fff0d8", sunK: 1.05, night: false,
+    hemi: ["#fff4e6", "#8fa0c8"], hemiK: 0.85, sunColor: "#fff0d8", sunK: 0.85, night: false,
     colors: {
-      grassA: "#a9c77a", grassB: "#d6e39b", grassC: "#86a85a", soilA: "#b89a70", soilB: "#d4b98c", stoneA: "#d8cdb8", stoneB: "#f1e8d8",
+      grassA: "#86b35a", grassB: "#b9d27a", grassC: "#5f8f45", soilA: "#a88a62", soilB: "#c4a97c", stoneA: "#c9bda6", stoneB: "#e6dcc8",
       mossA: "#8fb05a", mossB: "#b9d07a", sandA: "#e6d6b3", sandB: "#f5ead0",
-      bladeRootA: "#3f6a32", bladeRootB: "#4f7a3a", bladeTipA: "#a8c86a", bladeTipB: "#e0e6a0", bladeDry: "#f2d98a", bladeGlow: "#fff0c8",
-      waterDeep: "#4f9fd8", waterShallow: "#9fe0f0", cloudLit: "#f4f6ff", cloudBright: "#ffffff", cloudShade: "#b8c8e8", fog: "#e6eef8",
+      bladeRootA: "#2f5a2a", bladeRootB: "#3f6a32", bladeTipA: "#86b858", bladeTipB: "#c8dc88", bladeDry: "#f2d98a", bladeGlow: "#fff0c8",
+      waterDeep: "#4f9fd8", waterShallow: "#9fe0f0", cloudLit: "#eef2ff", cloudBright: "#ffffff", cloudShade: "#a8b8e0", fog: "#cfdcf0",
     },
     stoneMoss: 0.35, trees: "ruin", rockTint: "#f4ecdc", mushroomGlow: 0,
-    butterflies: true, fireflies: [40, 0.5], motes: [1, 0.85, 0.9], haze: 0.8,
+    butterflies: true, fireflies: [40, 0.5], motes: [1, 0.85, 0.9], haze: 0.45, grassGlow: 0,
   },
   mushroom: {
     id: "mushroom", name: "Mushroom Forest", tod: 0.04,
@@ -103,7 +107,7 @@ export const THEMES: Record<ThemeId, Theme> = {
       waterDeep: "#1a2a6e", waterShallow: "#3a8fd8", cloudLit: "#3a3f8a", cloudBright: "#6a70c0", cloudShade: "#141a44", fog: "#1a1f4a",
     },
     stoneMoss: 0.7, trees: "mushroom", rockTint: "#5a6090", mushroomGlow: 2.4,
-    butterflies: false, fireflies: [320, 2.6], motes: [0.5, 1, 0.9], haze: 0.9,
+    butterflies: false, fireflies: [320, 2.6], motes: [0.5, 1, 0.9], haze: 0.7, grassGlow: 0.6,
   },
 };
 
@@ -113,5 +117,6 @@ export function themeOf(world: string | undefined): Theme {
 
 /** Set every palette uniform to the theme's colours. */
 export function applyPalette(t: Theme) {
+  grassGlow.value = t.grassGlow;
   for (const [k, v] of Object.entries(t.colors)) (palette as Record<string, { value: Color }>)[k]!.value.set(v);
 }

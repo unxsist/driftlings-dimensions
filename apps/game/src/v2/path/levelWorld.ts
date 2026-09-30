@@ -6,6 +6,7 @@ import type { WorldDef } from "../world/worldDefs";
 import { makeStream } from "../world/water";
 import { Mist } from "../world/particles";
 import { themeOf } from "../world/theme";
+import { Signposts } from "./signposts";
 
 /** Every written level, by file name (the dev server reloads when one changes). */
 const FILES = import.meta.glob("../../../../../packages/levels3/levels/*.level.json5", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -67,9 +68,18 @@ export function worldDefOf(gen: Generated, fieldUrl: string): WorldDef {
         scene.add(mist.fx.mesh);
         parts.push({ update: (dt) => mist.update(dt) });
       }
+      // Signposts at the junctions from the Blender kit; plain lantern posts until it loads (or
+      // if it isn't there).
       const posts = new LanternPosts(d.lanterns);
       scene.add(posts.group);
       parts.push(posts);
+      const signs = new Signposts(gen, themeOf(gen.spec.world));
+      void signs.load().then((ok) => {
+        if (!ok) return;
+        scene.add(signs.group);
+        posts.group.visible = false;
+        parts.push(signs);
+      });
       return { update: (dt: number) => parts.forEach((p) => p.update(dt, performance.now() / 1000)) };
     },
   };

@@ -12,10 +12,15 @@ async function magicLink(h: Harness, email: string, token?: string, redirect?: s
   return /http:\/\/api\.test\/api\/auth\/email\/verify\?token=[A-Za-z0-9_%-]+/.exec(mail.text)![0];
 }
 
-/** Follow a link to the API and return where it redirects. */
+/** Open a magic link as a browser would (the page posts the token back) and return where it lands. */
 async function follow(h: Harness, link: string): Promise<string> {
-  const r = await h.call("GET", link.replace("http://api.test", ""));
-  expect(r.status).toBe(302);
+  const page = await h.call("GET", link.replace("http://api.test", ""));
+  expect(page.status).toBe(200);
+  expect(page.headers.get("content-type")).toContain("text/html");
+  const token = /name="token" value="([^"]*)"/.exec(page.text)![1]!;
+  expect(page.text).toContain('action="/api/auth/email/verify"');
+  const r = await h.call("POST", "/api/auth/email/verify", { raw: new URLSearchParams({ token }).toString(), headers: { "content-type": "application/x-www-form-urlencoded" } });
+  expect(r.status).toBe(303);
   return r.headers.get("location")!;
 }
 
@@ -157,6 +162,16 @@ describe("email magic links", () => {
     const loc = await follow(h, await magicLink(h, "moss@example.com"));
     const r = await h.call("POST", "/api/auth/redeem", { body: { code: codeIn(loc) } });
     expect(r.json.player.id).toBe(a.player.id);
+  });
+
+  it("survives mail scanners that open the link first", async () => {
+    const h = await setup();
+    const a = await h.anon();
+    const link = await magicLink(h, "scanned@example.com", a.token);
+    // A scanner fetches the page (and runs no script): nothing is used up.
+    expect((await h.call("GET", link.replace("http://api.test", ""))).status).toBe(200);
+    expect(await h.db.get("SELECT used_at FROM magic_links")).toEqual({ used_at: null });
+    expect(codeIn(await follow(h, link))).toBeTruthy();
   });
 
   it("expires links after 15 minutes and codes after 5", async () => {

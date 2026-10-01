@@ -4,7 +4,7 @@ import { claimAuthCode, createPlayer, createSession, identitiesOf, issueAuthCode
 import type { AppEnv } from "../context";
 import { pkce, sha256hex, token } from "../crypto";
 import { ipHash, needActive, needPlayer, rate } from "../guards";
-import { fail, readJson, safeRedirect, str } from "../http";
+import { esc, fail, readBytes, readJson, safeRedirect, str } from "../http";
 import { magicLinkMail } from "../mail";
 import { OAUTH_PROVIDERS, authorizeUrl, exchange, type OAuthProvider } from "../oauth";
 import { nameProblem, profane, tidyName } from "../words";
@@ -81,17 +81,39 @@ function backToGame(appUrl: string, redirect: string, hash: string) {
   return `${appUrl}${redirect}#${hash}`;
 }
 
-auth.get("/api/auth/email/verify", async (c) => {
+/**
+ * The magic link itself only shows a page that posts the token back: mail scanners that open
+ * links ahead of the player (and never run scripts or submit forms) then can't use it up.
+ */
+auth.get("/api/auth/email/verify", (c) => {
+  const t = (c.req.query("token") ?? "").slice(0, 100);
+  c.header("Cache-Control", "no-store");
+  c.header("Referrer-Policy", "no-referrer");
+  return c.html(`<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Signing in to Driftlings</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:18px/1.4 system-ui,sans-serif;background:#f6e3d6;color:#4a3328}button{font:inherit;padding:.6em 1.4em;border-radius:999px;border:0;background:#6b3fa0;color:#fff;cursor:pointer}</style>
+</head>
+<body>
+<form method="post" action="/api/auth/email/verify"><input type="hidden" name="token" value="${esc(t)}"><button>Sign in to Driftlings</button></form>
+<script>document.forms[0].submit();</script>
+</body>
+</html>
+`);
+});
+
+auth.post("/api/auth/email/verify", async (c) => {
   const ctx = c.get("ctx");
-  const t = c.req.query("token") ?? "";
-  const hash = await sha256hex(t);
+  const form = new URLSearchParams(new TextDecoder().decode(await readBytes(c.req.raw, SMALL)));
+  const hash = await sha256hex(form.get("token") ?? "");
   const now = ctx.now();
   const claimed = await ctx.db.run("UPDATE magic_links SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?", now, hash, now);
   const row = claimed.changes === 1 ? await ctx.db.get<{ email: string; player_id: string | null; redirect: string }>("SELECT email, player_id, redirect FROM magic_links WHERE token_hash = ?", hash) : undefined;
-  if (!row) return c.redirect(backToGame(ctx.config.appUrl, "/", "auth_error=bad_link"), 302);
+  if (!row) return c.redirect(backToGame(ctx.config.appUrl, "/", "auth_error=bad_link"), 303);
   const { playerId, merged } = await linkIdentity(ctx, row.player_id, "email", row.email, row.email);
   const code = await issueAuthCode(ctx, playerId, merged);
-  return c.redirect(backToGame(ctx.config.appUrl, row.redirect, `auth=${code}`), 302);
+  return c.redirect(backToGame(ctx.config.appUrl, row.redirect, `auth=${code}`), 303);
 });
 
 function oauthProvider(name: string): OAuthProvider {

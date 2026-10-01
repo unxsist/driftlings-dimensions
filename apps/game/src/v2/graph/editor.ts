@@ -40,9 +40,12 @@ const KINDS: { id: EdgeKind; name: string; color: string; what: string }[] = [
   { id: "gust", name: "gust", color: "#c9d9ec", what: "A wind current across a gap (one way): only driftlings with an umbrella glide over." },
   { id: "crumble", name: "crumbling", color: "#d08a5e", what: "An old plank bridge over a gap: it holds a few crossings, then falls away behind the last." },
   { id: "gate", name: "gate", color: "#d9b25a", what: "A garden gate: open only while a guide stands on its switch point." },
+  { id: "door", name: "crystal door", color: "#b48cf2", what: "A crystal door: open only while the light point powering it is lit." },
+  { id: "rune", name: "runes", color: "#8c7cf0", what: "Teleport runes: anyone warps across in a moment (powered ones only while lit)." },
+  { id: "updraft", name: "updraft", color: "#a9d8f0", what: "A rising wind (one way, up): only driftlings with a kite ride it." },
 ];
 const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k])) as Record<EdgeKind, (typeof KINDS)[number]>;
-const ONE_WAY: EdgeKind[] = ["drop", "dig", "climb", "lift", "bounce", "cart", "gust"];
+const ONE_WAY: EdgeKind[] = ["drop", "dig", "climb", "lift", "bounce", "cart", "gust", "updraft"];
 const TOOLS: { id: Tool; key: string; name: string; icon: string; color: string; felt: FeltColor; help: string }[] = [
   { id: "select", key: "V", name: "Select & move", icon: '<path d="M5 3l14 8-6 2-2 6z"/>', color: "#efe3cc", felt: "cream" as FeltColor, help: "Click to pick · drag points and bends to move them · drag a path to bend it · drag the ground to pan" },
   { id: "path", key: "P", name: "Draw paths", icon: '<path d="M4 19c4-8 8 2 16-12"/><circle cx="4" cy="19" r="1.8"/><circle cx="20" cy="7" r="1.8"/>', color: "#a8c48a", felt: "sage" as FeltColor, help: "Click a point or the ground to start · click to bend · click a point to join (keep going from there) · double-click to end at a new point · Esc stops" },

@@ -6,7 +6,8 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
-    "bake": "bun scripts/bake.ts"
+    "bake": "bun scripts/bake.ts",
+    "verify-bench": "bun scripts/verify-bench.ts"
   },
   "dependencies": {
     "@driftlings/field": "workspace:*",

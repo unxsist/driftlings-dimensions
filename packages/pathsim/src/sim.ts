@@ -1,3 +1,4 @@
+import { lanesAt, shine } from "./light";
 import { Cause, Kit, LState, type EdgeKind, type Input, type PathEdge, type PathLevel, type QVec, type SimEvent, type Skill } from "./types";
 
 /**
@@ -17,6 +18,10 @@ const BOUNCE_SPEED = 30;
 const CART_SPEED = 62;
 const GLIDE_SPEED = 13;
 const CLIMB_SPEED = 9;
+/** Riding an updraft under a kite (Q/tick). */
+export const SOAR_SPEED = 10;
+/** A warp between teleport runes takes exactly this long, however far apart they stand. */
+export const WARP_TICKS = 48;
 const ARRIVE_TICKS = 50;
 const EXIT_TICKS = 30;
 export const BOMB_FUSE = 5 * TPS;
@@ -35,6 +40,7 @@ export const FLAG_FLOATER = 1;
 export const FLAG_CLIMBER = 2;
 export const FLAG_WISP = 4;
 export const FLAG_LANTERN = 8;
+export const FLAG_KITE = 16;
 
 /** Route tiers a saved driftling went by (easy 0, hard 1, secret 2). */
 const ROUTE_TIER: Record<string, number> = { easy: 0, hard: 1, secret: 2 };
@@ -130,11 +136,16 @@ export interface Snapshot {
   nextSpawn: number;
   nuked: boolean;
   finished: boolean;
+  prisms: Uint8Array;
+  litPoint: Uint8Array;
+  litBeam: Uint8Array;
 }
 
 /** Per-kind helpers. */
 const LINKS: Partial<Record<EdgeKind, Kit>> = { bridge: Kit.BUILDER, tunnel: Kit.BASHER, dig: Kit.DIGGER };
-const KIT_OF: Partial<Record<Skill, Kit>> = { builder: Kit.BUILDER, basher: Kit.BASHER, digger: Kit.DIGGER };
+const KIT_OF: Partial<Record<Skill, Kit>> = { builder: Kit.BUILDER, basher: Kit.BASHER, digger: Kit.DIGGER, prism: Kit.PRISM };
+/** Edges that start closed (links, unlit spirit glass, gates and doors). */
+const STARTS_CLOSED: Partial<Record<EdgeKind, true>> = { bridge: true, tunnel: true, dig: true, blast: true, spirit: true, gate: true, door: true };
 
 export type AssignBlock = "gone" | "none-left" | "already" | "busy";
 
@@ -156,6 +167,12 @@ export class PathSim {
   posts: Int16Array;
   skills: Partial<Record<Skill, number>>;
   stats: Stats;
+  /** Prisms set down, per node (1: a prism stands at this prism spot). */
+  prisms: Uint8Array;
+  /** Light points lit now (they power doors, lifts and runes). */
+  litPoint: Uint8Array;
+  /** Beams lit now: 2·lane for lanes[l][0] → lanes[l][1], 2·lane + 1 the other way. */
+  litBeam: Uint8Array;
   /** Release rate 1…99 (50 = the level's interval). */
   rate = 50;
   nuked = false;
@@ -163,17 +180,30 @@ export class PathSim {
   private nextSpawn = FIRST_SPAWN;
   private inputs: Input[] = [];
   private events: SimEvent[] = [];
+  /** The light point at each node (-1: none), and the lanes at each light point. */
+  private pointAt: Int16Array;
+  private lanesAtPoint: number[][];
 
   constructor(level: PathLevel, seed = 1) {
     this.level = level;
     this.seed = seed;
     this.lem = new Driftlings(level.driftlings);
-    this.open = new Uint8Array(level.edges.map((e) => (e.kind === "bridge" || e.kind === "tunnel" || e.kind === "dig" || e.kind === "blast" || e.kind === "spirit" || e.kind === "gate" ? 0 : 1)));
+    this.open = new Uint8Array(level.edges.map((e) => (STARTS_CLOSED[e.kind] ? 0 : 1)));
     this.used = new Uint8Array(level.edges.length);
     this.taken = new Uint8Array(level.collectibles?.length ?? 0);
     this.posts = new Int16Array(level.nodes.length).fill(-1);
     this.skills = { ...level.skills };
     this.stats = { spawned: 0, saved: 0, dead: 0, skillsUsed: 0, exitTicks: [], linksOpened: 0, heroes: 0, collected: 0, routes: [0, 0, 0] };
+    const light = level.light;
+    this.prisms = new Uint8Array(level.nodes.length);
+    this.litPoint = new Uint8Array(light?.points.length ?? 0);
+    this.litBeam = new Uint8Array((light?.lanes.length ?? 0) * 2);
+    this.pointAt = new Int16Array(level.nodes.length).fill(-1);
+    light?.node.forEach((n, p) => {
+      if (n >= 0 && n < level.nodes.length) this.pointAt[n] = p;
+    });
+    this.lanesAtPoint = light ? lanesAt(light.points.length, light.lanes) : [];
+    this.relight(false);
   }
 
   push(inp: Input) {
@@ -219,7 +249,9 @@ export class PathSim {
       case "climber": return L.flags[i]! & FLAG_CLIMBER ? "already" : null;
       case "wisp": return L.flags[i]! & FLAG_WISP ? "already" : null;
       case "lantern": return L.flags[i]! & FLAG_LANTERN ? "already" : null;
+      case "kite": return L.flags[i]! & FLAG_KITE ? "already" : null;
       case "bomber": return L.fuse[i]! >= 0 ? "already" : null;
+      case "prism": return L.kit[i] ? "already" : walking ? null : "busy";
     }
   }
 
@@ -265,6 +297,8 @@ export class PathSim {
       this.inputs = this.inputs.filter((i) => i.tick > this.tick);
       for (const inp of now) this.apply(inp);
     }
+    // At the start, say where the light already shines (the renderer draws its beams).
+    if (this.tick === 0 && this.litPoint.includes(1)) this.emitLight();
     this.spawn();
     this.gates();
     const L = this.lem;
@@ -283,6 +317,7 @@ export class PathSim {
     return {
       tick: this.tick, lem: this.lem.clone(), open: this.open.slice(), used: this.used.slice(), taken: this.taken.slice(), posts: this.posts.slice(), skills: { ...this.skills },
       stats: { ...this.stats, exitTicks: [...this.stats.exitTicks], routes: [...this.stats.routes] as Stats["routes"] }, rate: this.rate, nextSpawn: this.nextSpawn, nuked: this.nuked, finished: this.finished,
+      prisms: this.prisms.slice(), litPoint: this.litPoint.slice(), litBeam: this.litBeam.slice(),
     };
   }
 
@@ -299,6 +334,9 @@ export class PathSim {
     this.nextSpawn = s.nextSpawn;
     this.nuked = s.nuked;
     this.finished = s.finished;
+    this.prisms = s.prisms.slice();
+    this.litPoint = s.litPoint.slice();
+    this.litBeam = s.litBeam.slice();
     this.inputs = [];
   }
 
@@ -316,6 +354,9 @@ export class PathSim {
     }
     for (let k = 0; k < this.open.length; k++) mix(this.open[k]! | (this.used[k]! << 1));
     for (let k = 0; k < this.posts.length; k++) if (this.posts[k]! >= 0) mix(k * 4096 + this.posts[k]!);
+    // Prisms and light (nothing to mix on levels without them, so their hashes stay as they were).
+    for (let k = 0; k < this.prisms.length; k++) if (this.prisms[k]) mix(0x40000 + k);
+    for (let k = 0; k < this.litBeam.length; k++) if (this.litBeam[k]) mix(0x80000 + k);
     mix(this.tick); mix(this.stats.saved); mix(this.stats.dead);
     return h >>> 0;
   }
@@ -408,13 +449,14 @@ export class PathSim {
             }
             return;
           }
-          case "builder": case "basher": case "digger":
+          case "builder": case "basher": case "digger": case "prism":
             L.kit[i] = KIT_OF[skill]!;
             return;
           case "floater": L.flags[i] = L.flags[i]! | FLAG_FLOATER; return;
           case "climber": L.flags[i] = L.flags[i]! | FLAG_CLIMBER; return;
           case "wisp": L.flags[i] = L.flags[i]! | FLAG_WISP; return;
           case "lantern": L.flags[i] = L.flags[i]! | FLAG_LANTERN; return;
+          case "kite": L.flags[i] = L.flags[i]! | FLAG_KITE; return;
           case "bomber": L.fuse[i] = BOMB_FUSE; return;
         }
       }
@@ -452,6 +494,51 @@ export class PathSim {
     }
   }
 
+  /** Is light point p lit (so what it powers works)? */
+  powered(p: number | undefined): boolean {
+    return p !== undefined && this.litPoint[p] === 1;
+  }
+
+  /** The light point standing at node n, or -1. */
+  lightPointAt(n: number): number {
+    return this.pointAt[n] ?? -1;
+  }
+
+  /**
+   * Work out the light again (at the start, and whenever a prism is set down), then open or
+   * close the doors it powers. Light only changes when prisms do, so this is rare.
+   */
+  private relight(events: boolean) {
+    const g = this.level.light;
+    if (!g) return;
+    const { beams, points } = shine(g, this.lanesAtPoint, (p) => {
+      const n = g.node[p]!;
+      return n >= 0 && this.prisms[n] === 1;
+    });
+    let changed = false;
+    for (let k = 0; k < beams.length && !changed; k++) if (beams[k] !== this.litBeam[k]) changed = true;
+    for (let k = 0; k < points.length && !changed; k++) if (points[k] !== this.litPoint[k]) changed = true;
+    this.litBeam = beams;
+    this.litPoint = points;
+    if (changed && events) this.emitLight();
+    const lv = this.level;
+    for (let k = 0; k < lv.edges.length; k++) {
+      const E = lv.edges[k]!;
+      if (E.kind !== "door") continue;
+      const open = this.powered(E.power) ? 1 : 0;
+      if (open === this.open[k]) continue;
+      this.open[k] = open;
+      if (events) this.emit({ t: "door", edge: k, open: open === 1 });
+    }
+  }
+
+  private emitLight() {
+    const beams: number[] = [], points: number[] = [];
+    this.litBeam.forEach((v, k) => v && beams.push(k));
+    this.litPoint.forEach((v, k) => v && points.push(k));
+    this.emit({ t: "light", beams, points });
+  }
+
   private kill(i: number, cause: Cause) {
     this.lem.state[i] = LState.DEAD;
     this.lem.cause[i] = cause;
@@ -480,6 +567,8 @@ export class PathSim {
       case LState.BOUNCE: return this.move(i, BOUNCE_SPEED);
       case LState.RIDE: return this.move(i, CART_SPEED);
       case LState.GLIDE: return this.move(i, GLIDE_SPEED);
+      case LState.SOAR: return this.move(i, SOAR_SPEED);
+      case LState.WARP: return this.warp(i);
       case LState.BUILD: case LState.BASH: case LState.DIG: return this.doWork(i);
       case LState.EXITING:
         if (--L.timer[i]! <= 0) L.state[i] = LState.SAVED;
@@ -517,6 +606,22 @@ export class PathSim {
       this.emit({ t: "land", id: i });
     }
     this.atNode(i, node, L.edge[i]!, false);
+  }
+
+  /**
+   * Warping between runes: exactly WARP_TICKS ticks, however long the edge. It drifts along
+   * (for the renderer) without quite reaching the far rune, then steps out on the last tick.
+   */
+  private warp(i: number) {
+    const L = this.lem, E = this.level.edges[L.edge[i]!]!, len = edgeLen(E);
+    if (--L.timer[i]! > 0) {
+      const s0 = L.s[i]!;
+      const s = Math.max(0, Math.min(len, s0 + L.dir[i]! * Math.trunc((len + WARP_TICKS - 1) / WARP_TICKS)));
+      this.collect(i, s0, s);
+      L.s[i] = s;
+      return;
+    }
+    this.move(i, len + 1);
   }
 
   /** Driftling i stepped off crumbling path e: if it's used up and nobody else is on it, it falls. */
@@ -565,13 +670,23 @@ export class PathSim {
     if (kitFor !== undefined && !this.open[e]) return { dir, open: false, opener: L.kit[i] === kitFor };
     if (E.kind === "blast" && !this.open[e]) return { dir, open: false, opener: false };
     if (E.kind === "climb") return { dir, open: (L.flags[i]! & FLAG_CLIMBER) !== 0, opener: false };
-    if (E.kind === "lift" && !E.stone) return { dir, open: (L.flags[i]! & FLAG_WISP) !== 0, opener: false };
+    if (this.liftNeedsWisp(E)) return { dir, open: (L.flags[i]! & FLAG_WISP) !== 0, opener: false };
+    // Only kites ride an updraft; a rune with power only works while its point is lit.
+    if (E.kind === "updraft") return { dir, open: (L.flags[i]! & FLAG_KITE) !== 0, opener: false };
+    if (E.kind === "rune" && E.power !== undefined && !this.powered(E.power)) return { dir, open: false, opener: false };
     // An unlit spirit bridge: only a lantern-bearer can step onto it (and lights it).
     if (E.kind === "spirit" && !this.open[e]) return { dir, open: false, opener: (L.flags[i]! & FLAG_LANTERN) !== 0 };
     if (E.kind === "gust") return { dir, open: (L.flags[i]! & FLAG_FLOATER) !== 0, opener: false };
-    // A crumbling path that's used up, or a gate nobody holds open.
-    if ((E.kind === "crumble" || E.kind === "gate") && !this.open[e]) return { dir, open: false, opener: false };
+    // A crumbling path that's used up, a gate nobody holds open, or a dark crystal door.
+    if ((E.kind === "crumble" || E.kind === "gate" || E.kind === "door") && !this.open[e]) return { dir, open: false, opener: false };
     return { dir, open: true, opener: false };
+  }
+
+  /** A lift that only carries wisp-bearers right now: no float stone, and not lit by its power. */
+  private liftNeedsWisp(E: PathEdge): boolean {
+    if (E.kind !== "lift") return false;
+    if (E.power !== undefined) return !this.powered(E.power);
+    return !E.stone;
   }
 
   /**
@@ -604,6 +719,13 @@ export class PathSim {
       this.emit({ t: "assign", id: i, skill: "guide" });
       this.emit({ t: "guide", id: i, node: n, edge: L.gEdge[i]! });
       return;
+    }
+    // Carrying a prism to a free prism spot: set it down here (the light shifts), and walk on.
+    if (L.kit[i] === Kit.PRISM && lv.nodes[n]!.facet && !this.prisms[n]) {
+      this.prisms[n] = 1;
+      L.kit[i] = Kit.NONE;
+      this.emit({ t: "prism", node: n, by: i });
+      this.relight(true);
     }
     if (L.pendingGuide[i]) {
       L.pendingGuide[i] = 0;
@@ -646,12 +768,13 @@ export class PathSim {
       } else if (g >= 0 && usable(g)) return g;
       break;
     }
-    // 2. Something it's equipped for: a link to open, a wall to climb, a lift to float up.
+    // 2. Something it's equipped for: a link to open, a wall to climb, a lift to float up, a
+    // gust to glide or an updraft to ride.
     for (const o of options) {
       const E = lv.edges[o.edge]!, w = this.way(i, o.edge, n);
       if (!w) continue;
       if (w.opener) return o.edge;
-      if (w.open && ((E.kind === "climb") || (E.kind === "lift" && !E.stone) || E.kind === "gust")) return o.edge;
+      if (w.open && (E.kind === "climb" || this.liftNeedsWisp(E) || E.kind === "gust" || E.kind === "updraft")) return o.edge;
     }
     // 3. The junction's default.
     const d = inc >= 0 ? lv.defaults[n]?.[inc] : undefined;
@@ -736,6 +859,15 @@ export class PathSim {
       case "gust":
         L.state[i] = LState.GLIDE;
         this.emit({ t: "glide", id: i });
+        return;
+      case "updraft":
+        L.state[i] = LState.SOAR;
+        this.emit({ t: "soar", id: i });
+        return;
+      case "rune":
+        L.state[i] = LState.WARP;
+        L.timer[i] = WARP_TICKS;
+        this.emit({ t: "warp", id: i, edge: e });
         return;
       default: L.state[i] = LState.WALK;
     }

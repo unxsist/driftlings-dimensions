@@ -93,6 +93,10 @@ export class PathView implements ActorView {
         case LState.CLIMB: state = S2.CLIMB; break;
         case LState.BOUNCE: state = S2.FALL; fallStart = y + 5000; break;
         case LState.GLIDE: state = S2.FALL; flags |= F2; fallStart = y + 5000; break;
+        // Kites and runes get their own looks later: for now a kite flies like an umbrella, and
+        // a warp walks.
+        case LState.SOAR: state = S2.FALL; flags |= F2; fallStart = y + 5000; break;
+        case LState.WARP: state = S2.WALK; break;
         case LState.RIDE: state = S2.WALK; break;
         case LState.EXITING: state = S2.EXITING; timer = L.timer[i]!; break;
         case LState.SAVED: state = S2.SAVED; break;

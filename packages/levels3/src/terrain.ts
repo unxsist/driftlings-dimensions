@@ -7,7 +7,7 @@ type V3 = [number, number, number];
 /** Grid cell size (world units) for the generator's maps. */
 const G = 0.25;
 /** Kinds whose path runs on the ground (the land grows around them). */
-const GROUND = new Set(["walk", "tunnel", "blast", "cart", "gate"]);
+const GROUND = new Set(["walk", "tunnel", "blast", "cart", "gate", "door"]);
 
 /**
  * The island around a level's paths.

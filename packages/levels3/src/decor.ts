@@ -45,9 +45,11 @@ export function placeDecor(c: Compiled, t: TerrainGen): Decor {
   const ok = (x: number, z: number, fromPath: number, fromEdge: number) => t.edgeAt(x, z) < -fromEdge && t.pathDist(x, z) > fromPath;
   const nodeNear = (x: number, z: number, r: number) => c.nodePos.some((p) => Math.hypot(p[0] - x, p[2] - z) < r);
 
+  // How much to grow by itself (format 2: `decor.auto`); hand-set counts always win.
+  const auto = c.spec.decor?.auto === "none" ? 0 : c.spec.decor?.auto === "light" ? 0.4 : 1;
   const trees: Decor["trees"] = [];
   for (const [x, z, h] of c.spec.decor?.bigTrees ?? []) trees.push([x, z, h, rr() * 6.28, trees.length + 1]);
-  const want = c.spec.decor?.trees ?? Math.round(land / 160);
+  const want = c.spec.decor?.trees ?? Math.round((land / 160) * auto);
   // Not on a cliff's lip or foot (they'd hide the tiers).
   const flat = (x: number, z: number) => {
     const h = t.heightAt(x, z);
@@ -60,7 +62,7 @@ export function placeDecor(c: Compiled, t: TerrainGen): Decor {
     trees.push([x, z, 4.8 + rr() * 4.5, rr() * 6.28, trees.length + 1]);
   }
   const rocks: Decor["rocks"] = [];
-  for (let tries = 0; rocks.length < land / 30 && tries < 4000; tries++) {
+  for (let tries = 0; rocks.length < (land / 30) * auto && tries < 4000; tries++) {
     const x = rr() * W, z = rr() * D;
     // Rocks like shores and path sides, but never on the path.
     if (!ok(x, z, 1.4, 0.3)) continue;
@@ -69,7 +71,7 @@ export function placeDecor(c: Compiled, t: TerrainGen): Decor {
     rocks.push([x, z, 0.25 + rr() * 0.55]);
   }
   const mushrooms: Decor["mushrooms"] = [];
-  const mwant = c.spec.decor?.mushrooms ?? Math.max(2, Math.round(land / 400));
+  const mwant = c.spec.decor?.mushrooms ?? (auto ? Math.max(2, Math.round((land / 400) * auto)) : 0);
   for (let tries = 0; mushrooms.length < mwant && tries < 2000; tries++) {
     const tr = trees[Math.floor(rr() * trees.length)];
     const x = tr ? tr[0] + (rr() - 0.5) * 4 : rr() * W, z = tr ? tr[1] + (rr() - 0.5) * 4 : rr() * D;

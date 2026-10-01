@@ -20,7 +20,7 @@ import { mergeStatic } from "../gfx/mergeStatic";
 import { loading } from "../ui/loading";
 import { loadModel, preload } from "../gfx/assets";
 import { LOOK as L, aura, clock, cloudSea, motes, puffs, skyDome, stars, waterfall } from "./atmosphere";
-import { audio, initAudio } from "../../audio";
+import { audio, initAudio } from "../audio";
 
 /**
  * The galaxy: four worlds as clusters of floating islands above a pastel cloud sea, each

@@ -7,9 +7,7 @@
     "build": "pnpm --filter @lr/game build",
     "deploy:game": "pnpm --filter @lr/game run deploy",
     "test": "vitest run",
-    "typecheck": "tsc -b",
-    "dev:server": "pnpm --filter @lr/server dev",
-    "test:server": "pnpm --filter @lr/server test"
+    "typecheck": "tsc -b"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",

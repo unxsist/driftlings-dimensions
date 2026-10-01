@@ -14,7 +14,7 @@ import { openSettings } from "./ui/settingsPanel";
 import { bindSettings } from "./ui/applySettings";
 import { actionOf, settings, onSettings } from "./ui/settings";
 import { markPlayed, record } from "./ui/progress";
-import { audio, initAudio } from "../audio";
+import { audio, initAudio } from "./audio";
 import { PathView, departHeading, headingOf } from "./path/pathView";
 import { BranchArrows } from "./path/branchArrows";
 import { LinkProps } from "./path/linkProps";
@@ -693,7 +693,7 @@ renderer.setAnimationLoop(() => {
     while (acc >= DT && steps < 16) {
       acc -= DT;
       if (autoQueue) while (autoQueue.length && autoQueue[0]!.tick <= sim.tick) send(autoQueue.shift()!);
-      lemmings.beforeStep(view.asSim2);
+      lemmings.beforeStep(view);
       handle(sim.step());
       view.sync();
       steps++;
@@ -716,7 +716,7 @@ renderer.setAnimationLoop(() => {
   hovered = target?.kind === "lemming" ? target.i : -1;
   lemmings.hovered = hovered;
   const alpha = paused ? 1 : Math.min(1, acc / DT);
-  lemmings.update(view.asSim2, alpha, t, paused ? 0 : dt, speed);
+  lemmings.update(view, alpha, t, paused ? 0 : dt, speed);
   for (const p of world.buds.update(lemmings.positions(), dt)) world.dirt.burst(p.clone().setY(p.y + 0.3), 6, 0.25, [1.0, 0.85, 0.9]);
   cam.update(dt);
   // Markers: fuses, and what each lemming carries (kits, umbrellas, ropes, wisps).
@@ -747,7 +747,7 @@ renderer.setAnimationLoop(() => {
   planks.update(dt);
   links.update(dt, t, sim, (i) => lemmings.positionOf(i) ?? null);
   // Lantern-bearers light their surroundings (and any spirit glass they near).
-  world.setLanterns(lemmings.lanternSpots(view.asSim2));
+  world.setLanterns(lemmings.lanternSpots(view));
   // The ring under the target lemming, the badge over it, the line of guidance on the shelf.
   const g = guidance();
   const ok = g.tone !== "no";

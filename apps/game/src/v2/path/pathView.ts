@@ -1,4 +1,4 @@
-import { FLAG_BUBBLE, FLAG_CLIMBER as C2, FLAG_FLOATER as F2, FLAG_LANTERN as LN2, LState as S2, SIGNPOST, type Sim2 } from "@lr/sim2";
+import { ACTOR_BUBBLE as FLAG_BUBBLE, ACTOR_CLIMBER as C2, ACTOR_FLOATER as F2, ACTOR_LANTERN as LN2, ActorState as S2, SIGNPOST, type ActorArrays, type ActorView } from "../actors/actorView";
 import { FLAG_CLIMBER, FLAG_FLOATER, FLAG_LANTERN, LState, edgePoint, h32, type PathLevel, type PathSim } from "@lr/pathsim";
 
 const Q = 1024;
@@ -11,14 +11,8 @@ const ARRIVE_TICKS = 50;
  * a heading, and an animation state per lemming. Walkers sway gently either side of their
  * path so the crowd reads as a loose, living single file rather than beads on a wire.
  */
-export class PathView {
-  lem: {
-    n: number;
-    x: Int32Array; y: Int32Array; z: Int32Array;
-    heading: Int16Array; face: Int16Array;
-    state: Uint8Array; flags: Uint8Array; fuse: Int16Array; count: Int16Array; timer: Int32Array;
-    speed: Uint8Array; pause: Int16Array; grav: Uint8Array; fallStart: Int32Array;
-  };
+export class PathView implements ActorView {
+  lem: ActorArrays;
   stats = { spawned: 0 };
   tick = 0;
   private sway: Float32Array;
@@ -32,15 +26,10 @@ export class PathView {
       x: new Int32Array(n), y: new Int32Array(n), z: new Int32Array(n),
       heading: new Int16Array(n), face: new Int16Array(n),
       state: new Uint8Array(n), flags: new Uint8Array(n), fuse: new Int16Array(n).fill(-1), count: new Int16Array(n), timer: new Int32Array(n),
-      speed: new Uint8Array(n), pause: new Int16Array(n), grav: new Uint8Array(n), fallStart: new Int32Array(n),
+      speed: new Uint8Array(n), pause: new Int16Array(n), fallStart: new Int32Array(n),
     };
     this.sway = new Float32Array(n);
     this.sync();
-  }
-
-  /** As SimLemmings expects a Sim2. */
-  get asSim2(): Sim2 {
-    return this as unknown as Sim2;
   }
 
   /** Refresh from the path sim (call after every step, and after a restore). */

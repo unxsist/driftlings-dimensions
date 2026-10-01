@@ -65,5 +65,5 @@ scripts/           Capture scripts (headless Chrome).
 docs/              Art direction, reference images, and each gate's captures.
 ```
 
-Older code (the v1 voxel game on `main`, `packages/sim`, `packages/sim2`, `packages/levels`,
-`packages/levels2`, `apps/server`) is kept for reference; the v2 client doesn't use it.
+Older code (the v1 voxel game, `packages/sim`, `sim2`, `levels`, `levels2`, `net` and
+`apps/server`) is archived on the `archive/v1-voxel` branch.

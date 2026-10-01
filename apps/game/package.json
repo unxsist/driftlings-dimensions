@@ -12,22 +12,14 @@
   "dependencies": {
     "@lr/audio": "workspace:*",
     "@lr/field": "workspace:*",
-    "@lr/levels": "workspace:*",
     "@lr/levels3": "workspace:*",
-    "@lr/net": "workspace:*",
     "@lr/pathsim": "workspace:*",
-    "@lr/sim": "workspace:*",
-    "@lr/sim2": "workspace:*",
-    "n8ao": "^2.0.1",
-    "postprocessing": "^6.39.5",
-    "solid-js": "^1.9.15",
     "three": "^0.186.1"
   },
   "devDependencies": {
     "@types/three": "^0.186.0",
     "cf": "1.0.0-beta.5",
     "vite": "^8.3.1",
-    "vite-plugin-solid": "^2.11.14",
     "wrangler": "^4.144.0"
   }
 }

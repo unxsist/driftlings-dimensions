@@ -14,7 +14,7 @@ import { openSettings } from "./ui/settingsPanel";
 import { bindSettings } from "./ui/applySettings";
 import { settings } from "./ui/settings";
 import { bestOf, lastPlayed } from "./ui/progress";
-import { audio, initAudio } from "../audio";
+import { audio, initAudio } from "./audio";
 import { loading } from "./ui/loading";
 import { warmUp } from "./gfx/warmUp";
 import { preload } from "./gfx/assets";
@@ -205,7 +205,7 @@ renderer.setAnimationLoop(() => {
   acc += dt;
   while (acc >= DT) {
     acc -= DT;
-    lemmings.beforeStep(view.asSim2);
+    lemmings.beforeStep(view);
     sim.step();
     view.sync();
     if (sim.finished || sim.stats.saved >= level.lemmings - 2) again();
@@ -217,7 +217,7 @@ renderer.setAnimationLoop(() => {
   rig.yaw = yaw + mouse.x * 0.08;
   rig.goal.copy(focusFor(rig.yaw));
   rig.pitchBias = 0.04 - mouse.y * 0.03;
-  lemmings.update(view.asSim2, Math.min(1, acc / DT), t, dt, 1);
+  lemmings.update(view, Math.min(1, acc / DT), t, dt, 1);
   world.update(t, dt, lemmings.positions(), { x: 2, y: 2 } as never);
   entrance.update(t, dt, rig.camera.position);
   for (const h of homes) h.tree.update(dt, t);

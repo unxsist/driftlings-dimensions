@@ -1,5 +1,4 @@
 import { defineConfig, type Plugin } from "vite";
-import solid from "vite-plugin-solid";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -30,10 +29,10 @@ function levelSaver(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [solid(), levelSaver()],
+  plugins: [levelSaver()],
   server: { port: 5173 },
   resolve: { dedupe: ["three"] },
-  build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", v1: "v1.html", galaxy: "galaxy.html", play: "play.html", graph: "graph.html" } } },
+  build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", galaxy: "galaxy.html", play: "play.html", graph: "graph.html" } } },
   worker: { format: "es" },
   // Changes with every build (and dev-server start): keys caches of things the code generates.
   define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },

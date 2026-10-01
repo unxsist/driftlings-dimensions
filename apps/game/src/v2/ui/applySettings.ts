@@ -1,6 +1,6 @@
 import { PCFShadowMap, PCFSoftShadowMap, type DirectionalLight, type WebGPURenderer } from "three/webgpu";
 import { look, type Post } from "../gfx/pipeline";
-import { audio } from "../../audio";
+import { audio } from "../audio";
 import { applyUiPrefs } from "./kit";
 import { onSettings, settings, updateSettings, type Settings } from "./settings";
 import { PerfStats } from "../gfx/stats";

@@ -11,12 +11,20 @@ import type { PlanStep } from "./plan";
  *
  * The generator grows islands around the paths (a cliff wherever tiers meet), carves chasms
  * under bridges, piles rock over tunnels, hollows caves under dig floors, and dresses it all.
+ *
+ * Format 2 (Gate E, everything optional) adds placed props, weather, an author line, how much
+ * automatic scenery to grow, and light: beacons, lanes and prism spots, with doors, lifts and
+ * runes powered by light points. `validate()` (validate.ts) checks a spec before it compiles.
  */
 export interface LevelSpec {
+  /** The spec format: 2 for levels using anything below marked "format 2". Absent: the first. */
+  format?: 2;
   id: string;
   name: string;
-  world: "meadow" | "crystal" | "cloud" | "mushroom";
+  world: World;
   hint?: string;
+  /** Format 2: who made it, and a line about it (shown in the community hub). */
+  meta?: { author?: string; about?: string };
   driftlings: number;
   quota: number;
   /** Saves for the perfect bonus (default: all). */
@@ -40,8 +48,54 @@ export interface LevelSpec {
   /** Brooks: a line of points; they carve a channel, and spill off the island as waterfalls. */
   brooks?: [number, number][][];
   decor?: DecorSpec;
+  /** Format 2: decor props placed by hand (on top of what the generator grows). */
+  props?: PropSpec[];
+  /** Format 2: the sky and air. `decor.tod` still works when `weather.tod` isn't given. */
+  weather?: WeatherSpec;
+  /**
+   * Format 2: light points standing free of the paths (crystals, lamps), by name. Beacon
+   * names share one namespace with node names: no beacon may be called like a node.
+   */
+  beacons?: Record<string, { at: [number, number]; h: number }>;
+  /**
+   * Format 2: light. `sources` shine on their own; `lanes` join two light points (beacon or
+   * node names) that a beam can run along. Light carries straight on at a point (within about
+   * 60°) or stops; a prism set down at a prism spot (`facet` node) splits it every way.
+   */
+  light?: { sources: string[]; lanes: [string, string][] };
   /** A reference way to play it (tests, demos): see PlanStep. */
   solution?: PlanStep[];
+}
+
+export type World = "meadow" | "crystal" | "cloud" | "mushroom";
+
+/** A prop from a world's kit, placed by the level's creator. */
+export interface PropSpec {
+  /** The kit (e.g. "props_meadow") and the part in it (e.g. "fence_post"). */
+  kit: string;
+  part: string;
+  /** Where it stands: x, z. */
+  at: [number, number];
+  /** Height above the ground there (default 0: standing on it). */
+  y?: number;
+  /** Turn about the vertical, in degrees (default 0). */
+  rot?: number;
+  /** Size (default 1). */
+  scale?: number;
+}
+
+/** The sky and air over a level (each 0 … 1 unless noted). */
+export interface WeatherSpec {
+  /** Time of day: 0 dusk … 1 noon. */
+  tod?: number;
+  /** Where the sun stands, in degrees round from north (0 … 360). */
+  sunAz?: number;
+  /** How many fireflies. */
+  fireflies?: number;
+  /** How hazy the distance is. */
+  haze?: number;
+  /** Drifting motes and pollen in the air. */
+  motes?: number;
 }
 
 export interface NodeSpec {
@@ -56,6 +110,8 @@ export interface NodeSpec {
   void?: boolean;
   /** A switch stone: a guide standing here holds the gates that name it open. */
   switch?: boolean;
+  /** Format 2: a prism spot, where a Driftling carrying a prism sets it down. */
+  facet?: boolean;
 }
 
 export interface EdgeSpec {
@@ -81,6 +137,8 @@ export interface EdgeSpec {
   crossings?: number;
   /** Gates: the switch node that holds it open. */
   pad?: string;
+  /** Format 2: doors, lifts and runes: the light point (beacon or node name) powering it. */
+  power?: string;
 }
 
 export interface DecorSpec {
@@ -90,8 +148,13 @@ export interface DecorSpec {
   mushrooms?: number;
   /** Specific big trees: [x, z, height]. */
   bigTrees?: [number, number, number][];
-  /** Time of day 0 (dusk) … 1 (noon). */
+  /** Time of day 0 (dusk) … 1 (noon). `weather.tod` wins when both are given. */
   tod?: number;
+  /**
+   * Format 2: how much scenery the generator grows by itself: "full" (the default), "light"
+   * (fewer trees, rocks and mushrooms) or "none" (only what's placed by hand).
+   */
+  auto?: "full" | "light" | "none";
 }
 
 /** The world's base height (y of h = 0). */

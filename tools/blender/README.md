@@ -216,3 +216,16 @@ Total: ~1.3 MB for all GLBs plus the texture.
 
 Preview renders use a felt-ish preview shader: sheen, fibre noise and seam grooves driven by `COLOR_0.a`.
 They show the intended look for the game's felt shader, which should add sheen/fuzz and stitch dashes where the seam mask is above ~0.5.
+
+## Gate E art (outfits, mechanics, worlds)
+
+Review sheets: `docs/gateE/art/*.jpg`. Scripts print `TRIS` and `HUB` lines; hubs are top-level empties
+(`kits.ts` keeps their position). Glowing parts carry an emissive colour and `COLOR_0 = 1`.
+
+| file | new parts | notes |
+| --- | --- | --- |
+| `outfits.py` → `outfits.glb` | `cloud_scarf` (slot_neck), `cloud_goggles` (hat), `crystal_helmet` + `crystal_helmet_lens` (hat), `mushroom_hood` (hat), `mushroom_lantern` + `mushroom_lantern_glass` (slot_back) | Rebuilds V5 in-session and fits each piece to it. Origin = the bone head, geometry in the Driftling's rest space. Parent to the bone with the node's `extras.attach_quaternion` (hat: identity; slot_neck `(0, .7071, .7071, 0)`; slot_back `(.7071, 0, 0, .7071)`). `extras.light` = glow centre. Materials `outfit_felt` (white; colour in COLOR_0), `outfit_brass`, `outfit_glass`, emissive `outfit_lamp_glow`, `outfit_lantern_glow`. All ≤ 615 tris. |
+| `props_crystal_e.py` (via `props_crystal.py`) | `prism_pedestal` + `prism_hub`, `prism`, `crystal_door` + `crystal_door_leaf`, `light_source` + `beam_hub`, `light_receiver` + `light_receiver_glow` + `receiver_hub`, `rune_stone` + `rune_glyph`, `stalactite_a/b/c`, `floating_shard_a/b`, `cave_shell` | Emissive: `prism_glow`, `door_crystal`, `source_glow`, `receiver_glow`, `rune_glyph`. Stalactites pivot at their root and hang to -y; shards and the shell pivot at the centre. |
+| `props_cloud_e.py` (via `props_cloud.py`) | `updraft_vent` + `vent_hub`, `kite_post` | Rune swirls use the kit's emissive `rune`. |
+| `props_items.py` | `kite`, `kite_back` | `kite`: grip at the origin like the other hand items. `kite_back`: origin at V5's slot_back head (outfit convention). |
+| `props_mushroom_e.py` (via `props_mushroom.py`) | `mushroom_house_a/b/c` + `*_window`, `lantern_string_frame` + `lantern_string_bulbs`, `lantern_string_a_hub` / `_b_hub`, `glow_fence` | Window parts share the house's pivot (emissive `window_glow`, lantern paper `glow`). `lantern_string` itself is unchanged. |

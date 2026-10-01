@@ -20,6 +20,8 @@ Parts (one mesh object each, exported at the origin; Blender Z-up, fronts face -
   sail             mast (~4 tall) on crossed feet, triangular cream sail on a boom (+X), rigging, pennant
   bird_nest        twig nest with two little white birds and an egg (~0.55 tall)
   cloud_puff       soft cloud (~3 wide), pivot at its centre
+  updraft_vent     (Gate E, props_cloud_e.py) a round vent where an updraft starts; empty `vent_hub` at its throat
+  kite_post        (Gate E, props_cloud_e.py) a kite-and-streamer marker pole for updraft paths (~2.3 tall)
   steps            three worn sandstone steps, 1.6 wide (Y), rising 0.9 over 1.8 along +X
                    (x = -0.9 at the ground to x = +0.9 at the top, treads at z = 0.3 / 0.6 / 0.9)
 
@@ -1399,7 +1401,7 @@ def main():
         print("TRIS", o.name, tri_count([o]), "dims %.2f x %.2f x %.2f" % (d.x, d.y, d.z),
               "mats", ",".join(m.name for m in o.data.materials))
     if not only or "--export" in ARGS:
-        export_glb(os.path.join(ASSETS, "cloud.glb"), objs)
+        export_glb(os.path.join(ASSETS, "cloud.glb"), objs + E.hub_objects())
     if "--previews" in ARGS:
         mask_preview_materials()
         for mname in GLOW:  # preview only: let the glow read (the GLB keeps strength 1)
@@ -1430,6 +1432,10 @@ def main():
             link(so)
             preview_row(objs, os.path.join(PREVIEWS, "cloud_parts.png"), gap=0.5, direction=(0.35, -1.8, 0.55),
                         res=2000, margin=1.02)
+
+
+import props_cloud_e as E      # noqa: E402  (Gate E: updraft vent and kite post for the Kite skill)
+E.register(sys.modules[__name__])
 
 
 if __name__ == "__main__":

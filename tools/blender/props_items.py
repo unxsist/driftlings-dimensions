@@ -9,6 +9,14 @@ the grip point and the handle runs along +Z (glTF +Y), like tools.glb:
   rope_coil     a coil of twisted rope gripped at its top (the coil hangs below the hand) with an iron hook
   wisp_jar      corked glass jar (alpha-blended) with a little glowing wisp inside, twine and a tag
   hand_lantern  a paper lantern hanging from a crooked stick (the lantern hangs in front, -Y)
+  kite          (Cloud skill) a felt diamond kite flying ~1.2 above a little wooden string winder held at the
+                grip: string to the bridle, coral / cream panels with a lilac patch, wooden spars behind, a
+                tail of felt bows. Same grip convention (winder handle along +Z at the origin). The kite
+                faces forward and up (it reads from the game camera).
+  kite_back     the kite resting diagonally on the back, held by a felt sash round the torso, its tail
+                hanging. NOT a hand item: like the outfits (outfits.py), its origin is the head of the V5
+                `slot_back` bone in the Driftling's rest space (glTF: +Y up, +Z forward); parent it to
+                slot_back with quaternion (0.7071068, 0, 0, 0.7071068), or to `chest` at (0, -0.005, -0.10).
 Materials are plain glTF PBR; glowing things carry an emissive colour. COLOR_0: rgb = baked AO, a = 1.
 Run: Blender -b --factory-startup -P tools/blender/props_items.py -- [--previews] [--only=part,part]
 """
@@ -63,6 +71,8 @@ def make_materials():
     M["glow"] = pbr("glow", srgb('#ffae42'), rough=0.5, emissive=(1.0, 0.5, 0.12))
     M["tassel_red"] = pbr("tassel_red", srgb('#c23a3a'), rough=0.9)
     M["leaf"] = pbr("leaf", srgb('#6f9a46'), rough=0.85)
+    M["kite_coral"] = pbr("kite_coral", srgb('#ff6e58'), rough=0.9)
+    M["kite_lilac"] = pbr("kite_lilac", srgb('#a57cf2'), rough=0.9)
     return M
 
 
@@ -430,6 +440,146 @@ def hand_lantern(M):
     return finish(ob, dist=0.06, strength=0.5, ground=False)
 
 
+def kite_shape(name, M, mats, size=1.0):
+    """A felt diamond kite in the XZ plane, its face toward -Y, centre (spar crossing) at the origin.
+    mats: dict with panel_a, panel_b, patch, hem, spar, tail_a, tail_b, string (material objects).
+    Returns (object, bottom tip, bridle point on the front)."""
+    T, B, Wd, C = 0.22 * size, 0.3 * size, 0.19 * size, 0.05 * size
+    top, bot, left, right = Vector((0, 0, T)), Vector((0, 0, -B)), Vector((-Wd, 0, 0)), Vector((Wd, 0, 0))
+    cen = Vector((0, 0, 0))
+
+    def bow_y(p):   # the sail bellies back between the spars, the edges pulled flat
+        u = 1 - min(1.0, abs(p.x) / Wd)
+        v = 1 - min(1.0, abs(p.z) / (T if p.z > 0 else B))
+        return 0.025 * size * u * v
+    parts = []
+    tris = [(top, left, mats["panel_a"]), (top, right, mats["panel_b"]), (bot, left, mats["panel_b"]), (bot, right, mats["panel_a"])]
+    for k, (a, b, mat) in enumerate(tris):
+        bm = bmesh.new()
+        n = 4
+        rows = []
+        for i in range(n + 1):
+            row = []
+            for j in range(n + 1 - i):
+                # barycentric grid on (cen, a, b)
+                wa, wb = i / n, j / n
+                p = cen * (1 - wa - wb) + a * wa + b * wb
+                p = Vector((p.x, bow_y(p), p.z))
+                row.append(bm.verts.new(p))
+            rows.append(row)
+        for i in range(n):
+            for j in range(n - i):
+                bm.faces.new((rows[i][j], rows[i + 1][j], rows[i][j + 1]))
+                if j < n - i - 1:
+                    bm.faces.new((rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]))
+        me = bpy.data.meshes.new(f"{name}_p{k}")
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(mat)
+        ob = mesh_object(f"{name}_p{k}", me)
+        if sum(p.normal.y for p in me.polygons) > 0:
+            me.flip_normals()
+        m = ob.modifiers.new("sol", 'SOLIDIFY')
+        m.thickness = 0.008 * size
+        m.offset = 0.0
+        m.use_rim = True
+        apply_modifiers(ob)
+        shade_smooth(ob)
+        parts.append(ob)
+    # a hemmed edge, the round patch on the front, the spars behind
+    rim = [top, left, bot, right, top]
+    edge = []
+    for a, b in zip(rim, rim[1:]):
+        for t in range(4):
+            q = a.lerp(b, t / 4)
+            edge.append(Vector((q.x, bow_y(q), q.z)))
+    edge.append(edge[0])
+    parts.append(sweep(f"{name}_hem", edge, 0.007 * size, mats["hem"], sides=5, caps=False))
+    patch = H.cyl(f"{name}_patch", 0.055 * size, 0.008 * size, (0, -0.006 * size, C * 0.3), mats["patch"], seg=12, rot=(math.pi / 2, 0, 0))
+    parts.append(patch)
+    parts.append(H.cyl(f"{name}_dot", 0.022 * size, 0.008 * size, (0, -0.01 * size, C * 0.3), mats["hem"], seg=8, rot=(math.pi / 2, 0, 0)))
+    parts.append(sweep(f"{name}_spine", [top + Vector((0, 0.012 * size, -0.01 * size)), bot + Vector((0, 0.012 * size, 0.01 * size))],
+                       0.0065 * size, mats["spar"], sides=5))
+    parts.append(sweep(f"{name}_cross", [left + Vector((0.01 * size, 0.012 * size, 0)), Vector((0, 0.03 * size, 0)),
+                                         right + Vector((-0.01 * size, 0.012 * size, 0))], 0.0065 * size, mats["spar"], sides=5))
+    ob = join(parts, name)
+    return ob, bot, Vector((0, -0.012 * size, 0))
+
+
+def kite_tail(name, start, mats, size=1.0, sway=(0.06, 0.04), length=0.42, bows=4):
+    """a string hanging from `start` (gravity -Z) in a lazy S, with little felt bows along it."""
+    L = length * size
+    pts = [start + Vector((math.sin(t * 2.6) * sway[0] * size * t, math.sin(t * 1.7 + 0.5) * sway[1] * size * t, -L * t))
+           for t in [k / 12 for k in range(13)]]
+    parts = [sweep(name + "_s", pts, 0.0035 * size, mats["string"], sides=4, caps=False)]
+    for b in range(bows):
+        p = pts[int((b + 1) * 12 / (bows + 0.6))]
+        mat = mats["tail_a"] if b % 2 == 0 else mats["tail_b"]
+        for sx in (-1, 1):
+            w = uvsphere(f"{name}_b{b}{sx}", 1.0, (6, 3), (0, 0, 0), (0.024 * size, 0.006 * size, 0.014 * size), mat=mat)
+            w.data.transform(Matrix.Translation(p + Vector((sx * 0.02 * size, 0, 0))) @ Matrix.Rotation(sx * 0.25 + b * 0.4, 4, 'Y'))
+            parts.append(w)
+        parts.append(uvsphere(f"{name}_k{b}", 0.008 * size, (5, 3), tuple(p), mat=mat))
+    return join(parts, name)
+
+
+def kite_mats(M):
+    return dict(panel_a=M["kite_coral"], panel_b=M["canvas_cream"], patch=M["kite_lilac"], hem=M["canvas_cream"],
+                spar=M["wood_dark"], tail_a=M["kite_lilac"], tail_b=M["kite_coral"], string=M["twine"])
+
+
+def kite(M):
+    mats = kite_mats(M)
+    parts = []
+    # the winder: a dowel handle with a spool of twine, held at the origin
+    parts.append(H.cyl("ki_handle", 0.016, 0.16, (0, 0, -0.01), M["wood"], seg=8))
+    parts.append(H.cyl("ki_spool", 0.034, 0.05, (0, 0, 0.035), M["twine"], seg=12))
+    for z in (0.008, 0.062):
+        parts.append(H.cyl(f"ki_flange{z}", 0.046, 0.008, (0, 0, z), M["wood_dark"], seg=12))
+    parts.append(uvsphere("ki_knob", 0.02, (8, 5), (0, 0, -0.095), mat=M["wood_dark"]))
+    # the kite, flying above and a little ahead, its face turned forward and up
+    k, bot, bridle = kite_shape("ki_kite", M, mats, 1.0)
+    R = Matrix.Translation((0.06, -0.14, 1.18)) @ Matrix.Rotation(math.radians(-38), 4, 'X') @ Matrix.Rotation(math.radians(-8), 4, 'Y')
+    k.data.transform(R)
+    parts.append(k)
+    bw = R @ bridle
+    a = Vector((0.0, 0.0, 0.066))
+    mid = a.lerp(bw, 0.5) + Vector((0.03, 0.03, -0.05))
+    parts.append(sweep("ki_string", catmull([a, mid, bw], 6), 0.0035, M["twine"], sides=4, caps=False))
+    parts.append(kite_tail("ki_tail", R @ bot, mats, 1.0))
+    dbg(parts)
+    ob = join(parts, "kite")
+    return finish(ob, dist=0.06, strength=0.5, ground=False)
+
+
+def kite_back(M):
+    import outfits as OF
+    V = OF.v5_model()
+    mats = kite_mats(M)
+    parts = []
+    k, bot, bridle = kite_shape("kb_kite", M, mats, 0.85)
+    # face away from her back, top tip up toward her left shoulder
+    R = Matrix.Translation((0.05, 0.225, 0.44)) @ Matrix.Rotation(math.radians(38), 4, 'Y') @ Matrix.Rotation(math.pi, 4, 'Z') @ \
+        Matrix.Rotation(math.radians(-8), 4, 'X')
+    k.data.transform(R)
+    parts.append(k)
+    parts.append(kite_tail("kb_tail", R @ bot, mats, 0.85, sway=(0.04, 0.03), length=0.3, bows=3))
+    # the sash: over her right shoulder, across the kite, to her left hip
+    pts, nrm = OF.sash_points(V, (-0.085, 0.0, 0.6), (0.2, 0.0, 0.3), off=0.008, n=20)
+    for p in pts:   # pass over the kite where it lies on her back
+        if p.y > 0.1:
+            p.y = max(p.y, 0.255 + 0.04 * (1 - abs(p.x) / 0.3))
+    ob, vc = OF.band("kb_sash", pts, [nrm] * len(pts), 0.024, 0.007, [(1, 1, 1)], M["twine"], cs=4, closed=True)
+    parts.append(ob)
+    for o in (V["body"], V["face"]):
+        bpy.data.objects.remove(o)
+    dbg(parts)
+    ob = join(parts, "kite_back")
+    finish(ob, dist=0.06, strength=0.5, ground=False)
+    ob.data.transform(Matrix.Translation(-Vector((0, 0.1, 0.45))))   # origin = slot_back head
+    return ob
+
+
 PARTS = [
     ("pickaxe", pickaxe),
     ("shovel", shovel),
@@ -438,6 +588,8 @@ PARTS = [
     ("rope_coil", rope_coil),
     ("wisp_jar", wisp_jar),
     ("hand_lantern", hand_lantern),
+    ("kite", kite),
+    ("kite_back", kite_back),
 ]
 
 
@@ -470,6 +622,35 @@ def render_item(ob):
         o.hide_render = False
 
 
+def preview_kite_on_v5(kite_ob, back_ob, objs):
+    """V5 holding the kite (at the prop bone) and V5 with it on her back (at slot_back): 3 views each."""
+    import outfits as OF
+    V = OF.v5_model()
+    body, face = V["body"], V["face"]
+    felt_preview_materials(skip=("eye_black", "eye_shine", "glass"))
+    for o in objs:
+        o.hide_render = True
+        o.rotation_euler = (0, 0, 0)
+    sc = bpy.context.scene
+    sc.render.resolution_x = sc.render.resolution_y = 620
+    shots = []
+    for ob, loc in ((kite_ob, (-0.24, -0.018, 0.266)), (back_ob, (0.0, 0.1, 0.45))):
+        ob.hide_render = False
+        zs = [(ob.matrix_world @ Vector(c)).z for c in ob.bound_box]
+        ob.location = loc
+        for name, d, tgt, dist in (("front", (0.2, -1.0, 0.25), (0, 0, 0.75), 3.6), ("three_quarter", (0.8, -0.7, 0.45), (0, 0, 0.75), 3.6),
+                                   ("back", (-0.5, 0.9, 0.4), (0, 0, 0.7), 3.4)):
+            cam = camera("kc", Vector(tgt) + Vector(d).normalized() * dist, tgt, lens=50)
+            p = os.path.join(PREVIEWS, f"items_kite_v5_{ob.name}_{name}.png")
+            render_to(p, cam)
+            bpy.data.objects.remove(cam)
+            shots.append(p)
+        ob.hide_render = True
+    contact_sheet(shots, os.path.join(PREVIEWS, "items_kite_v5.png"), cols=3)
+    for o in (body, face):
+        bpy.data.objects.remove(o)
+
+
 def main():
     ensure_dirs()
     reset()
@@ -500,6 +681,9 @@ def main():
                 lo.data.energy *= 2.4 ** 2
                 lo.data.size *= 2.4
             preview_row(objs, os.path.join(PREVIEWS, "items_parts.png"), gap=0.12, direction=(0.35, -1.8, 0.55), res=1600)
+        by = {o.name: o for o in objs}
+        if "kite" in by and "kite_back" in by:
+            preview_kite_on_v5(by["kite"], by["kite_back"], objs)
 
 
 if __name__ == "__main__":

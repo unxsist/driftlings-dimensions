@@ -496,7 +496,7 @@ canvas.addEventListener("pointerdown", (e: PointerEvent) => {
   if (twoFinger.active) return;
   drag = { x: e.clientX, y: e.clientY, moved: 0 };
   void initAudio().then(() => {
-    audio.setWorld("meadow");
+    audio.setWorld("constellation");
     gate.audio();
   });
 });

@@ -147,7 +147,7 @@ addEventListener("keydown", (e: KeyboardEvent) => {
 });
 // Sound starts with the first touch.
 addEventListener("pointerdown", () => void initAudio().then(() => {
-  audio.setWorld("meadow");
+  audio.setWorld("title");
   gate.audio();
 }), { once: true });
 

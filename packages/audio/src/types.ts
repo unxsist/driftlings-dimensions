@@ -7,6 +7,9 @@ export const WORLDS = [
   "void",
   "title",
   "constellation",
+  "crystal",
+  "cloud",
+  "mushroom",
 ] as const;
 export type WorldName = (typeof WORLDS)[number];
 

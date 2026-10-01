@@ -151,6 +151,44 @@ export class WorldPlayer {
       lfo.connect(lg).connect(g.gain);
       lfo.start(t);
       this.ambience.push(lfo);
+    } else if (kind === "cave") {
+      // a low cave rumble, breathing slowly (the drips are in the music)
+      const lp = c.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 170;
+      g.gain.value = 0.05;
+      src.connect(lp).connect(g).connect(this.stems.base);
+      const lfo = c.createOscillator();
+      lfo.frequency.value = 0.04;
+      const lg = c.createGain();
+      lg.gain.value = 0.02;
+      lfo.connect(lg).connect(g.gain);
+      lfo.start(t);
+      this.ambience.push(lfo);
+    } else if (kind === "night") {
+      // crickets: a high, narrow band of noise, trilled fast and gated slowly into chirps
+      const bp = c.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = 4700;
+      bp.Q.value = 9;
+      g.gain.value = 0;
+      src.connect(bp).connect(g).connect(this.stems.base);
+      const trill = c.createOscillator();
+      trill.type = "square";
+      trill.frequency.value = 22;
+      const gate = c.createOscillator();
+      gate.frequency.value = 0.6;
+      // trill × gate (both ±1), scaled to a quiet chirp, drives the cricket band's gain
+      const mul = c.createGain();
+      mul.gain.value = 0;
+      const amp = c.createGain();
+      amp.gain.value = 0.03;
+      trill.connect(mul);
+      gate.connect(mul.gain);
+      mul.connect(amp).connect(g.gain);
+      trill.start(t);
+      gate.start(t);
+      this.ambience.push(trill, gate);
     } else {
       // soft breeze
       const bp = c.createBiquadFilter();

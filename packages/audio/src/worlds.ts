@@ -182,6 +182,44 @@ const constellationRhythm: BarGen = (b) => {
   twinkles(b, 2, 5, 88);
 };
 
+/** Crystal Caverns: glass arpeggios ringing in threes round the cave, and a drip now and then. */
+const crystalRhythm: BarGen = (b) => {
+  const { chord, push, rng } = b;
+  const tones = arpTones(chord, 24);
+  let k = b.bar % 3;
+  for (let s = 0; s < 16; s += 3) {
+    push({ step: s, dur: 3, inst: "glass", midi: tones[k % tones.length] ?? 84, vel: s === 0 ? 0.42 : 0.3, stem: "rhythm", pan: k % 2 ? 0.55 : -0.55 });
+    k++;
+  }
+  if (rng.chance(0.55)) push({ step: rng.int(0, 15), dur: 2, inst: "inkDrop", midi: 88 + rng.pick([0, 3, 7]), vel: rng.range(0.35, 0.7), stem: "rhythm", pan: rng.range(-0.9, 0.9) });
+  if (b.bar % 2 === 0) push({ step: 0, dur: 2, inst: "kick", midi: 0, vel: 0.22, stem: "rhythm" });
+  push({ step: 8, dur: 1, inst: "brush", midi: 0, vel: 0.25, stem: "rhythm" });
+};
+
+/** Cloud Sea Ruins: harp rolling up like a breeze, a swell into the next chord. */
+const cloudRhythm: BarGen = (b) => {
+  const { chord, next, push } = b;
+  const t = arpTones(chord, 12);
+  const up = [...t, ...t.map((m) => m + 12)];
+  for (let i = 0; i < 6; i++) push({ step: i * 2, dur: 4, inst: "harp", midi: up[i] ?? 72, vel: 0.24 + i * 0.03, stem: "rhythm", pan: -0.6 + i * 0.24 });
+  if (b.bar % 2 === 1) push({ step: 8, dur: 8, inst: "swell", midi: (next.voicing[1] ?? 60) + 12, vel: 0.7, stem: "rhythm" });
+  push({ step: 0, dur: 1, inst: "kick", midi: 0, vel: 0.2, stem: "rhythm" });
+  push({ step: 12, dur: 1, inst: "shaker", midi: 0, vel: 0.22, stem: "rhythm", pan: 0.3 });
+  twinkles(b, 0, 2, 91);
+};
+
+/** Mushroom Forest at night: a slow, rocking lullaby; fireflies of sound above it. */
+const mushroomRhythm: BarGen = (b) => {
+  const { chord, push } = b;
+  const tones = arpTones(chord, 0);
+  push({ step: 0, dur: 6, inst: "marimba", midi: tones[0] ?? 60, vel: 0.38, stem: "rhythm", pan: -0.3 });
+  push({ step: 6, dur: 2, inst: "marimba", midi: tones[2] ?? 64, vel: 0.24, stem: "rhythm", pan: 0.3 });
+  push({ step: 8, dur: 6, inst: "marimba", midi: tones[1] ?? 64, vel: 0.32, stem: "rhythm", pan: 0.2 });
+  push({ step: 14, dur: 2, inst: "marimba", midi: tones[2] ?? 67, vel: 0.22, stem: "rhythm", pan: -0.2 });
+  if (b.bar % 2 === 0) push({ step: 0, dur: 2, inst: "tom", midi: 0, vel: 0.2, stem: "rhythm" });
+  twinkles(b, 1, 3, 86);
+};
+
 // ---------------------------------------------------------------- styles
 
 const meadow: WorldStyle = {
@@ -223,7 +261,8 @@ const meadow: WorldStyle = {
   ambience: "wind",
 };
 
-const WORLD_STYLES: Record<WorldName, WorldStyle> = {
+/** The styles from the first game (meadow, the title and the galaxy still use theirs). */
+const V1_STYLES: Record<Exclude<WorldName, "crystal" | "cloud" | "mushroom">, WorldStyle> = {
   meadow,
   clockwork: {
     root: 50,
@@ -443,6 +482,112 @@ const WORLD_STYLES: Record<WorldName, WorldStyle> = {
     ambience: undefined,
   },
 };
+
+/** Crystal Caverns: wonder underground, glass ringing round the cave. */
+const crystal: WorldStyle = {
+  ...V1_STYLES.mirror,
+  root: 52,
+  bpm: 76,
+  swing: 0,
+  harmony: LYDIAN,
+  melody: PENT_MAJOR,
+  harmonyB: MINOR,
+  melodyB: MINOR,
+  progA: [
+    [0, 1, 0, 4],
+    [0, 4, 5, 1],
+    [0, 1, 3, 4],
+  ],
+  progB: [
+    [5, 3, 0, 4],
+    [5, 6, 3, 4],
+  ],
+  seed: 71,
+  motifSeed: 71,
+  motifDensity: 0.4,
+  melodyDensity: 0.45,
+  melodyInst: "musicBox",
+  melodyCenter: 81,
+  melodyVel: 0.7,
+  padVel: 0.8,
+  bassPattern: "sparse",
+  rhythm: crystalRhythm,
+  tension: tensionGen({ pulse: "bass", trem: "glass", heart: "tom", tremOct: 1 }),
+  triumph: triumphGen({ inst: "bell", sparkle: "glass", perc: false, oct: 1 }),
+  reverb: 0.7,
+  echo: 0.3,
+  ambience: "cave",
+};
+/** Cloud Sea Ruins: airy and high, a flute on the wind. */
+const cloud: WorldStyle = {
+  ...V1_STYLES.garden,
+  root: 55,
+  bpm: 88,
+  swing: 0.04,
+  harmony: MAJOR,
+  melody: PENT_MAJOR,
+  harmonyB: LYDIAN,
+  melodyB: LYDIAN,
+  progA: [
+    [0, 4, 3, 0],
+    [0, 3, 4, 5],
+    [0, 5, 3, 4],
+  ],
+  progB: [
+    [3, 0, 3, 4],
+    [5, 3, 1, 4],
+  ],
+  seed: 83,
+  motifSeed: 83,
+  melodyInst: "flute",
+  melodyCenter: 79,
+  melodyVel: 0.75,
+  padVel: 0.85,
+  rhythm: cloudRhythm,
+  tension: tensionGen({ pulse: "harp", trem: "flute", heart: "tom", tremOct: 1 }),
+  triumph: triumphGen({ inst: "bell", sparkle: "harp", perc: false, oct: 1 }),
+  reverb: 0.55,
+  echo: 0.2,
+  ambience: "wind",
+};
+/** Mushroom Forest at night: a slow lullaby under the glowing caps, crickets all round. */
+const mushroom: WorldStyle = {
+  ...meadow,
+  root: 50,
+  bpm: 70,
+  swing: 0.1,
+  harmony: DORIAN,
+  melody: DORIAN,
+  progA: [
+    [0, 3, 0, 6],
+    [0, 6, 3, 4],
+    [0, 3, 6, 0],
+  ],
+  progB: [
+    [2, 3, 6, 0],
+    [6, 3, 4, 0],
+  ],
+  sevenths: true,
+  seed: 97,
+  motifSeed: 97,
+  motifDensity: 0.4,
+  melodyDensity: 0.4,
+  melodyInst: "kalimba",
+  melodyCenter: 74,
+  melodyVel: 0.62,
+  grace: true,
+  birds: false,
+  padVel: 0.9,
+  bassPattern: "sparse",
+  rhythm: mushroomRhythm,
+  tension: tensionGen({ pulse: "marimba", trem: "glass", heart: "tom", tremOct: 1 }),
+  triumph: triumphGen({ inst: "musicBox", sparkle: "twinkle", perc: false, oct: 1 }),
+  reverb: 0.5,
+  echo: 0.2,
+  ambience: "night",
+};
+
+const WORLD_STYLES: Record<WorldName, WorldStyle> = { ...V1_STYLES, crystal, cloud, mushroom };
 
 export function worldStyle(w: WorldName): WorldStyle {
   return WORLD_STYLES[w] ?? meadow;

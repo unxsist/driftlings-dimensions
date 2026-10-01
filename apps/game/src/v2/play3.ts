@@ -536,7 +536,7 @@ const twoFinger = new TwoFinger(canvas, {
 });
 canvas.addEventListener("pointerdown", (e) => {
   void initAudio().then(() => {
-    audio.setWorld("meadow");
+    audio.setWorld(spec.world);
     gate.audio();
   });
   touchMode = e.pointerType === "touch";

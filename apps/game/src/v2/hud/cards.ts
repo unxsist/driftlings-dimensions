@@ -1,6 +1,6 @@
 import type { Skill } from "@driftlings/pathsim";
 import { BUTTON_ART, SKILL_ART } from "../ui/icons";
-import { disc, spLantern, tapWord, type FeltColor } from "../ui/kit";
+import { disc, spLantern, tapWord, touchScreen, type FeltColor } from "../ui/kit";
 import { SKILL_NAME } from "./lanternHud";
 
 /**
@@ -83,7 +83,7 @@ export function introCard(o: {
     ${o.hint ? `<p class="lhint">“${o.hint}”</p>` : ""}
     ${fresh ? `<div class="new"><div class="nh">New here</div>${fresh}</div>` : ""}
     <div class="actions"><button class="sp-pill gold glow c-go">Let's go ${icon(BUTTON_ART.play!)}</button></div>
-    <div class="tiny">${tapWord(true)} “Let's go” or press Enter</div>`;
+    ${touchScreen() ? "" : `<div class="tiny">${tapWord(true)} “Let's go” or press Enter</div>`}`;
   const wrap = card("intro", o.name, body);
   (wrap.querySelector(".c-go") as HTMLButtonElement).focus({ focusVisible: false } as FocusOptions);
   return wire(wrap, { ".c-go": o.onGo }, { enter: o.onGo, " ": o.onGo, escape: o.onGo });

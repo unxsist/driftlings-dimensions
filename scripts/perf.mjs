@@ -24,9 +24,9 @@ const PRESETS = {
 const SCENES = {
   menu: { path: "/", ready: "window.__menu" },
   galaxy: { path: "/galaxy.html?unlockAll", ready: "window.__galaxy" },
-  l1: { path: "/play.html?level=1", ready: "window.__v2 && window.__v2.sim" },
-  l5: { path: "/play.html?level=5", ready: "window.__v2 && window.__v2.sim" },
-  l8: { path: "/play.html?level=8", ready: "window.__v2 && window.__v2.sim" },
+  l1: { path: "/play.html?level=brookside-stroll", ready: "window.__v2 && window.__v2.sim" },
+  l5: { path: "/play.html?level=geode-deeps", ready: "window.__v2 && window.__v2.sim" },
+  l8: { path: "/play.html?level=lantern-glade", ready: "window.__v2 && window.__v2.sim" },
 };
 
 function compare(a, b) {

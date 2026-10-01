@@ -11,8 +11,12 @@ Caverns, the Cloud Sea Ruins and the Mushroom Forest at night.
 - **Skills open links:** builders bridge gaps, bashers tunnel, diggers dig down, floaters drift off
   cliffs, climbers scale walls, bombers blast crumbly walls, wisps float up columns of light, and
   lantern-bearers wake spirit-glass bridges.
-- **World mechanics:** rune lifts, bounce mushrooms, mine carts, gusts only umbrellas can ride.
-- **Scoring:** speed against par, technique, braver routes, treasures, everyone home.
+- **World mechanics:** rune lifts, bounce mushrooms, mine carts, gusts only umbrellas can ride,
+  crumbling bridges that hold a few crossings, and garden gates a guide holds open from a switch.
+- **Cozy:** the clock counts up against par; time never fails you. Stars reward speed, technique,
+  braver routes, treasures and everyone home.
+- **Everywhere:** mouse, trackpad or touch (tap, drag, pinch, twist); quality picks itself on first
+  launch; WebGPU with a WebGL fallback. Native shells: `docs/native/`.
 
 The brand lives in `docs/art/` (the art direction, the reference images and the logo).
 
@@ -25,7 +29,7 @@ cd apps/game && npx vite --port 5173
 
 - `http://localhost:5173/` — the main menu (a live title island)
 - `/galaxy.html` — the world map
-- `/play.html?level=1` … `?level=9` — the campaign levels (`?file=<name>` plays any level file)
+- `/play.html?level=1` … `?level=14` — the campaign levels, or `?level=<name>`; `?file=<name>` plays any level file
 - `/graph.html` — the level editor (saves back to `packages/levels3/levels/`)
 
 ```bash

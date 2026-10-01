@@ -8,8 +8,7 @@ import { Campfire } from "./world/campfire";
 import { PathView } from "./path/pathView";
 import { levelNames, loadLevel } from "./path/levelWorld";
 import { stageLevel } from "./path/stage";
-import { ICONS, loadFonts, plain, spLantern, spRope } from "./ui/kit";
-import { MENU_ART } from "./ui/icons";
+import { headImg, hungLantern, kitIcon, loadFonts, rig as rigUi, type FeltColor, type KitIcon } from "./ui/kit";
 import { openSettings } from "./ui/settingsPanel";
 import { bindSettings } from "./ui/applySettings";
 import { settings } from "./ui/settings";
@@ -93,56 +92,111 @@ const firstUnstarred = campaign.find((n) => !(bestOf(n)?.stars)) ?? campaign[0]!
 const last = lastPlayed();
 const playLevel = (name: string) => (location.href = `/play.html?level=${campaign.indexOf(name) + 1}`);
 
+/** One felt tag on the menu's rope chain. */
+export interface MenuItem {
+  id: string;
+  label: string;
+  /** The picture at the tag's left: a rendered icon, or a Driftling head. */
+  icon: KitIcon | "head" | "heads";
+  color: FeltColor;
+  /** Not ready yet: the tag shows, greyed, with a "soon" note, and does nothing. */
+  soon?: boolean;
+  disabled?: boolean;
+  go?(): void;
+}
+/**
+ * The menu's tags, top to bottom. "Create" (the island editor) and "Community" (the sharing hub)
+ * are hooks for the tracks building them: they show as "soon" until `setMenuItem("create",
+ * { soon: false, go: () => (location.href = "/create.html") })` is called (here, or from any
+ * module this page imports), which enables them live.
+ */
+export const MENU_ITEMS: MenuItem[] = [
+  { id: "play", label: "Play", icon: "play", color: "cream", go: () => playLevel(firstUnstarred) },
+  { id: "continue", label: "Continue", icon: "head", color: "peach", disabled: !last || !campaign.includes(last), go: () => last && playLevel(last) },
+  { id: "galaxy", label: "Galaxy", icon: "planet", color: "pink", go: () => (location.href = "/galaxy.html") },
+  { id: "create", label: "Create", icon: "hammer", color: "butter", soon: true },
+  { id: "community", label: "Community", icon: "heads", color: "sky", soon: true },
+  { id: "settings", label: "Settings", icon: "gear", color: "cream", go: () => openSettings({ onClose: () => tagOf("settings")?.focus() }) },
+  { id: "credits", label: "Credits", icon: "book", color: "slate", go: () => credits() },
+];
+
 const ui = document.createElement("div");
 ui.className = "mm lf";
-const TAGS: { id: string; label: string; icon: string; color: string; disabled?: boolean }[] = [
-  { id: "play", label: "Play", icon: MENU_ART.play!, color: "cream" },
-  { id: "continue", label: "Continue", icon: `<img src="/ui/lemming_head.png" alt="">`, color: "peach", disabled: !last || !campaign.includes(last) },
-  { id: "galaxy", label: "Galaxy", icon: MENU_ART.galaxy!, color: "pink" },
-  { id: "settings", label: "Settings", icon: MENU_ART.settings!, color: "cream" },
-  { id: "credits", label: "Credits", icon: MENU_ART.credits!, color: "slate" },
-];
+const iconOf = (it: MenuItem) =>
+  it.icon === "head" ? headImg("home", "ic") : it.icon === "heads" ? `<span class="ic heads">${headImg("home")}${headImg("home")}${headImg("home")}</span>` : kitIcon(it.icon, "ic");
+const tagHtml = (it: MenuItem, i: number) =>
+  `<button class="tag sp-pill ${it.soon ? "stone" : it.color}${it.id === "play" ? " glow" : ""}${it.soon ? " soon" : ""}" data-id="${it.id}" ${it.disabled || it.soon ? "disabled" : ""}
+    data-hang="${i === 0 ? "banner" : `mt${i - 1}`}" data-anchor="mt${i}" data-tie="0.86" data-tie-as="eye" data-eyes="13%,87%" data-eye-y="9" data-sway="0">
+    ${iconOf(it)}<span class="lb">${it.label}</span>${it.soon ? '<span class="soon-tag sp-tag">soon</span>' : ""}</button>`;
 ui.innerHTML = `
   <div class="fg">
-    ${spLantern({ left: "3vw", top: -20, drop: 70, size: 70, cls: "bokeh" })}
-    ${spLantern({ left: "17vw", top: -20, drop: 20, size: 44, delay: -1.8, cls: "bokeh far" })}
-    <img class="bokeh-fl l" src="/ui/flowers.png" alt=""><img class="bokeh-fl r" src="/ui/flowers.png" alt="">
+    <div class="fbranch sp-branch" data-anchor="fgbranch" data-knots="0"></div>
+    ${hungLantern({ anchor: "fgbranch", left: "6vw", drop: 30, size: 74, cls: "bokeh" })}
+    ${hungLantern({ anchor: "fgbranch", left: "19vw", drop: 4, size: 46, cls: "bokeh far", sway: 1.6 })}
+    <i class="sp-bloom bokeh-fl l"></i><i class="sp-bloom bokeh-fl r"></i>
   </div>
   <div class="col">
-    <div class="hang">
+    <div class="branch sp-branch" data-anchor="branch" data-tie="0.42"></div>
+    <i class="sp-plush sitter" aria-hidden="true"></i>
+    ${hungLantern({ anchor: "branch", right: "-6px", drop: 70, size: 50, sway: 1.8 })}
+    <div class="banner sp-banner" data-hang="branch" data-anchor="banner" data-tie="0.905" data-tie-as="eye" data-eyes="8.4%,91.6%" data-eye-y="10%" data-eyelets="0" data-sway="0">
       <img class="logo" src="/ui/logo_driftlings.webp" alt="Driftlings: Dimensions">
+      <i class="sp-bloom bl"></i><i class="sp-sprig br"></i>
     </div>
-    <nav class="menu" aria-label="Main menu">
-      <span class="sp-rope" style="left:18px;top:-18px;bottom:40px"></span><span class="sp-rope" style="right:18px;top:-18px;bottom:40px"></span>
-      ${TAGS.map((t) => `<button class="tag sp-pill ${t.color}${t.id === "play" ? " glow" : ""}" data-id="${t.id}" ${t.disabled ? "disabled" : ""}><span class="ic">${t.icon}</span><span class="lb">${t.label}</span></button>`).join("")}
-    </nav>
+    <nav class="menu" aria-label="Main menu">${MENU_ITEMS.map(tagHtml).join("")}</nav>
   </div>
   <div class="foot">Driftlings: Dimensions · preview${last && campaign.includes(last) ? ` · last played: ${last.replace(/-/g, " ")}` : ""}</div>`;
 document.body.appendChild(ui);
-const tags = [...ui.querySelectorAll<HTMLButtonElement>(".tag")];
-for (const t of tags) {
+rigUi(ui);
+const tagOf = (id: string) => ui.querySelector<HTMLButtonElement>(`.tag[data-id="${id}"]`);
+const tags = () => [...ui.querySelectorAll<HTMLButtonElement>(".tag")];
+function wireTag(t: HTMLButtonElement) {
   t.onmouseenter = () => audio.sfx("uiHover");
   t.onclick = () => {
+    const it = MENU_ITEMS.find((m) => m.id === t.dataset.id);
+    if (!it || it.disabled || it.soon) return;
     audio.sfx("uiClick");
-    const id = t.dataset.id;
-    if (id === "play") playLevel(firstUnstarred);
-    else if (id === "continue" && last) playLevel(last);
-    else if (id === "galaxy") location.href = "/galaxy.html";
-    else if (id === "settings") openSettings({ onClose: () => tags[3]!.focus() });
-    else if (id === "credits") credits();
+    it.go?.();
   };
 }
-tags[0]!.focus();
+tags().forEach(wireTag);
+
+/** Enable, re-label or re-target a menu tag (the hook for Create and Community). */
+export function setMenuItem(id: string, change: Partial<Omit<MenuItem, "id">>) {
+  const i = MENU_ITEMS.findIndex((m) => m.id === id);
+  if (i < 0) return;
+  MENU_ITEMS[i] = { ...MENU_ITEMS[i]!, ...change };
+  const old = tagOf(id);
+  if (!old) return;
+  const tpl = document.createElement("template");
+  tpl.innerHTML = tagHtml(MENU_ITEMS[i]!, i).trim();
+  const fresh = tpl.content.firstElementChild as HTMLButtonElement;
+  old.replaceWith(fresh);
+  wireTag(fresh);
+}
+
+/** The menu column shrinks to fit short screens (resize only). */
+function fitMenu() {
+  const col = ui.querySelector<HTMLElement>(".col")!;
+  // offsetHeight is in the column's own (unzoomed) px; the UI scale multiplies on top.
+  const k = settings().access.uiScale || 1;
+  col.style.setProperty("--fit", String(Math.min(1, (innerHeight - 14) / (col.offsetHeight * k), (innerWidth - 24) / (col.offsetWidth * k))));
+}
+fitMenu();
+addEventListener("resize", fitMenu);
+void document.fonts?.ready.then(fitMenu);
+tagOf("play")!.focus();
 // Arrow keys walk the tags.
 addEventListener("keydown", (e: KeyboardEvent) => {
-  const k = tags.indexOf(document.activeElement as HTMLButtonElement);
+  const all = tags();
+  const k = all.indexOf(document.activeElement as HTMLButtonElement);
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     const d = e.key === "ArrowDown" ? 1 : -1;
     let n = k < 0 ? 0 : k;
-    do n = (n + d + tags.length) % tags.length;
-    while (tags[n]!.disabled);
-    tags[n]!.focus();
+    do n = (n + d + all.length) % all.length;
+    while (all[n]!.disabled);
+    all[n]!.focus();
   }
 });
 // Sound starts with the first touch.
@@ -154,17 +208,18 @@ addEventListener("pointerdown", () => void initAudio().then(() => {
 function credits() {
   const w = document.createElement("div");
   w.className = "card-wrap";
-  w.innerHTML = `<div class="card" role="dialog" aria-label="Credits"><div class="board sp-panel">
+  w.innerHTML = `<div class="cbranch sp-branch" data-anchor="cbranch"></div>
+    <div class="card" role="dialog" aria-label="Credits" data-hang="cbranch" data-eyes="22%,78%" data-eye-y="18" data-sway="0.3"><div class="board sp-panel">
     <h2>Credits</h2>
-    <p><b>Driftlings: Dimensions</b> — a love letter to <i>Driftlings</i> (DMA Design, 1991), rebuilt as a cozy floating-island puzzle across the dimensions.</p>
+    <p><b>Driftlings: Dimensions</b> — a love letter to the classic 1991 puzzle game by DMA Design, rebuilt as a cozy floating-island puzzle across the dimensions.</p>
     <p>Design & direction — unxsist<br>Code, models & music — made together with Claude</p>
     <p>Built with three.js (WebGPU), Blender and the Web Audio API.</p>
-    <div class="actions"><button class="sp-pill moss">${plain(ICONS.check, "#fff", 2.6).replace("<svg ", '<svg width="22" height="22" ')} lovely</button></div>
+    <div class="actions"><button class="sp-pill moss">${kitIcon("check", "bi")} Lovely</button></div>
   </div></div>`;
   ui.appendChild(w);
   const close = () => {
     w.remove();
-    tags[4]!.focus();
+    tagOf("credits")?.focus();
   };
   (w.querySelector("button") as HTMLButtonElement).onclick = close;
   w.onclick = (e) => e.target === w && close();

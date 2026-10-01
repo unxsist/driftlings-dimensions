@@ -2,18 +2,24 @@
    rendered wood, felt and lanterns as the HUD. */
 .gx { position: fixed; inset: 0; pointer-events: none; font-family: var(--lf-body); color: var(--lf-ink); }
 .gx > * { pointer-events: auto; }
-.gx .beam { position: absolute; top: -10px; left: -40px; right: -40px; height: 46px; pointer-events: none; zoom: var(--lf-ui-scale); }
-.gx .sign { position: absolute; top: 44px; left: 70px; padding: 0 14px 2px; transform: rotate(-1deg); pointer-events: none; zoom: var(--lf-ui-scale); }
-.gx .sign h1 { margin: -4px 0 0; font-family: var(--lf-title); font-weight: 600; font-size: 30px; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 244, 220, 0.8); }
-.gx .sign p { margin: 0; font-size: 14px; font-weight: 800; color: var(--lf-ink-2); letter-spacing: 0.04em; }
-.gx .sign .sp-flowers { left: -34px; bottom: -34px; width: 60px; }
-.gx .rail { position: absolute; top: 36px; right: 40px; display: flex; gap: 6px; padding: 0 2px; zoom: var(--lf-ui-scale); }
-.gx .btn { position: relative; width: 58px; height: 58px; border: 0; padding: 0; background: center / contain no-repeat; cursor: pointer; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); filter: drop-shadow(0 4px 4px rgba(50, 30, 15, 0.4)); }
-.gx .btn svg { position: absolute; inset: 26%; width: 48%; height: 48%; }
-.gx .btn:hover { transform: translateY(-3px) rotate(-5deg) scale(1.05); }
+/* The top: the log beam with lanterns, the sign and three felt discs on a short log hung from it
+   (the same pieces as the HUD; ui/hang.ts ties the ropes). */
+.gx .top { position: absolute; inset: 0 0 auto 0; height: 220px; pointer-events: none; zoom: var(--lf-ui-scale); }
+.gx .top > * { pointer-events: auto; }
+.gx .top .hang-lantern { pointer-events: none; }
+.gx .beam { position: absolute; top: -16px; left: -24px; right: -24px; pointer-events: none; z-index: 1; }
+.gx .sign { position: absolute; top: 40px; left: 64px; padding: 20px 26px 12px 24px; pointer-events: none; z-index: 3; }
+.gx .sign h1 { margin: 0; font-family: var(--lf-title); font-weight: 600; font-size: 32px; line-height: 1.05; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 244, 220, 0.8); }
+.gx .sign p { margin: 2px 0 0; font-family: var(--lf-body); font-size: 14px; font-weight: 800; color: var(--lf-ink-2); letter-spacing: 0.04em; }
+.gx .sign .sb { left: -50px; bottom: -40px; width: 96px; }
+.gx .sign .sr { right: -30px; top: -6px; width: 62px; rotate: -24deg; }
+.gx .perch { position: absolute; top: 110px; right: 64px; width: 330px; z-index: 3; }
+.gx .perch .discs { position: absolute; left: 50%; bottom: 22%; translate: -50% 0; display: flex; gap: 8px; }
+.gx .kd { width: 76px; height: 76px; border: 0; padding: 0; cursor: pointer; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.gx .kd:hover { transform: translateY(-3px) rotate(-5deg) scale(1.05); }
 .gx .labels { position: fixed; inset: 0; pointer-events: none; }
-.gx .wl { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: var(--lf-ink-strong); pointer-events: auto; cursor: pointer; transition: filter 0.2s, scale 0.2s; padding: 0 12px; }
-.gx .wl small { display: block; font-family: var(--lf-body); font-weight: 800; font-size: 12.5px; color: var(--lf-ink-2); margin-top: -3px; }
+.gx .wl { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; font-family: var(--lf-title); font-weight: 600; font-size: 19px; line-height: 1.1; color: var(--lf-ink-strong); pointer-events: auto; cursor: pointer; transition: filter 0.2s, scale 0.2s; padding: 6px 16px; }
+.gx .wl small { display: block; font-family: var(--lf-body); font-weight: 800; font-size: 12.5px; color: var(--lf-ink-2); margin-top: 0; }
 .gx .wl:hover, .gx .wl.on { filter: drop-shadow(0 0 5px #fff3c0) drop-shadow(0 0 14px rgba(255, 200, 100, 0.9)); scale: 1.05; }
 .gx .wl.mystery { color: #fff; text-shadow: 0 1px 2px rgba(40, 20, 60, 0.6); }
 .gx .wl.mystery small { color: #f4ecff; }
@@ -26,4 +32,6 @@
 .gx .card .best { font-size: 14px; font-weight: 700; color: var(--lf-ink-3); }
 .gx .card .go { margin-top: 4px; font-size: 15px; font-weight: 800; color: var(--lf-ok); }
 .gx .card .go.no { color: #a0674a; }
-.gx .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 15px; font-weight: 800; color: var(--lf-ink-strong); pointer-events: none; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; padding: 0 12px; }
+.gx .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 16px; font-weight: 600; color: var(--lf-ink-strong); pointer-events: none; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; padding: 6px 16px; }
+
+@media (max-width: 960px) { .gx .perch { right: 30px; width: 280px; } .gx .kd { width: 64px; height: 64px; } .gx .sign { left: 40px; } }

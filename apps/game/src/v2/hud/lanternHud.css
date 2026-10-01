@@ -1,144 +1,175 @@
-/* The in-game HUD, rebuilt from rendered sprites to match docs/art/ref/ui-hud-lantern-felt.png. */
-.lh { position: fixed; inset: 0; pointer-events: none; zoom: var(--lf-ui-scale); font-family: var(--lf-body); color: var(--lf-ink); }
-.lh-world { position: fixed; inset: 0; pointer-events: none; font-family: var(--lf-body); }
+/* The in-game HUD (docs/art/ref/ui-hud-lantern-felt.png): a log beam with lanterns, the level sign
+   and the four main discs hung from it (ui/hang.ts), the skill shelf at the bottom. */
+.lh { position: fixed; inset: 0; pointer-events: none; zoom: var(--lf-ui-scale); font-family: var(--lf-title); color: var(--lf-ink); }
+.lh-world { position: fixed; inset: 0; pointer-events: none; font-family: var(--lf-title); }
 .lh > *, .lh-world > * { pointer-events: auto; }
 .lh .passive, .lh .passive *, .lh-world .passive, .lh-world .passive * { pointer-events: none; }
+.lh .hang-lantern { pointer-events: none; }
 
-/* The log beam across the top. */
-.lh .beam { position: absolute; top: -10px; left: -40px; right: -40px; height: 46px; pointer-events: none; z-index: 1; }
+/* Felt disc buttons (kit.ts discButton). */
+.lh .kd { width: 52px; height: 52px; border: 0; padding: 0; cursor: pointer; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; }
+.lh .kd:hover { transform: translateY(-3px) rotate(-5deg) scale(1.05); }
+.lh .kd:active, .lh .kd.on { transform: translateY(2px) scale(0.95); filter: drop-shadow(0 2px 2px rgba(50, 30, 15, 0.4)) brightness(0.93); }
+.lh .kd .badge { position: absolute; right: -9px; bottom: -7px; z-index: 2; min-width: 22px; font-weight: 600; font-size: 13px; text-align: center; color: var(--lf-ink-strong); padding: 0 1px; }
 
-/* The level sign, hung from the beam on two ropes. */
-.lh .sign { position: absolute; top: 44px; left: 70px; min-width: 300px; max-width: 520px; padding: 0 8px 2px; transform: rotate(-1deg); pointer-events: none; z-index: 2; }
-.lh .sign .sp-rope { top: -58px; height: 60px; }
-.lh .sign .name { font-family: var(--lf-title); font-weight: 600; font-size: 30px; line-height: 1.05; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 244, 220, 0.8), 0 -1px 0 rgba(80, 50, 25, 0.25); margin-top: -4px; }
-.lh .sign .world { font-size: 13px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--lf-ink-2); }
-.lh .sign .faces { display: flex; flex-wrap: wrap; gap: 0; margin: 4px 0 0 -3px; max-width: 420px; }
-.lh .sign .faces img { width: 34px; height: 34px; margin-right: -2px; transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1), filter 0.35s; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.35)); }
-.lh .sign .faces img.wait { filter: grayscale(1) sepia(0.4) brightness(1.25) opacity(0.38); }
-.lh .sign .faces img.pop { transform: scale(1.3) rotate(-10deg); }
-.lh .sign .count { font-size: 14px; font-weight: 800; color: var(--lf-ink-3); margin-top: 1px; }
-.lh .sign .count b { font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: var(--lf-ink-strong); }
+/* The log beam across the top (an anchor: everything at the top hangs from it). */
+.lh .beam { position: absolute; top: -16px; left: -24px; right: -24px; pointer-events: none; z-index: 1; }
+
+/* Lanterns: only ever from the beam. */
+
+
+/* The level sign. */
+.lh .sign { position: absolute; top: 40px; left: 64px; min-width: 300px; max-width: 480px; padding: 22px 18px 10px 22px; pointer-events: none; z-index: 3; }
+.lh .sign .hd { display: flex; align-items: flex-start; gap: 14px; justify-content: space-between; }
+.lh .sign .world { font-family: var(--lf-body); font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--lf-ink-2); }
+.lh .sign .name { font-weight: 600; font-size: 30px; line-height: 1.02; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85), 0 -1px 0 rgba(80, 50, 25, 0.2); }
+.lh .sign .clock { flex: none; margin: -2px -4px 0 0; min-width: 64px; text-align: center; padding: 0 2px; rotate: 2deg; }
+.lh .sign .clock .t { display: block; font-weight: 600; font-size: 21px; line-height: 0.95; color: var(--lf-ink-strong); font-variant-numeric: tabular-nums; }
+.lh .sign .clock small { display: block; font-family: var(--lf-body); font-size: 10.5px; font-weight: 800; line-height: 1.1; color: var(--lf-ink-3); white-space: nowrap; }
+.lh .sign .faces { display: grid; grid-template-columns: repeat(var(--per, 6), 38px); gap: 0 1px; margin: 6px 0 0 -4px; }
+.lh .sign .faces .sp-head { width: 40px; margin: -2px; transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1), opacity 0.35s; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.32)); }
+.lh .sign .faces .sp-head.ghost { filter: none; }
+.lh .sign .faces.small { grid-template-columns: repeat(var(--per, 10), 31px); }
+.lh .sign .faces.small .sp-head { width: 33px; }
+.lh .sign .faces .pop { transform: scale(1.35) rotate(-10deg); }
+.lh .sign .count { font-family: var(--lf-body); font-size: 13.5px; font-weight: 800; color: var(--lf-ink-3); margin: 1px 0 0; }
+.lh .sign .count b { font-family: var(--lf-title); font-weight: 600; font-size: 17px; color: var(--lf-ink-strong); }
 .lh .sign .count .ok { color: var(--lf-ok); }
-.lh .sign .sp-flowers { left: -30px; bottom: -26px; width: 70px; }
+.lh .sign .sb { left: -58px; bottom: -48px; width: 104px; z-index: 4; }
+.lh .sign .sr { right: -30px; top: -6px; width: 66px; rotate: -24deg; z-index: 4; }
 
-/* The clock: a small plank tag on a rope under the sign. */
-.lh .clock { position: absolute; top: calc(100% + 24px); right: 18px; min-width: 70px; text-align: center; padding: 0 4px; transform: rotate(3deg); }
-.lh .clock .sp-rope { top: -44px; height: 46px; left: 50%; margin-left: -3px; }
-.lh .clock .t { display: block; font-family: var(--lf-title); font-weight: 600; font-size: 24px; line-height: 1.05; color: var(--lf-ink-strong); }
-.lh .clock .t.low { color: #b3402d; }
-.lh .clock small { font-size: 12px; font-weight: 800; color: var(--lf-ink-3); }
+/* The four main discs on a short log, hung from the beam. */
+.lh .perch { position: absolute; top: 110px; right: 64px; width: 420px; z-index: 3; }
+.lh .perch .discs { position: absolute; left: 50%; bottom: 22%; translate: -50% 0; display: flex; gap: 6px; }
+.lh .perch .kd { width: 76px; height: 76px; }
 
-/* Top right: felt buttons on a plank rail. */
-.lh .rail { position: absolute; top: 36px; right: 40px; display: flex; gap: 6px; align-items: center; padding: 0 2px; z-index: 2; }
-.lh .rail > .sp-rope { top: -48px; height: 50px; }
-.lh .btn { position: relative; width: 58px; height: 58px; border: 0; padding: 0; background: center / contain no-repeat; cursor: pointer; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); filter: drop-shadow(0 4px 4px rgba(50, 30, 15, 0.4)); }
-.lh .btn svg { position: absolute; inset: 26%; width: 48%; height: 48%; }
-.lh .btn:hover { transform: translateY(-3px) rotate(-5deg) scale(1.05); }
-.lh .btn.on { transform: translateY(2px) scale(0.96); filter: drop-shadow(0 2px 2px rgba(50, 30, 15, 0.4)) brightness(0.92); }
-.lh .btn .badge { position: absolute; right: -8px; bottom: -6px; min-width: 24px; font-family: var(--lf-title); font-weight: 600; font-size: 13px; line-height: 12px; text-align: center; color: var(--lf-ink-strong); padding: 0; }
-
-/* The skill shelf: a thick plank, big felt badges, wooden number tags. */
-.lh .shelf { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 14px; padding: 0 34px 30px; max-width: calc(100vw - 16px); }
-.lh .shelf .plank { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; z-index: 0; pointer-events: none; }
-.lh .shelf .sp-flowers.l { left: -30px; bottom: 44px; transform: scaleX(-1); }
-.lh .shelf .sp-flowers.r { right: -30px; bottom: 44px; }
-.lh .skill { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
-.lh .skill .patch { position: relative; width: 92px; height: 92px; border: 0; padding: 0; background: center / contain no-repeat; cursor: pointer; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.25s; filter: drop-shadow(0 5px 5px rgba(50, 30, 15, 0.4)); }
-.lh .skill .patch svg { position: absolute; inset: 20%; width: 60%; height: 60%; }
-.lh .skill .tag { margin-top: -14px; z-index: 2; min-width: 34px; font-family: var(--lf-title); font-weight: 600; font-size: 18px; line-height: 14px; text-align: center; color: var(--lf-ink-strong); }
-.lh .skill .key { position: absolute; top: 2px; left: 2px; z-index: 3; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; color: var(--lf-ink-3); background: #f6ecd6; box-shadow: 0 1px 2px rgba(60, 35, 20, 0.35); }
-.lh .skill .nm { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translate(-50%, 4px); white-space: nowrap; font-size: 14px; font-weight: 800; padding: 0 12px; opacity: 0; transition: opacity 0.18s, transform 0.18s; pointer-events: none; }
-.lh .skill:hover .nm { opacity: 1; transform: translate(-50%, -2px); }
+/* The skill shelf. */
+.lh .shelf { --sd: 96px; position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 14px 30px 12px; max-width: calc(100vw / var(--lf-ui-scale) - 12px); }
+.lh .shelf .plank { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.lh .shelf > .sp-bloom.l { left: -44px; bottom: 30%; width: 96px; z-index: 2; scale: -1 1; }
+.lh .shelf > .sp-sprig.r { right: -38px; top: -14px; width: 80px; z-index: 2; rotate: -20deg; }
+.lh .shelf .skills { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 12px; }
+.lh .skill { position: relative; display: flex; flex-direction: column; align-items: center; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.lh .skill .patch { position: relative; width: var(--sd); height: var(--sd); border: 0; padding: 0; cursor: pointer; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.25s; }
+.lh .skill .patch .sp-ic { inset: 14%; width: 72%; height: 72%; }
+.lh .skill .patch .sp-ring { opacity: 0; transition: opacity 0.2s; }
+.lh .skill .tag { margin-top: calc(var(--sd) * -0.2); z-index: 2; min-width: 42px; font-weight: 600; font-size: 19px; text-align: center; color: var(--lf-ink-strong); }
+.lh .skill .key { position: absolute; top: 0; left: 0; z-index: 3; width: 20px; height: 20px; border-radius: 6px; font-family: var(--lf-body); font-size: 11.5px; font-weight: 800; line-height: 20px; text-align: center; color: var(--lf-ink-3);
+  background: linear-gradient(180deg, #f6e6c8, #dcc097); box-shadow: inset 0 -2px 0 rgba(110, 80, 45, 0.3), 0 1px 2px rgba(60, 35, 20, 0.4); }
+.lh .skill .nm { position: absolute; bottom: calc(100% + 4px); left: 50%; translate: -50% 4px; white-space: nowrap; font-size: 15px; font-weight: 600; padding: 0 6px; opacity: 0; transition: opacity 0.18s, translate 0.18s; pointer-events: none; color: var(--lf-ink-strong); z-index: 4; }
+.lh .skill:hover .nm { opacity: 1; translate: -50% -2px; }
 .lh .skill:hover .patch { transform: translateY(-4px) rotate(-4deg); }
-.lh .skill.sel { transform: translateY(-10px); }
-.lh .skill.sel .patch { transform: scale(1.1); filter: drop-shadow(0 0 5px #fff3c0) drop-shadow(0 0 14px rgba(255, 200, 100, 0.95)) drop-shadow(0 0 28px rgba(255, 170, 70, 0.6)); }
-.lh .skill.sel .patch::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid rgba(255, 226, 150, 0.95); box-shadow: 0 0 12px rgba(255, 200, 100, 0.9), inset 0 0 10px rgba(255, 220, 140, 0.6); pointer-events: none; }
-.lh .skill .spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fff6cf; box-shadow: 0 0 6px 2px rgba(255, 210, 110, 0.9); opacity: 0; pointer-events: none; }
+.lh .skill.sel { transform: translateY(-8px); }
+.lh .skill.sel .patch { transform: scale(1.06); filter: drop-shadow(0 0 6px #fff1b8) drop-shadow(0 0 16px rgba(255, 196, 90, 0.95)) drop-shadow(0 0 30px rgba(255, 170, 70, 0.55)); }
+.lh .skill.sel .patch .sp-ring { opacity: 1; }
+.lh .skill .spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fff6cf; box-shadow: 0 0 6px 2px rgba(255, 210, 110, 0.9); opacity: 0; pointer-events: none; z-index: 3; }
 .lh .skill.sel .spark { animation: lh-twinkle 1.6s ease-in-out infinite; }
 @keyframes lh-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4); } 50% { opacity: 1; transform: scale(1); } }
 .lh .skill.sel .nm { opacity: 0; }
-.lh .skill.sel:hover .nm { opacity: 1; transform: translate(-50%, -10px); }
-.lh .skill.zero .patch { filter: saturate(0.2) brightness(0.9) drop-shadow(0 3px 3px rgba(50, 30, 15, 0.3)); opacity: 0.65; }
+.lh .skill.sel:hover .nm { opacity: 1; translate: -50% -10px; }
+.lh .skill.zero .patch { filter: saturate(0.25) brightness(0.92) drop-shadow(0 3px 3px rgba(50, 30, 15, 0.3)); opacity: 0.7; }
 .lh .skill.bump .patch { animation: lh-bump 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes lh-bump { 40% { transform: scale(0.86); } }
 
-/* Release rate at the shelf's left end. */
-.lh .rate { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; margin-right: 4px; }
-.lh .rate .row { display: flex; align-items: center; gap: 2px; }
-.lh .rate .btn { width: 40px; height: 40px; }
-.lh .rate .v { min-width: 38px; font-family: var(--lf-title); font-weight: 600; font-size: 20px; line-height: 14px; text-align: center; color: var(--lf-ink-strong); }
-.lh .rate small { margin-top: 3px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #fff4dc; text-shadow: 0 1px 2px rgba(40, 20, 5, 0.85); }
+/* Release rate: a felt dial between − and + at the shelf's left end. */
+.lh .rate { position: relative; z-index: 1; display: flex; align-items: center; gap: 0; margin-right: 6px; }
+.lh .rate .kd { width: 46px; height: 46px; z-index: 1; }
+.lh .rate .dial { width: 74px; height: 74px; margin: 0 -8px; display: grid; place-content: center; text-align: center; }
+.lh .rate .dial .v { display: block; font-weight: 600; font-size: 25px; line-height: 0.9; color: var(--lf-ink-strong); font-variant-numeric: tabular-nums; }
+.lh .rate .dial small { display: block; font-family: var(--lf-body); font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lf-ink-3); }
 
-/* One line of guidance above the shelf, and the level's tip at the top. */
-.lh .plaque { position: absolute; left: 50%; bottom: 172px; transform: translateX(-50%) rotate(-0.5deg); font-size: 16px; font-weight: 800; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; pointer-events: none; transition: opacity 0.2s; padding: 0 10px; color: var(--lf-ink-strong); }
-.lh .plaque.no { color: #9b3522; }
-.lh .plaque.ok { color: var(--lf-ok); }
+/* Play controls: a compact 2×2 of small discs at the shelf's right end. */
+.lh .ctl { position: relative; z-index: 1; display: grid; grid-template-columns: 50px 50px; gap: 4px 8px; margin-left: 6px; }
+.lh .ctl .kd { width: 50px; height: 50px; }
+
+/* Guidance above the shelf: the status plaque (what the armed skill will do) and the tip. */
+.lh .shelf .over { position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw / var(--lf-ui-scale) - 32px); }
+.lh .plaque, .lh .hint { font-weight: 600; font-size: 17px; color: var(--lf-ink-strong); padding: 6px 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; transition: opacity 0.25s; }
+.lh .plaque.no { color: #fff; text-shadow: 0 1px 2px rgba(110, 30, 30, 0.55); }
+.lh .plaque.ok { color: #fff; text-shadow: 0 1px 2px rgba(30, 70, 20, 0.55); }
 .lh .plaque[hidden] { display: block !important; opacity: 0; }
-.lh .hint { position: absolute; left: 50%; bottom: 210px; transform: translateX(-50%) rotate(0.6deg); font-size: 15px; font-weight: 800; color: var(--lf-ink-strong); max-width: min(620px, calc(100vw - 32px)); text-align: center; transition: opacity 1s, transform 1s; pointer-events: none; padding: 0 12px; z-index: 3; }
-.lh .hint.gone { opacity: 0; transform: translate(-50%, -12px); }
+.lh .hint { font-size: 16px; white-space: normal; text-align: center; line-height: 1.25; padding: 0 12px; margin-bottom: -6px; transition: opacity 1s, translate 1s; max-width: min(640px, 100%); }
+.lh .hint.gone { opacity: 0; translate: 0 -10px; }
+.lh:has(.card-wrap) .shelf .over { opacity: 0; }
 
-.lh .banner { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%); font-family: var(--lf-title); font-weight: 600; font-size: 30px; color: var(--lf-ink-strong); animation: lh-banner 2.3s cubic-bezier(0.3, 1.5, 0.5, 1) forwards; pointer-events: none; white-space: nowrap; padding: 0 20px; }
+.lh .banner { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%); font-weight: 600; font-size: 30px; color: var(--lf-ink-strong); animation: lh-banner 2.3s cubic-bezier(0.3, 1.5, 0.5, 1) forwards; pointer-events: none; white-space: nowrap; padding: 8px 26px; }
 @keyframes lh-banner { 0% { transform: translate(-50%, -30%) scale(0.6) rotate(-4deg); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1.05) rotate(-2deg); opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(-50%, -70%) scale(0.95) rotate(-2deg); opacity: 0; } }
 
 /* World-anchored: the armed skill at the cursor, the badge over the target, markers, pops. */
-.lh-world .cur, .lh-world .target, .lh-world .pop { position: absolute; left: 0; top: 0; background: center / contain no-repeat; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.4)); }
-.lh-world .cur { width: 42px; height: 42px; }
-.lh-world .cur svg, .lh-world .target svg, .lh-world .pop svg { position: absolute; inset: 20%; width: 60%; height: 60%; }
+.lh-world .cur, .lh-world .target, .lh-world .pop { position: absolute; left: 0; top: 0; pointer-events: none; }
+.lh-world .cur { width: 46px; height: 46px; }
 .lh-world .cur.no { filter: grayscale(0.85) drop-shadow(0 3px 3px rgba(40, 25, 10, 0.4)); }
-.lh-world .target { width: 48px; height: 48px; margin: -24px 0 0 -24px; animation: lh-bob 1.1s ease-in-out infinite; }
+.lh-world .target { width: 52px; height: 52px; margin: -26px 0 0 -26px; animation: lh-bob 1.1s ease-in-out infinite; }
 .lh-world .target.no { filter: grayscale(0.85) drop-shadow(0 3px 3px rgba(40, 25, 10, 0.4)); opacity: 0.85; }
-.lh-world .target .x { position: absolute; right: -6px; bottom: -6px; width: 20px; height: 20px; border-radius: 50%; background: #c2442f; color: #fff; font: 800 13px/19px var(--lf-body); text-align: center; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+.lh-world .target .x { position: absolute; right: -6px; bottom: -6px; width: 22px; height: 22px; border-radius: 50%; background: #c2442f; color: #fff; font: 800 14px/21px var(--lf-body); text-align: center; box-shadow: 0 0 0 2px #fff4e0, 0 1px 2px rgba(0, 0, 0, 0.3); }
 @keyframes lh-bob { 50% { translate: 0 -5px; } }
 .lh-world .mk { position: absolute; left: 0; top: 0; display: flex; gap: 2px; transform: translate(-50%, -100%); pointer-events: none; }
-.lh-world .mk .fuse { position: relative; width: 36px; height: 36px; background: center / contain no-repeat; display: grid; place-items: center; font-family: var(--lf-title); font-weight: 600; font-size: 17px; color: #fff; text-shadow: 0 1px 2px rgba(60, 20, 10, 0.7); animation: lh-tick 1s ease-out; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.4)); }
+.lh-world .mk .fuse { width: 40px; height: 40px; display: grid; place-items: center; font-weight: 600; font-size: 19px; color: #fff; text-shadow: 0 1px 2px rgba(80, 20, 10, 0.8); animation: lh-tick 1s ease-out; }
 .lh-world .mk .fuse.last { animation: lh-tick 0.5s ease-out infinite; }
-.lh-world .mk .badge { position: relative; width: 28px; height: 28px; background: center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.4)); }
-.lh-world .mk .badge svg { position: absolute; inset: 16%; width: 68%; height: 68%; }
+.lh-world .mk .badge { width: 32px; height: 32px; }
 @keyframes lh-tick { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
-.lh-world .pop { width: 46px; height: 46px; animation: lh-pop 0.95s cubic-bezier(0.2, 0.9, 0.4, 1) forwards; }
+.lh-world .pop { width: 50px; height: 50px; animation: lh-pop 0.95s cubic-bezier(0.2, 0.9, 0.4, 1) forwards; }
 @keyframes lh-pop { 0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; } 25% { transform: translate(-50%, -90%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -190%) scale(0.8); opacity: 0; } }
+:root.lf-still .lh-world .target, :root.lf-still .lh .skill.sel .spark { animation: none; }
 
-/* Results: a felt board under a plank title, lanterns either side, felt stars. */
-.lh .card-wrap { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(60, 35, 60, 0.15), var(--lf-overlay)); animation: lh-fade 0.5s; padding: 16px; }
+/* Cards (results, intro, pause): a felt board under a title sign, hung from the beam. While one's
+   up the beam and its lanterns come forward over the dimmed level, so the ropes meet the wood. */
+.lh .card-wrap { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 96px 16px 16px; background: radial-gradient(ellipse at center, rgba(60, 35, 60, 0.12), var(--lf-overlay)); animation: lh-fade 0.5s; overflow-y: auto; }
+.lh:has(.card-wrap) .beam, .lh:has(.card-wrap) > .hang-lantern { z-index: 6; }
 @keyframes lh-fade { from { opacity: 0; } }
-.lh .card { position: relative; width: min(560px, 100%); animation: lh-drop 0.7s cubic-bezier(0.3, 1.4, 0.5, 1); }
-@keyframes lh-drop { from { transform: translateY(-40px) rotate(-3deg); opacity: 0; } }
-.lh .card .title { position: relative; z-index: 2; margin: 0 auto -20px; width: fit-content; min-width: 280px; text-align: center; font-family: var(--lf-title); font-weight: 600; font-size: 30px; color: var(--lf-ink-strong); padding: 0 18px; }
-.lh .card .board { padding: 22px 16px 8px; text-align: center; }
-.lh .card .sub { font-size: 15px; font-weight: 800; color: var(--lf-ink-3); }
+.lh .card { position: relative; width: min(560px, 100%); animation: lh-swing 0.9s cubic-bezier(0.3, 1.45, 0.5, 1); }
+@keyframes lh-swing { from { transform: rotate(-7deg); opacity: 0; } 40% { opacity: 1; } }
+.lh .card .title { position: relative; z-index: 2; margin: 0 auto -18px; width: fit-content; min-width: 54%; max-width: 92%; text-align: center; font-weight: 600; font-size: 30px; line-height: 1.05; color: var(--lf-ink-strong); padding: 2px 24px 0; text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85); }
+.lh .card .board { padding: 24px 18px 10px; text-align: center; }
+.lh .card .sub { font-family: var(--lf-body); font-size: 15px; font-weight: 800; color: var(--lf-ink-3); }
 .lh .card .stars { display: flex; justify-content: center; align-items: flex-end; gap: 2px; margin: 4px 0 2px; }
 .lh .card .stars img { width: 72px; height: 72px; animation: lh-star 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) backwards; filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.35)); }
 .lh .card .stars img:nth-child(2) { width: 92px; height: 92px; margin-bottom: 10px; }
 @keyframes lh-star { from { transform: scale(0) rotate(-40deg); } }
-.lh .card .rows { display: grid; grid-template-columns: 1fr auto; gap: 3px 18px; font-size: 15px; font-weight: 800; text-align: left; margin: 4px auto; max-width: 360px; color: var(--lf-ink-3); }
+.lh .card .rows { display: grid; grid-template-columns: 1fr auto; gap: 3px 18px; font-family: var(--lf-body); font-size: 15px; font-weight: 800; text-align: left; margin: 4px auto; max-width: 360px; color: var(--lf-ink-3); }
 .lh .card .rows .v { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--lf-title); font-weight: 600; color: var(--lf-ink-strong); }
-.lh .card .total { font-family: var(--lf-title); font-weight: 600; font-size: 32px; color: var(--lf-ink-strong); margin-top: 6px; border-top: 2px dashed rgba(140, 100, 60, 0.35); padding-top: 4px; }
+.lh .card .total { font-weight: 600; font-size: 34px; color: var(--lf-ink-strong); margin-top: 6px; border-top: 2px dashed rgba(140, 100, 60, 0.35); padding-top: 4px; }
 .lh .card .total small { font-size: 16px; color: var(--lf-ok); }
-.lh .card .note { font-size: 14px; font-weight: 800; color: var(--lf-ink-3); }
-.lh .card .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
-.lh .card .actions button { display: inline-flex; align-items: center; gap: 6px; font-family: var(--lf-title); font-weight: 600; font-size: 18px; color: var(--lf-ink-strong); cursor: pointer; background: none; padding: 0 6px; transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; }
-.lh .card .actions button svg { width: 22px; height: 22px; }
-.lh .card .actions button:hover, .lh .card .actions button.glow { filter: drop-shadow(0 0 6px #fff1c0) drop-shadow(0 0 14px rgba(255, 190, 90, 0.85)); }
+.lh .card .note { font-family: var(--lf-body); font-size: 14px; font-weight: 800; color: var(--lf-ink-3); }
+.lh .card .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; margin-top: 12px; }
+.lh .card .actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; font-weight: 600; font-size: 19px; color: var(--lf-ink-strong); cursor: pointer; background: none; padding: 6px 18px; transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; }
+.lh .card .actions .bi { width: 30px; height: 30px; margin: -12px 0; filter: drop-shadow(0 1px 1px rgba(40, 25, 10, 0.35)); }
+.lh .card .actions button:hover, .lh .card .actions button.glow, .lh .card .actions button:focus-visible { outline: none; filter: drop-shadow(0 0 6px #fff1c0) drop-shadow(0 0 14px rgba(255, 190, 90, 0.85)); }
 .lh .card .actions button:hover { transform: translateY(-2px); }
-.lh .card .sp-lantern.l { left: -30px; top: 30px; }
-.lh .card .sp-lantern.r { right: -30px; top: 30px; }
 
 /* The intro card and the pause menu (hud/cards.ts). */
 .lh .card-wrap.closing { opacity: 0; transition: opacity 0.2s; pointer-events: none; }
-.lh .card-wrap.intro .card, .lh .card-wrap.pause .card { width: min(520px, 100%); }
-.lh .card .story { margin: 6px auto 4px; max-width: 420px; font-size: 15px; font-weight: 700; font-style: italic; color: var(--lf-ink-3); line-height: 1.4; }
-.lh .card .goal { margin: 8px 0 2px; font-size: 18px; font-weight: 800; color: var(--lf-ink-strong); }
-.lh .card .goal b { font-family: var(--lf-title); font-weight: 600; font-size: 22px; }
-.lh .card .goal .par { font-size: 15px; color: var(--lf-ink-3); }
-.lh .card .lhint { margin: 4px auto; max-width: 420px; font-size: 15px; font-weight: 700; color: var(--lf-ink-3); }
-.lh .card .new { margin: 10px auto 2px; max-width: 430px; text-align: left; border-top: 2px dashed rgba(140, 100, 60, 0.35); padding-top: 8px; }
-.lh .card .new .nh { font-family: var(--lf-title); font-weight: 600; font-size: 17px; color: var(--lf-ink-strong); text-align: center; margin-bottom: 4px; }
-.lh .card .new .nt { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 15px; font-weight: 700; color: var(--lf-ink-3); line-height: 1.3; }
+.lh .card-wrap.intro .card, .lh .card-wrap.pause .card { width: min(540px, 100%); }
+.lh .card .story { margin: 6px auto 4px; max-width: 440px; font-family: var(--lf-body); font-size: 15px; font-weight: 700; font-style: italic; color: var(--lf-ink-3); line-height: 1.4; }
+.lh .card .goal { margin: 8px 0 2px; font-size: 19px; font-weight: 600; color: var(--lf-ink-strong); }
+.lh .card .goal b { font-weight: 700; font-size: 24px; }
+.lh .card .goal .par { font-family: var(--lf-body); font-size: 15px; font-weight: 800; color: var(--lf-ink-3); }
+.lh .card .lhint { margin: 4px auto; max-width: 440px; font-family: var(--lf-body); font-size: 15px; font-weight: 700; color: var(--lf-ink-3); }
+/* Where the live demo of a new skill or mechanic plays (another track fills it); hidden while empty. */
+.lh .card .demo-slot { position: relative; margin: 10px auto 2px; width: min(100%, 420px); aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #2d2238;
+  box-shadow: 0 0 0 4px #e9cf9f, 0 0 0 7px #a87a4a, 0 6px 12px rgba(40, 25, 10, 0.35); }
+.lh .card .demo-slot:empty { display: none; }
+.lh .card .new { margin: 10px auto 2px; max-width: 450px; text-align: left; border-top: 2px dashed rgba(140, 100, 60, 0.35); padding-top: 8px; }
+.lh .card .new .nh { font-weight: 600; font-size: 18px; color: var(--lf-ink-strong); text-align: center; margin-bottom: 4px; }
+.lh .card .new .nt { display: flex; align-items: center; gap: 12px; margin: 6px 0; font-family: var(--lf-body); font-size: 15px; font-weight: 700; color: var(--lf-ink-3); line-height: 1.3; }
 .lh .card .new .nt b { color: var(--lf-ink-strong); }
-.lh .card .new .nb { flex: none; width: 46px; height: 46px; background-size: cover; display: grid; place-items: center; }
-.lh .card .new .nb svg { width: 32px; height: 32px; }
-.lh .card .new .nb.dot { width: 30px; height: 30px; margin: 0 8px; }
-.lh .card .tiny { margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--lf-ink-3); opacity: 0.8; }
-.lh .card .actions.col { flex-direction: column; align-items: center; gap: 6px; margin: 10px 0 8px; }
-.lh .card .actions.col button { min-width: 250px; justify-content: center; min-height: 48px; }
+.lh .card .new .nb { flex: none; width: 54px; height: 54px; }
+.lh .card .new .nb.dot { width: 34px; height: 34px; margin: 0 10px; }
+.lh .card .tiny { margin-top: 4px; font-family: var(--lf-body); font-size: 12.5px; font-weight: 700; color: var(--lf-ink-3); opacity: 0.85; }
+.lh .card .actions.col { flex-direction: column; align-items: center; gap: 8px; margin: 12px 0 8px; }
+.lh .card .actions.col button { min-width: 270px; }
 :root.lf-still .lh .card-wrap, :root.lf-still .lh .card { animation: none; }
+
+/* Narrow screens (tablet portrait): smaller top boards, no middle lantern. */
+@media (max-width: 960px) {
+  .lh .sign { left: 40px; min-width: 250px; max-width: 360px; }
+  .lh .sign .name { font-size: 25px; }
+  .lh .perch { right: 34px; width: 320px; top: 104px; }
+  .lh .perch .kd { width: 62px; height: 62px; }
+  .lh .hang-lantern.l2 { display: none; }
+  .lh .sign .faces.small { grid-template-columns: repeat(var(--per, 10), 25px); }
+  .lh .sign .faces.small .sp-head { width: 27px; }
+}
+@media (max-width: 720px) {
+  .lh .perch { top: auto; }
+}

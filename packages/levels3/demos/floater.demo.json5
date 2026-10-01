@@ -1,0 +1,35 @@
+// Demo: the floater. The path runs off a tall cliff. The first two Driftlings carry umbrellas
+// and float gently down to the meadow below; the last one has none, and doesn't survive the fall.
+{
+  format: 2,
+  id: 'demo-floater',
+  name: 'Floater',
+  world: 'meadow',
+  driftlings: 3,
+  quota: 2,
+  release: 0.4,
+  time: 60,
+  par: 18,
+  stars: [1000, 1500],
+  skills: { floater: 2 },
+  nodes: {
+    start: { at: [7.5, 9], h: 5.1, entrance: true },
+    lip: { at: [8.8, 9], h: 5.1 },
+    land: { at: [9.8, 9.2], h: 0 },
+    home: { at: [12.3, 10], h: 0.2, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'lip', margin: 3 },
+    { from: 'lip', to: 'land', kind: 'drop' },
+    { from: 'land', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [6.5, 13], r: 2.5, h: 5.1 }, { at: [13, 13.5], r: 2.5, h: 0.2 }],
+  decor: { auto: 'light', tod: 0.45 },
+  solution: [{ driftling: 0, skill: 'floater' }, { driftling: 1, skill: 'floater' }],
+  demo: {
+    caption: 'A long drop is fatal on foot, but a Driftling with an umbrella floats gently down.',
+    cam: { yaw: 0.45, pitch: 0.12, zoom: 0.55, focus: [10, 9.5] },
+    loop: true,
+    poster: 600,
+  },
+}

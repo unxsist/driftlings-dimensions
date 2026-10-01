@@ -1,0 +1,35 @@
+// Demo: the wisp. A column of light rises beside a cliff; it carries only Driftlings holding a
+// wisp. Each one here is given a wisp, and floats up to the home on the ledge.
+{
+  format: 2,
+  id: 'demo-wisp',
+  name: 'Wisp',
+  world: 'meadow',
+  driftlings: 3,
+  quota: 3,
+  release: 0.6,
+  time: 60,
+  par: 18,
+  stars: [3000, 4000],
+  skills: { wisp: 3 },
+  nodes: {
+    start: { at: [6.5, 9], h: 0, entrance: true },
+    foot: { at: [10, 9], h: 0 },
+    top: { at: [12, 9], h: 3.5 },
+    home: { at: [15.5, 9.5], h: 3.7, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'foot', margin: 3 },
+    { name: 'column', from: 'foot', to: 'top', kind: 'lift' },
+    { from: 'top', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [6, 13], r: 2.5, h: 0.2 }, { at: [15.5, 13.5], r: 2.5, h: 3.7 }],
+  decor: { auto: 'light', tod: 0.38 },
+  solution: [{ driftling: 0, skill: 'wisp' }, { driftling: 1, skill: 'wisp' }, { driftling: 2, skill: 'wisp' }],
+  demo: {
+    caption: 'A wisp lifts the Driftling who carries it up a column of light.',
+    cam: { yaw: 0.4, pitch: 0.1, zoom: 0.55, focus: [11, 9] },
+    loop: true,
+    poster: 450,
+  },
+}

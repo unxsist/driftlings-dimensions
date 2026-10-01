@@ -1,0 +1,36 @@
+// First Steps: the Meadow's first lesson. The path leads to a cliff unless a guide at the fork
+// points the way home.
+{
+  id: 'v3-first-steps',
+  name: 'First Steps',
+  world: 'meadow',
+  hint: 'The path splits ahead, and it leads to a cliff. Plant a guide at the fork to point the way home.',
+  driftlings: 8,
+  quota: 5,
+  release: 2.2,
+  time: 180,
+  par: 45,
+  stars: [5500, 7000],
+  skills: { guide: 1 },
+  nodes: {
+    start: { at: [8, 22], h: 0, entrance: true },
+    fork: { at: [19, 22], h: 0 },
+    lip: { at: [27, 13], h: 0 },
+    sky: { at: [29.5, 9.5], h: -9, void: true },
+    home: { at: [36, 26], h: 0.5, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'fork', via: [[13.5, 21]] },
+    { from: 'fork', to: 'lip', via: [[22, 17], [25, 14.5]] },
+    { from: 'lip', to: 'sky', kind: 'drop' },
+    { from: 'fork', to: 'home', via: [[25, 25], [31, 26.5]] },
+  ],
+  defaults: [
+    { node: 'fork', from: 'start', to: 'lip' },
+    { node: 'fork', from: 'home', to: 'lip' },
+  ],
+  lands: [{ at: [12, 14], r: 4.5, h: 0.3 }, { at: [30, 33], r: 4, h: 0.4 }],
+  brooks: [[[20, 32], [15, 35], [9, 37], [4, 38]]],
+  decor: { bigTrees: [[11, 30, 8]], tod: 0.5 },
+  solution: [{ driftling: 0, guide: 'fork', point: 'home' }],
+}

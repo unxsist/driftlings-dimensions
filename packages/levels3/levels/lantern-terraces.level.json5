@@ -91,7 +91,7 @@
     { at: [60, 48], r: 4, h: 9 },
   ],
   brooks: [[[17, 22], [12, 27], [7, 31], [2.5, 33]]],
-  decor: { bigTrees: [[53, 31, 10], [13, 50, 8]], tod: 0.6 },
+  decor: { bigTrees: [[53, 31, 10], [13, 50, 8]], tod: 0.12 },
   solution: [
     // A digger opens the crack; a guide at the four-way keeps everyone coming south until it's done.
     { driftling: 0, skill: "digger" },

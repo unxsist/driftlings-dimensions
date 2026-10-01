@@ -1,0 +1,41 @@
+// Up and Over: skills that stay with one Driftling. An umbrella takes its bearer safely down the
+// cliff; a rope takes its bearer up the wall. Two homes, one below and one above.
+{
+  id: 'v3-up-and-over',
+  name: 'Up and Over',
+  world: 'meadow',
+  hint: 'Umbrellas and ropes stay with the Driftling who gets them: one umbrella, one safe landing.',
+  driftlings: 8,
+  quota: 5,
+  release: 2.4,
+  time: 240,
+  par: 75,
+  stars: [5500, 6500],
+  skills: { floater: 3, climber: 3 },
+  nodes: {
+    start: { at: [8, 24], h: 4, entrance: true },
+    fork: { at: [17, 24], h: 4 },
+    lip: { at: [24, 30], h: 4 },
+    land: { at: [27.5, 34], h: -2.5 },
+    homeLow: { at: [42, 35], h: -2.5, exit: true },
+    top: { at: [24, 14], h: 9 },
+    homeHigh: { at: [40, 12], h: 9, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'fork', via: [[12.5, 23]] },
+    { from: 'fork', to: 'lip', via: [[20.5, 28]] },
+    { from: 'lip', to: 'land', kind: 'drop' },
+    { from: 'land', to: 'homeLow', via: [[33, 36.5], [38, 36]] },
+    { from: 'fork', to: 'top', kind: 'climb', route: 'hard' },
+    { from: 'top', to: 'homeHigh', via: [[33, 12], [37, 11]], route: 'hard' },
+  ],
+  defaults: [
+    { node: 'fork', from: 'start', to: 'lip' },
+  ],
+  lands: [{ at: [10, 15], r: 4.5, h: 4.3 }, { at: [36, 29], r: 4, h: -2.3 }],
+  decor: { bigTrees: [[12, 32, 8]], tod: 0.47 },
+  solution: [
+    { driftling: 0, skill: 'floater' }, { driftling: 1, skill: 'climber' }, { driftling: 2, skill: 'floater' },
+    { driftling: 3, skill: 'climber' }, { driftling: 4, skill: 'floater' }, { driftling: 5, skill: 'climber' },
+  ],
+}

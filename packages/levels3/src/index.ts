@@ -37,9 +37,10 @@ export function generate(spec: LevelSpec): Generated {
 }
 export * from "./plan";
 
-/** The meadow world's levels, in play order (file names under levels/). */
+/** The campaign, world by world, in play order (file names under levels/). */
 export const CAMPAIGN3 = [
-  "brookside-stroll", "three-hollows", "lantern-terraces",
+  "first-steps", "mind-the-gap", "up-and-over", "brookside-stroll", "three-hollows",
+  "crumbling-crossing", "garden-gate", "lantern-terraces",
   "glimmer-mine", "geode-deeps",
   "updraft-steps", "temple-of-winds",
   "lantern-glade", "moonlit-spires",

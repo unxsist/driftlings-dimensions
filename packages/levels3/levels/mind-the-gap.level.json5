@@ -1,0 +1,33 @@
+// Mind the Gap: builders. Two gaps on the way home; each builder bridges the next gap it reaches,
+// and then the bridge is there for everyone.
+{
+  id: 'v3-mind-the-gap',
+  name: 'Mind the Gap',
+  world: 'meadow',
+  hint: 'Two gaps, two builders. A builder bridges the next gap it reaches, so hand them out one gap at a time.',
+  driftlings: 10,
+  quota: 7,
+  release: 2,
+  time: 240,
+  par: 105,
+  stars: [10500, 12500],
+  skills: { builder: 2 },
+  nodes: {
+    start: { at: [8, 24], h: 0, entrance: true },
+    a1: { at: [17, 24], h: 0 },
+    b1: { at: [21.5, 24], h: 0 },
+    a2: { at: [31, 17], h: 0.5 },
+    b2: { at: [35.5, 17], h: 0.5 },
+    home: { at: [46, 22], h: 1, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'a1', via: [[12.5, 23.5]] },
+    { from: 'a1', to: 'b1', kind: 'bridge' },
+    { from: 'b1', to: 'a2', via: [[25.5, 22.5], [28.5, 18.5]] },
+    { from: 'a2', to: 'b2', kind: 'bridge' },
+    { from: 'b2', to: 'home', via: [[40, 17.5], [43.5, 20]] },
+  ],
+  lands: [{ at: [11, 15], r: 4, h: 0.3 }, { at: [27, 29], r: 4.5, h: 0.2 }, { at: [44, 30], r: 4, h: 0.8 }],
+  decor: { bigTrees: [[12, 31, 8], [40, 10, 9]], tod: 0.5 },
+  solution: [{ driftling: 0, skill: 'builder' }, { driftling: 1, skill: 'builder', near: 'a2', within: 4 }],
+}

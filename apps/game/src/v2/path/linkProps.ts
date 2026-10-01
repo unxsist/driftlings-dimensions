@@ -203,8 +203,8 @@ export class LinkProps {
           }
           const holds = E.crossings ?? 3;
           for (let n = 0; n < holds; n++) {
-            const kn = new Mesh(new SphereGeometry(0.075, 8, 6), felt);
-            kn.position.copy(a).addScaledVector(side, -0.7).addScaledVector(dir, -0.1).setY(a.y + 0.2 + n * 0.17);
+            const kn = new Mesh(new SphereGeometry(0.11, 10, 8), felt);
+            kn.position.copy(a).addScaledVector(side, -0.7).addScaledVector(dir, -0.1).setY(a.y + 0.22 + n * 0.21);
             this.group.add(kn);
             knots.push(kn);
           }

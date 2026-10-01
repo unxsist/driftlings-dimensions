@@ -1,0 +1,37 @@
+// The Garden Gate: a gate that only stays open while someone stands on its switch stone. One
+// Driftling has to stay behind so the others can get home.
+{
+  id: 'v3-garden-gate',
+  name: 'The Garden Gate',
+  world: 'meadow',
+  hint: 'The gate opens only while someone stands on the switch stone. A guide will stand there for you.',
+  driftlings: 14,
+  quota: 10,
+  perfect: 13,
+  release: 1.8,
+  time: 300,
+  par: 90,
+  stars: [17500, 21000],
+  skills: { guide: 1 },
+  nodes: {
+    start: { at: [8, 26], h: 0.5, entrance: true },
+    yard: { at: [19, 26], h: 0.5 },
+    pad: { at: [24, 35], h: 0.5, switch: true },
+    lane: { at: [30, 21], h: 0.5 },
+    home: { at: [44, 18], h: 1.2, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'yard', via: [[13.5, 25]] },
+    { from: 'yard', to: 'pad', via: [[20.5, 31]] },
+    { from: 'yard', to: 'lane', kind: 'gate', pad: 'pad', via: [[24.5, 23.5]] },
+    { from: 'lane', to: 'home', via: [[35, 19], [40, 18]] },
+  ],
+  defaults: [
+    { node: 'yard', from: 'start', to: 'lane' },
+    { node: 'yard', from: 'pad', to: 'lane' },
+  ],
+  lands: [{ at: [12, 17], r: 4.5, h: 0.8 }, { at: [33, 31], r: 5, h: 0.6 }, { at: [42, 26], r: 4, h: 1.2 }],
+  brooks: [[[36, 8], [33, 13], [31.5, 16]]],
+  decor: { bigTrees: [[14, 35, 8], [38, 30, 9]], tod: 0.24 },
+  solution: [{ driftling: 0, guide: 'pad', point: 'yard' }],
+}

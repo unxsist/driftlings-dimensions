@@ -1,0 +1,42 @@
+// Test fixture (not in the campaign): a prism and a crystal door. A crystal above the path
+// shines down onto a prism spot; the lamp by the door is off to the side, so light only reaches
+// it once a prism there splits the beam. Left alone, everyone walks off the ledge.
+{
+  format: 2,
+  id: 'fixture-prism',
+  name: 'Prism Test',
+  world: 'crystal',
+  meta: { author: 'tests', about: 'A prism splits the light; the lit lamp opens the door.' },
+  driftlings: 8,
+  quota: 6,
+  release: 1.8,
+  time: 240,
+  par: 40,
+  stars: [6000, 7000],
+  skills: { prism: 1 },
+  nodes: {
+    start: { at: [8, 20], h: 4, entrance: true },
+    spot: { at: [16, 20], h: 4, facet: true },
+    fork: { at: [24, 20], h: 4 },
+    home: { at: [34, 20], h: 4, exit: true },
+    ledge: { at: [24, 28], h: 4 },
+    sky: { at: [25, 34], h: -6, void: true },
+  },
+  beacons: {
+    crystal: { at: [16, 12], h: 9 },
+    lamp: { at: [26, 16], h: 8 },
+  },
+  light: { sources: ['crystal'], lanes: [['crystal', 'spot'], ['spot', 'lamp']] },
+  edges: [
+    { from: 'start', to: 'spot' },
+    { from: 'spot', to: 'fork' },
+    { from: 'fork', to: 'home', kind: 'door', power: 'lamp' },
+    { from: 'fork', to: 'ledge' },
+    { from: 'ledge', to: 'sky', kind: 'drop' },
+  ],
+  defaults: [{ node: 'fork', from: 'spot', to: 'home' }],
+  weather: { tod: 0.6, sunAz: 120, fireflies: 0.3, haze: 0.4, motes: 0.5 },
+  props: [{ kit: 'props_crystal', part: 'crystal_cluster', at: [12, 26], rot: 30, scale: 1.2 }],
+  decor: { auto: 'light' },
+  solution: [{ driftling: 0, skill: 'prism' }],
+}

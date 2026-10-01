@@ -727,6 +727,8 @@ const WHAT: Record<Skill, string> = {
   wisp: "takes a wisp: floats up the next column of light",
   bomber: "goes boom in 5 s: blasts crumbly walls open",
   lantern: "takes a lantern: lights spirit-glass bridges as it walks",
+  prism: "takes a prism: sets it down at the next prism spot to split the light",
+  kite: "takes a kite: rides updrafts up",
 };
 const INTRO: Record<Skill, string> = {
   guide: touchScreen() ? "Guide: tap near a junction, then tap an arrow to plant a signpost" : "Guide: point near a junction and click an arrow to plant a signpost",
@@ -738,6 +740,8 @@ const INTRO: Record<Skill, string> = {
   wisp: `Wisp: ${tapWord()} a driftling to give it a wisp`,
   bomber: `Bomber: ${tapWord()} a driftling to light its fuse`,
   lantern: `Lantern: ${tapWord()} a driftling to give it a lantern`,
+  prism: `Prism: ${tapWord()} a driftling to give it a prism`,
+  kite: `Kite: ${tapWord()} a driftling to give it a kite`,
 };
 function whyNotText(i: number, s: Skill): string | null {
   const why = sim.whyNot(i, s);

@@ -6,13 +6,16 @@ import { onSettings, settings } from "../ui/settings";
 
 export const SKILL_NAME: Record<Skill, string> = {
   guide: "guide", builder: "builder", basher: "basher", digger: "digger", floater: "floater", climber: "climber", bomber: "bomber", wisp: "wisp", lantern: "lantern",
+  prism: "prism", kite: "kite",
 };
 /** Felt per skill, as in the reference shelf (and a colour-blind-safe set). */
 const FELT: Record<Skill, FeltColor> = {
   guide: "cream", builder: "sage", basher: "rose", digger: "sky", floater: "sage", climber: "cream", bomber: "pink", wisp: "slate", lantern: "butter",
+  prism: "lilac", kite: "sky",
 };
 const FELT_SAFE: Record<Skill, FeltColor> = {
   guide: "butter", builder: "peach", basher: "pink", digger: "sky", floater: "teal", climber: "stone", bomber: "coral", wisp: "lilac", lantern: "gold",
+  prism: "slate", kite: "peach",
 };
 
 const HEX: Record<FeltColor, string> = {
@@ -25,7 +28,7 @@ export function skillColor(s: Skill): string {
   return HEX[feltOf(s)];
 }
 
-const ORDER: Skill[] = ["guide", "builder", "basher", "digger", "floater", "bomber", "climber", "wisp", "lantern"];
+const ORDER: Skill[] = ["guide", "builder", "basher", "digger", "floater", "bomber", "climber", "wisp", "lantern", "prism", "kite"];
 
 export interface HudCallbacks {
   onSkill(s: Skill): void;

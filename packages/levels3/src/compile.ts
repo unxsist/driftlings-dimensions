@@ -1,5 +1,6 @@
-import { TPS, bakeEdge, type EdgeKind, type PathLevel } from "@driftlings/pathsim";
+import { TPS, bakeEdge, bakeLight, dcos, dhypot, dsin, type EdgeKind, type LightGraph, type PathLevel, type QVec } from "@driftlings/pathsim";
 import { BASE_Y, DEFAULT_MARGIN, DEFAULT_WIDTH, type EdgeSpec, type LevelSpec } from "./spec";
+import { LevelError, errorsOf, validate } from "./validate";
 
 type V3 = [number, number, number];
 
@@ -23,12 +24,20 @@ export interface Compiled {
   nodeNames: string[];
   nodePos: V3[];
   edges: EdgeGeo[];
+  /** The light points' names (beacons first, then points on the light), in `level.light` order. */
+  lightNames: string[];
 }
 
-const ONE_WAY: EdgeKind[] = ["drop", "dig", "climb", "lift", "bounce", "cart", "gust"];
+/** Kinds that only go one way, from `from` to `to`. */
+export const ONE_WAY: readonly EdgeKind[] = ["drop", "dig", "climb", "lift", "bounce", "cart", "gust", "updraft"];
 
-/** Turn a written level into the path graph the sim walks (and shapes for the generator). */
+/**
+ * Turn a written level into the path graph the sim walks (and shapes for the generator).
+ * Checks it first: a level with errors (see `validate()`) throws a LevelError listing them.
+ */
 export function compile(spec: LevelSpec): Compiled {
+  const errors = errorsOf(validate(spec));
+  if (errors.length) throw new LevelError(spec.id, errors);
   const nodeNames = Object.keys(spec.nodes);
   const idx = (n: string) => {
     const k = nodeNames.indexOf(n);
@@ -40,6 +49,7 @@ export function compile(spec: LevelSpec): Compiled {
     return [s.at[0], BASE_Y + s.h, s.at[1]];
   });
   const edgeName = (e: EdgeSpec) => e.name ?? `${e.from}-${e.to}`;
+  const light = lightOf(spec, nodeNames, nodePos);
   const geos: EdgeGeo[] = [];
   const pathEdges = spec.edges.map((e) => {
     const kind = e.kind ?? "walk";
@@ -52,6 +62,11 @@ export function compile(spec: LevelSpec): Compiled {
       if (!e.pad) throw new Error(`${spec.id}: gate ${edgeName(e)} has no switch (pad)`);
       if (!spec.nodes[e.pad]?.switch) throw new Error(`${spec.id}: gate ${edgeName(e)}: "${e.pad}" isn't a switch node`);
       pe.pad = idx(e.pad);
+    }
+    if (e.power !== undefined) {
+      const p = light.names.indexOf(e.power);
+      if (p < 0) throw new Error(`${spec.id}: ${edgeName(e)} is powered by "${e.power}", which isn't a light point`);
+      pe.power = p;
     }
     geos.push({
       kind, name: edgeName(e), from: e.from, to: e.to, pts: pe.pts.map((p) => [p[0] / 1024, p[1] / 1024, p[2] / 1024] as V3),
@@ -83,7 +98,10 @@ export function compile(spec: LevelSpec): Compiled {
     id: spec.id,
     name: spec.name,
     hint: spec.hint,
-    nodes: nodeNames.map((n, k) => ({ pos: nodePos[k]!.map((v) => Math.round(v * 1024)) as [number, number, number], ...(spec.nodes[n]!.exit ? { exit: true } : {}), ...(spec.nodes[n]!.switch ? { pad: true } : {}) })),
+    nodes: nodeNames.map((n, k) => ({
+      pos: nodePos[k]!.map((v) => Math.round(v * 1024)) as [number, number, number],
+      ...(spec.nodes[n]!.exit ? { exit: true } : {}), ...(spec.nodes[n]!.switch ? { pad: true } : {}), ...(spec.nodes[n]!.facet ? { facet: true } : {}),
+    })),
     edges: pathEdges,
     defaults,
     entrance: { node: entranceNode, edge: entranceEdge },
@@ -103,7 +121,33 @@ export function compile(spec: LevelSpec): Compiled {
     parTime: Math.round(spec.par * TPS),
     stars: spec.stars,
   };
-  return { spec, level, nodeNames, nodePos, edges: geos };
+  if (light.graph) level.light = light.graph;
+  return { spec, level, nodeNames, nodePos, edges: geos, lightNames: light.names };
+}
+
+/**
+ * The light graph: beacons (in the order written), then the path points the light names (in
+ * node order) become light points; lanes and sources by index. No light, no graph (so levels
+ * without light compile, and fingerprint, exactly as before).
+ */
+function lightOf(spec: LevelSpec, nodeNames: string[], nodePos: V3[]): { graph?: LightGraph; names: string[] } {
+  const beacons = spec.beacons ?? {};
+  const named = new Set<string>([...(spec.light?.sources ?? []), ...(spec.light?.lanes ?? []).flat()]);
+  for (const e of spec.edges) if (e.power !== undefined) named.add(e.power);
+  const own = (n: string) => Object.prototype.hasOwnProperty.call(beacons, n);
+  const names = [...Object.keys(beacons), ...nodeNames.filter((n) => named.has(n) && !own(n))];
+  if (!names.length) return { names };
+  const q = (v: number) => Math.round(v * 1024);
+  const points: QVec[] = names.map((n) => {
+    const b = own(n) ? beacons[n] : undefined;
+    const p: V3 = b ? [b.at[0], BASE_Y + b.h, b.at[1]] : nodePos[nodeNames.indexOf(n)]!;
+    return [q(p[0]), q(p[1]), q(p[2])];
+  });
+  const node = names.map((n) => (own(n) ? -1 : nodeNames.indexOf(n)));
+  const at = (n: string) => names.indexOf(n);
+  const lanes = (spec.light?.lanes ?? []).map(([a, b]) => [at(a), at(b)] as [number, number]);
+  const sources = (spec.light?.sources ?? []).map(at);
+  return { graph: bakeLight(points, node, lanes, sources), names };
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -111,7 +155,8 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /**
  * Control points for an edge from a to b. Walks bend through `via` (heights blended along the
- * way unless given); links take the shape of what happens on them.
+ * way unless given); links take the shape of what happens on them. Deterministic maths only
+ * (`dsin`, `dhypot`): these points become the sim's integers.
  */
 function shape(kind: EdgeKind, a: V3, b: V3, via: ([number, number] | [number, number, number])[]): V3[] {
   const at = (t: number, y: number): V3 => [lerp(a[0], b[0], t), y, lerp(a[2], b[2], t)];
@@ -134,6 +179,20 @@ function shape(kind: EdgeKind, a: V3, b: V3, via: ([number, number] | [number, n
       return [a, at(0.25, lerp(a[1], b[1], 0.2)), at(0.5, lerp(a[1], b[1], 0.6)), at(0.75, lerp(a[1], b[1], 0.92)), b];
     case "dig":
       return [a, at(0.5, lerp(a[1], b[1], 0.5)), b];
+    case "rune":
+      // Straight from stone to stone: the warp is drawn as a shimmer between them.
+      return [a, b];
+    case "updraft": {
+      // Up the column of wind, curling over onto the ledge at the top (a quarter circle).
+      const out: V3[] = [];
+      for (let k = 0; k <= 8; k++) {
+        const t = (k / 8) * (Math.PI / 2);
+        out.push(at(1 - dcos(t), lerp(a[1], b[1], dsin(t))));
+      }
+      out[0] = a;
+      out[8] = b;
+      return out;
+    }
     case "bounce": {
       // Thrown up in a high arc over the lip, landing on the ledge.
       const out: V3[] = [];
@@ -152,7 +211,7 @@ function shape(kind: EdgeKind, a: V3, b: V3, via: ([number, number] | [number, n
       const out: V3[] = [];
       for (let k = 0; k <= 10; k++) {
         const t = k / 10;
-        out.push(at(t, lerp(a[1], b[1], t) + Math.sin(t * Math.PI) * 1.6));
+        out.push(at(t, lerp(a[1], b[1], t) + dsin(t * Math.PI) * 1.6));
       }
       out[10] = b;
       return out;
@@ -161,7 +220,7 @@ function shape(kind: EdgeKind, a: V3, b: V3, via: ([number, number] | [number, n
       // Walks, bridges, tunnels: through the bends; heights blend smoothly by distance.
       const xz: [number, number, number | undefined][] = [[a[0], a[2], a[1]], ...via.map((v) => [v[0], v[1], v[2] === undefined ? undefined : v[2] + BASE_Y] as [number, number, number | undefined]), [b[0], b[2], b[1]]];
       const d = [0];
-      for (let k = 1; k < xz.length; k++) d.push(d[k - 1]! + Math.hypot(xz[k]![0] - xz[k - 1]![0], xz[k]![1] - xz[k - 1]![1]));
+      for (let k = 1; k < xz.length; k++) d.push(d[k - 1]! + dhypot(xz[k]![0] - xz[k - 1]![0], xz[k]![1] - xz[k - 1]![1]));
       const total = d[d.length - 1]! || 1;
       return xz.map(([x, z, y], k) => [x, y ?? lerp(a[1], b[1], smooth(d[k]! / total)), z]);
     }

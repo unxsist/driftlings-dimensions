@@ -50,9 +50,10 @@ export async function readBytes(req: Request, max: number): Promise<Uint8Array> 
   return out;
 }
 
-/** Read a JSON object body of at most `max` bytes. */
+/** Read a JSON object body of at most `max` bytes (an empty body reads as `{}`). */
 export async function readJson(req: Request, max: number): Promise<Record<string, unknown>> {
   const bytes = await readBytes(req, max);
+  if (bytes.length === 0) return {};
   let v: unknown;
   try {
     v = JSON.parse(new TextDecoder().decode(bytes));

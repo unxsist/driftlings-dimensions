@@ -13,7 +13,8 @@ import { LanternHud, SKILL_NAME, skillColor } from "./hud/lanternHud";
 import { openSettings } from "./ui/settingsPanel";
 import { bindSettings } from "./ui/applySettings";
 import { actionOf, settings, onSettings } from "./ui/settings";
-import { markPlayed, record } from "./ui/progress";
+import { hasSeen, markPlayed, markSeen, record } from "./ui/progress";
+import { introCard, pauseCard, type NewThing } from "./hud/cards";
 import { audio, initAudio } from "./audio";
 import { PathView, departHeading, headingOf } from "./path/pathView";
 import { BranchArrows } from "./path/branchArrows";
@@ -119,6 +120,11 @@ let touchJunction = -1;
 let lastTap = { t: 0, x: 0, y: 0 };
 let selectedAt = 0;
 let settingsOpen: (() => void) | null = null;
+/** The intro card is up: the Driftlings wait for it to close. */
+let holding = false;
+/** The pause menu or intro card that's open (closes it), if any. */
+let cardOpen: (() => void) | null = null;
+let introShown = false;
 let focus = 1;
 let hoverSince = 0, hoverWho = -1;
 const mousePx = { x: -100, y: -100 };
@@ -177,10 +183,84 @@ function start() {
   world.buds.reset();
   rewindsLeft = REWINDS;
   world.terrain.reload(fieldBytes.slice());
-  hud.setup({ world: `the ${spec.world}`, name: level.name, driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: level.hint });
+  hud.setup({ world: `the ${spec.world}`, name: level.name, driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !introShown && wantIntro ? undefined : level.hint });
   selected = hud.skills[0] ?? null;
   selectedAt = performance.now();
   markPlayed(fileName);
+  if (!introShown && wantIntro) {
+    introShown = true;
+    showIntro();
+  }
+}
+
+// ─── The intro card and the pause menu ──────────────────────────────────────
+const WORLD_NAME: Record<string, string> = { meadow: "The Meadow", crystal: "Crystal Caverns", cloud: "Cloud Sea Ruins", mushroom: "Mushroom Forest" };
+/** A few lines on why the Driftlings drift, the first time a world is visited. */
+const STORY: Record<string, string> = {
+  meadow: "Every Driftling is born in a portal's swirl, and drifts until it finds a lantern-tree to call home. In the Meadow the lanterns are already lit. Show them the way.",
+  crystal: "Under the islands the light comes from the stone itself. The Driftlings follow any glow, so mind which one they chase.",
+  cloud: "The old cloud temples float on the wind. Up here a gust can carry you across, if you've an umbrella to catch it.",
+  mushroom: "Night in the forest. The caps glow, the spirit glass only holds where a lantern shines, and the Driftlings keep close together.",
+};
+const MECH: Partial<Record<string, NewThing>> = {
+  stone: { color: "lilac", name: "Float stones", text: "carry anyone who steps on them up to the ledge above." },
+  spirit: { color: "teal", name: "Spirit glass", text: "a ghostly bridge that only holds while a lantern is near." },
+  bounce: { color: "coral", name: "Bounce caps", text: "a springy mushroom throws you up to a higher ledge." },
+  cart: { color: "butter", name: "Mine carts", text: "hop in for a quick ride, one way only." },
+  gust: { color: "sky", name: "Gusts", text: "wind across a gap. Only Driftlings with an umbrella glide over." },
+};
+// Headless captures and tests skip the card (navigator.webdriver); ?intro forces it, ?nointro hides it.
+const wantIntro = q.has("intro") || (!navigator.webdriver && !q.has("nointro"));
+
+function showIntro() {
+  const fresh: NewThing[] = [], keys: string[] = [];
+  for (const s of Object.keys(level.skills) as Skill[]) {
+    if (hasSeen(`skill:${s}`)) continue;
+    fresh.push({ skill: s, name: SKILL_NAME[s][0]!.toUpperCase() + SKILL_NAME[s].slice(1), text: WHAT[s] + "." });
+    keys.push(`skill:${s}`);
+  }
+  const kinds = new Set(level.edges.map((e) => (e.kind === "lift" && e.stone ? "stone" : e.kind)));
+  for (const k of kinds) {
+    const m = MECH[k];
+    if (!m || hasSeen(`mech:${k}`)) continue;
+    fresh.push(m);
+    keys.push(`mech:${k}`);
+  }
+  const story = hasSeen(`world:${spec.world}`) ? undefined : STORY[spec.world];
+  keys.push(`world:${spec.world}`);
+  const inWorld = names.filter((n) => parseSpec(levelText(n)).world === spec.world);
+  const n = Math.max(1, inWorld.indexOf(fileName) + 1);
+  const par = Math.round(level.parTime / 60);
+  holding = true;
+  cardOpen = introCard({
+    world: WORLD_NAME[spec.world] ?? spec.world, n, name: level.name, total: level.driftlings, quota: level.saveQuota,
+    par: `${Math.floor(par / 60)}:${String(par % 60).padStart(2, "0")}`, hint: level.hint, story, fresh,
+    onGo: () => {
+      holding = false;
+      cardOpen = null;
+      markSeen(keys);
+      audio.sfx("uiClick");
+      if (level.hint && settings().gameplay.hints) hud.hint(level.hint, 9000);
+    },
+  });
+}
+
+/** Escape, or the window losing focus: pause with a menu. */
+function showPauseMenu() {
+  if (cardOpen || settingsOpen || sim.finished) return;
+  const was = paused;
+  paused = true;
+  const done = (f?: () => void) => () => {
+    cardOpen = null;
+    paused = was;
+    f?.();
+  };
+  cardOpen = pauseCard({
+    resume: done(() => (paused = false)),
+    restart: done(() => start()),
+    settings: done(() => showSettings()),
+    galaxy: () => (location.href = "/galaxy.html"),
+  });
 }
 
 /** Five seconds back: replay the inputs made before then (the sim is exact). */
@@ -509,7 +589,7 @@ function lookThere() {
 // Space pauses — unless it was held to drag the camera around.
 let spaceDown = false, spaceDragged = false;
 addEventListener("keydown", (e: KeyboardEvent) => {
-  if (settingsOpen || e.metaKey || e.ctrlKey) return;
+  if (settingsOpen || cardOpen || e.metaKey || e.ctrlKey) return;
   if (e.key === " ") {
     e.preventDefault();
     if (!e.repeat) {
@@ -530,7 +610,7 @@ addEventListener("keydown", (e: KeyboardEvent) => {
   else if (a === "rewind") rewind();
   else if (a === "rateDown") setRate(Math.max(1, sim.rate - 10));
   else if (a === "rateUp") setRate(Math.min(99, sim.rate + 10));
-  else if (a === "menu") showSettings();
+  else if (a === "menu") showPauseMenu();
   if (a.startsWith("pan")) e.preventDefault();
 });
 addEventListener("keyup", (e: KeyboardEvent) => {
@@ -542,7 +622,7 @@ addEventListener("pointermove", () => {
   if (spaceDown && drag && drag.moved > 6) spaceDragged = true;
 });
 addEventListener("blur", () => {
-  if (settings().gameplay.autoPause && !sim.finished && !paused) togglePause();
+  if (settings().gameplay.autoPause && !sim.finished && !paused && !holding) showPauseMenu();
 });
 
 const toPx = (v: Vector3) => [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight] as const;
@@ -743,7 +823,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const t = now / 1000;
-  if (!paused && !sim.finished) {
+  if (!paused && !holding && !sim.finished) {
     if (hovered !== hoverWho) {
       hoverWho = hovered;
       hoverSince = now;

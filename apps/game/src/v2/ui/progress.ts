@@ -55,3 +55,25 @@ export function unlocked(order: string[], level: string): boolean {
   if (new URLSearchParams(location.search).has("unlockAll")) return true;
   return (bestOf(order[k - 1]!)?.stars ?? 0) > 0;
 }
+
+/** What the player has already been introduced to: "skill:builder", "mech:gust", "world:meadow". */
+const SEEN_KEY = SAVE_PREFIX + "seen";
+function seenSet(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+export function hasSeen(key: string): boolean {
+  return seenSet().has(key);
+}
+export function markSeen(keys: string[]) {
+  const s = seenSet();
+  for (const k of keys) s.add(k);
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...s]));
+  } catch {
+    /* private mode */
+  }
+}

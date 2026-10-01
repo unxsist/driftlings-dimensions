@@ -74,9 +74,8 @@
 .lh .plaque.no { color: #9b3522; }
 .lh .plaque.ok { color: var(--lf-ok); }
 .lh .plaque[hidden] { display: block !important; opacity: 0; }
-.lh .hint { position: absolute; left: 50%; top: 22px; transform: translateX(-50%) rotate(0.6deg); font-size: 15px; font-weight: 800; color: var(--lf-ink-strong); max-width: min(560px, calc(100vw - 780px)); text-align: center; transition: opacity 1s, transform 1s; pointer-events: none; padding: 0 12px; z-index: 3; }
+.lh .hint { position: absolute; left: 50%; bottom: 210px; transform: translateX(-50%) rotate(0.6deg); font-size: 15px; font-weight: 800; color: var(--lf-ink-strong); max-width: min(620px, calc(100vw - 32px)); text-align: center; transition: opacity 1s, transform 1s; pointer-events: none; padding: 0 12px; z-index: 3; }
 .lh .hint.gone { opacity: 0; transform: translate(-50%, -12px); }
-@media (max-width: 1400px) { .lh .hint { top: auto; bottom: 210px; max-width: calc(100vw - 32px); } }
 
 .lh .banner { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%); font-family: var(--lf-title); font-weight: 600; font-size: 30px; color: var(--lf-ink-strong); animation: lh-banner 2.3s cubic-bezier(0.3, 1.5, 0.5, 1) forwards; pointer-events: none; white-space: nowrap; padding: 0 20px; }
 @keyframes lh-banner { 0% { transform: translate(-50%, -30%) scale(0.6) rotate(-4deg); opacity: 0; } 15% { transform: translate(-50%, -50%) scale(1.05) rotate(-2deg); opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(-50%, -70%) scale(0.95) rotate(-2deg); opacity: 0; } }
@@ -123,3 +122,23 @@
 .lh .card .actions button:hover { transform: translateY(-2px); }
 .lh .card .sp-lantern.l { left: -30px; top: 30px; }
 .lh .card .sp-lantern.r { right: -30px; top: 30px; }
+
+/* The intro card and the pause menu (hud/cards.ts). */
+.lh .card-wrap.closing { opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.lh .card-wrap.intro .card, .lh .card-wrap.pause .card { width: min(520px, 100%); }
+.lh .card .story { margin: 6px auto 4px; max-width: 420px; font-size: 15px; font-weight: 700; font-style: italic; color: var(--lf-ink-3); line-height: 1.4; }
+.lh .card .goal { margin: 8px 0 2px; font-size: 18px; font-weight: 800; color: var(--lf-ink-strong); }
+.lh .card .goal b { font-family: var(--lf-title); font-weight: 600; font-size: 22px; }
+.lh .card .goal .par { font-size: 15px; color: var(--lf-ink-3); }
+.lh .card .lhint { margin: 4px auto; max-width: 420px; font-size: 15px; font-weight: 700; color: var(--lf-ink-3); }
+.lh .card .new { margin: 10px auto 2px; max-width: 430px; text-align: left; border-top: 2px dashed rgba(140, 100, 60, 0.35); padding-top: 8px; }
+.lh .card .new .nh { font-family: var(--lf-title); font-weight: 600; font-size: 17px; color: var(--lf-ink-strong); text-align: center; margin-bottom: 4px; }
+.lh .card .new .nt { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 15px; font-weight: 700; color: var(--lf-ink-3); line-height: 1.3; }
+.lh .card .new .nt b { color: var(--lf-ink-strong); }
+.lh .card .new .nb { flex: none; width: 46px; height: 46px; background-size: cover; display: grid; place-items: center; }
+.lh .card .new .nb svg { width: 32px; height: 32px; }
+.lh .card .new .nb.dot { width: 30px; height: 30px; margin: 0 8px; }
+.lh .card .tiny { margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--lf-ink-3); opacity: 0.8; }
+.lh .card .actions.col { flex-direction: column; align-items: center; gap: 6px; margin: 10px 0 8px; }
+.lh .card .actions.col button { min-width: 250px; justify-content: center; min-height: 48px; }
+:root.lf-still .lh .card-wrap, :root.lf-still .lh .card { animation: none; }

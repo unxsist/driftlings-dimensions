@@ -460,6 +460,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
       }
     }
     if (this.sim.finished && !this.finishedShown) this.finish();
+    // Whoever heard of the finish may have taken the session away.
+    if (!this.attached) return;
 
     const dragging = aim.frame();
     const alpha = this.paused ? 1 : Math.min(1, this.acc / DT);

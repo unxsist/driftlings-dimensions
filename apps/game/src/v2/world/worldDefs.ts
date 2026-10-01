@@ -46,8 +46,11 @@ export interface WorldDef {
   underAt?(x: number, z: number): number;
   /** The exit hangs upside down under the island. */
   hangingExit?: boolean;
-  /** Level-specific extras (the brook and its waterfall mist). */
-  extras?(scene: { add(o: Object3D): void }): { update(dt: number): void };
+  /**
+   * Level-specific extras (the brook and its waterfall mist, lantern posts, signposts), added to
+   * `scene`; `dispose` says the island is going (what was added goes with it).
+   */
+  extras?(scene: { add(o: Object3D): void }): { update(dt: number): void; dispose?(): void };
   /** Decor props the level places. */
   props?: PropPlacement[];
   /** The level's sky and air (unset: the world's own). */

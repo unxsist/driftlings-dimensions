@@ -7,6 +7,7 @@ import { makeStream } from "../world/water";
 import { Mist } from "../world/particles";
 import { themeOf } from "../world/theme";
 import { Signposts } from "./signposts";
+import { disposeObject } from "../world/dispose";
 
 /** Every written level, by file name (the dev server reloads when one changes). */
 const FILES = import.meta.glob("../../../../../packages/levels3/levels/*.level.json5", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -145,13 +146,19 @@ export function worldDefOf(gen: Generated, field: Promise<Uint8Array>): WorldDef
       scene.add(posts.group);
       parts.push(posts);
       const signs = new Signposts(gen, themeOf(gen.spec.world));
+      let gone = false;
       void signs.load().then((ok) => {
+        // The island was taken down while the kit loaded: the signposts go too.
+        if (gone) return disposeObject(signs.group);
         if (!ok) return;
         scene.add(signs.group);
         posts.group.visible = false;
         parts.push(signs);
       });
-      return { update: (dt: number) => parts.forEach((p) => p.update(dt, performance.now() / 1000)) };
+      return {
+        update: (dt: number) => parts.forEach((p) => p.update(dt, performance.now() / 1000)),
+        dispose: () => (gone = true),
+      };
     },
   };
 }

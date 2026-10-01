@@ -10,16 +10,21 @@ import { kitShared } from "./kits";
  * geometry, materials and textures, which outlive any one island, so those are never freed here.
  * Everything else under the object (models parsed for it, merged statics, generated meshes)
  * belongs to whoever placed it.
+ *
+ * Takes each object out of the scene and frees what's under it, each resource once: geometries,
+ * materials and their textures, instance buffers, bone textures; its local lights are forgotten.
  */
-export function disposeObject(root: Object3D) {
-  root.removeFromParent();
+export function disposeObject(...roots: (Object3D | null | undefined)[]) {
   const done = new Set<object>();
   const free = (r: BufferGeometry | Material | Texture) => {
     if (kitShared.has(r) || done.has(r)) return;
     done.add(r);
     r.dispose();
   };
-  root.traverse((o) => {
+  for (const root of roots) root?.removeFromParent();
+  for (const root of roots) root?.traverse((o) => {
+    if (done.has(o)) return;
+    done.add(o);
     if (o instanceof LocalLight) o.forget();
     const m = o as Mesh & { dispose?: () => void; skeleton?: { dispose(): void } };
     // Instanced meshes free their instance buffers; skinned ones their bone texture.

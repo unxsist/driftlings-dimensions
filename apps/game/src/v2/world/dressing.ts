@@ -253,6 +253,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
         terrain.dispose();
       }
       spiritTerrain?.dispose();
+      extras?.dispose?.();
       grass.dispose();
       disposeObject(root);
     },

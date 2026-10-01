@@ -1,0 +1,514 @@
+import { Vector3, type Object3D } from "three/webgpu";
+import { LState, PathSim, SIM_VERSION, encodeReplay, fingerprint, score3, type Input, type PathLevel, type Skill } from "@driftlings/pathsim";
+import { runPlan, type Generated, type LevelSpec } from "@driftlings/levels3";
+import { SimDriftlings } from "../actors/simDriftlings";
+import { Planks } from "../world/levelProps";
+import { stageLevel } from "../path/stage";
+import { loadBridge } from "../world/decor";
+import type { LanternHud } from "../hud/lanternHud";
+import { actionOf, settings, onSettings } from "../ui/settings";
+import { markPlayed, record } from "../ui/progress";
+import { audio } from "../audio";
+import { PathView } from "../path/pathView";
+import { BranchArrows } from "../path/branchArrows";
+import { LinkProps } from "../path/linkProps";
+import { levelNames } from "../path/levelWorld";
+import { warmUp } from "../gfx/warmUp";
+import { disposeObject } from "../world/dispose";
+import type { World } from "../world/world";
+import { Aim, type AimHost, type Target } from "./aim";
+import { Cards, type CardHost } from "./cards";
+import { SimEvents, type EventStage } from "./simEvents";
+import { markers, syncHud, type HudSource } from "./hudFrame";
+import { mountHud, unmountHud } from "./hud";
+import type { PlayControls } from "./controls";
+import type { AttachOptions, PlayHandle, PlayMode, RunResult } from "./types";
+
+const Q = 1024;
+const DT = 1 / 60;
+const REWINDS = 3, REWIND_TICKS = 5 * 60;
+
+/**
+ * A level being played on an island: the simulation and its view, the Driftlings, the links,
+ * planks, junction arrows and signposts, the HUD, input, rewind, nuke, speed, the finish and its
+ * results, the intro and pause cards. `attach()` puts it on a world; `detach()` takes it all
+ * away again (the world, its terrain back as baked, and the camera stay), so the editor can play
+ * a level in place and go back to editing.
+ */
+export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
+  /** Put a level in play on this world. */
+  static async attach(o: AttachOptions): Promise<PlayHandle & { readonly debug: PlaySession }> {
+    const s = new PlaySession(o);
+    await s.build(o);
+    return {
+      frame: (now, dt) => s.frame(now, dt),
+      detach: () => s.detach(),
+      get inputs() {
+        return s.inputs;
+      },
+      get result() {
+        return s.result;
+      },
+      solve: () => s.solve(),
+      get sim() {
+        return s.sim;
+      },
+      debug: s,
+    };
+  }
+
+  readonly world: World;
+  readonly gen: Generated;
+  readonly level: PathLevel;
+  readonly spec: LevelSpec;
+  readonly key: string;
+  readonly mode: PlayMode;
+  readonly controls: PlayControls;
+  readonly canvas: HTMLCanvasElement;
+  readonly worldId: string;
+  private fieldBytes: Uint8Array;
+  private seedOpt: number;
+  private wantIntro: boolean;
+  private onFinish: AttachOptions["onFinish"];
+  private onExit: AttachOptions["onExit"];
+
+  driftlings!: SimDriftlings;
+  entrance!: EventStage["entrance"];
+  homes!: EventStage["homes"];
+  planks!: Planks;
+  arrows!: BranchArrows;
+  links!: LinkProps;
+  hud!: LanternHud;
+  aim!: Aim;
+  readonly cards: Cards;
+  readonly events: SimEvents;
+
+  // ─── Game state ───────────────────────────────────────────────────────────
+  sim!: PathSim;
+  view!: PathView;
+  inputs: Input[] = [];
+  /** A plan playing itself (`solve()`): inputs still to send. */
+  autoQueue: Input[] | null = null;
+  acc = 0;
+  speed = 1;
+  paused = false;
+  nukeArmed = false;
+  selected: Skill | null = null;
+  selectedAt = 0;
+  rewindsLeft = REWINDS;
+  seed = 1;
+  result: RunResult | null = null;
+  private introShown = false;
+  /** Aim slow-motion: the sim slows a touch while a skill hovers over a Driftling that can take it. */
+  private focus = 1;
+  private hoverSince = 0;
+  private hoverWho = -1;
+  private finishedShown = false;
+  /** Space pauses, unless it was held to drag the camera around. */
+  private spaceDown = false;
+  private spaceDragged = false;
+
+  /** Drawn once in the first frame (gfx/warmUp.ts), so nothing compiles mid-game. */
+  private warmSet: (Object3D | null | undefined)[] = [];
+  /** The warm-up's stand-ins (a signpost, a plank), freed with the session. */
+  private standIns: (Object3D | null)[] = [];
+  private listening = new AbortController();
+  private stops: (() => void)[] = [];
+  private timers = new Set<number>();
+  private attached = true;
+
+  private constructor(o: AttachOptions) {
+    this.world = o.world;
+    this.gen = o.gen;
+    this.level = o.gen.level;
+    this.spec = o.gen.spec;
+    this.key = o.level;
+    this.mode = o.mode;
+    this.controls = o.controls;
+    this.canvas = o.controls.canvas;
+    this.worldId = o.gen.spec.world;
+    this.fieldBytes = o.fieldBytes;
+    this.seedOpt = o.seed ?? 1;
+    this.wantIntro = o.intro ?? true;
+    this.onFinish = o.onFinish;
+    this.onExit = o.onExit;
+    this.cards = new Cards(this);
+    this.events = new SimEvents(this);
+  }
+
+  get camera() {
+    return this.world.rig.camera;
+  }
+
+  get settingsShown() {
+    return !!this.cards.settingsOpen;
+  }
+
+  private async build(o: AttachOptions) {
+    const { world, level } = this;
+    const scene = world.scene;
+    this.driftlings = await (o.driftlings ?? SimDriftlings.create("/assets/driftling.glb"));
+    scene.add(this.driftlings.group);
+    const { entrance, homes } = await stageLevel(scene, level);
+    this.entrance = entrance;
+    this.homes = homes;
+    this.driftlings.exitHub = homes[0]?.tree.hub ?? null;
+    const { plank } = await loadBridge();
+    this.planks = new Planks(plank.clone(true));
+    scene.add(this.planks.group);
+    this.arrows = new BranchArrows(level);
+    scene.add(this.arrows.group);
+    await this.arrows.loadKits();
+    const showDefaults = () => (this.arrows.group.children[0]!.visible = settings().gameplay.showDefaults);
+    showDefaults();
+    this.stops.push(onSettings(showDefaults));
+    this.driftlings.still = settings().access.reduceMotion;
+    this.stops.push(onSettings((st) => (this.driftlings.still = st.access.reduceMotion)));
+    this.links = new LinkProps(level);
+    scene.add(this.links.group);
+    await this.links.loadKits();
+
+    this.hud = mountHud({
+      onSkill: (s) => this.selectSkill(s),
+      onPause: () => this.togglePause(),
+      onSpeed: () => this.cycleSpeed(),
+      onNuke: () => this.nuke(),
+      onRestart: () => this.start(),
+      onRewind: () => this.rewind(),
+      onRate: (d) => this.setRate(Math.max(1, Math.min(99, this.sim.rate + d))),
+      onSettings: () => this.cards.showSettings(),
+      onMap: () => this.exit(),
+    });
+    const signal = this.listening.signal;
+    this.aim = new Aim(this, signal);
+    this.listenToKeys(signal);
+
+    this.start();
+    // Every Driftling the level has, made now; and everything that can turn up mid-game (all that's
+    // hidden in the scene, every driftling with all its gear, a planted signpost, a laid plank) drawn
+    // in the first frame, so no shader compiles during play (scripts/hitch.mjs checks).
+    this.driftlings.prepare(level.driftlings);
+    this.standIns = [this.arrows.specimen(), this.planks.specimen()];
+    this.warmSet = [scene, ...this.driftlings.specimens(), ...this.standIns];
+  }
+
+  // ─── Keys ─────────────────────────────────────────────────────────────────
+  private listenToKeys(signal: AbortSignal) {
+    addEventListener("keydown", (e: KeyboardEvent) => {
+      if (this.cards.settingsOpen || this.cards.cardOpen || e.metaKey || e.ctrlKey) return;
+      if (e.key === " ") {
+        e.preventDefault();
+        if (!e.repeat) {
+          this.spaceDown = true;
+          this.spaceDragged = false;
+        }
+        return;
+      }
+      const a = actionOf(e.key);
+      if (!a) return;
+      if (a.startsWith("skill")) {
+        const s = this.hud.skills[Number(a.slice(5)) - 1];
+        if (s) this.selectSkill(s);
+      } else if (a === "pause") this.togglePause();
+      else if (a === "speed") this.cycleSpeed();
+      else if (a === "nuke") this.nuke();
+      else if (a === "restart") this.start();
+      else if (a === "rewind") this.rewind();
+      else if (a === "rateDown") this.setRate(Math.max(1, this.sim.rate - 10));
+      else if (a === "rateUp") this.setRate(Math.min(99, this.sim.rate + 10));
+      else if (a === "menu") this.cards.showPause();
+      if (a.startsWith("pan")) e.preventDefault();
+    }, { signal });
+    addEventListener("keyup", (e: KeyboardEvent) => {
+      if (e.key !== " ") return;
+      if (this.spaceDown && !this.spaceDragged && !this.cards.settingsOpen) this.togglePause();
+      this.spaceDown = false;
+    }, { signal });
+    addEventListener("pointermove", () => {
+      if (this.spaceDown && this.aim.drag && this.aim.drag.moved > 6) this.spaceDragged = true;
+    }, { signal });
+    addEventListener("blur", () => {
+      if (settings().gameplay.autoPause && !this.sim.finished && !this.paused && !this.cards.holding) this.cards.showPause();
+    }, { signal });
+  }
+
+  /** A timer that goes with the session. */
+  private later(f: () => void, ms: number) {
+    const id = window.setTimeout(() => {
+      this.timers.delete(id);
+      f();
+    }, ms);
+    this.timers.add(id);
+  }
+
+  private newSim() {
+    return new PathSim(this.level, this.seed);
+  }
+
+  private arriveFrom() {
+    const c = this.entrance.core;
+    return [c.x * Q, c.y * Q, c.z * Q].map(Math.round) as [number, number, number];
+  }
+
+  /** (Re)start the level from the top. */
+  start() {
+    const { world, level, spec, hud } = this;
+    this.seed = this.seedOpt;
+    this.autoQueue = null;
+    this.sim = this.newSim();
+    this.view = new PathView(this.sim);
+    this.view.arriveFrom = this.arriveFrom();
+    this.inputs = [];
+    this.acc = 0;
+    this.speed = settings().gameplay.fastStart ? 2 : 1;
+    this.paused = false;
+    this.events.reset();
+    this.finishedShown = false;
+    this.planks.clear();
+    world.grass.clearHoles();
+    this.driftlings.reset();
+    world.buds.reset();
+    this.rewindsLeft = REWINDS;
+    void world.terrain.reload(this.fieldBytes.slice());
+    hud.setup({ world: `the ${spec.world}`, name: level.name, driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !this.introShown && this.wantIntro ? undefined : level.hint });
+    this.selected = hud.skills[0] ?? null;
+    this.selectedAt = performance.now();
+    if (this.mode === "campaign") markPlayed(this.key);
+    if (!this.introShown && this.wantIntro) {
+      this.introShown = true;
+      this.cards.showIntro();
+    }
+  }
+
+  /** Start over and let the level's own solution play. */
+  solve() {
+    this.start();
+    this.autoQueue = runPlan(this.gen.compiled, this.spec.solution ?? [], this.seed).inputs;
+  }
+
+  /** Five seconds back: replay the inputs made before then (the sim is exact). */
+  rewind() {
+    const { world, hud } = this;
+    if (this.sim.finished) return;
+    if (this.rewindsLeft <= 0) return hud.hint("no rewinds left", 1600);
+    if (this.sim.tick < 60) return hud.hint("nothing to rewind yet", 1400);
+    const target = Math.max(0, this.sim.tick - REWIND_TICKS);
+    this.inputs = this.inputs.filter((i) => i.tick < target);
+    this.autoQueue = null;
+    this.sim = this.newSim();
+    for (const i of this.inputs) this.sim.push(i);
+    this.planks.clear();
+    world.grass.clearHoles();
+    const brushes: unknown[] = [];
+    while (this.sim.tick < target) for (const e of this.sim.step()) this.events.terrainFor(e, brushes, true);
+    void world.terrain.reload(this.fieldBytes.slice(), brushes);
+    this.view = new PathView(this.sim);
+    this.view.arriveFrom = this.arriveFrom();
+    this.driftlings.reset();
+    this.acc = 0;
+    this.events.breakChain();
+    this.rewindsLeft--;
+    audio.sfx("rewind");
+    hud.banner(`rewound 5 s · ${this.rewindsLeft} left`, "#9d86d4");
+  }
+
+  selectSkill(s: Skill) {
+    this.selected = s;
+    this.aim.skillPicked();
+    this.selectedAt = performance.now();
+    audio.sfx("uiClick");
+  }
+
+  togglePause() {
+    this.paused = !this.paused;
+    audio.sfx(this.paused ? "pause" : "unpause");
+  }
+
+  cycleSpeed() {
+    this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1;
+    audio.sfx("uiClick", { pitch: this.speed / 2 + 0.5 });
+  }
+
+  send(inp: Input) {
+    this.sim.push(inp);
+    this.inputs.push(inp);
+  }
+
+  nuke() {
+    if (this.sim.nuked) return;
+    if (!this.nukeArmed) {
+      this.nukeArmed = true;
+      this.hud.hint("press nuke again… oh no!", 1800);
+      this.later(() => (this.nukeArmed = false), 2000);
+      return;
+    }
+    this.nukeArmed = false;
+    this.send({ tick: this.sim.tick, kind: "nuke" });
+    audio.sfx("nuke");
+  }
+
+  setRate(r: number) {
+    this.send({ tick: this.sim.tick, kind: "rate", rate: r });
+  }
+
+  /** Do what a click on this target does. */
+  act(t: Target) {
+    if (!t) return;
+    const { sim, selected } = this;
+    if (t.kind === "arrow") {
+      this.send({ tick: sim.tick, kind: "post", node: t.node, edge: t.edge });
+      audio.sfx("signpost");
+      return;
+    }
+    if (t.kind === "post") {
+      this.send({ tick: sim.tick, kind: "unpost", node: t.node });
+      audio.sfx("uiBack");
+      return;
+    }
+    const i = t.i;
+    // Clicking a guide lets it go (back into the crowd, the way it points).
+    if (sim.lem.state[i] === LState.GUIDE && (selected === "guide" || !selected || !sim.canAssign(i, selected))) {
+      this.send({ tick: sim.tick, kind: "release", driftling: i });
+      return;
+    }
+    if (!selected || !sim.canAssign(i, selected)) {
+      audio.sfx("uiBack");
+      return;
+    }
+    this.send({ tick: sim.tick, kind: "assign", driftling: i, skill: selected });
+    this.driftlings.onPicked(i, performance.now() / 1000);
+  }
+
+  /** Leave: to the galaxy, or back to editing. */
+  exit() {
+    this.onExit();
+  }
+
+  // ─── Finish ───────────────────────────────────────────────────────────────
+  private finish() {
+    const { sim, level, hud } = this;
+    this.finishedShown = true;
+    const sc = score3(level, sim.stats, sim.tick, sim.skills);
+    const secs = Math.ceil(sim.tick / 60);
+    audio.stinger(sc.passed ? "win" : "lose");
+    if (sc.passed) this.world.dirt.burst(this.homes[0]!.tree.hub.clone().add(new Vector3(0, 1.2, 0)), 80, 1.3, [1.0, 0.8, 0.45]);
+    const campaign = this.mode === "campaign";
+    // Runs the level's own solution played (`solve()`) don't count.
+    const best = this.autoQueue === null && campaign ? record(this.key, { stars: sc.passed ? sc.stars : 0, score: sc.total, saved: sim.stats.saved }) : false;
+    const inputs = [...this.inputs];
+    let replay: string | undefined;
+    try {
+      replay = encodeReplay({ v: SIM_VERSION, seed: this.seed, ticks: sim.tick, inputs });
+    } catch (e) {
+      console.warn("[play] the run doesn't make a replay:", (e as Error).message);
+    }
+    this.result = {
+      passed: sc.passed, saved: sim.stats.saved, total: level.driftlings, score: sc.total, stars: sc.passed ? sc.stars : 0,
+      ticks: sim.tick, seed: this.seed, inputs, levelKey: this.key, fingerprint: fingerprint(level), replay,
+    };
+    this.onFinish?.(this.result);
+    const names = levelNames(), at = names.indexOf(this.key);
+    const next = campaign && sc.passed && at >= 0 && names[at + 1] ? () => this.goToLevel(at + 1) : undefined;
+    this.later(() => {
+      hud.results(
+        {
+          passed: sc.passed, saved: sim.stats.saved, quota: level.saveQuota, total: level.driftlings, stars: sc.stars, score: sc.total, best,
+          timeText: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`,
+          rows: sc.lines.filter((l, k) => l.points !== 0 || k === 0).map((l) => [l.label, `${l.points > 0 ? "+" : ""}${l.points.toLocaleString()}`]),
+          note: !sc.passed ? `${level.saveQuota} needed` : sc.stars < 3 ? `3 stars at ${level.stars[1].toLocaleString()}` : sim.stats.saved === level.driftlings ? "everyone home — perfect!" : "three stars!",
+        },
+        { retry: () => this.start(), map: () => this.exit(), ...(next ? { next } : {}) },
+      );
+      // A play-test leads back to the editor rather than the galaxy.
+      if (this.mode === "test") {
+        const back = [...hud.el.querySelectorAll<HTMLButtonElement>(".r-map")].pop();
+        if (back?.lastChild) back.lastChild.textContent = " back to editing";
+      }
+    }, sc.passed ? 1800 : 900);
+  }
+
+  /** The campaign's level at this place (0-based), by its URL. */
+  private goToLevel(i: number) {
+    const u = new URL(location.href);
+    u.searchParams.set("level", String(i + 1));
+    location.href = u.toString();
+  }
+
+  // ─── A frame ──────────────────────────────────────────────────────────────
+  frame(now: number, dt: number) {
+    if (!this.attached) return;
+    const { world, driftlings, aim } = this;
+    const t = now / 1000;
+    if (!this.paused && !this.cards.holding && !this.sim.finished) {
+      if (aim.hovered !== this.hoverWho) {
+        this.hoverWho = aim.hovered;
+        this.hoverSince = now;
+      }
+      const aiming = settings().gameplay.aimSlowmo && !!this.selected && aim.hovered >= 0 && now - this.hoverSince > 250 && this.sim.canAssign(aim.hovered, this.selected);
+      this.focus += ((aiming ? 0.7 : 1) - this.focus) * Math.min(1, dt * 5);
+      this.acc += dt * this.speed * this.focus;
+      let steps = 0;
+      while (this.acc >= DT && steps < 16) {
+        this.acc -= DT;
+        const q = this.autoQueue;
+        if (q) while (q.length && q[0]!.tick <= this.sim.tick) this.send(q.shift()!);
+        driftlings.beforeStep(this.view);
+        this.events.handle(this.sim.step());
+        this.view.sync();
+        steps++;
+        if (this.sim.finished) break;
+      }
+    }
+    if (this.sim.finished && !this.finishedShown) this.finish();
+
+    const dragging = aim.frame();
+    const alpha = this.paused ? 1 : Math.min(1, this.acc / DT);
+    driftlings.update(this.view, alpha, t, this.paused ? 0 : dt, this.speed);
+    for (const p of world.buds.update(driftlings.positions(), dt)) world.dirt.burst(p.clone().setY(p.y + 0.3), 6, 0.25, [1.0, 0.85, 0.9]);
+    this.controls.cam.update(dt);
+    markers(this);
+    const { sim, arrows, selected } = this;
+    const armedForJunctions = selected === "guide" && (sim.left("guide") > 0 || arrows.junctions.some((n) => sim.posts[n]! >= 0 || sim.guideAt(n) >= 0));
+    const target = aim.target;
+    arrows.update(sim, dt, aim.nearJunction, armedForJunctions && !sim.finished, target?.kind === "arrow" ? `${target.node}:${target.edge}` : "");
+    world.update(t, dt, driftlings.positions(), aim.mouse);
+    this.entrance.update(t, dt, world.rig.camera.position);
+    for (const h of this.homes) h.tree.update(dt, t);
+    this.planks.update(dt);
+    this.links.update(dt, t, sim, (i) => driftlings.positionOf(i) ?? null);
+    // Lantern-bearers light their surroundings (and any spirit glass they near).
+    world.setLanterns(driftlings.lanternSpots(this.view));
+    syncHud(this, dragging);
+    // The first frame also draws the warm-up set (shown just for this render).
+    const unwarm = this.warmSet.length ? warmUp(world.scene, this.warmSet.splice(0)) : null;
+    world.render();
+    unwarm?.();
+  }
+
+  // ─── Going ────────────────────────────────────────────────────────────────
+  /** Take away everything the session added, and put the terrain back as it was baked. */
+  detach() {
+    if (!this.attached) return;
+    this.attached = false;
+    const { world, controls } = this;
+    this.listening.abort();
+    for (const stop of this.stops) stop();
+    for (const id of this.timers) clearTimeout(id);
+    this.timers.clear();
+    this.cards.closeAll();
+    controls.onGesture = null;
+    controls.cam.follow = null;
+    controls.cam.cancelDrag();
+    unmountHud(this.hud);
+    this.canvas.style.cursor = "default";
+    world.setLanterns([]);
+    world.grass.setTramplers([]);
+    world.grass.clearHoles();
+    world.buds.reset();
+    void world.terrain.reload(this.fieldBytes.slice());
+    disposeObject(
+      this.driftlings.group, ...this.driftlings.specimens(), this.entrance.group, ...this.homes.map((h) => h.tree.group),
+      this.planks.group, this.arrows.group, this.links.group, ...this.standIns,
+    );
+  }
+}

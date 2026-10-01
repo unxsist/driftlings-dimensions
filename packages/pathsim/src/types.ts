@@ -7,7 +7,8 @@
  */
 export type QVec = [number, number, number];
 
-export const SKILLS = ["guide", "builder", "basher", "digger", "floater", "climber", "bomber", "wisp", "lantern"] as const;
+/** Every skill, in a fixed order: replays store a skill as its index here, so only ever append. */
+export const SKILLS = ["guide", "builder", "basher", "digger", "floater", "climber", "bomber", "wisp", "lantern", "prism", "kite"] as const;
 export type Skill = (typeof SKILLS)[number];
 
 /**
@@ -29,8 +30,18 @@ export type Skill = (typeof SKILLS)[number];
  * - crumble: an old path over a gap that holds `crossings` driftlings (default 3); each one
  *   stepping on uses one up, and when none are left it falls away behind the last.
  * - gate: a garden gate, open only while a driftling stands guide on its switch (`pad`).
+ * - door: a crystal door, open only while the light point that powers it (`power`) is lit.
+ * - rune: a pair of teleport runes. Anyone may step on; the walker warps across in a fixed
+ *   48 ticks. Two-way unless `oneWay`; with `power`, it only works while that point is lit.
+ * - updraft: a rising column of wind; only kite-bearers ride it up (one way; Cloud Sea).
+ *
+ * A lift with `power` is open to everyone while its light point is lit (and needs a wisp
+ * otherwise).
  */
-export type EdgeKind = "walk" | "bridge" | "tunnel" | "dig" | "blast" | "drop" | "climb" | "lift" | "spirit" | "bounce" | "cart" | "gust" | "crumble" | "gate";
+export type EdgeKind = "walk" | "bridge" | "tunnel" | "dig" | "blast" | "drop" | "climb" | "lift" | "spirit" | "bounce" | "cart" | "gust" | "crumble" | "gate" | "door" | "rune" | "updraft";
+
+/** Every edge kind, in a fixed order (fingerprints store a kind as its index here: only append). */
+export const EDGE_KINDS: readonly EdgeKind[] = ["walk", "bridge", "tunnel", "dig", "blast", "drop", "climb", "lift", "spirit", "bounce", "cart", "gust", "crumble", "gate", "door", "rune", "updraft"];
 
 /** How hard (or hidden) a stretch of path is: scoring rewards the brave routes. */
 export type Route = "easy" | "hard" | "secret";
@@ -41,6 +52,8 @@ export interface PathNode {
   exit?: boolean;
   /** A switch: a guide standing here holds its gates open. */
   pad?: boolean;
+  /** A prism spot: a driftling carrying a prism sets it down here. */
+  facet?: boolean;
 }
 
 export interface PathEdge {
@@ -62,6 +75,30 @@ export interface PathEdge {
   crossings?: number;
   /** A gate: the node of the switch that holds it open. */
   pad?: number;
+  /** Doors, lifts and runes: the light point (index into `PathLevel.light.points`) powering it. */
+  power?: number;
+}
+
+/**
+ * Light (Crystal Caverns): beams run along lanes between light points, from the sources. At a
+ * point without a prism, light carries straight on (along `through`) or stops; at a point with
+ * a prism it splits along every other lane. Lit points power doors, lifts and runes.
+ */
+export interface LightGraph {
+  /** Where each light point stands (Q). */
+  points: QVec[];
+  /** The path node each point stands on (a prism spot can hold a prism), or -1 for a beacon. */
+  node: number[];
+  /** Lanes between two points: lane l runs points[lanes[l][0]] ↔ points[lanes[l][1]]. */
+  lanes: [number, number][];
+  /** The points that shine on their own: they send light along all their lanes. */
+  sources: number[];
+  /**
+   * Where light goes on at a point without a prism. Indexed by beam (a lane with a direction:
+   * 2·l for lanes[l][0] → lanes[l][1], 2·l + 1 the other way): the beam it carries on along
+   * from the far point (the most straight-on lane within about 60°), or -1 where it stops.
+   */
+  through: number[];
 }
 
 /** Something to pick up on the way (the first driftling past collects it). */
@@ -95,6 +132,8 @@ export interface PathLevel {
   parTime: number;
   /** Score thresholds for 2 and 3 stars (1 star = quota met). */
   stars: [number, number];
+  /** Light beams, prisms and what they power (Crystal Caverns). */
+  light?: LightGraph;
 }
 
 export const enum LState {
@@ -118,6 +157,10 @@ export const enum LState {
   RIDE = 14,
   /** Gliding on a gust under an umbrella. */
   GLIDE = 15,
+  /** Riding an updraft up under a kite. */
+  SOAR = 16,
+  /** Warping between teleport runes (a fixed 48 ticks). */
+  WARP = 17,
 }
 
 export const enum Cause {
@@ -133,6 +176,8 @@ export const enum Kit {
   BUILDER = 1,
   BASHER = 2,
   DIGGER = 3,
+  /** A prism, set down at the next prism spot (`facet`) it reaches. */
+  PRISM = 4,
 }
 
 export type Input =
@@ -177,4 +222,17 @@ export type SimEvent =
   /** A crumbling path fell away (its last walker stepped off). */
   | { t: "crumble"; edge: number }
   /** A gate swung open or shut (a guide stepped onto or off its switch). */
-  | { t: "gate"; edge: number; open: boolean };
+  | { t: "gate"; edge: number; open: boolean }
+  /** A prism was set down at prism spot `node`. */
+  | { t: "prism"; node: number; by: number }
+  /**
+   * The light changed (and once at the start, if anything shines): every beam now lit (2·lane,
+   * +1 when it runs from lanes[l][1] to lanes[l][0]) and every lit point, both ascending.
+   */
+  | { t: "light"; beams: number[]; points: number[] }
+  /** A crystal door opened or closed as its light point lit up or went dark. */
+  | { t: "door"; edge: number; open: boolean }
+  /** A kite-bearer caught an updraft. */
+  | { t: "soar"; id: number }
+  /** A driftling stepped onto a teleport rune and warps along edge `edge`. */
+  | { t: "warp"; id: number; edge: number };

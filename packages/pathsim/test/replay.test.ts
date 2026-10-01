@@ -226,7 +226,7 @@ function tiny(): PathLevel {
     nodes: [{ pos: [0, 0, 0] }, { pos: [8192, 0, 0], exit: true }],
     edges: [bakeEdge(0, 1, "walk", [[0, 0, 0], [8, 0, 0]])],
     defaults: {}, entrance: { node: 0, edge: 0 },
-    driftlings: 3, saveQuota: 2, releaseInterval: 60, skills: { guide: 1, bomber: 1 }, timeLimit: 600, parTime: 400, stars: [2000, 3000],
+    driftlings: 3, saveQuota: 2, releaseInterval: 60, skills: { guide: 1, bomber: 1, prism: 1, kite: 1 }, timeLimit: 600, parTime: 400, stars: [2000, 3000],
   };
 }
 

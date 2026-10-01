@@ -1,4 +1,4 @@
-import { TPS, bakeEdge, type EdgeKind, type PathLevel } from "@driftlings/pathsim";
+import { TPS, bakeEdge, dhypot, dsin, type EdgeKind, type PathLevel } from "@driftlings/pathsim";
 import { BASE_Y, DEFAULT_MARGIN, DEFAULT_WIDTH, type EdgeSpec, type LevelSpec } from "./spec";
 
 type V3 = [number, number, number];
@@ -111,7 +111,8 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /**
  * Control points for an edge from a to b. Walks bend through `via` (heights blended along the
- * way unless given); links take the shape of what happens on them.
+ * way unless given); links take the shape of what happens on them. Deterministic maths only
+ * (`dsin`, `dhypot`): these points become the sim's integers.
  */
 function shape(kind: EdgeKind, a: V3, b: V3, via: ([number, number] | [number, number, number])[]): V3[] {
   const at = (t: number, y: number): V3 => [lerp(a[0], b[0], t), y, lerp(a[2], b[2], t)];
@@ -152,7 +153,7 @@ function shape(kind: EdgeKind, a: V3, b: V3, via: ([number, number] | [number, n
       const out: V3[] = [];
       for (let k = 0; k <= 10; k++) {
         const t = k / 10;
-        out.push(at(t, lerp(a[1], b[1], t) + Math.sin(t * Math.PI) * 1.6));
+        out.push(at(t, lerp(a[1], b[1], t) + dsin(t * Math.PI) * 1.6));
       }
       out[10] = b;
       return out;
@@ -161,7 +162,7 @@ function shape(kind: EdgeKind, a: V3, b: V3, via: ([number, number] | [number, n
       // Walks, bridges, tunnels: through the bends; heights blend smoothly by distance.
       const xz: [number, number, number | undefined][] = [[a[0], a[2], a[1]], ...via.map((v) => [v[0], v[1], v[2] === undefined ? undefined : v[2] + BASE_Y] as [number, number, number | undefined]), [b[0], b[2], b[1]]];
       const d = [0];
-      for (let k = 1; k < xz.length; k++) d.push(d[k - 1]! + Math.hypot(xz[k]![0] - xz[k - 1]![0], xz[k]![1] - xz[k - 1]![1]));
+      for (let k = 1; k < xz.length; k++) d.push(d[k - 1]! + dhypot(xz[k]![0] - xz[k - 1]![0], xz[k]![1] - xz[k - 1]![1]));
       const total = d[d.length - 1]! || 1;
       return xz.map(([x, z, y], k) => [x, y ?? lerp(a[1], b[1], smooth(d[k]! / total)), z]);
     }

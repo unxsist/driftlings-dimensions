@@ -1,3 +1,4 @@
+import { isqrt } from "./detMath";
 import type { Stats } from "./sim";
 import type { PathLevel, Skill } from "./types";
 
@@ -5,7 +6,7 @@ import type { PathLevel, Skill } from "./types";
  * Score: the saves, how quickly (against par), how cleverly (links opened, heroes, skills
  * left unused, saves arriving in quick chains), which way (hard and secret routes, things
  * collected) and how completely (the perfect bonus). Stars: 1 for the quota, then the level's
- * two thresholds.
+ * two thresholds. Integer-only, so a server re-checking a run gets exactly the same score.
  */
 export interface Score3 {
   saved: number;
@@ -15,6 +16,7 @@ export interface Score3 {
   route: number;
   perfect: number;
   total: number;
+  /** The time multiplier (display only: `time` is worked out in whole thousandths). */
   timeMult: number;
   bestChain: number;
   stars: 0 | 1 | 2 | 3;
@@ -27,16 +29,18 @@ const CHAIN_WINDOW = 40;
 export function score3(level: PathLevel, stats: Stats, ticks: number, skillsLeft: Partial<Record<Skill, number>>): Score3 {
   const passed = stats.saved >= level.saveQuota;
   const base = stats.saved * 1000;
-  // Quicker than par pays, up to double; slower costs, down to half.
-  const timeMult = passed ? Math.max(0.5, Math.min(2, level.parTime / Math.max(1, ticks))) : 0.5;
-  const time = Math.round(base * (timeMult - 1));
+  // Quicker than par pays, up to double; slower costs, down to half (in thousandths).
+  const milli = passed ? Math.max(500, Math.min(2000, Math.trunc((level.parTime * 1000) / Math.max(1, ticks)))) : 500;
+  const time = stats.saved * (milli - 1000);
+  const timeMult = milli / 1000;
   // Chains: saves arriving within a moment of each other.
   let bestChain = 1, chain = 1, chainPts = 0;
   const t = stats.exitTicks;
   for (let k = 1; k <= t.length; k++) {
     if (k < t.length && t[k]! - t[k - 1]! <= CHAIN_WINDOW) chain++;
     else {
-      if (chain > 1) chainPts += Math.round(40 * Math.pow(chain, 1.5));
+      // 40 · chain^1.5, rounded: (√(6400·chain³) + 1) / 2, in whole numbers.
+      if (chain > 1) chainPts += (isqrt(6400 * chain * chain * chain) + 1) >> 1;
       bestChain = Math.max(bestChain, chain);
       chain = 1;
     }

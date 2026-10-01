@@ -1,0 +1,103 @@
+{
+  "simVersion": 1,
+  "levels": {
+    "first-steps": {
+      "fingerprint": "196bbad712e20492",
+      "hash": 2068542787,
+      "score": 7436,
+      "saved": 7,
+      "ticks": 2621
+    },
+    "mind-the-gap": {
+      "fingerprint": "e6a15891432956dc",
+      "hash": 1588382704,
+      "score": 13156,
+      "saved": 10,
+      "ticks": 6038
+    },
+    "up-and-over": {
+      "fingerprint": "826b2c0bfaca151c",
+      "hash": 4116042259,
+      "score": 7067,
+      "saved": 6,
+      "ticks": 4093
+    },
+    "brookside-stroll": {
+      "fingerprint": "9ffbada1e4b380ca",
+      "hash": 117429891,
+      "score": 13609,
+      "saved": 11,
+      "ticks": 3817
+    },
+    "three-hollows": {
+      "fingerprint": "cc74dab6e585d1e3",
+      "hash": 392920107,
+      "score": 26372,
+      "saved": 19,
+      "ticks": 6089
+    },
+    "crumbling-crossing": {
+      "fingerprint": "e1a1146c5c1de383",
+      "hash": 3656583960,
+      "score": 24460,
+      "saved": 14,
+      "ticks": 3981
+    },
+    "garden-gate": {
+      "fingerprint": "752276a6a3de8111",
+      "hash": 181387584,
+      "score": 22263,
+      "saved": 13,
+      "ticks": 3520
+    },
+    "lantern-terraces": {
+      "fingerprint": "da54c8a14be3d2e2",
+      "hash": 3814148403,
+      "score": 41919,
+      "saved": 29,
+      "ticks": 8148
+    },
+    "glimmer-mine": {
+      "fingerprint": "600f6f9097f026db",
+      "hash": 3530176804,
+      "score": 16819,
+      "saved": 13,
+      "ticks": 3998
+    },
+    "geode-deeps": {
+      "fingerprint": "130ce8bee10a64f9",
+      "hash": 3782074606,
+      "score": 42986,
+      "saved": 25,
+      "ticks": 5506
+    },
+    "updraft-steps": {
+      "fingerprint": "759c7807421da39c",
+      "hash": 428237378,
+      "score": 20182,
+      "saved": 17,
+      "ticks": 5794
+    },
+    "temple-of-winds": {
+      "fingerprint": "6ec39fcd2c29710a",
+      "hash": 752306336,
+      "score": 45507,
+      "saved": 28,
+      "ticks": 6635
+    },
+    "lantern-glade": {
+      "fingerprint": "b793cc5be2da4f12",
+      "hash": 438998586,
+      "score": 15190,
+      "saved": 11,
+      "ticks": 3378
+    },
+    "moonlit-spires": {
+      "fingerprint": "59d7b12728d078e6",
+      "hash": 3207633086,
+      "score": 34903,
+      "saved": 27,
+      "ticks": 6770
+    }
+  }
+}

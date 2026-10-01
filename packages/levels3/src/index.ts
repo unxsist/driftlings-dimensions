@@ -11,6 +11,7 @@ export * from "./compile";
 export * from "./decor";
 export * from "./validate";
 export * from "./terrain";
+export * from "./teach";
 
 /** Everything a written level becomes: the graph to play, the island to bake, the scenery. */
 export interface Generated {

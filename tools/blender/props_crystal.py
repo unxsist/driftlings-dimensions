@@ -1505,22 +1505,29 @@ def main():
     ensure_dirs()
     reset()
     make_materials()
+    E.materials()
     only = opt("only")
-    names = [n for n in ORDER if n in BUILD and (not only or n in only.split(","))]
+    names = [n for n in ORDER + E.E_ORDER if n in BUILD and (not only or n in only.split(","))]
     parts = [BUILD[n]() for n in names]
     if _GROUND:
         bpy.data.objects.remove(_GROUND[0])
     for o in parts:
         o.location = (0, 0, 0)
+    hubs = E.hub_objects()
     if not only:
-        export_glb(os.path.join(ASSETS, "crystal.glb"), parts)
+        export_glb(os.path.join(ASSETS, "crystal.glb"), parts + hubs)
     if "--previews" in ARGS:
         cavern_preview_scene()
         for o in parts:
             render_part(o, parts, **VIEW.get(o.name, {}))
         if not only:
-            preview_grid(parts, os.path.join(PREVIEWS, "crystal_parts.png"),
-                         [ORDER[:7], ORDER[7:]])
+            old = [o for o in parts if o.name in ORDER]
+            preview_grid(old, os.path.join(PREVIEWS, "crystal_parts.png"), [ORDER[:7], ORDER[7:]])
+            E.previews(parts, PREVIEWS, os.path.join(REPO, "docs", "gateE", "art"), save_jpg)
+
+
+import props_crystal_e as E      # noqa: E402  (Gate E: light mechanics, rune stones, grotto pieces)
+E.register(sys.modules[__name__])
 
 
 if __name__ == "__main__":

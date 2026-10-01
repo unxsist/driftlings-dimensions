@@ -23,7 +23,8 @@ export interface LevelSpec {
   perfect?: number;
   /** Seconds between releases at the default rate. */
   release: number;
-  /** Seconds. */
+  /** Seconds: a safety net only (the game is cozy: time never fails you). The level runs at
+   * least ten minutes and four times par whatever this says. */
   time: number;
   par: number;
   /** Score for two and three stars. */
@@ -53,6 +54,8 @@ export interface NodeSpec {
   lantern?: boolean;
   /** Out in the open sky (the end of a fall off the island): no land here. */
   void?: boolean;
+  /** A switch stone: a guide standing here holds the gates that name it open. */
+  switch?: boolean;
 }
 
 export interface EdgeSpec {
@@ -74,6 +77,10 @@ export interface EdgeSpec {
   cave?: boolean;
   /** Walk edges over a brook: a little plank bridge. */
   deck?: boolean;
+  /** Crumbling paths: how many driftlings it holds before it falls away (default 3). */
+  crossings?: number;
+  /** Gates: the switch node that holds it open. */
+  pad?: string;
 }
 
 export interface DecorSpec {

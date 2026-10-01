@@ -7,7 +7,7 @@ type V3 = [number, number, number];
 /** Grid cell size (world units) for the generator's maps. */
 const G = 0.25;
 /** Kinds whose path runs on the ground (the land grows around them). */
-const GROUND = new Set(["walk", "tunnel", "blast", "cart"]);
+const GROUND = new Set(["walk", "tunnel", "blast", "cart", "gate"]);
 
 /**
  * The island around a level's paths.
@@ -178,7 +178,7 @@ export class TerrainGen {
     for (const e of this.c.edges) {
       const p0 = e.pts[0]!, p1 = e.pts[e.pts.length - 1]!;
       switch (e.kind) {
-        case "bridge": case "spirit": case "gust": {
+        case "bridge": case "spirit": case "gust": case "crumble": {
           // A chasm across the land between the two banks, all the way down (a spirit bridge
           // spans it in glass; a gust blows across it).
           const len = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);

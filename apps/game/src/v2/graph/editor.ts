@@ -38,6 +38,8 @@ const KINDS: { id: EdgeKind; name: string; color: string; what: string }[] = [
   { id: "bounce", name: "bounce", color: "#35c7b6", what: "A bounce mushroom (one way): throws everyone up to the higher end." },
   { id: "cart", name: "mine cart", color: "#8c8f96", what: "A mine-cart ride (one way): quick." },
   { id: "gust", name: "gust", color: "#c9d9ec", what: "A wind current across a gap (one way): only driftlings with an umbrella glide over." },
+  { id: "crumble", name: "crumbling", color: "#d08a5e", what: "An old plank bridge over a gap: it holds a few crossings, then falls away behind the last." },
+  { id: "gate", name: "gate", color: "#d9b25a", what: "A garden gate: open only while a guide stands on its switch point." },
 ];
 const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k])) as Record<EdgeKind, (typeof KINDS)[number]>;
 const ONE_WAY: EdgeKind[] = ["drop", "dig", "climb", "lift", "bounce", "cart", "gust"];
@@ -463,6 +465,7 @@ function draw() {
     ctx.textAlign = "center";
     if (n.entrance) ctx.fillText("◎", px, py + 5);
     else if (n.exit) ctx.fillText("⌂", px, py + 5);
+    else if (n.switch) ctx.fillText("◈", px, py + 5);
     ctx.textAlign = "left";
     label(px + rad + 4, py - rad, `${nm}${tool === "height" || on ? `  ↕ ${n.h}` : ""}`, "#3a2a1e");
   }
@@ -610,6 +613,10 @@ function setKind(e: EdgeSpec, k: EdgeKind) {
   if (k === "walk") delete e.kind;
   else e.kind = k;
   if (k !== "lift") delete e.stone;
+  if (k !== "crumble") delete e.crossings;
+  if (k !== "gate") delete e.pad;
+  // A new gate holds to a switch already on the map, if there is one.
+  else e.pad ??= Object.keys(spec.nodes).find((n) => spec.nodes[n]!.switch);
 }
 function flip(e: EdgeSpec) {
   [e.from, e.to] = [e.to, e.from];
@@ -926,6 +933,7 @@ function nodeBlock(nm: string) {
     <h3>What it is</h3>${chips("role", [["point", "path point"], ["entrance", "the portal"], ["exit", "a way home"], ["void", "out in the sky"]], role)}
     <div class="f"><span>Height (tier)</span>${stepper("h", n.h, 0.5)}</div>
     <div class="f"><span>A lantern post here</span>${chips("lantern", [["no", "no"], ["yes", "yes"]], n.lantern ? "yes" : "no")}</div>
+    <div class="f"><span>A switch stone (a guide here holds gates open)</span>${chips("switch", [["no", "no"], ["yes", "yes"]], n.switch ? "yes" : "no")}</div>
     ${around.length >= 3 ? `<h3>Where it sends people (unguided)</h3>${around.map((e) => {
       const from = other(e), d = (spec.defaults ?? []).find((x) => x.node === nm && x.from === from);
       return `<div class="f"><span>arriving from ${from}</span><select data-from="${from}" style="font:inherit;font-size:15px;border:0;border-radius:8px;padding:2px 6px;background:#fffaf0"><option value="">straightest</option>${around.filter((a) => other(a) !== from).map((a) => `<option ${d?.to === other(a) ? "selected" : ""}>${other(a)}</option>`).join("")}</select></div>`;
@@ -938,6 +946,8 @@ function edgeBlock(k: number) {
     <p>${KIND[kind].what}</p>
     ${ONE_WAY.includes(kind) ? `<div class="f"><span>One way: ${e.from} → ${e.to}</span><button class="sp-pill stone small" id="eFlip">flip</button></div>` : ""}
     ${kind === "lift" ? `<div class="f"><span>Powered by a float stone (anyone floats up)</span>${chips("stone", [["no", "no"], ["yes", "yes"]], e.stone ? "yes" : "no")}</div>` : ""}
+    ${kind === "crumble" ? `<div class="f"><span>Crossings it holds</span>${stepper("crossings", e.crossings ?? 3)}</div>` : ""}
+    ${kind === "gate" ? `<div class="f"><span>Held open by the switch at</span><select id="ePad" style="font:inherit;font-size:15px;border:0;border-radius:8px;padding:2px 6px;background:#fffaf0">${Object.keys(spec.nodes).filter((n) => spec.nodes[n]!.switch).map((n) => `<option ${e.pad === n ? "selected" : ""}>${n}</option>`).join("") || "<option value=''>(make a point a switch first)</option>"}</select></div>` : ""}
     <h3>Route</h3>${chips("route", [["", "ordinary"], ["easy", "easy"], ["hard", "hard"], ["secret", "secret"]], e.route ?? "")}
     <p>Hard and secret routes score a bonus for each driftling home by them.</p>
     <div class="f"><span>Inside the island (a cave)</span>${chips("cave", [["no", "no"], ["yes", "yes"]], e.cave ? "yes" : "no")}</div>
@@ -954,7 +964,7 @@ function levelBlock(open: boolean) {
     <div class="f"><span>Driftlings</span>${stepper("driftlings", spec.driftlings)}</div>
     <div class="f"><span>To save</span>${stepper("quota", spec.quota)}</div>
     <div class="f"><span>Seconds between releases</span>${stepper("release", spec.release, 0.1)}</div>
-    <div class="f"><span>Time limit (s)</span>${stepper("time", spec.time, 10)}</div>
+    <div class="f"><span>Safety time limit (s)</span>${stepper("time", spec.time, 10)}</div>
     <div class="f"><span>Par (s)</span>${stepper("par", spec.par, 5)}</div>
     <div class="f"><span>★★ at</span>${stepper("stars0", spec.stars[0], 500)}</div>
     <div class="f"><span>★★★ at</span>${stepper("stars1", spec.stars[1], 500)}</div>
@@ -980,6 +990,12 @@ function bind(p: HTMLElement) {
       } else if (key === "lantern" && nodeSel) {
         if (v === "yes") spec.nodes[nodeSel]!.lantern = true;
         else delete spec.nodes[nodeSel]!.lantern;
+      } else if (key === "switch" && nodeSel) {
+        if (v === "yes") spec.nodes[nodeSel]!.switch = true;
+        else {
+          delete spec.nodes[nodeSel]!.switch;
+          for (const e of spec.edges) if (e.pad === nodeSel) delete e.pad;
+        }
       } else if (key === "kind" && edgeSel) setKind(edgeSel, v as EdgeKind);
       else if (key === "route" && edgeSel) {
         if (v) edgeSel.route = v as EdgeSpec["route"];
@@ -996,6 +1012,7 @@ function bind(p: HTMLElement) {
     const r = (v: number) => Math.round(v * 10) / 10;
     mutate(() => {
       if (key === "h" && nodeSel) spec.nodes[nodeSel]!.h = r(spec.nodes[nodeSel]!.h + by);
+      else if (key === "crossings" && edgeSel) edgeSel.crossings = Math.max(1, Math.min(9, (edgeSel.crossings ?? 3) + by));
       else if (key.startsWith("skill.")) {
         const k = key.slice(6) as keyof LevelSpec["skills"];
         const v = Math.max(0, (spec.skills[k] ?? 0) + by);
@@ -1034,6 +1051,11 @@ function bind(p: HTMLElement) {
     if (v) spec.hint = v;
     else delete spec.hint;
   });
+  txt("ePad", (v) => {
+    if (!edgeSel) return;
+    if (v) edgeSel.pad = v;
+    else delete edgeSel.pad;
+  });
   txt("eName", (v) => {
     if (!edgeSel) return;
     if (v) edgeSel.name = v;
@@ -1052,6 +1074,7 @@ function bind(p: HTMLElement) {
       for (const e of spec.edges) {
         if (e.from === nodeSel) e.from = to;
         if (e.to === nodeSel) e.to = to;
+        if (e.pad === nodeSel) e.pad = to;
       }
       for (const d of spec.defaults ?? []) for (const k of ["node", "from", "to"] as const) if (d[k] === nodeSel) d[k] = to;
       sel = { kind: "node", name: to };

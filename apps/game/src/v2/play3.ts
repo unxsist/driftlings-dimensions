@@ -208,6 +208,8 @@ const MECH: Partial<Record<string, NewThing>> = {
   bounce: { color: "coral", name: "Bounce caps", text: "a springy mushroom throws you up to a higher ledge." },
   cart: { color: "butter", name: "Mine carts", text: "hop in for a quick ride, one way only." },
   gust: { color: "sky", name: "Gusts", text: "wind across a gap. Only Driftlings with an umbrella glide over." },
+  crumble: { color: "peach", name: "Crumbling bridges", text: "hold only a few crossings: a knot on the post for each. Then they fall away." },
+  gate: { color: "butter", name: "Garden gates", text: "open only while a guide stands on their switch stone." },
 };
 // Headless captures and tests skip the card (navigator.webdriver); ?intro forces it, ?nointro hides it.
 const wantIntro = q.has("intro") || (!navigator.webdriver && !q.has("nointro"));
@@ -480,6 +482,24 @@ function handle(events: SimEvent[]) {
         world.dirt.burst(m.add(new Vector3(0, 0.6, 0)), 60, 1.2, [0.6, 0.9, 1.0]);
         audio.sfx("collectGolden", { pos: at(m), pitch: 1.4 });
         hud.banner("the spirit glass wakes!");
+        break;
+      }
+      case "crack": {
+        // An old plank creaks underfoot; the last crossing gets a warning.
+        audio.sfx("brick", { pos: at(lemWorld(e.by)), pitch: 0.45 + e.left * 0.08, volume: 0.6 });
+        if (e.left === 0) hud.hint("that was the last crossing it could hold!", 2600);
+        break;
+      }
+      case "crumble": {
+        const E = level.edges[e.edge]!;
+        const m = wv(edgePoint(E, Math.trunc(edgeLen(E) / 2)));
+        world.dirt.burst(m, 70, 1.4, [0.55, 0.42, 0.3]);
+        audio.sfx("bash", { pos: at(m), pitch: 0.6 });
+        break;
+      }
+      case "gate": {
+        const E = level.edges[e.edge]!;
+        audio.sfx(e.open ? "signpost" : "uiBack", { pos: at(wv(E.pts[0]!)), pitch: e.open ? 1.2 : 0.8 });
         break;
       }
       case "ride":

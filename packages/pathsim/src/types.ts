@@ -26,8 +26,11 @@ export type Skill = (typeof SKILLS)[number];
  * - cart: a mine-cart ride along rails — quick, one way (Crystal Caverns).
  * - gust: a wind current across a gap; driftlings with an umbrella glide over it, the rest
  *   won't step off (one way; Cloud Sea).
+ * - crumble: an old path over a gap that holds `crossings` driftlings (default 3); each one
+ *   stepping on uses one up, and when none are left it falls away behind the last.
+ * - gate: a garden gate, open only while a driftling stands guide on its switch (`pad`).
  */
-export type EdgeKind = "walk" | "bridge" | "tunnel" | "dig" | "blast" | "drop" | "climb" | "lift" | "spirit" | "bounce" | "cart" | "gust";
+export type EdgeKind = "walk" | "bridge" | "tunnel" | "dig" | "blast" | "drop" | "climb" | "lift" | "spirit" | "bounce" | "cart" | "gust" | "crumble" | "gate";
 
 /** How hard (or hidden) a stretch of path is: scoring rewards the brave routes. */
 export type Route = "easy" | "hard" | "secret";
@@ -36,6 +39,8 @@ export interface PathNode {
   pos: QVec;
   /** Reaching this node brings a driftling home. */
   exit?: boolean;
+  /** A switch: a guide standing here holds its gates open. */
+  pad?: boolean;
 }
 
 export interface PathEdge {
@@ -53,6 +58,10 @@ export interface PathEdge {
   stone?: boolean;
   /** A drop's height (Q): above SPLAT_HEIGHT it's deadly without an umbrella. */
   drop?: number;
+  /** A crumbling path: how many driftlings it holds before it falls away (default 3). */
+  crossings?: number;
+  /** A gate: the node of the switch that holds it open. */
+  pad?: number;
 }
 
 /** Something to pick up on the way (the first driftling past collects it). */
@@ -162,4 +171,10 @@ export type SimEvent =
   | { t: "ride"; id: number; edge: number }
   | { t: "glide"; id: number }
   /** A lantern lit a spirit bridge. */
-  | { t: "lit"; edge: number; by: number };
+  | { t: "lit"; edge: number; by: number }
+  /** Someone stepped onto a crumbling path: `left` crossings remain (0: it's done for). */
+  | { t: "crack"; edge: number; by: number; left: number }
+  /** A crumbling path fell away (its last walker stepped off). */
+  | { t: "crumble"; edge: number }
+  /** A gate swung open or shut (a guide stepped onto or off its switch). */
+  | { t: "gate"; edge: number; open: boolean };

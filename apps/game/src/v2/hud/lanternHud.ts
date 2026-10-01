@@ -207,11 +207,14 @@ export class LanternHud {
     }
     const extra = Math.max(0, st.saved - st.quota);
     this.text(".count", `<b>${st.saved}</b> home${st.saved >= st.quota ? ` <span class="ok">✓${extra ? ` +${extra}` : ""}</span>` : ` · need ${st.quota}`}${st.out < st.total ? ` · ${st.out}/${st.total} out` : ""}${st.lost ? ` · ${st.lost} lost` : ""}`, true);
-    const secs = Math.max(0, Math.ceil(st.timeLeft / 60));
-    this.text(".clock .t", `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`);
-    this.q<HTMLElement>(".clock .t").classList.toggle("low", secs < 30);
-    const parLeft = Math.ceil((st.par - st.elapsed) / 60);
-    this.text(".clock .p", parLeft > 0 ? `par ${Math.floor(parLeft / 60)}:${String(parLeft % 60).padStart(2, "0")}` : "past par");
+    // Cozy: the clock counts up against par (for the stars); it never runs out on you.
+    const mmss = (ticks: number) => {
+      const t = Math.max(0, Math.floor(ticks / 60));
+      return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+    };
+    this.text(".clock .t", mmss(st.elapsed));
+    this.q<HTMLElement>(".clock .t").classList.remove("low");
+    this.text(".clock .p", st.elapsed <= st.par ? `par ${mmss(st.par)}` : "past par · no rush");
     for (const [s, el] of this.skillEls) {
       const n = st.skills[s] ?? 0;
       const tag = el.querySelector(".tag") as HTMLElement;

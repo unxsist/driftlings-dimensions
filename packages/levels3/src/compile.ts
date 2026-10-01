@@ -47,6 +47,12 @@ export function compile(spec: LevelSpec): Compiled {
     const ctrl = shape(kind, nodePos[a]!, nodePos[b]!, e.via ?? []);
     const drop = kind === "drop" ? nodePos[a]![1] - nodePos[b]![1] : undefined;
     const pe = bakeEdge(a, b, kind, ctrl, { oneWay: ONE_WAY.includes(kind), route: e.route, stone: e.stone, drop });
+    if (kind === "crumble" && e.crossings !== undefined) pe.crossings = e.crossings;
+    if (kind === "gate") {
+      if (!e.pad) throw new Error(`${spec.id}: gate ${edgeName(e)} has no switch (pad)`);
+      if (!spec.nodes[e.pad]?.switch) throw new Error(`${spec.id}: gate ${edgeName(e)}: "${e.pad}" isn't a switch node`);
+      pe.pad = idx(e.pad);
+    }
     geos.push({
       kind, name: edgeName(e), from: e.from, to: e.to, pts: pe.pts.map((p) => [p[0] / 1024, p[1] / 1024, p[2] / 1024] as V3),
       width: e.width ?? DEFAULT_WIDTH, margin: e.margin ?? DEFAULT_MARGIN, cave: !!e.cave, deck: !!e.deck,
@@ -77,7 +83,7 @@ export function compile(spec: LevelSpec): Compiled {
     id: spec.id,
     name: spec.name,
     hint: spec.hint,
-    nodes: nodeNames.map((n, k) => ({ pos: nodePos[k]!.map((v) => Math.round(v * 1024)) as [number, number, number], ...(spec.nodes[n]!.exit ? { exit: true } : {}) })),
+    nodes: nodeNames.map((n, k) => ({ pos: nodePos[k]!.map((v) => Math.round(v * 1024)) as [number, number, number], ...(spec.nodes[n]!.exit ? { exit: true } : {}), ...(spec.nodes[n]!.switch ? { pad: true } : {}) })),
     edges: pathEdges,
     defaults,
     entrance: { node: entranceNode, edge: entranceEdge },
@@ -91,7 +97,9 @@ export function compile(spec: LevelSpec): Compiled {
     perfect: spec.perfect,
     releaseInterval: Math.round(spec.release * TPS),
     skills: spec.skills,
-    timeLimit: Math.round(spec.time * TPS),
+    // Cozy: running out of time never loses a level. The limit is only a safety net for a level
+    // left running with nobody able to get anywhere: at least ten minutes, and four times par.
+    timeLimit: Math.round(Math.max(spec.time, spec.par * 4, 600) * TPS),
     parTime: Math.round(spec.par * TPS),
     stars: spec.stars,
   };

@@ -25,6 +25,9 @@ const wv = (p: [number, number, number]) => new Vector3(p[0] / Q, p[1] / Q, p[2]
  *   bounce mushrooms: a springy glowing cap at the foot of the ledge, squashing as it throws
  *   mine carts: rails along the ride; each rider gets a cart under it
  *   gusts: ribbons of wind blowing across the gap
+ *   crumbling paths: a rickety plank bridge with a felt knot on its post for each crossing left;
+ *     planks loosen as it's used and tumble into the gap when it falls away
+ *   gates: a wooden garden gate that swings open while its switch stone (glowing) is held
  */
 export class LinkProps {
   readonly group = new Group();
@@ -36,6 +39,8 @@ export class LinkProps {
   private bouncers: { e: number; m: Object3D; squash: number }[] = [];
   private carts: Object3D[] = [];
   private cartSrc: Object3D | null = null;
+  private crumbles: { e: number; planks: { m: Mesh; y: number; tilt: number }[]; knots: Mesh[]; fall: number; ropes: Mesh[] }[] = [];
+  private gateProps: { e: number; leaf: Group; base: number; swing: number; glow: UNum }[] = [];
 
   constructor(private level: PathLevel) {
     const stone = new MeshStandardNodeMaterial({ roughness: 0.85 });
@@ -165,6 +170,87 @@ export class LinkProps {
             }));
             this.group.add(new Mesh(new TubeGeometry(curve, 48, 0.055, 5), this.windMat(k)));
           }
+          break;
+        }
+        case "crumble": {
+          // A rickety plank bridge; knots on the near post count the crossings left.
+          const k = this.level.edges.indexOf(E), len = edgeLen(E) / Q;
+          const dir = new Vector3(b.x - a.x, 0, b.z - a.z).normalize(), side = new Vector3(-dir.z, 0, dir.x);
+          const planks: { m: Mesh; y: number; tilt: number }[] = [];
+          const old = this.flat("#8a6a4a", 0.95);
+          for (let d = 0.25, n = 0; d < len - 0.1; d += 0.42, n++) {
+            const p = wv(edgePoint(E, Math.trunc(d * Q)));
+            const m = new Mesh(new BoxGeometry(1.25 + (n % 3) * 0.08, 0.08, 0.32), old);
+            m.position.copy(p).setY(p.y - 0.03);
+            m.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI / 2 + ((n * 37) % 7 - 3) * 0.02;
+            this.group.add(m);
+            planks.push({ m, y: m.position.y, tilt: ((n * 53) % 9 - 4) * 0.03 });
+          }
+          const ropes: Mesh[] = [];
+          for (const sd of [-0.7, 0.7]) {
+            const p0 = a.clone().addScaledVector(side, sd).setY(a.y + 0.75), p1 = b.clone().addScaledVector(side, sd).setY(b.y + 0.75);
+            const mid = p0.clone().lerp(p1, 0.5).setY(Math.min(p0.y, p1.y) - 0.25);
+            const r = new Mesh(new TubeGeometry(new CatmullRomCurve3([p0, mid, p1]), 16, 0.022, 4), rope);
+            this.group.add(r);
+            ropes.push(r);
+          }
+          const knots: Mesh[] = [];
+          const felt = this.flat("#d9573f", 0.95);
+          for (const end of [a, b]) for (const sd of [-0.7, 0.7]) {
+            const post = new Mesh(new CylinderGeometry(0.06, 0.08, 0.95, 6), wood);
+            post.position.copy(end).addScaledVector(side, sd).setY(end.y + 0.47);
+            this.group.add(post);
+          }
+          const holds = E.crossings ?? 3;
+          for (let n = 0; n < holds; n++) {
+            const kn = new Mesh(new SphereGeometry(0.075, 8, 6), felt);
+            kn.position.copy(a).addScaledVector(side, -0.7).addScaledVector(dir, -0.1).setY(a.y + 0.2 + n * 0.17);
+            this.group.add(kn);
+            knots.push(kn);
+          }
+          this.crumbles.push({ e: k, planks, knots, fall: 0, ropes });
+          break;
+        }
+        case "gate": {
+          // A garden gate at the near end, hinged on its left post; the switch stone glows when held.
+          const k = this.level.edges.indexOf(E);
+          const dir = new Vector3(b.x - a.x, 0, b.z - a.z).normalize(), side = new Vector3(-dir.z, 0, dir.x);
+          const at = wv(edgePoint(E, Math.min(Math.trunc(edgeLen(E) / 2), Math.trunc(0.9 * Q))));
+          const W = 1.5;
+          for (const sd of [-W / 2, W / 2]) {
+            const post = new Mesh(new CylinderGeometry(0.09, 0.11, 1.3, 6), wood);
+            post.position.copy(at).addScaledVector(side, sd).setY(at.y + 0.65);
+            this.group.add(post);
+          }
+          const leaf = new Group();
+          leaf.position.copy(at).addScaledVector(side, -W / 2).setY(at.y);
+          leaf.rotation.y = Math.atan2(side.x, side.z) - Math.PI / 2;
+          const honey = this.flat("#c08a4e", 0.85);
+          for (const y of [0.3, 0.8]) {
+            const rail = new Mesh(new BoxGeometry(W - 0.12, 0.1, 0.06), honey);
+            rail.position.set((W - 0.12) / 2 + 0.06, y, 0);
+            leaf.add(rail);
+          }
+          for (let n = 0; n < 4; n++) {
+            const slat = new Mesh(new BoxGeometry(0.1, 0.85, 0.05), honey);
+            slat.position.set(0.2 + n * ((W - 0.4) / 3), 0.55, 0.02);
+            leaf.add(slat);
+          }
+          this.group.add(leaf);
+          const glow = uniform(0);
+          const pad = E.pad !== undefined ? this.level.nodes[E.pad] : undefined;
+          if (pad) {
+            const pp = wv(pad.pos);
+            const plate = new Mesh(new CylinderGeometry(0.55, 0.62, 0.12, 20), this.flat("#a29c90", 0.8));
+            plate.position.copy(pp).setY(pp.y + 0.03);
+            const runeM = new MeshBasicNodeMaterial();
+            runeM.colorNode = color("#9fe0ff").mul(glow.mul(2.2).add(0.35));
+            const runeMesh = new Mesh(new RingGeometry(0.22, 0.34, 6), runeM);
+            runeMesh.rotation.x = -Math.PI / 2;
+            runeMesh.position.copy(pp).setY(pp.y + 0.1);
+            this.group.add(plate, runeMesh);
+          }
+          this.gateProps.push({ e: k, leaf, base: leaf.rotation.y, swing: 0, glow });
           break;
         }
         case "bridge": {
@@ -354,6 +440,27 @@ export class LinkProps {
     for (const sp of this.spirits) {
       const want = sim.open[sp.e] ? 1 : 0;
       sp.lit.value += (want - (sp.lit.value as number)) * Math.min(1, dt * 2);
+    }
+    // Crumbling paths: a knot gone per crossing, planks loosening, then the lot tumbles away.
+    for (const c of this.crumbles) {
+      const used = sim.used[c.e]!, fallen = used === 255;
+      c.knots.forEach((kn, n) => (kn.visible = !fallen && n < c.knots.length - used));
+      if (fallen) c.fall += dt;
+      c.planks.forEach((p, n) => {
+        const loose = fallen ? 1 : Math.min(1, used / Math.max(1, c.knots.length));
+        const f = Math.max(0, c.fall - n * 0.06);
+        p.m.position.y = p.y - f * f * 9;
+        p.m.rotation.z = p.tilt * loose * 3 + f * (n % 2 ? 2.5 : -2.5) + (loose > 0 ? Math.sin(t * 6 + n) * 0.015 * loose : 0);
+        p.m.visible = f < 2.5;
+      });
+      for (const r of c.ropes) r.visible = c.fall < 0.4;
+    }
+    // Gates swing toward open while their switch is held.
+    for (const g of this.gateProps) {
+      const want = sim.open[g.e] ? 1 : 0;
+      g.swing += (want - g.swing) * Math.min(1, dt * 4);
+      g.leaf.rotation.y = g.base - g.swing * 1.75;
+      g.glow.value = g.swing;
     }
     for (const b of this.bouncers) {
       b.squash *= Math.exp(-dt * 6);

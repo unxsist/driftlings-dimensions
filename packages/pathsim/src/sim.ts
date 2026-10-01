@@ -121,6 +121,7 @@ export interface Snapshot {
   tick: number;
   lem: Driftlings;
   open: Uint8Array;
+  used: Uint8Array;
   taken: Uint8Array;
   posts: Int16Array;
   skills: Partial<Record<Skill, number>>;
@@ -142,8 +143,10 @@ export class PathSim {
   readonly seed: number;
   tick = 0;
   lem: Driftlings;
-  /** Which edges are open (links start closed). */
+  /** Which edges are open (links start closed; gates follow their switches). */
   open: Uint8Array;
+  /** Crumbling paths: crossings used so far (FALLEN once it has fallen away). */
+  used: Uint8Array;
   /** Collectibles already picked up. */
   taken: Uint8Array;
   /**
@@ -165,7 +168,8 @@ export class PathSim {
     this.level = level;
     this.seed = seed;
     this.lem = new Driftlings(level.driftlings);
-    this.open = new Uint8Array(level.edges.map((e) => (e.kind === "bridge" || e.kind === "tunnel" || e.kind === "dig" || e.kind === "blast" || e.kind === "spirit" ? 0 : 1)));
+    this.open = new Uint8Array(level.edges.map((e) => (e.kind === "bridge" || e.kind === "tunnel" || e.kind === "dig" || e.kind === "blast" || e.kind === "spirit" || e.kind === "gate" ? 0 : 1)));
+    this.used = new Uint8Array(level.edges.length);
     this.taken = new Uint8Array(level.collectibles?.length ?? 0);
     this.posts = new Int16Array(level.nodes.length).fill(-1);
     this.skills = { ...level.skills };
@@ -262,6 +266,7 @@ export class PathSim {
       for (const inp of now) this.apply(inp);
     }
     this.spawn();
+    this.gates();
     const L = this.lem;
     for (let i = 0; i < this.stats.spawned; i++) {
       const s = L.state[i]!;
@@ -276,7 +281,7 @@ export class PathSim {
 
   snapshot(): Snapshot {
     return {
-      tick: this.tick, lem: this.lem.clone(), open: this.open.slice(), taken: this.taken.slice(), posts: this.posts.slice(), skills: { ...this.skills },
+      tick: this.tick, lem: this.lem.clone(), open: this.open.slice(), used: this.used.slice(), taken: this.taken.slice(), posts: this.posts.slice(), skills: { ...this.skills },
       stats: { ...this.stats, exitTicks: [...this.stats.exitTicks], routes: [...this.stats.routes] as Stats["routes"] }, rate: this.rate, nextSpawn: this.nextSpawn, nuked: this.nuked, finished: this.finished,
     };
   }
@@ -285,6 +290,7 @@ export class PathSim {
     this.tick = s.tick;
     this.lem = s.lem.clone();
     this.open = s.open.slice();
+    this.used = s.used.slice();
     this.taken = s.taken.slice();
     this.posts = s.posts.slice();
     this.skills = { ...s.skills };
@@ -308,7 +314,7 @@ export class PathSim {
       mix(L.edge[i]!); mix(L.s[i]!); mix(L.dir[i]! + 2); mix(L.state[i]!); mix(L.timer[i]!);
       mix(L.kit[i]! | (L.flags[i]! << 4)); mix(L.fuse[i]!); mix(L.gNode[i]!); mix(L.gEdge[i]!);
     }
-    for (let k = 0; k < this.open.length; k++) mix(this.open[k]!);
+    for (let k = 0; k < this.open.length; k++) mix(this.open[k]! | (this.used[k]! << 1));
     for (let k = 0; k < this.posts.length; k++) if (this.posts[k]! >= 0) mix(k * 4096 + this.posts[k]!);
     mix(this.tick); mix(this.stats.saved); mix(this.stats.dead);
     return h >>> 0;
@@ -433,6 +439,19 @@ export class PathSim {
     this.nextSpawn = this.tick + interval;
   }
 
+  /** Gates follow their switches: open while a guide stands on the switch. */
+  private gates() {
+    const lv = this.level;
+    for (let k = 0; k < lv.edges.length; k++) {
+      const E = lv.edges[k]!;
+      if (E.kind !== "gate" || E.pad === undefined) continue;
+      const held = this.guideAt(E.pad) >= 0 ? 1 : 0;
+      if (held === this.open[k]) continue;
+      this.open[k] = held;
+      this.emit({ t: "gate", edge: k, open: held === 1 });
+    }
+  }
+
   private kill(i: number, cause: Cause) {
     this.lem.state[i] = LState.DEAD;
     this.lem.cause[i] = cause;
@@ -488,6 +507,7 @@ export class PathSim {
     s = s < 0 ? 0 : len;
     L.s[i] = s;
     const node = s === 0 ? e.a : e.b;
+    if (e.kind === "crumble") this.crumbleBehind(i, L.edge[i]!);
     // Coming off a drop, a lift or a climb: land (a long fall without an umbrella is fatal).
     const st = L.state[i]!;
     if (st === LState.FALL && (e.drop ?? 0) > SPLAT_HEIGHT && !(L.flags[i]! & FLAG_FLOATER)) return this.kill(i, Cause.SPLAT);
@@ -497,6 +517,19 @@ export class PathSim {
       this.emit({ t: "land", id: i });
     }
     this.atNode(i, node, L.edge[i]!, false);
+  }
+
+  /** Driftling i stepped off crumbling path e: if it's used up and nobody else is on it, it falls. */
+  private crumbleBehind(i: number, e: number) {
+    if (this.open[e] || this.used[e] === FALLEN) return;
+    const L = this.lem;
+    for (let j = 0; j < this.stats.spawned; j++) {
+      if (j === i || L.edge[j] !== e) continue;
+      const st = L.state[j]!;
+      if (st !== LState.DEAD && st !== LState.SAVED && st !== LState.EXITING) return;
+    }
+    this.used[e] = FALLEN;
+    this.emit({ t: "crumble", edge: e });
   }
 
   private hitsGuide(i: number, s0: number, s1: number): boolean {
@@ -536,6 +569,8 @@ export class PathSim {
     // An unlit spirit bridge: only a lantern-bearer can step onto it (and lights it).
     if (E.kind === "spirit" && !this.open[e]) return { dir, open: false, opener: (L.flags[i]! & FLAG_LANTERN) !== 0 };
     if (E.kind === "gust") return { dir, open: (L.flags[i]! & FLAG_FLOATER) !== 0, opener: false };
+    // A crumbling path that's used up, or a gate nobody holds open.
+    if ((E.kind === "crumble" || E.kind === "gate") && !this.open[e]) return { dir, open: false, opener: false };
     return { dir, open: true, opener: false };
   }
 
@@ -672,6 +707,14 @@ export class PathSim {
       return;
     }
     switch (E.kind) {
+      case "crumble": {
+        // One more crossing used: when none are left, nobody else may step on.
+        const left = Math.max(0, (E.crossings ?? CRUMBLE_CROSSINGS) - ++this.used[e]!);
+        if (left === 0) this.open[e] = 0;
+        this.emit({ t: "crack", edge: e, by: i, left });
+        L.state[i] = LState.WALK;
+        return;
+      }
       case "drop":
         L.state[i] = L.flags[i]! & FLAG_FLOATER ? LState.FLOAT : LState.FALL;
         if (L.state[i] === LState.FLOAT) this.emit({ t: "float", id: i });
@@ -745,6 +788,10 @@ export class PathSim {
 }
 
 const FIRST_SPAWN = 45;
+/** A crumbling path holds this many crossings unless the level says otherwise. */
+export const CRUMBLE_CROSSINGS = 3;
+/** `used` of a crumbling path that has fallen away. */
+const FALLEN = 255;
 
 export function edgeLen(e: PathEdge): number {
   return e.cum[e.cum.length - 1]!;

@@ -32,6 +32,12 @@ export interface ShellOptions {
 /** The time of day's light, as the island's dressing needs it: how much day (0 … 1) and the sun. */
 export type LightListener = (day: number, sunDir: Vector3) => void;
 
+/** The world's own motes. */
+const MOTES = 420;
+const radians = (deg: number) => (deg * Math.PI) / 180;
+/** A weather amount (0 … 1, unset = ½) as a share of the world's own: ½ is 1, 1 is twice. */
+export const share = (v: number | undefined) => (v === undefined ? 1 : v * 2);
+
 /**
  * What stays when the island changes: the scene, the sky and its stars, sun and sky light, fog,
  * the camera rig, the post chain, and the air (the cloud sea, motes, birds, the dirt bursts).
@@ -45,9 +51,10 @@ export async function buildShell(o: ShellOptions) {
   const q = new URLSearchParams(location.search);
   const scene = new Scene();
   installLocalLights(renderer, scene);
-  /** The level's weather, each part filled in (shares of the world's own: 1 = as it is). */
-  const weather = { tod: o.weather?.tod, sunAz: o.weather?.sunAz ?? o.sun.az, fireflies: o.weather?.fireflies ?? 1, haze: o.weather?.haze ?? 1, motes: o.weather?.motes ?? 1 };
-  let sunAz = Number(q.get("sunAz") ?? weather.sunAz);
+  /** The level's weather, as the level gives it (`setWeather` changes it). */
+  const weather: Weather = { ...o.weather };
+  /** The sun's direction (radians; `?sunAz=` in radians too). */
+  let sunAz = Number(q.get("sunAz") ?? (weather.sunAz !== undefined ? radians(weather.sunAz) : o.sun.az));
   const sunEl = Number(q.get("sunEl") ?? o.sun.el);
   const sunDir = new Vector3(Math.sin(sunAz) * Math.cos(sunEl), Math.sin(sunEl), Math.cos(sunAz) * Math.cos(sunEl)).normalize();
 
@@ -81,10 +88,10 @@ export async function buildShell(o: ShellOptions) {
   scene.add(sun, sun.target);
 
   // The haze: the world's own, as much as the level asks for, times the player's setting.
-  const hazeAmt = uniform(0.85 * theme.haze * weather.haze);
+  const hazeAmt = uniform(0.85 * theme.haze * share(weather.haze));
   /** The player's haze setting (× the grade): 1 until the settings say otherwise. */
   let hazeSetting = 1;
-  const applyHaze = () => (hazeAmt.value = 0.85 * theme.haze * weather.haze * hazeSetting);
+  const applyHaze = () => (hazeAmt.value = 0.85 * theme.haze * share(weather.haze) * hazeSetting);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   scene.fogNode = fog(palette.fog, (rangeFogFactor(float(140), float(520)) as any).mul(hazeAmt).max((exponentialHeightFogFactor(float(0.0035), float(3)) as any).mul(hazeAmt)));
 
@@ -92,9 +99,11 @@ export async function buildShell(o: ShellOptions) {
   rig.setOverview(o.overview);
 
   scene.add(makeCloudSea(center.x, center.z, -18));
-  const motes = new Motes(420, center.clone().setY(14), new Vector3(SIZE[0], 10, SIZE[2]));
+  // Room for twice the world's motes (a level may want more); as many as the weather says are out.
+  const motes = new Motes(MOTES * 2, center.clone().setY(14), new Vector3(SIZE[0], 10, SIZE[2]));
   motes.tint = theme.motes;
-  motes.fx.intensity.value = weather.motes;
+  const applyMotes = () => (motes.shown = Math.min(MOTES * 2, Math.round(MOTES * share(weather.motes))));
+  applyMotes();
   scene.add(motes.fx.mesh);
   const dirt = new Dirt();
   scene.add(dirt.fx.mesh);
@@ -188,19 +197,24 @@ export async function buildShell(o: ShellOptions) {
     },
     setTimeOfDay,
     /**
-     * Change the level's weather live (the editor's sky tool): time of day, sun direction,
-     * fireflies, haze and motes. Unset parts stay as they are.
+     * Change the level's weather live (the editor's sky tool): time of day, sun direction
+     * (degrees), fireflies, haze and motes (0 … 1, ½ the world's own). Unset parts stay as they are.
      */
     setWeather(w: Weather) {
-      if (w.sunAz !== undefined) sunAz = weather.sunAz = w.sunAz;
-      if (w.haze !== undefined) weather.haze = w.haze;
-      if (w.motes !== undefined) motes.fx.intensity.value = weather.motes = w.motes;
-      if (w.fireflies !== undefined) weather.fireflies = w.fireflies;
-      if (w.tod !== undefined) weather.tod = w.tod;
+      Object.assign(weather, Object.fromEntries(Object.entries(w).filter(([, v]) => v !== undefined)));
+      if (w.sunAz !== undefined) sunAz = radians(w.sunAz);
       applyHaze();
+      applyMotes();
       setTimeOfDay(w.tod ?? tod);
     },
-    /** Hear of every change of light (and now, with the light as it is). Returns a way to stop. */
+    /** The share of the world's own fireflies the weather wants (1 = as the world has them). */
+    get fireflyShare() {
+      return share(weather.fireflies);
+    },
+    /**
+     * Hear of every change of light or weather (and now, with the light as it is). Returns a way
+     * to stop.
+     */
     onLight(l: LightListener): () => void {
       lightListeners.add(l);
       l(day, sunDir);

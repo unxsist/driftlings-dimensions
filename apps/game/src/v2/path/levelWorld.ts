@@ -2,7 +2,7 @@ import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeM
 import { LocalLight } from "../gfx/localLights";
 import { color, sin, time, uniform } from "three/tsl";
 import { BASE_Y, CAMPAIGN3, generate, parseSpec, type Generated } from "@driftlings/levels3";
-import type { PropPlacement, Weather, WorldDef } from "../world/worldDefs";
+import type { WorldDef } from "../world/worldDefs";
 import { makeStream } from "../world/water";
 import { Mist } from "../world/particles";
 import { themeOf } from "../world/theme";
@@ -38,9 +38,6 @@ export function loadLevelFromText(key: string, text: string): { gen: Generated; 
   const gen = generate(parseSpec(text));
   return { gen, field, def: worldDefOf(gen, field) };
 }
-
-/** The LevelSpec v2 fields this module reads, until the spec types have them. */
-type SpecV2 = Generated["spec"] & { props?: PropPlacement[]; weather?: Weather };
 
 /** Baked terrain for a level text: from IndexedDB if this build baked it before, else a worker. */
 async function bakedField(name: string, text: string): Promise<Uint8Array> {
@@ -108,11 +105,10 @@ export function worldDefOf(gen: Generated, field: Promise<Uint8Array>): WorldDef
     const h = t.heightAt(x, z);
     return Number.isNaN(h) ? BASE_Y - 3 : h;
   };
-  const v2 = gen.spec as SpecV2;
   return {
     field,
-    props: v2.props,
-    weather: v2.weather,
+    props: gen.spec.props,
+    weather: gen.spec.weather,
     size: t.size,
     heightAt,
     sun: { az: 0.3, el: 0.42, tod: gen.spec.decor?.tod ?? themeOf(gen.spec.world).tod },

@@ -191,15 +191,18 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       if (Math.hypot((x - cx) / rx, (z - cz) / rz) < 1) return new Vector3(x, groundHeight(x, z) + 0.6 + Math.random() * 2.5, z);
     }
   };
-  const fireflies = new Fireflies(theme.fireflies[0], onIsland);
+  // Room for twice the world's fireflies (a level may want more); the weather says how many are out.
+  const fireflies = new Fireflies(theme.fireflies[0] * 2, onIsland);
   root.add(fireflies.fx.mesh);
 
   const placed = await propsP;
   if (placed) root.add(placed);
 
   // The time of day: fireflies come out and mushrooms glow as it gets dark; the grass's backlight.
+  // (And the weather: how many fireflies.)
   const stopLight = shell.onLight((k, d) => {
-    fireflies.fx.intensity.value = (0.3 + (1 - k) * 2.5) * theme.fireflies[1] * shell.weather.fireflies;
+    fireflies.shown = Math.min(fireflies.fx.count, Math.round(theme.fireflies[0] * shell.fireflyShare));
+    fireflies.fx.intensity.value = (0.3 + (1 - k) * 2.5) * theme.fireflies[1];
     mushrooms.setGlow(Math.max((1 - k) * 1.6, theme.mushroomGlow));
     grass.sunDir.value.copy(d);
   });

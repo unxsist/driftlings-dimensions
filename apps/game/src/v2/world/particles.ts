@@ -61,9 +61,12 @@ export class Fireflies {
   private home: Float32Array;
   private phase: Float32Array;
   attract: Vector3 | null = null;
+  /** How many are out (the level's weather may want fewer than were made; at most the count). */
+  shown: number;
 
   constructor(count: number, sample: () => Vector3) {
     this.fx = new GlowParticles(count);
+    this.shown = count;
     this.vel = new Float32Array(count * 3);
     this.home = new Float32Array(count * 3);
     this.phase = new Float32Array(count);
@@ -77,7 +80,7 @@ export class Fireflies {
 
   update(t: number, dt: number) {
     const P = this.fx.pos, C = this.fx.col, V = this.vel, H = this.home;
-    for (let i = 0; i < this.fx.count; i++) {
+    for (let i = 0; i < this.shown; i++) {
       const ph = this.phase[i]!;
       const px = P[i * 4]!, py = P[i * 4 + 1]!, pz = P[i * 4 + 2]!;
       // Wander: smooth pseudo-noise steering plus a spring back home.
@@ -108,7 +111,7 @@ export class Fireflies {
       C[i * 4 + 3] = b;
       P[i * 4 + 3] = 0.12 + b * 0.08;
     }
-    this.fx.commit();
+    this.fx.commit(this.shown);
   }
 }
 
@@ -118,9 +121,12 @@ export class Motes {
   /** Colour (r, g, b, each ~0…1). */
   tint: [number, number, number] = [1, 0.85, 0.56];
   private base: Float32Array;
+  /** How many are out (the level's weather may want fewer than were made; at most the count). */
+  shown: number;
 
   constructor(count: number, center: Vector3, extent: Vector3) {
     this.fx = new GlowParticles(count);
+    this.shown = count;
     this.base = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) {
       this.base.set([center.x + (Math.random() - 0.5) * extent.x, center.y + Math.random() * extent.y, center.z + (Math.random() - 0.5) * extent.z, Math.random() * 100], i * 4);
@@ -129,7 +135,7 @@ export class Motes {
 
   update(t: number) {
     const P = this.fx.pos, C = this.fx.col, B = this.base;
-    for (let i = 0; i < this.fx.count; i++) {
+    for (let i = 0; i < this.shown; i++) {
       const s = B[i * 4 + 3]!;
       P[i * 4] = B[i * 4]! + Math.sin(t * 0.13 + s) * 2 + t * 0.15 % 30;
       P[i * 4 + 1] = B[i * 4 + 1]! + Math.sin(t * 0.21 + s * 2) * 0.8;
@@ -141,7 +147,7 @@ export class Motes {
       C[i * 4 + 2] = 1.6 * tw * this.tint[2];
       C[i * 4 + 3] = 0.8;
     }
-    this.fx.commit();
+    this.fx.commit(this.shown);
   }
 }
 

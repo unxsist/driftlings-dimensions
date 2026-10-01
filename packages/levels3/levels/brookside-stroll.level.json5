@@ -170,16 +170,6 @@
       ],
       route: 'easy',
     },
-    {
-      from: 'bank',
-      to: 'start',
-      via: [
-        [
-          18,
-          32.5,
-        ],
-      ],
-    },
   ],
   defaults: [
     {

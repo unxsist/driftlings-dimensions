@@ -1,5 +1,5 @@
 import { Box3, Color, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three/webgpu";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { loadModel } from "../gfx/assets";
 
 /**
  * The Blender prop kits (tools/blender/props_<kit>.py → /assets/<kit>.glb): named parts, each
@@ -8,7 +8,6 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
  */
 export type KitName = "meadow" | "crystal" | "cloud" | "mushroom" | "items" | "galaxy";
 
-const loader = new GLTFLoader();
 const cache = new Map<KitName, Promise<Map<string, Object3D>>>();
 
 function prepare(root: Object3D) {
@@ -30,7 +29,7 @@ function prepare(root: Object3D) {
 export function loadKit(kit: KitName): Promise<Map<string, Object3D>> {
   let p = cache.get(kit);
   if (!p) {
-    p = loader.loadAsync(`/assets/${kit}.glb`).then(
+    p = loadModel(`/assets/${kit}.glb`).then(
       (g) => {
         const parts = new Map<string, Object3D>();
         for (const c of g.scene.children) {

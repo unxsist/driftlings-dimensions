@@ -1,6 +1,7 @@
 import {
-  ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry, PointLight, Vector3, type Object3D,
+  ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry, Vector3, type Object3D,
 } from "three/webgpu";
+import { LocalLight } from "../gfx/localLights";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { color, mx_noise_float, positionLocal, float, vec3 } from "three/tsl";
 
@@ -83,7 +84,7 @@ export class ExitHouse {
     this.flag = new Mesh(new PlaneGeometry(0.34, 0.2), felt("#6fa0d8"));
     (this.flag.material as MeshStandardNodeMaterial).side = DoubleSide;
     this.flag.position.set(0.17, 2.24, 0);
-    const lamp = new PointLight("#ffc27a", 3.5, 4, 1.6);
+    const lamp = new LocalLight("#ffc27a", 3.5, 4, 1.6);
     lamp.position.set(0, 0.5, 0.95);
     for (const m of [body, roof, band, pole]) {
       m.castShadow = true;
@@ -109,6 +110,15 @@ export class Planks {
 
   constructor(plankMesh: Object3D) {
     this.src = plankMesh;
+  }
+
+  /** A plank like the ones builders lay (to draw once while loading: see gfx/warmUp.ts). */
+  specimen(): Object3D {
+    const m = this.src.clone();
+    m.traverse((o) => {
+      if ((o as Mesh).isMesh) o.castShadow = o.receiveShadow = true;
+    });
+    return m;
   }
 
   /** `settled`: place it already at rest (rebuilding planks after a rewind). */

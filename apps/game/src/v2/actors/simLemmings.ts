@@ -2,7 +2,7 @@ import {
   AnimationMixer, Box3, BoxGeometry, CylinderGeometry, Group, LoopOnce, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Matrix4, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3,
   type AnimationAction, type AnimationClip, type Camera, type Object3D,
 } from "three/webgpu";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { loadModel } from "../gfx/assets";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { FLAG_BUBBLE, FLAG_CLIMBER, FLAG_FLOATER, FLAG_LANTERN, FRAMES, LState, SIGNPOST, dirToWorld, type Sim2 } from "@lr/sim2";
 import { bubbleMaterial } from "../world/portals";
@@ -72,15 +72,14 @@ export class SimLemmings {
     const s = new SimLemmings();
     s.model = await LemmingParade.load(modelUrl);
     s.stride = STRIDE_BY_MODEL[modelUrl.split("/").pop()!.replace(".glb", "")] ?? 0.1;
-    const loader = new GLTFLoader();
-    const tools = await loader.loadAsync("/assets/tools.glb");
-    const umb = await loader.loadAsync("/assets/umbrella.glb");
+    const tools = await loadModel("/assets/tools.glb");
+    const umb = await loadModel("/assets/umbrella.glb");
     for (const g of [tools.scene, umb.scene]) g.traverse((o) => ((o as Mesh).isMesh ? ((o as Mesh).castShadow = true) : null));
     s.tools = { shovel: tools.scene.getObjectByName("shovel")!, mallet: tools.scene.getObjectByName("mallet")!, umbrella: umb.scene.getObjectByName("umbrella")! };
     // The Blender items kit (props_items.py): the ribboned pickaxe, the shovel, the patched
     // umbrella and a rope coil, each sized to the tool it replaces (same grip conventions).
     try {
-      const items = await loader.loadAsync("/assets/items.glb");
+      const items = await loadModel("/assets/items.glb");
       items.scene.traverse((o) => ((o as Mesh).isMesh ? ((o as Mesh).castShadow = true) : null));
       const fit = (next: Object3D | undefined, old: Object3D): Object3D => {
         if (!next) return old;
@@ -114,6 +113,21 @@ export class SimLemmings {
     this.ring.visible = false;
     this.ring.renderOrder = 6;
     this.group.add(this.ring);
+  }
+
+  /** Make the actors for this many lemmings now (cloning one mid-game stutters). */
+  prepare(n: number) {
+    if (n > 0) this.actor(n - 1);
+  }
+
+  /**
+   * Every prepared lemming with everything it can carry, and its bubble, to draw once while
+   * loading (see gfx/warmUp.ts): each has its own materials (tints, ghosting), so each one's
+   * shaders compile on its first frame.
+   */
+  specimens(): Object3D[] {
+    if (!this.actors.length) this.actor(0);
+    return this.actors.flatMap((a) => [a.root, a.bubble]);
   }
 
   private actor(i: number): Actor {

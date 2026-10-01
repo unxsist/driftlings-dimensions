@@ -1,9 +1,8 @@
 import { cutawayOpacity } from "../gfx/cutaway";
 import { Box3, DoubleSide, Group, Mesh, MeshStandardNodeMaterial, Vector3, type Material, type Object3D } from "three/webgpu";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { loadModel } from "../gfx/assets";
 import { attribute, color, mix, mx_noise_float, positionWorld, vec3, texture, uv } from "three/tsl";
 
-const loader = new GLTFLoader();
 
 function prep(root: Object3D, shadows = true) {
   root.traverse((o) => {
@@ -22,7 +21,7 @@ export interface Tree {
 }
 
 export async function loadTree(): Promise<Object3D> {
-  const g = await loader.loadAsync("/assets/tree.glb");
+  const g = await loadModel("/assets/tree.glb");
   prep(g.scene);
   g.scene.traverse((o) => {
     const m = o as Mesh;
@@ -89,7 +88,7 @@ export function swayTrees(trees: Tree[], t: number, wind: number) {
 }
 
 export async function loadRocks(): Promise<Object3D[]> {
-  const g = await loader.loadAsync("/assets/rocks.glb");
+  const g = await loadModel("/assets/rocks.glb");
   prep(g.scene);
   const out: Object3D[] = [];
   g.scene.traverse((o) => {

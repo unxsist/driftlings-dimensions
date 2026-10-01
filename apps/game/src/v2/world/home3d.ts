@@ -1,8 +1,9 @@
 import {
-  AdditiveBlending, BackSide, Color, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, PointLight, SphereGeometry, Vector3,
+  AdditiveBlending, BackSide, Color, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, SphereGeometry, Vector3,
   type Material, type Object3D,
 } from "three/webgpu";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { LocalLight } from "../gfx/localLights";
+import { loadModel } from "../gfx/assets";
 import { atan, attribute, color, float, length, mix, mx_noise_float, normalView, positionLocal, positionWorld, sin, texture, time, uniform, uv, vec3 } from "three/tsl";
 import { cutawayOpacity } from "../gfx/cutaway";
 import { fade } from "../gfx/tslUtil";
@@ -11,7 +12,6 @@ import { aurora } from "./portals";
 
 type UNum = import("three/webgpu").UniformNode<"float", number>;
 
-const loader = new GLTFLoader();
 type N = ReturnType<typeof float>;
 
 function shadows(root: Object3D) {
@@ -44,11 +44,11 @@ export class StonePortal {
   private pulse = uniform(0);
   private kick = 0;
   private motes: GlowParticles;
-  private light: PointLight;
+  private light: LocalLight;
   private coreLocal = new Vector3(0, 2.35, 0);
 
   static async load(): Promise<Object3D> {
-    const g = await loader.loadAsync("/assets/portal.glb");
+    const g = await loadModel("/assets/portal.glb");
     shadows(g.scene);
     return g.scene;
   }
@@ -76,7 +76,7 @@ export class StonePortal {
       this.group.add(o);
     }
     this.halo = halo;
-    this.light = new PointLight("#cbb8ff", 3, 9, 1.6);
+    this.light = new LocalLight("#cbb8ff", 3, 9, 1.6);
     this.light.position.copy(this.coreLocal);
     this.group.add(this.light);
     this.motes = new GlowParticles(70, true);
@@ -168,11 +168,11 @@ export class HomeTree {
   private smoke: GlowParticles;
   private smokeAt = new Vector3();
   private smokeLife: Float32Array;
-  private lights: PointLight[] = [];
+  private lights: LocalLight[] = [];
   private flies: GlowParticles;
 
   static async load(): Promise<Object3D> {
-    const g = await loader.loadAsync("/assets/home.glb");
+    const g = await loadModel("/assets/home.glb");
     shadows(g.scene);
     return g.scene;
   }
@@ -203,7 +203,7 @@ export class HomeTree {
     this.hub.copy(hubLocal).applyMatrix4(this.group.matrixWorld);
     if (smokeN) this.smokeAt.copy(smokeN.position);
     // Warm light spilling from the door and windows, and the porch lamp.
-    const doorLight = new PointLight("#ffb766", 4, 7, 1.5);
+    const doorLight = new LocalLight("#ffb766", 4, 7, 1.5);
     doorLight.position.copy(hubLocal).add(new Vector3(0, 0.4, -0.3));
     this.group.add(doorLight);
     this.lights.push(doorLight);
@@ -211,12 +211,12 @@ export class HomeTree {
       const lamp = new Mesh(new SphereGeometry(0.13, 12, 10), paperMaterial(this.glow, false));
       lamp.scale.set(1, 1.3, 1);
       lamp.position.copy(lampN.position);
-      const l = new PointLight("#ffc27a", 2.2, 5, 1.6);
+      const l = new LocalLight("#ffc27a", 2.2, 5, 1.6);
       l.position.copy(lampN.position);
       this.group.add(lamp, l);
       this.lights.push(l);
     }
-    const crownLight = new PointLight("#ffcf82", 3, 10, 1.4);
+    const crownLight = new LocalLight("#ffcf82", 3, 10, 1.4);
     crownLight.position.set(0, 5, 0);
     this.group.add(crownLight);
     this.lights.push(crownLight);

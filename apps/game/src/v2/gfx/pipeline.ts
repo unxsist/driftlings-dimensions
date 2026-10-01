@@ -84,7 +84,9 @@ export class Post {
 
   configure(c: Partial<PostConfig>) {
     this.cfg = { ...this.cfg, ...c };
-    const k = JSON.stringify({ ...this.cfg, sharpen: this.cfg.sharpen > 0 });
+    // Only the chain's shape needs a rebuild: sharpness and render scale change in place (the
+    // upscaler only matters below full resolution).
+    const k = JSON.stringify({ ...this.cfg, sharpen: this.cfg.sharpen > 0, renderScale: this.cfg.renderScale < 0.999, upscaler: this.cfg.renderScale < 0.999 ? this.cfg.upscaler : "" });
     if (k === this.key) {
       this.sharpness.value = this.cfg.sharpen;
       this.scenePass?.setResolutionScale(this.cfg.renderScale);
@@ -132,13 +134,20 @@ export class Post {
     if (c.godrays && this.canGodrays) {
       // Light shafts: in-scattering from the shadowed sun, added softly on top of the scene.
       const rays = keep(godrays(depth, this.camera, this.sun));
+      // Shafts are soft (and blurred after): march them at half the *CSS* resolution, so a
+      // retina screen doesn't pay 4× for the same light.
+      rays.resolutionScale = Math.max(0.25, 0.5 / this.renderer.getPixelRatio());
       rays.density.value = 0.35;
       rays.maxDensity.value = 0.6;
       rays.distanceAttenuation.value = 1.2;
       const shafts = keep(bilateralBlur(rays)).getTextureNode();
       lit = lit.add(vec4(vec3(1.0, 0.78, 0.5).mul(shafts.r.mul(look.godrays).mul(float(1).sub(look.close.mul(0.6))).mul(0.55)), 0));
     }
-    const glow = keep(bloom(lit, 1, 0.85, 0.6));
+    // What blooms: the scene, minus any invalid or absurd pixel. With MSAA a stray sample now and
+    // then resolves to NaN/∞ or a huge value, and bloom would spread that one pixel into a big
+    // blob flashing for a frame. (NaN fails every comparison, so it lands on 0 here.)
+    const bloomIn = vec4(luminance(lit.rgb).lessThan(1e4).select(lit.rgb.min(vec3(32)), vec3(0)), 1);
+    const glow = keep(bloom(bloomIn, 1, 0.85, 0.6));
     // Close up, bright sky fills the frame and heavy bloom would veil everything: ease it off.
     glow.strength = look.bloomStrength.mul(float(1).sub(look.close.mul(0.7))) as never;
     glow.threshold = look.bloomThreshold.add(look.close.mul(0.2)) as never;

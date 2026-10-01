@@ -15,6 +15,11 @@ import { bindSettings } from "./ui/applySettings";
 import { settings } from "./ui/settings";
 import { bestOf, lastPlayed } from "./ui/progress";
 import { audio, initAudio } from "../audio";
+import { loading } from "./ui/loading";
+import { warmUp } from "./gfx/warmUp";
+import { preload } from "./gfx/assets";
+import { worldModels } from "./world/themeDecor";
+import { themeOf } from "./world/theme";
 
 /**
  * The main menu: the title island, alive — lemmings stroll from the portal over the brook to the
@@ -26,17 +31,28 @@ const DT = 1 / 60;
 loadFonts();
 
 // ─── The island ─────────────────────────────────────────────────────────────
+const load = loading({ gpu: 1, models: 4, level: 2, world: 3, actors: 1, shaders: 2 });
+preload(worldModels(themeOf("meadow")));
+const stopModels = load.models("models");
 const canvas = document.getElementById("c") as HTMLCanvasElement;
-const { renderer, webgpu } = await createRenderer(canvas);
+load.begin("gpu");
+const rendererP = createRenderer(canvas).then((r) => (load.end("gpu"), r));
+load.begin("level", "Growing the island");
 const { gen, def } = loadLevel("title-island");
+load.end("level");
+const { renderer, webgpu } = await rendererP;
 const level = gen.level;
 const trails = gen.compiled.edges.filter((e) => e.kind === "walk").map((e) => e.pts.map((p) => new Vector3(p[0], p[1], p[2])));
 const isl = gen.decor.island;
 const overview = new Vector3(isl.cx, def.heightAt(isl.cx, isl.cz), isl.cz);
+const lemmingsP = SimLemmings.create("/assets/lemming_v4.glb");
+load.begin("world", "Planting the island");
 const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview }, def);
+load.end("world");
+load.begin("actors", "Waking the Driftlings");
 const gate = bindSettings({ renderer, sun: world.sun, post: world.pipeline, world });
 const { rig } = world;
-const lemmings = await SimLemmings.create("/assets/lemming_v4.glb");
+const lemmings = await lemmingsP;
 world.scene.add(lemmings.group);
 const { entrance, homes } = await stageLevel(world.scene, level);
 lemmings.exitHub = homes[0]?.tree.hub ?? null;
@@ -165,9 +181,24 @@ addEventListener("pointermove", (e: PointerEvent) => {
 });
 const still = () => settings().access.reduceMotion;
 (window as unknown as Record<string, unknown>).__menu = { world, rig, get sim() { return sim; } };
+// Every Driftling the island sends out, made now, and drawn once in the first frame.
+lemmings.prepare(level.lemmings);
+const warmSet = [world.scene, ...lemmings.specimens()];
+load.end("actors");
+stopModels();
+// The first frame compiles every shader (a second or so); the loading screen stays up over it.
+load.begin("shaders", "Lighting the lanterns");
+let loaded = false;
 renderer.setAnimationLoop(() => {
   const now = performance.now();
   if (!gate.frame(now)) return;
+  if (!loaded) {
+    loaded = true;
+    requestAnimationFrame(() => {
+      load.end("shaders");
+      load.finish();
+    });
+  }
   const dt = Math.min(0.1, (now - lastT) / 1000);
   lastT = now;
   const t = now / 1000;
@@ -191,5 +222,8 @@ renderer.setAnimationLoop(() => {
   entrance.update(t, dt, rig.camera.position);
   for (const h of homes) h.tree.update(dt, t);
   fire.update(t);
+  const unwarm = warmSet.length ? warmUp(world.scene, warmSet.splice(0)) : null;
   world.render();
+  unwarm?.();
+  gate.end();
 });

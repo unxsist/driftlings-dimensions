@@ -18,7 +18,13 @@ import { audio, initAudio } from "../audio";
 import { PathView, departHeading, headingOf } from "./path/pathView";
 import { BranchArrows } from "./path/branchArrows";
 import { LinkProps } from "./path/linkProps";
-import { levelNames, loadLevel } from "./path/levelWorld";
+import { levelNames, levelText, loadLevel } from "./path/levelWorld";
+import { loading } from "./ui/loading";
+import { warmUp } from "./gfx/warmUp";
+import { preload } from "./gfx/assets";
+import { worldModels } from "./world/themeDecor";
+import { themeOf } from "./world/theme";
+import { parseSpec } from "@lr/levels3";
 
 const Q = 1024;
 const DT = 1 / 60;
@@ -35,18 +41,32 @@ const levelIndex = (() => {
 })();
 // ?file= plays any level file (from the level-graph page), campaign or not.
 const fileName = q.get("file") ?? names[levelIndex]!;
-const { gen, fieldBytes, def } = loadLevel(fileName);
+// Start every model downloading before anything else, then build the level while they arrive.
+const load = loading({ gpu: 1, models: 4, level: 2, world: 3, actors: 1, shaders: 2 });
+preload([...worldModels(themeOf(parseSpec(levelText(fileName)).world)), "/assets/bridge.glb"]);
+const stopModels = load.models("models");
+load.begin("level", "Growing the island");
+const { gen, field, def } = loadLevel(fileName);
+load.end("level");
 const level = gen.level, spec = gen.spec;
 document.title = `${level.name} · Driftlings: Dimensions`;
 
 const canvas = document.getElementById("c") as HTMLCanvasElement;
+load.begin("gpu");
 const { renderer, webgpu } = await createRenderer(canvas);
+load.end("gpu");
 const wv = (p: [number, number, number]) => new Vector3(p[0] / Q, p[1] / Q, p[2] / Q);
 // Worn trails along every path on the ground (grass stays short there).
 const trails = gen.compiled.edges.filter((e) => (e.kind === "walk" || e.kind === "tunnel" || e.kind === "blast") && !e.cave).map((e) => e.pts.map((p) => new Vector3(p[0], p[1], p[2])));
 const isl = gen.decor.island;
 const overview = new Vector3(isl.cx, def.heightAt(isl.cx, isl.cz), isl.cz);
-const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview }, def);
+const lemmingsP = SimLemmings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
+load.begin("world", "Planting the island");
+const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview, lanterns: (level.skills.lantern ?? 0) > 0 }, def);
+load.end("world");
+/** The pristine baked terrain (restart and rewind start from it). */
+const fieldBytes = await field;
+load.begin("actors", "Waking the Driftlings");
 const gate = bindSettings({ renderer, sun: world.sun, post: world.pipeline, world });
 const { rig } = world;
 rig.yaw = 0.8;
@@ -54,7 +74,7 @@ rig.pitchBias = 0.12;
 const cam = new FreeCam(rig, { heightAt: def.heightAt, bounds: { x0: 2, x1: def.size[0] - 2, z0: 2, z1: def.size[2] - 2 } });
 rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? 0.28);
 
-const lemmings = await SimLemmings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
+const lemmings = await lemmingsP;
 world.scene.add(lemmings.group);
 const { entrance, homes } = await stageLevel(world.scene, level);
 lemmings.exitHub = homes[0]?.tree.hub ?? null;
@@ -63,13 +83,13 @@ const planks = new Planks(plank.clone(true));
 world.scene.add(planks.group);
 const arrows = new BranchArrows(level);
 world.scene.add(arrows.group);
-void arrows.loadKits();
+await arrows.loadKits();
 const showDefaults = () => (arrows.group.children[0]!.visible = settings().gameplay.showDefaults);
 showDefaults();
 onSettings(showDefaults);
 const links = new LinkProps(level);
 world.scene.add(links.group);
-void links.loadKits();
+await links.loadKits();
 
 // ─── Game state ─────────────────────────────────────────────────────────────
 let sim: PathSim;
@@ -638,9 +658,26 @@ w.__v2 = {
 
 const KIT_BADGE: Skill[] = ["guide", "builder", "basher", "digger"];
 let last = performance.now();
+// Every Driftling the level has, made now; and everything that can turn up mid-game (all that's
+// hidden in the scene, every lemming with all its gear, a planted signpost, a laid plank) drawn
+// in the first frame, so no shader compiles during play (scripts/hitch.mjs checks).
+lemmings.prepare(level.lemmings);
+const warmSet = [world.scene, ...lemmings.specimens(), arrows.specimen(), planks.specimen()];
+load.end("actors");
+stopModels();
+// The first frame compiles every shader (a second or so); the loading screen stays up over it.
+load.begin("shaders", "Lighting the lanterns");
+let loaded = false;
 renderer.setAnimationLoop(() => {
   const now = performance.now();
   if (!gate.frame(now)) return;
+  if (!loaded) {
+    loaded = true;
+    requestAnimationFrame(() => {
+      load.end("shaders");
+      load.finish();
+    });
+  }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const t = now / 1000;
@@ -731,5 +768,9 @@ renderer.setAnimationLoop(() => {
     saved: sim.stats.saved, lost: sim.stats.dead, out: sim.stats.spawned, total: level.lemmings, quota: level.saveQuota,
     timeLeft: level.timeLimit - sim.tick, par: level.parTime, elapsed: sim.tick, skills: left, selected, paused, speed, nukeArmed, rewinds: rewindsLeft, rate: sim.rate,
   });
+  // The first frame also draws the warm-up set (shown just for this render).
+  const unwarm = warmSet.length ? warmUp(world.scene, warmSet.splice(0)) : null;
   world.render();
+  unwarm?.();
+  gate.end();
 });

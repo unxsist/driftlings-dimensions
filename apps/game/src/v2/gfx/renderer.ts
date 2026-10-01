@@ -1,3 +1,4 @@
+import { settings } from "../ui/settings";
 import { ACESFilmicToneMapping, AgXToneMapping, PCFShadowMap, SRGBColorSpace, WebGPURenderer } from "three/webgpu";
 
 export interface RendererInfo {
@@ -8,7 +9,10 @@ export interface RendererInfo {
 /** WebGPU first; `?renderer=webgl` forces the WebGL2 fallback (reduced preset). */
 export async function createRenderer(canvas: HTMLCanvasElement): Promise<RendererInfo> {
   const forceWebGL = new URLSearchParams(location.search).get("renderer") === "webgl";
-  const renderer = new WebGPURenderer({ canvas, antialias: false, forceWebGL, powerPreference: "high-performance" });
+  // GPU timestamps for the performance stats (Full, or ?stats / ?perf); off otherwise, as they cost a little.
+  const q = new URLSearchParams(location.search);
+  const trackTimestamp = settings().graphics.stats === "full" || q.has("stats") || q.has("perf");
+  const renderer = new WebGPURenderer({ canvas, antialias: false, forceWebGL, powerPreference: "high-performance", trackTimestamp });
   await renderer.init();
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight, false);

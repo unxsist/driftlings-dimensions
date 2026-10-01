@@ -1,11 +1,11 @@
-import { cutawayOpacity } from "../gfx/cutaway";
+import { cutaway, cutawayMaskAt, cutawayOpacity } from "../gfx/cutaway";
 import { grassGlow, palette } from "./theme";
 import { fade } from "../gfx/tslUtil";
 import {
-  BufferAttribute, DataTexture, DoubleSide, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, Vector3,
+  BufferAttribute, DataTexture, DoubleSide, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, StorageInstancedBufferAttribute, Vector3, Vector4, type ComputeNode, type WebGPURenderer,
 } from "three/webgpu";
 import {
-  Fn, attribute, vec4, color, cos, dot, float, max, mix, mx_noise_float, normalize, positionGeometry, pow, transformNormalToView, texture, vec2, sin, smoothstep, time, uniform, vec3, Loop, int, length, clamp,
+  Fn, If, attribute, hash, vec4, cos, dot, float, instanceIndex, instancedArray, max, mix, mx_noise_float, normalize, positionGeometry, pow, storage, transformNormalToView, texture, uniformArray, vec2, sin, smoothstep, time, uniform, vec3, Loop, int, length, clamp,
 } from "three/tsl";
 
 const SEGMENTS = 5;
@@ -34,6 +34,10 @@ function bladeGeometry(): InstancedBufferGeometry {
  * GPU-instanced grass: each blade is placed/rotated/bent in the vertex shader. Wind is
  * layered noise; lemmings part the grass as they walk (a small uniform array of positions).
  * Tips pick up a warm backlit glow when the sun is behind them, which feeds the bloom.
+ *
+ * On WebGPU a compute pass works out each blade's wind gust, trample push and crater cut-out
+ * once per blade per frame, and the vertex shader just reads it; on WebGL the vertex shader
+ * does that work itself (the same maths, so the same picture).
  */
 export class Grass {
   readonly mesh: Mesh;
@@ -46,8 +50,13 @@ export class Grass {
 
   private total: number;
   private geo!: InstancedBufferGeometry;
+  /** The per-blade effects pass (WebGPU), its trampler/crater slots and the blades it runs over. */
+  private computeNode: ComputeNode | null = null;
+  private slots = Array.from({ length: MAX_TRAMPLERS * 2 }, () => new Vector4(0, -999, 0, 0));
+  private slotsNode = uniformArray(this.slots, "vec4");
+  private active = uniform(0, "uint");
 
-  constructor(blades: Float32Array, shapes: Float32Array) {
+  constructor(blades: Float32Array, shapes: Float32Array, gpuCompute = false) {
     // Shuffle the blades (deterministically) so any leading share of them is spread evenly:
     // the density setting just draws fewer.
     const n = blades.length / 4;
@@ -82,32 +91,54 @@ export class Grass {
     const h = shape.x;
     const root = blade.xyz;
 
-    // Wind: two octaves of travelling noise, stronger at the tip.
-    const wp = root.mul(0.35).add(vec3(time.mul(0.55), 0, time.mul(0.3)));
-    const gust = mx_noise_float(wp).mul(0.8).add(mx_noise_float(root.mul(1.7).add(vec3(time.mul(1.4), 0, 0))).mul(0.25));
-    const bendAmt = shape.z.add(gust.mul(0.5).mul(this.wind));
-    const windDir = vec3(0.8, 0, 0.6);
-
-    // Trampling (bend away from lemmings) and crater removal: loops must live inside Fn().
-    const holetest = new URLSearchParams(location.search).has("holetest");
-    const effects = Fn(() => {
+    // Per blade: wind gust (two octaves of travelling noise), the push away from nearby
+    // lemmings, and whether a crater has taken it. `tapAt(i, row)` reads a trampler/crater slot.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const bladeEffects = (root: any, tapAt: (i: any, row: number) => any) => {
+      const wp = root.mul(0.35).add(vec3(time.mul(0.55), 0, time.mul(0.3)));
+      const gust = mx_noise_float(wp).mul(0.8).add(mx_noise_float(root.mul(1.7).add(vec3(time.mul(1.4), 0, 0))).mul(0.25));
+      const holetest = new URLSearchParams(location.search).has("holetest");
       const push = vec3(0).toVar();
       const alive = float(1).toVar();
       Loop(int(MAX_TRAMPLERS), ({ i }) => {
-        const p = tap(i, 0);
+        const p = tapAt(i, 0);
         const dxz = vec3(root.x.sub(p.x), 0, root.z.sub(p.z));
         const d = length(dxz);
         const f = fade(0.55, 0.0, d).mul(fade(1.2, 0.2, root.y.sub(p.y).abs()));
         push.addAssign(normalize(dxz.add(vec3(0.0001, 0, 0))).mul(f));
-        const hsph = holetest ? vec4(30, 15, 23, 100) : tap(i, 1);
+        const hsph = holetest ? vec4(30, 15, 23, 100) : tapAt(i, 1);
         const dd = length(root.sub(vec3(hsph.x, hsph.y, hsph.z)));
         alive.mulAssign(fade(0.0, 0.3, dd.sub(hsph.w)));
       });
-      return vec4(push, alive);
-    });
-    const fx = effects();
-    const push = fx.xyz;
-    const alive = fx.w;
+      return vec4(push.x, push.z, alive, gust);
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let fx: any;
+    if (gpuCompute) {
+      const roots = storage(new StorageInstancedBufferAttribute(blades, 4), "vec4", n);
+      const out = instancedArray(n, "vec4");
+      this.computeNode = Fn(() => {
+        If(instanceIndex.lessThan(this.active), () => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const tapAt = (i: any, row: number) => this.slotsNode.element(row === 0 ? i : int(i).add(MAX_TRAMPLERS));
+          const root = roots.element(instanceIndex).xyz;
+          const e = bladeEffects(root, tapAt);
+          // The cutaway window, per blade: blades in it drop out at random in proportion to how
+          // open the window is there (the terrain's stipple, blade by blade). No discard in the
+          // blade shader, so the grass keeps early depth rejection.
+          const open = cutawayMaskAt(root.add(vec3(0, 0.15, 0)), cutaway.camera);
+          const keep = hash(instanceIndex).greaterThanEqual(open as never).select(float(1), float(0));
+          out.element(instanceIndex).assign(vec4(e.x, e.y, e.z.mul(keep), e.w));
+        });
+      })().compute(n);
+      fx = out.element(instanceIndex);
+    } else {
+      fx = Fn(() => bladeEffects(root, tap))();
+    }
+    const push = vec3(fx.x, 0, fx.y);
+    const alive = float(fx.z);
+    const bendAmt = shape.z.add(fx.w.mul(0.5).mul(this.wind));
+    const windDir = vec3(0.8, 0, 0.6);
     const yaw = blade.w;
     const local = vec3(positionGeometry.x.mul(shape.y).mul(alive), 0, 0);
     const rotated = vec3(local.x.mul(cos(yaw)), 0, local.x.mul(sin(yaw)));
@@ -122,9 +153,12 @@ export class Grass {
     const tipCol = mix(palette.bladeTipA, palette.bladeTipB, seed.mul(seed));
     const dry = mix(tipCol, palette.bladeDry, smoothstep(0.9, 1.0, seed).mul(0.6));
     mat.colorNode = mix(rootCol, dry, smoothstep(0.0, 0.9, t));
-    // Blades between the camera and what you're looking at give way with the terrain.
-    mat.opacityNode = cutawayOpacity();
-    mat.alphaTest = 0.5;
+    // Blades between the camera and what you're looking at give way with the terrain (on
+    // WebGPU the compute pass does it per blade, above).
+    if (!gpuCompute) {
+      mat.opacityNode = cutawayOpacity();
+      mat.alphaTest = 0.5;
+    }
     // Soft upward normal so blades light like a field rather than paper strips.
     const dbg = new URLSearchParams(location.search).get("gdbg");
     if (dbg !== "2") mat.normalNode = transformNormalToView(normalize(vec3(0, 1, 0)));
@@ -138,13 +172,18 @@ export class Grass {
   }
 
   addHole(p: Vector3, r: number) {
-    this.data.set([p.x, p.y, p.z, r], (MAX_TRAMPLERS + (this.holeN++ % MAX_TRAMPLERS)) * 4);
+    const k = MAX_TRAMPLERS + (this.holeN++ % MAX_TRAMPLERS);
+    this.data.set([p.x, p.y, p.z, r], k * 4);
+    this.slots[k]!.set(p.x, p.y, p.z, r);
     this.tex.needsUpdate = true;
   }
 
   /** Forget all holes (restart / rewind re-adds the ones that still exist). */
   clearHoles() {
-    for (let i = 0; i < MAX_TRAMPLERS; i++) this.data.set([0, -999, 0, 0], (MAX_TRAMPLERS + i) * 4);
+    for (let i = 0; i < MAX_TRAMPLERS; i++) {
+      this.data.set([0, -999, 0, 0], (MAX_TRAMPLERS + i) * 4);
+      this.slots[MAX_TRAMPLERS + i]!.set(0, -999, 0, 0);
+    }
     this.holeN = 0;
     this.tex.needsUpdate = true;
   }
@@ -155,11 +194,31 @@ export class Grass {
   }
 
   setTramplers(list: Vector3[]) {
+    const D = this.data;
     for (let i = 0; i < MAX_TRAMPLERS; i++) {
-      const p = list[i];
-      this.data.set(p ? [p.x, p.y, p.z, 1] : [0, -999, 0, 0], i * 4);
+      const p = list[i], o = i * 4;
+      if (p) {
+        D[o] = p.x;
+        D[o + 1] = p.y;
+        D[o + 2] = p.z;
+        D[o + 3] = 1;
+        this.slots[i]!.set(p.x, p.y, p.z, 1);
+      } else {
+        D[o] = 0;
+        D[o + 1] = -999;
+        D[o + 2] = 0;
+        D[o + 3] = 0;
+        this.slots[i]!.set(0, -999, 0, 0);
+      }
     }
-    this.tex.needsUpdate = true;
+    if (!this.computeNode) this.tex.needsUpdate = true;
+  }
+
+  /** Work out every drawn blade's wind, trampling and craters for this frame (WebGPU). */
+  compute(renderer: WebGPURenderer) {
+    if (!this.computeNode) return;
+    this.active.value = this.geo.instanceCount;
+    renderer.compute(this.computeNode);
   }
 }
 

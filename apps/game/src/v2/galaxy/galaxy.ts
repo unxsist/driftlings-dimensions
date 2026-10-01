@@ -1,22 +1,24 @@
 import "./galaxy.css";
 import {
-  AdditiveBlending, BackSide, BufferGeometry, CatmullRomCurve3, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, MathUtils, Mesh,
-  MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, Points, PointsNodeMaterial, Raycaster, Scene, SphereGeometry, Sprite, SpriteNodeMaterial, TorusGeometry, TubeGeometry, Vector2, Vector3, type Object3D,
+  AdditiveBlending, Color, BackSide, BufferGeometry, CatmullRomCurve3, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, MathUtils, Mesh,
+  MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, Points, PointsNodeMaterial, Raycaster, Scene, SphereGeometry, Sprite, SpriteNodeMaterial, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material, type Object3D,
 } from "three/webgpu";
-import { atan, attribute, color, float, length, mix, mx_fractal_noise_float, normalize, positionLocal, positionWorld, sin, smoothstep, time, uv, vec2, vec3 } from "three/tsl";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { atan, attribute, color, uniform, float, length, mix, mx_fractal_noise_float, normalize, positionLocal, positionWorld, sin, smoothstep, time, uv, vec2, vec3 } from "three/tsl";
 import { createRenderer } from "../gfx/renderer";
 import { buildPipeline, look } from "../gfx/pipeline";
 import { bindSettings } from "../ui/applySettings";
 import { disc, loadFonts, spFlowers, spLantern, spRope } from "../ui/kit";
 import { BUTTON_ART, MENU_ART } from "../ui/icons";
 import { openSettings } from "../ui/settingsPanel";
-import { settings } from "../ui/settings";
+import { onSettings, settings } from "../ui/settings";
 import { bestOf, unlocked } from "../ui/progress";
 import { levelNames, levelText } from "../path/levelWorld";
 import { loadKit, partNow } from "../world/kits";
 import { parseSpec } from "@lr/levels3";
 import { LemmingParade } from "../actors/lemmings";
+import { mergeStatic } from "../gfx/mergeStatic";
+import { loading } from "../ui/loading";
+import { loadModel, preload } from "../gfx/assets";
 import { LOOK as L, aura, clock, cloudSea, motes, puffs, skyDome, stars, waterfall } from "./atmosphere";
 import { audio, initAudio } from "../../audio";
 
@@ -27,9 +29,13 @@ import { audio, initAudio } from "../../audio";
  * there, click a lit shrine to play.
  */
 loadFonts();
+const load = loading({ gpu: 1, models: 4, world: 2, shaders: 2 });
+preload(["/assets/galaxy.glb", "/assets/meadow.glb", "/assets/crystal.glb", "/assets/cloud.glb", "/assets/mushroom.glb", "/assets/lemming_v4.glb"]);
+const stopModels = load.models("models");
 const canvas = document.getElementById("c") as HTMLCanvasElement;
+load.begin("gpu");
 const { renderer } = await createRenderer(canvas);
-const gate = bindSettings({ renderer });
+load.end("gpu");
 const scene = new Scene();
 const camera = new PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 3000);
 
@@ -37,7 +43,7 @@ const camera = new PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 3000);
 const lowFx = settings().graphics.preset === "low";
 scene.add(skyDome(L));
 for (const s of stars(L, lowFx ? 350 : 700)) scene.add(s);
-scene.add(puffs(L, lowFx ? 36 : 70));
+scene.add(puffs(L, renderer, lowFx ? 36 : 70));
 scene.add(new HemisphereLight(L.hemi[0], L.hemi[1], L.hemi[2]));
 const sun = new DirectionalLight(L.sun[0], L.sun[1]);
 sun.position.set(-40, 60, 30);
@@ -45,7 +51,7 @@ scene.add(sun);
 scene.add(cloudSea(L));
 
 // ─── The kit (Blender: tools/blender/props_galaxy.py) ───────────────────────
-const kit = await new GLTFLoader().loadAsync("/assets/galaxy.glb");
+const kit = await loadModel("/assets/galaxy.glb");
 const part = (name: string) => {
   const o = kit.scene.getObjectByName(name);
   if (!o) throw new Error(`galaxy.glb has no ${name}`);
@@ -53,6 +59,8 @@ const part = (name: string) => {
 };
 
 interface Palette { top: string; rock: string; accent: string; glow: string }
+/** How the islands bob, each on its own phase (in JS for loose parts, in the shader for merged). */
+const ISLE_BOB = { speed: 0.55, height: 0.22 };
 const PALETTE: Record<string, Palette> = {
   meadow: { top: "#6cc040", rock: "#d8a070", accent: "#f3c35a", glow: "#ffd27a" },
   crystal: { top: "#6a5ad8", rock: "#43338a", accent: "#3fc7c9", glow: "#d8559e" },
@@ -63,13 +71,25 @@ function isleMaterial(p: Palette) {
   const m = new MeshStandardNodeMaterial({ roughness: 0.95 });
   const c = attribute("color", "vec4");
   const strata = sin(positionLocal.y.mul(5)).mul(0.06).add(1);
-  m.colorNode = mix(color(p.rock).mul(strata), color(p.top), c.w).mul(c.xyz.mul(0.6).add(0.4));
+  m.colorNode = mix(tint(p.rock).mul(strata), tint(p.top), c.w).mul(c.xyz.mul(0.6).add(0.4));
   return m;
 }
+/**
+ * A colour as a uniform, not a constant: materials that differ only in colour (or phase, or
+ * strength) then compile to one shader, not one each — the galaxy has hundreds of them.
+ */
+const tint = (hex: string) => uniform(new Color(hex));
+/** A plain lit colour (one material per colour, shared, so islands' parts can merge). */
+const flats = new Map<string, MeshStandardNodeMaterial>();
 const flat = (hex: string, emissive?: string, k = 1) => {
-  const m = new MeshStandardNodeMaterial({ roughness: 0.8 });
-  m.colorNode = color(hex);
-  if (emissive) m.emissiveNode = color(emissive).mul(k);
+  const key = `${hex}|${emissive ?? ""}|${k}`;
+  let m = flats.get(key);
+  if (!m) {
+    m = new MeshStandardNodeMaterial({ roughness: 0.8 });
+    m.colorNode = tint(hex);
+    if (emissive) m.emissiveNode = tint(emissive).mul(uniform(k));
+    flats.set(key, m);
+  }
   return m;
 };
 type Mat = MeshStandardNodeMaterial | MeshBasicNodeMaterial;
@@ -111,7 +131,9 @@ const DRESS: Record<string, { names: string[]; scale: number }> = {
 const worldKits = new Map<string, Map<string, Object3D>>();
 const spinners: Object3D[] = [];
 const waterfalls: Mesh[] = [];
-for (const id of ["meadow", "crystal", "cloud", "mushroom"] as const) worldKits.set(id, await loadKit(id));
+load.begin("world", "Charting the galaxy");
+const kitList = ["meadow", "crystal", "cloud", "mushroom"] as const;
+(await Promise.all(kitList.map((id) => loadKit(id)))).forEach((k, i) => worldKits.set(kitList[i]!, k));
 
 function buildWorld(id: string, name: string, centre: Vector3, seed: number): World {
   const p = PALETTE[id]!, r = rng(seed);
@@ -128,6 +150,7 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
     spots.push(new Vector3(Math.cos(a) * d, (r() - 0.5) * 4 + (k === 0 ? 0 : 1), Math.sin(a) * d * 0.8));
   }
   const own = byWorld.get(id) ?? [];
+  const dust: { s: Vector3; size: number }[] = [];
   const w: World = { id, name, centre, group, shrines: [], open: own.length > 0, isles: [] };
   spots.forEach((s, k) => {
     // Each island on its own group, so it can bob on its own swell.
@@ -142,12 +165,13 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
     isle.add(place(part(`roots_${v}`), rootMat, s, size, 0));
     // Dressing per world: the worlds' own Blender kits (the simple galaxy props if a kit isn't there).
     const top = s.clone().setY(s.y + 0.2 * size);
-    // Glittering dust trickling off the island's roots, in the world's glow.
-    isle.add(motes({ count: k === 0 ? 14 : 6, seed: seed * 31 + k, at: (_i, rr) => [s.x + (rr() - 0.5) * 2.4 * size, s.y - 1.2 * size, s.z + (rr() - 0.5) * 2 * size], size: [0.12, 0.26], colors: [p.glow, p.accent, "#fff4dc"], motion: "fall", speed: 1.4, amp: 7, alpha: 0.8 }));
+    // Glittering dust trickling off the island's roots (one particle system per world, below).
+    for (let j = 0; j < (k === 0 ? 14 : 6); j++) dust.push({ s, size });
     // Water pouring off a few meadow and cloud islands.
     if ((id === "meadow" || id === "cloud") && (k === 0 || k === 3 || k === 6)) {
       const lip = s.clone().add(new Vector3(0.4 * size, 0.05 * size, 1.55 * size));
       const fall = waterfall(lip, 7 + r() * 3, 0.4 * size + 0.25, id === "meadow" ? "#8fe0ff" : "#e8f4ff");
+      fall.userData.dynamic = true; // turns to face the camera
       isle.add(fall);
       waterfalls.push(fall);
     }
@@ -168,6 +192,7 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
           if (blades) {
             blades.position.copy(hub?.position ?? new Vector3(0, 3.36, 1.06));
             fromKit.add(blades);
+            blades.userData.dynamic = true;
             spinners.push(blades);
           }
         }
@@ -196,14 +221,14 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
     const shrineMesh = place(part("shrine"), flat(lit ? "#d8cdb9" : "#a39d92"), sh, 1.2, 0, { roof: flat(lit ? "#8a5a3c" : "#6d6470") });
     isle.add(shrineMesh);
     const lm = new MeshBasicNodeMaterial();
-    lm.colorNode = lit ? color(p.glow).mul(sin(time.mul(2).add(k)).mul(0.15).add(1.6)) : color("#5b5566");
+    lm.colorNode = lit ? tint(p.glow).mul(sin(time.mul(2).add(uniform(k))).mul(0.15).add(1.6)) : tint("#5b5566");
     const light = place(part("shrine_light"), lm, sh, 1.2) as Mesh;
     isle.add(light);
     if (lit) {
       // A warm glow round a lit lantern, and a golden ring round the one to play next.
       const gm = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
       const d = length(uv().sub(0.5)).mul(2);
-      gm.colorNode = color(p.glow).mul(smoothstep(1, 0, d).pow(2.2)).mul(sin(time.mul(2).add(k)).mul(0.15).add(1.1));
+      gm.colorNode = tint(p.glow).mul(smoothstep(1, 0, d).pow(2.2)).mul(sin(time.mul(2).add(uniform(k))).mul(0.15).add(1.1));
       const glow = new Sprite(gm);
       glow.position.copy(sh).setY(sh.y + 1.65);
       glow.scale.setScalar(3.2);
@@ -232,6 +257,22 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
     const lit = w.shrines[k + 1]!.lit;
     group.add(thread(a.setY(a.y + 0.6), b.setY(b.y + 0.6), lit ? "#ffd27a" : "#b9b0d6", lit ? 1.3 : 0.55, 2.5, lit ? 0.11 : 0.07));
   }
+  // Every island's still parts (rock, roots, props, shrines) merged into one mesh per material
+  // for the whole world; each vertex knows its island's phase and bobs with it in the shader,
+  // in step with what stays separate (lights, glows, waterfalls, Driftlings), bobbed below.
+  const phaseOf = (o: Object3D): number => {
+    for (let p: Object3D | null = o; p; p = p.parent) {
+      const isle = w.isles.find((i) => i.g === p);
+      if (isle) return isle.ph;
+    }
+    return 0;
+  };
+  mergeStatic(group, { filter: (m) => w.isles.some((i) => isAncestor(i.g, m)), perVertex: { islePhase: phaseOf }, material: bobbing });
+  // The dust off every island's roots, in the world's glow.
+  group.add(motes({ count: dust.length, seed: seed * 31, at: (i, rr) => {
+    const { s, size } = dust[i]!;
+    return [s.x + (rr() - 0.5) * 2.4 * size, s.y - 1.2 * size, s.z + (rr() - 0.5) * 2 * size];
+  }, size: [0.12, 0.26], colors: [p.glow, p.accent, "#fff4dc"], motion: "fall", speed: 1.4, amp: 7, alpha: 0.8 }));
   ambience(id, group, p);
   worlds.push(w);
   return w;
@@ -261,13 +302,29 @@ function ambience(id: string, group: Group, p: Palette) {
   group.add(glow);
 }
 
+const isAncestor = (a: Object3D, o: Object3D) => {
+  for (let p: Object3D | null = o.parent; p; p = p.parent) if (p === a) return true;
+  return false;
+};
+/** A copy of a material whose vertices bob with their island (attribute `islePhase`, see ISLE_BOB). */
+const bobbed = new Map<Material, Material>();
+function bobbing(src: Material): Material {
+  let m = bobbed.get(src);
+  if (m) return m;
+  const lib = (renderer as unknown as { library: { fromMaterial(x: Material): Material } }).library;
+  const node = ((src as unknown as { isNodeMaterial?: boolean }).isNodeMaterial ? src.clone() : lib.fromMaterial(src)) as MeshStandardNodeMaterial;
+  node.positionNode = positionLocal.add(vec3(0, sin(clock.mul(ISLE_BOB.speed).add(attribute("islePhase", "float"))).mul(ISLE_BOB.height), 0));
+  bobbed.set(src, node);
+  return node;
+}
+
 function thread(a: Vector3, b: Vector3, hex: string, strength: number, lift = 2.5, radius = 0.05) {
   const mid = a.clone().lerp(b, 0.5).add(new Vector3(0, lift + a.distanceTo(b) * 0.08, 0));
   const curve = new CatmullRomCurve3([a, mid, b]);
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
-  const flow = sin(uv().x.mul(a.distanceTo(b) * 2.2).sub(time.mul(3))).mul(0.5).add(0.5);
-  m.colorNode = color(hex).mul(flow.mul(0.9).add(0.5)).mul(strength * 1.4);
-  m.opacityNode = float(0.75 * strength);
+  const flow = sin(uv().x.mul(uniform(a.distanceTo(b) * 2.2)).sub(time.mul(3))).mul(0.5).add(0.5);
+  m.colorNode = tint(hex).mul(flow.mul(0.9).add(0.5)).mul(uniform(strength * 1.4));
+  m.opacityNode = uniform(0.75 * strength);
   return new Mesh(new TubeGeometry(curve, 48, radius, 6, false), m);
 }
 
@@ -288,7 +345,7 @@ try {
       return at.clone().add(w.centre).add(new Vector3(Math.cos(a) * 1.25 * size, 0, Math.sin(a) * 1.05 * size));
     });
     // The loop is ground-snapped in world space; the group then rides along with its island.
-    const parade = new LemmingParade(model, loop, [isle, isle], 3, () => at.y + w.centre.y + 1.5);
+    const parade = new LemmingParade(model, loop, [isle, isle], 3, () => at.y + w.centre.y + 1.5, 160);
     parade.group.position.copy(w.centre).negate();
     parade.stride = 0.21 * 0.55;
     parade.speedScale = 0.45;
@@ -404,9 +461,15 @@ mysteryLabel.className = "wl sp-pill lilac mystery";
 mysteryLabel.innerHTML = `???<small>something waits at the edge</small>`;
 labels.appendChild(mysteryLabel);
 
+let carded: Shrine | null = null;
 function showCard(s: Shrine | null) {
   card.hidden = !s;
-  if (!s) return;
+  // Rebuilt only when the hovered shrine changes (it's asked every frame).
+  if (!s || s === carded) {
+    carded = s;
+    return;
+  }
+  carded = s;
   const best = s.level ? bestOf(s.level) : null;
   const title = s.level ? levelTitle(s.level) : "A lantern yet to be lit";
   const worldName = worlds.find((w) => w.id === s.world)!.name;
@@ -483,8 +546,11 @@ function click() {
 
 // ─── Post and loop ──────────────────────────────────────────────────────────
 const pipeline = buildPipeline(renderer, scene, camera, sun, { godrays: false });
-const tiltWas = look.tilt.value;
-look.tilt.value = Math.min(tiltWas as number, 0.4);
+// The graphics settings drive the post chain here too; the galaxy keeps its tilt-shift gentle.
+const gate = bindSettings({ renderer, post: pipeline });
+const capTilt = () => (look.tilt.value = Math.min(look.tilt.value, 0.4));
+capTilt();
+onSettings(capTilt);
 look.close.value = 0;
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
@@ -495,7 +561,7 @@ const project = (p: Vector3) => {
   return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, behind: v.z > 1 };
 };
 (window as unknown as Record<string, unknown>).__galaxy = {
-  flyTo: (id: string | null) => flyTo(worlds.find((w) => w.id === id) ?? null), worlds, camera, goal, view,
+  flyTo: (id: string | null) => flyTo(worlds.find((w) => w.id === id) ?? null), worlds, camera, goal, view, scene,
   /** Where a level's shrine is on screen (for scripted walkthroughs). */
   shrineAt: (level: string) => {
     const s = shrines.find((x) => x.level === level);
@@ -506,9 +572,21 @@ const project = (p: Vector3) => {
   },
 };
 let last = performance.now();
+load.end("world");
+stopModels();
+// The first frame compiles every shader (a second or so); the loading screen stays up over it.
+load.begin("shaders", "Lighting the lanterns");
+let loaded = false;
 renderer.setAnimationLoop(() => {
   const now = performance.now();
   if (!gate.frame(now)) return;
+  if (!loaded) {
+    loaded = true;
+    requestAnimationFrame(() => {
+      load.end("shaders");
+      load.finish();
+    });
+  }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const t = now / 1000;
@@ -519,7 +597,8 @@ renderer.setAnimationLoop(() => {
   if (!still) clock.value = t;
   worlds.forEach((w, k) => {
     w.group.position.y = w.centre.y + Math.sin(t * 0.4 + k * 1.7) * 0.35;
-    if (!still) for (const i of w.isles) i.g.position.y = Math.sin(t * 0.55 + i.ph) * 0.22;
+    // (The merged islands bob in their shader with the same formula: see bobbing().)
+    if (!still) for (const i of w.isles) i.g.position.y = Math.sin(t * ISLE_BOB.speed + i.ph) * ISLE_BOB.height;
   });
   if (!still) for (const b of spinners) b.rotation.z += dt * 0.5;
   for (const p of parades) p.update(t, still ? 0 : dt);
@@ -548,4 +627,5 @@ renderer.setAnimationLoop(() => {
   }
   canvas.style.cursor = hover ? (hover.lit ? "pointer" : "help") : drag && drag.moved > 6 ? "grabbing" : "grab";
   pipeline.render();
+  gate.end();
 });

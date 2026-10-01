@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, HemisphereLight, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, Vector4, type Object3D, type WebGPURenderer } from "three/webgpu";
+import { Color, DirectionalLight, HemisphereLight, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, Vector4, type Object3D, type WebGPURenderer, Group } from "three/webgpu";
 import { color, exponentialHeightFogFactor, fog, float, rangeFogFactor, uniform } from "three/tsl";
 import { fbm } from "@lr/field";
 import { makeSky } from "./sky";
@@ -18,6 +18,8 @@ import { Dirt } from "./dirt";
 import type { WorldDef } from "./worldDefs";
 import { applyPalette, palette, themeOf } from "./theme";
 import { nightSky, scatterTheme, themedBigs, tintRock } from "./themeDecor";
+import { mergeStatic } from "../gfx/mergeStatic";
+import { installLocalLights, syncLocalLights } from "../gfx/localLights";
 
 export interface WorldOptions {
   renderer: WebGPURenderer;
@@ -28,6 +30,9 @@ export interface WorldOptions {
   paths: Vector3[][];
   overview: Vector3;
   grassDensity?: number;
+  /** The level has lantern-bearers: give their lanterns real lights. (Every point light costs
+   * every lit pixel, lit or not, so levels without lanterns go without.) */
+  lanterns?: boolean;
 }
 
 /**
@@ -42,6 +47,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   terrainLook.stoneMoss.value = def.stoneMoss ?? theme.stoneMoss;
   const q = new URLSearchParams(location.search);
   const scene = new Scene();
+  installLocalLights(renderer, scene);
   const sunAz = Number(q.get("sunAz") ?? def.sun.az), sunEl = Number(q.get("sunEl") ?? def.sun.el);
   const sunDir = new Vector3(Math.sin(sunAz) * Math.cos(sunEl), Math.sin(sunEl), Math.cos(sunAz) * Math.cos(sunEl)).normalize();
 
@@ -76,14 +82,16 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   scene.fogNode = fog(palette.fog, (rangeFogFactor(float(140), float(520)) as any).mul(hazeAmt).max((exponentialHeightFogFactor(float(0.0035), float(3)) as any).mul(hazeAmt)));
 
-  const fieldBytes = new Uint8Array(await (await fetch(def.fieldUrl)).arrayBuffer());
+  // Start parsing the models while the terrain is baked and meshed (they're downloading already).
+  const treeP = loadTree(), bigsP = themedBigs(theme), rockP = loadRocks();
+  const fieldBytes = await def.field;
   const spiritBytes = def.spiritFieldUrl ? new Uint8Array(await (await fetch(def.spiritFieldUrl)).arrayBuffer()) : null;
   const terrain = new Terrain(fieldBytes.slice());
   scene.add(terrain.group);
   // Spirit levels: the spirit structures, meshed like terrain and drawn as aurora glass.
   const spiritTerrain = spiritBytes ? new Terrain(spiritBytes.slice()) : null;
   let spiritMotes: SpiritMotes | null = null;
-  const lanternLights = new LanternLights();
+  const lanternLights = new LanternLights(o.lanterns ? 4 : 0);
   scene.add(lanternLights.group);
   if (spiritTerrain) {
     spiritTerrain.setGhost(true, spiritMaterial());
@@ -120,25 +128,29 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     walkables.push(bridge);
   }
 
-  const treeSrc = await loadTree();
+  const treeSrc = await treeP;
   const treeH = heightOf(treeSrc);
   const trees: Tree[] = [];
   // The worlds' "trees": oaks in the Meadow; giant crystals, ruins and giant mushrooms elsewhere
   // (from the Blender kits; oaks if a kit isn't there).
-  const bigs = await themedBigs(theme);
+  const bigs = await bigsP;
+  // Props that never move (the world's big props, rocks): merged into a few meshes below.
+  const statics = new Group();
+  statics.name = "statics";
+  scene.add(statics);
   for (const [x, z, h, rot, seed] of def.trees) {
     const big = bigs?.(seed, h);
     if (big) {
       big.position.set(x, groundHeight(x, z) - 0.1, z);
       big.rotation.y = rot;
-      scene.add(big);
+      statics.add(big);
       continue;
     }
     const tr = placeTree(treeSrc, new Vector3(x, groundHeight(x, z) - 0.15, z), h / treeH, rot, seed);
     trees.push(tr);
     scene.add(tr.group);
   }
-  const rockSrc = await loadRocks();
+  const rockSrc = await rockP;
   let rs = 7;
   const rr = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
   const pathPts = o.paths.flat();
@@ -153,13 +165,14 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     r.position.set(x, groundHeight(x, z) - 0.08, z);
     r.scale.setScalar(sc);
     r.rotation.y = rr() * 6.28;
-    scene.add(r);
+    statics.add(r);
   }
+  mergeStatic(statics);
 
   // Grass is scattered at the densest setting; the density setting draws a share of it.
   const GRASS_MAX = 1.5;
   const scattered = scatterGrass(terrain.initial, Math.round((o.grassDensity ?? Number(q.get("grass") ?? 150)) * GRASS_MAX), def.grassExclude, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)), def.steepGrass);
-  const grass = new Grass(scattered.blades, scattered.shapes);
+  const grass = new Grass(scattered.blades, scattered.shapes, o.webgpu);
   grass.setDensity(theme.grassK / GRASS_MAX);
   grass.sunDir.value.copy(sunDir);
   scene.add(grass.mesh);
@@ -271,6 +284,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     look.focusDistance.value = rig.camera.position.distanceTo(rig.target);
     // The cutaway window follows what the camera looks at; wider when zoomed out.
     cutaway.focus.value.set(rig.target.x, rig.target.y + 0.45, rig.target.z);
+    cutaway.camera.value.copy(rig.camera.position);
     cutaway.radius.value = 3 - 1.4 * rig.zoom;
     const zc = Math.min(1, Math.max(0, (rig.zoom - 0.6) / 0.35));
     look.close.value = zc * zc * (3 - 2 * zc);
@@ -292,6 +306,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     lanternLights.update(lanterns, t);
     swayTrees(trees, t, grass.wind.value);
     grass.setTramplers(lemmings);
+    grass.compute(renderer);
     dirt.update(dt);
     themeUpdate(dt);
     birds.update(t, dt);
@@ -306,7 +321,10 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     setHaze: (k: number) => (hazeAmt.value = 0.85 * k),
     /** Grass density as a share of the default (0.2 … 1.5). */
     setGrass: (k: number) => grass.setDensity((k * theme.grassK) / GRASS_MAX),
-    render: () => pipeline.render(),
+    render: () => {
+      syncLocalLights(scene, rig.camera);
+      pipeline.render();
+    },
     /** Called when a lantern first wakes a spirit structure (with a point on it). */
     onSpiritWake: undefined as ((at: Vector3) => void) | undefined,
   };

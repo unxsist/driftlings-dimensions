@@ -2,7 +2,8 @@ import type { Object3D } from "three/webgpu";
 
 /** Everything level-specific about how a world looks; the builder does the rest. */
 export interface WorldDef {
-  fieldUrl: string;
+  /** The island's baked terrain (see path/levelWorld.ts loadLevel). */
+  field: Promise<Uint8Array>;
   /** Which world's look (meadow, crystal, cloud, mushroom). */
   theme?: string;
   /** On the island, away from its rim (for scattering props). */

@@ -1,11 +1,10 @@
 import { Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from "three/webgpu";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { loadModel } from "../gfx/assets";
 import { color, uniform } from "three/tsl";
 
-const loader = new GLTFLoader();
 
 async function load(url: string) {
-  const g = await loader.loadAsync(url);
+  const g = await loadModel(url);
   g.scene.traverse((o) => {
     const m = o as Mesh;
     if (m.isMesh) {

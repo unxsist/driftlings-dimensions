@@ -1,7 +1,7 @@
 import {
-  AdditiveBlending, CylinderGeometry, DodecahedronGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OctahedronGeometry, PointLight,
-  RingGeometry, TubeGeometry, CatmullRomCurve3, Vector3, type Object3D,
+  AdditiveBlending, CylinderGeometry, DodecahedronGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OctahedronGeometry, RingGeometry, TubeGeometry, CatmullRomCurve3, Vector3, type Object3D,
 } from "three/webgpu";
+import { LocalLight } from "../gfx/localLights";
 import { color, float, mix, positionLocal, positionWorld, sin, time, uniform, uv } from "three/tsl";
 import { BoxGeometry, BufferGeometry, Float32BufferAttribute, SphereGeometry } from "three/webgpu";
 import { LState, edgeLen, edgePoint, type PathLevel, type PathSim } from "@lr/pathsim";
@@ -66,7 +66,7 @@ export class LinkProps {
             r.rotation.y = Math.atan2(side.x, side.z);
             this.swaps.push({ kit: "cloud", part: "rune_stone", stand: r, at: r.position.clone().setY(a.y + 1.3), rot: r.rotation.y, float: true });
             this.swaps.push({ kit: "cloud", part: "rune_pedestal", stand: null, at: a.clone().setY(a.y - 0.02), rot: 0, float: false });
-            const glow = new PointLight("#bda9ff", 2.2, 6, 1.6);
+            const glow = new LocalLight("#bda9ff", 2.2, 6, 1.6);
             glow.position.copy(a).setY(a.y + 1.4);
             this.group.add(r, glow);
           }
@@ -198,7 +198,7 @@ export class LinkProps {
       cap.position.y = 0.24;
       m.add(nut, cap);
       m.position.copy(p);
-      const l = new PointLight("#ffcf7a", 1.5, 4, 1.6);
+      const l = new LocalLight("#ffcf7a", 1.5, 4, 1.6);
       m.add(l);
       this.group.add(m);
       this.treasures.push({ m, k, base: p });

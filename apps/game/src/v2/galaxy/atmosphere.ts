@@ -1,8 +1,8 @@
 import {
-  AdditiveBlending, BackSide, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, NormalBlending, PlaneGeometry, SphereGeometry, Sprite, SpriteNodeMaterial, Vector3,
+  AdditiveBlending, BackSide, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, NormalBlending, PlaneGeometry, SphereGeometry, Sprite, SpriteNodeMaterial, Vector3, RenderTarget, HalfFloatType, QuadMesh, type Texture, type WebGPURenderer,
 } from "three/webgpu";
 import {
-  abs, atan, attribute, cameraProjectionMatrix, color, cos, dot, float, floor, fract, length, log, max, mix, modelViewMatrix, mx_fractal_noise_float, mx_noise_float, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, uniform, uv, vec2, vec3, vec4,
+  abs, atan, attribute, cameraProjectionMatrix, color, cos, dot, float, floor, fract, length, log, max, mix, modelViewMatrix, mx_fractal_noise_float, mx_noise_float, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, uniform, uv, vec2, vec3, vec4, texture,
 } from "three/tsl";
 import { fade } from "../gfx/tslUtil";
 
@@ -164,42 +164,44 @@ export function motes(o: MoteSet): Mesh {
   g.instanceCount = o.count;
 
   const p = attribute("aP", "vec4") as N, c = attribute("aC", "vec4") as N, mm = attribute("aM", "vec4") as N;
-  const sp = o.speed ?? 1, amp = o.amp ?? 1;
+  // Speed and reach as uniforms (not constants), so sets of one motion share a shader.
+  const spU = uniform(o.speed ?? 1), ampU = uniform(o.amp ?? 1);
+  const sp: N = spU, amp: N = ampU;
   const t: N = clock.mul(mm.y).mul(sp).add(mm.x);
   let pos: N = p.xyz, life: N = float(1), size: N = p.w;
   switch (o.motion) {
     case "wander":
-      pos = p.xyz.add(vec3(sin(t.mul(0.7)).mul(amp), sin(t.mul(0.9).add(1.3)).mul(amp * 0.5), cos(t.mul(0.55)).mul(amp)));
+      pos = p.xyz.add(v3(sin(t.mul(0.7)).mul(amp), sin(t.mul(0.9).add(1.3)).mul(amp.mul(0.5)), cos(t.mul(0.55)).mul(amp)));
       life = sin(t.mul(2.3)).mul(0.35).add(0.65);
       break;
     case "rise":
     case "fall": {
       const k = fract(t.mul(0.05));
-      pos = p.xyz.add(vec3(sin(t.mul(0.8)).mul(0.4), k.mul(o.motion === "rise" ? amp : -amp), cos(t.mul(0.6)).mul(0.4)));
+      pos = p.xyz.add(v3(sin(t.mul(0.8)).mul(0.4), k.mul(o.motion === "rise" ? amp : amp.negate()), cos(t.mul(0.6)).mul(0.4)));
       life = sin(k.mul(Math.PI));
       break;
     }
     case "sparkle":
-      pos = p.xyz.add(vec3(sin(t.mul(0.3)).mul(amp * 0.3), sin(t.mul(0.4)).mul(amp * 0.3), 0));
+      pos = p.xyz.add(v3(sin(t.mul(0.3)).mul(amp.mul(0.3)), sin(t.mul(0.4)).mul(amp.mul(0.3)), 0));
       life = pow(sin(t.mul(1.6)).mul(0.5).add(0.5), 4).mul(0.85).add(0.15);
       size = p.w.mul(life.mul(0.6).add(0.6));
       break;
     case "drift":
-      pos = p.xyz.add(vec3(sin(t.mul(0.12)).mul(amp), sin(t.mul(0.2)).mul(amp * 0.15), cos(t.mul(0.09)).mul(amp * 0.4)));
+      pos = p.xyz.add(v3(sin(t.mul(0.12)).mul(amp), sin(t.mul(0.2)).mul(amp.mul(0.15)), cos(t.mul(0.09)).mul(amp.mul(0.4))));
       life = sin(t.mul(0.5)).mul(0.25).add(0.75);
       break;
     case "orbit": {
       // p = (angle, radius, height): round a tilted ellipse; a bright comet head sweeps round.
-      const ang: N = p.x.add(clock.mul(0.03 * sp));
+      const ang: N = p.x.add(clock.mul(sp.mul(0.03)));
       pos = v3(cos(ang).mul(p.y), p.z.add(sin(ang).mul(p.y).mul(0.14)), sin(ang).mul(p.y).mul(0.62));
-      const head = clock.mul(0.11 * sp);
+      const head = clock.mul(sp.mul(0.11));
       const rel = fract(p.x.sub(head).div(Math.PI * 2));
       life = pow(float(1).sub(rel), 10).mul(1.6).add(0.12).mul(sin(t.mul(3)).mul(0.25).add(0.75));
       size = p.w.mul(pow(float(1).sub(rel), 6).mul(1.6).add(0.6));
       break;
     }
     case "meteor": {
-      const P0 = clock.div(7).add(o.seed ?? 0);
+      const P0 = clock.div(7).add(uniform(o.seed ?? 0));
       const cyc = floor(P0), k = fract(P0);
       const hsh = (s: number) => fract(sin(cyc.mul(12.9898 + s).add(s * 7.1)).mul(43758.5453));
       const start = vec3(hsh(1).mul(700).sub(350), hsh(2).mul(160).add(260), hsh(3).mul(-300).sub(500));
@@ -245,7 +247,26 @@ export function stars(L: GalaxyLook, n = 700): Mesh[] {
 
 /** Big soft cloud puffs round the worlds, swaying slowly (normal blending: real clouds). */
 const AROUND = [[-16, 10], [-30, -22], [4, -40], [28, -8]];
-export function puffs(L: GalaxyLook, n = 70, seed = 9): Mesh {
+/** Puff shapes: a 4×4 atlas of the clouds' fractal noise, one seed per tile, baked once. */
+const PUFF_TILES = 4;
+function bakePuffNoise(renderer: WebGPURenderer): Texture {
+  const rt = new RenderTarget(1024, 1024, { type: HalfFloatType });
+  const m = new MeshBasicNodeMaterial();
+  const cell: N = uv().mul(PUFF_TILES);
+  const tile: N = cell.floor();
+  const q: N = cell.fract().mul(2).sub(1);
+  const s: N = tile.x.add(tile.y.mul(PUFF_TILES)).mul(10 / (PUFF_TILES * PUFF_TILES));
+  m.colorNode = v4(mx_fractal_noise_float(vec3(q.mul(1.6).add(s), s), 4, 2, 0.5), 0, 0, 1);
+  const quad = new QuadMesh(m);
+  const was = renderer.getRenderTarget();
+  renderer.setRenderTarget(rt);
+  quad.render(renderer);
+  renderer.setRenderTarget(was);
+  m.dispose();
+  return rt.texture;
+}
+
+export function puffs(L: GalaxyLook, renderer: WebGPURenderer, n = 70, seed = 9): Mesh {
   const r = rand(seed);
   const g = new InstancedBufferGeometry();
   const quad = new PlaneGeometry(1, 1);
@@ -272,7 +293,12 @@ export function puffs(L: GalaxyLook, n = 70, seed = 9): Mesh {
   const view = modelViewMatrix.mul(vec4(pos, 1));
   m.vertexNode = cameraProjectionMatrix.mul(view.add(vec4(positionGeometry.xy.mul(vec2(p.w.mul(1.6), p.w)), 0, 0)));
   const q: N = uv().sub(0.5).mul(2);
-  const n1 = mx_fractal_noise_float(vec3(q.mul(1.6).add(mm.z), clock.mul(0.01).add(mm.z)), 4, 2, 0.5);
+  // The puff's shape: its tile of the baked noise (mirrored for half of them), one texture read
+  // where it used to be four octaves of 3D noise per pixel, over big overlapping quads.
+  const k: N = mm.z.mul((PUFF_TILES * PUFF_TILES) / 10).floor().clamp(0, PUFF_TILES * PUFF_TILES - 1);
+  const flip: N = fract(mm.x).greaterThan(0.5).select(float(-1), float(1));
+  const tileUV: N = vec2(k.mod(PUFF_TILES), k.div(PUFF_TILES).floor()).add(vec2(q.x.mul(flip), q.y).mul(0.5).add(0.5)).div(PUFF_TILES);
+  const n1: N = texture(bakePuffNoise(renderer), tileUV).r;
   const body = fade(1.0, 0.35, length(q.mul(vec2(1, 1.25))).add(n1.mul(0.45))).mul(fade(1.0, 0.75, length(q)));
   const lit: N = smoothstep(-0.7, 0.8, q.y.add(n1.mul(0.6)));
   m.colorNode = v4(mix(col(L.puff[1]), col(L.puff[0]), lit), body.mul(mm.w));

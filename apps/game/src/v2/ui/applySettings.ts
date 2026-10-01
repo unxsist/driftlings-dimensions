@@ -2,7 +2,8 @@ import { PCFShadowMap, PCFSoftShadowMap, type DirectionalLight, type WebGPURende
 import { look, type Post } from "../gfx/pipeline";
 import { audio } from "../../audio";
 import { applyUiPrefs } from "./kit";
-import { onSettings, settings, type Settings } from "./settings";
+import { onSettings, settings, updateSettings, type Settings } from "./settings";
+import { PerfStats } from "../gfx/stats";
 
 /** The game's own grade (the Sunset Portal look), under the player's colour settings. */
 const GRADE = { saturation: 0.3, contrast: 1.1, bloom: 1, vignette: 0.85, exposure: 1.02, haze: 0.45 };
@@ -54,13 +55,19 @@ export function bindSettings(o: {
     o.world?.setHaze?.(g.haze * GRADE.haze);
     o.world?.setGrass?.(g.grass);
     if (o.world?.grass) o.world.grass.wind.value = g.wind;
-    fps.hidden = !g.showFps;
+    stats.setMode(q.has("stats") && g.stats === "off" ? "full" : g.stats);
     audio.setVolumes({ master: s.audio.master, music: s.audio.music, sfx: s.audio.sfx, voice: s.audio.voices });
     applyUiPrefs({ uiScale: s.access.uiScale, reduceMotion: s.access.reduceMotion });
   };
-  const fps = document.createElement("div");
-  fps.style.cssText = "position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:60;font:12px ui-monospace,Menlo,monospace;color:#fff;background:rgba(40,25,50,.55);padding:1px 8px;border-radius:8px;pointer-events:none";
-  document.body.appendChild(fps);
+  const stats = new PerfStats(o.renderer);
+  const q = new URLSearchParams(location.search);
+  // F3 cycles the stats panel: off → FPS → full.
+  addEventListener("keydown", (e: KeyboardEvent) => {
+    if (e.key !== "F3") return;
+    e.preventDefault();
+    const next = { off: "fps", fps: "full", full: "off" } as const;
+    updateSettings((s) => (s.graphics.stats = next[s.graphics.stats]));
+  });
   apply(settings());
   onSettings(apply);
   addEventListener("resize", () => o.renderer.setSize(innerWidth, innerHeight, false));
@@ -69,21 +76,19 @@ export function bindSettings(o: {
     if (document.hidden) audio.suspend();
     else audio.resume();
   });
-  let lastFrame = 0, frames = 0, fpsT = performance.now();
+  let lastFrame = 0;
   return {
-    /** Draw this frame? (the fps cap; also counts frames for the FPS readout) */
+    /** Draw this frame? (the fps cap; also starts the frame for the performance stats) */
     frame(now: number): boolean {
       const cap = settings().graphics.fpsCap;
       if (cap && now - lastFrame < 1000 / cap - 2) return false;
       lastFrame = now;
-      frames++;
-      if (now - fpsT > 500) {
-        if (!fps.hidden) fps.textContent = `${Math.round((frames * 1000) / (now - fpsT))} fps`;
-        frames = 0;
-        fpsT = now;
-      }
+      stats.begin(now);
       return true;
     },
+    /** The frame has been rendered (call after world.render() / pipeline.render()). */
+    end: () => stats.end(),
+    stats,
     /** Re-apply the audio mix (after audio starts on the first click). */
     audio: () => apply(settings()),
   };

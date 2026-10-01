@@ -78,3 +78,8 @@ fi
 echo "==> verifying GLBs"
 node "$HERE/inspect_glb.mjs" "$REPO"/apps/game/public/assets/*.glb
 du -ch "$REPO"/apps/game/public/assets/*.glb "$REPO"/apps/game/public/assets/tex/* | tail -1
+
+# Last: quantize and Meshopt-compress what was exported (after the check above, which reads raw
+# GLBs). Blender can't import the compressed files, so scripts that import a GLB must run before this.
+echo "==> compressing GLBs"
+(cd "$REPO" && node tools/optimize-models.mjs)

@@ -10,11 +10,22 @@ interface ChunkMesh {
   shared?: Float32Array;
 }
 
-/** Terrain = chunk meshes streamed from the worker; carving remeshes only dirty chunks. */
+/** Chunks per render batch along each axis: a batch draws 2×2×2 chunks as one mesh. */
+const BATCH = 2;
+
+/**
+ * Terrain = chunk meshes streamed from the worker; carving remeshes only dirty chunks.
+ * Each chunk keeps its own mesh for raycasting (not in the scene); what's drawn is one merged
+ * mesh per batch of neighbouring chunks, rebuilt when one of its chunks changes, so the island
+ * costs a few dozen draw calls rather than a hundred or more (twice: shadows too).
+ */
 export class Terrain {
   readonly group = new Group();
   readonly material: Material = terrainMaterial();
   private meshes = new Map<number, Mesh>();
+  private batches = new Map<number, Mesh>();
+  /** The field's size in chunks (to find a chunk's batch); set from the first bake. */
+  private dims: [number, number, number] | null = null;
   private worker: Worker;
   onUpdate: (chunks: Mesh[]) => void = () => {};
   /** Raw mesh data of the initial bake (for scattering grass/flowers). */
@@ -31,6 +42,7 @@ export class Terrain {
       this.worker.onmessage = (ev) => {
         const msg = ev.data;
         if (msg.type === "meshes") {
+          this.dims = msg.dims as [number, number, number];
           if (!this.initial.length) this.initial = (msg.meshes as ChunkMesh[]).map((m) => ({ ...m, positions: m.positions.slice(), normals: m.normals.slice(), mats: m.mats.slice(), indices: m.indices.slice() }));
           this.apply(msg.meshes as ChunkMesh[]);
         }
@@ -50,7 +62,7 @@ export class Terrain {
   setGhost(on: boolean, mat?: Material) {
     if (mat) this.ghostMat = mat;
     this.ghost = on;
-    for (const m of this.meshes.values()) {
+    for (const m of this.batches.values()) {
       m.material = on && this.ghostMat ? this.ghostMat : this.material;
       m.castShadow = !on;
       m.renderOrder = on ? 4 : 0;
@@ -59,13 +71,14 @@ export class Terrain {
 
   private apply(list: ChunkMesh[]) {
     const changed: Mesh[] = [];
+    const dirty = new Set<number>();
     for (const c of list) {
       const old = this.meshes.get(c.ci);
       if (old) {
-        this.group.remove(old);
         old.geometry.dispose();
         this.meshes.delete(c.ci);
       }
+      dirty.add(this.batchOf(c.ci));
       if (!c.indices.length) continue;
       const g = new BufferGeometry();
       g.setAttribute("position", new BufferAttribute(c.positions, 3));
@@ -75,16 +88,68 @@ export class Terrain {
       g.setIndex(new BufferAttribute(c.indices, 1));
       g.computeBoundingSphere();
       g.computeBoundingBox();
-      const mesh = new Mesh(g, this.ghost && this.ghostMat ? this.ghostMat : this.material);
-      if (this.ghost) mesh.renderOrder = 4;
-      mesh.castShadow = !this.ghost;
-      mesh.receiveShadow = true;
+      // For raycasts only (camera occlusion, picking the ground): the batches are what's drawn.
+      const mesh = new Mesh(g, this.material);
       mesh.userData.chunk = c.ci;
-      this.group.add(mesh);
       this.meshes.set(c.ci, mesh);
       changed.push(mesh);
     }
+    for (const b of dirty) this.rebuildBatch(b);
     this.onUpdate(changed);
+  }
+
+  /** Which batch a chunk belongs to (chunk index = x + cx·(z + cz·y), as in @lr/field). */
+  private batchOf(ci: number): number {
+    const [cx, , cz] = this.dims ?? [1, 1, 1];
+    const x = ci % cx, z = Math.floor(ci / cx) % cz, y = Math.floor(ci / (cx * cz));
+    return Math.floor(x / BATCH) + Math.floor(y / BATCH) * 1024 + Math.floor(z / BATCH) * 1048576;
+  }
+
+  /** Re-merge one batch from its chunks' meshes. */
+  private rebuildBatch(b: number) {
+    const old = this.batches.get(b);
+    if (old) {
+      this.group.remove(old);
+      old.geometry.dispose();
+      this.batches.delete(b);
+    }
+    const parts = [...this.meshes.values()].filter((m) => this.batchOf(m.userData.chunk as number) === b);
+    if (!parts.length) return;
+    let verts = 0, idx = 0;
+    for (const p of parts) {
+      verts += p.geometry.getAttribute("position").count;
+      idx += p.geometry.index!.count;
+    }
+    const g = new BufferGeometry();
+    const cat = (name: string, size: number) => {
+      const out = new Float32Array(verts * size);
+      let o = 0;
+      for (const p of parts) {
+        const a = p.geometry.getAttribute(name).array as Float32Array;
+        out.set(a, o);
+        o += a.length;
+      }
+      g.setAttribute(name, new BufferAttribute(out, size));
+    };
+    cat("position", 3);
+    cat("normal", 3);
+    cat("matw", 4);
+    cat("bothPhases", 1);
+    const index = new Uint32Array(idx);
+    let io = 0, base = 0;
+    for (const p of parts) {
+      const src = p.geometry.index!.array;
+      for (let k = 0; k < src.length; k++) index[io++] = src[k]! + base;
+      base += p.geometry.getAttribute("position").count;
+    }
+    g.setIndex(new BufferAttribute(index, 1));
+    g.computeBoundingSphere();
+    const mesh = new Mesh(g, this.ghost && this.ghostMat ? this.ghostMat : this.material);
+    if (this.ghost) mesh.renderOrder = 4;
+    mesh.castShadow = !this.ghost;
+    mesh.receiveShadow = true;
+    this.group.add(mesh);
+    this.batches.set(b, mesh);
   }
 
   /** Reset to pristine baked terrain (restart), optionally with edits re-applied (rewind). */

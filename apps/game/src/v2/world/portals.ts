@@ -1,7 +1,8 @@
 import {
-  AdditiveBlending, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, RingGeometry,
+  AdditiveBlending, CircleGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry,
   SphereGeometry, Vector3, type Object3D,
 } from "three/webgpu";
+import { LocalLight } from "../gfx/localLights";
 import { atan, color, float, length, mix, mx_noise_float, normalView, positionLocal, sin, time, uniform, uv, vec3 } from "three/tsl";
 import { fade } from "../gfx/tslUtil";
 import { GlowParticles } from "./particles";
@@ -80,7 +81,7 @@ export class MagicWhirl {
     this.motes = new GlowParticles(90, true);
     this.moteA = new Float32Array(90).map(() => Math.random());
     this.face.add(this.motes.mesh);
-    const glow = new PointLight("#d6c2ff", 3, 8, 1.6);
+    const glow = new LocalLight("#d6c2ff", 3, 8, 1.6);
     glow.position.y = -0.6;
     this.group.add(this.face, glow);
     this.group.position.copy(pos);
@@ -126,7 +127,7 @@ export class LanternTree {
   private bright = uniform(1.1);
   private flies: GlowParticles;
   private crown = new Vector3();
-  private light: PointLight;
+  private light: LocalLight;
   private cheerAmt = 0;
 
   constructor(treeSrc: Object3D, treeH: number, pos: Vector3, heading: number) {
@@ -170,7 +171,7 @@ export class LanternTree {
     // Fireflies circling the crown.
     this.flies = new GlowParticles(60, true);
     this.group.add(this.flies.mesh);
-    this.light = new PointLight("#ffbf72", 4, 9, 1.5);
+    this.light = new LocalLight("#ffbf72", 4, 9, 1.5);
     this.light.position.copy(face.position).addScaledVector(fwd, -0.3);
     this.group.add(this.light);
   }

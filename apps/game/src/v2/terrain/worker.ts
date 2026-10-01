@@ -37,7 +37,7 @@ function meshAndPost(chunks: number[]) {
     out.push({ ci, ...m, shared });
     transfer.push(m.positions.buffer, m.normals.buffer, m.mats.buffer, m.indices.buffer, shared.buffer);
   }
-  post({ type: "meshes", meshes: out }, transfer);
+  post({ type: "meshes", meshes: out, dims: [field!.cx, field!.cy, field!.cz] }, transfer);
 }
 
 type Brush =

@@ -1,0 +1,11 @@
+# Cloudflare static-asset headers (copied into dist/ by Vite).
+# Vite's hashed scripts and styles never change under the same name: cache them for good.
+/assets/*.js
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*.css
+  Cache-Control: public, max-age=31536000, immutable
+# Models and UI art keep their names across deploys: a day fresh, then refreshed in the background.
+/assets/*.glb
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/ui/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

@@ -1,4 +1,5 @@
-import { AdditiveBlending, Group, MeshBasicNodeMaterial, PointLight, Vector3, Vector4 } from "three/webgpu";
+import { AdditiveBlending, Group, MeshBasicNodeMaterial, Vector3, Vector4 } from "three/webgpu";
+import { LocalLight } from "../gfx/localLights";
 import {
   Fn, Loop, abs, cameraPosition, color, dot, float, length, max, mix, mx_noise_float, normalWorld, normalize, positionWorld, sin, time, uniform, uniformArray, vec2, vec3,
 } from "three/tsl";
@@ -114,10 +115,10 @@ export class SpiritMotes {
 /** A few real lights that follow the lanterns (the shaders handle the spirit glow for all). */
 export class LanternLights {
   readonly group = new Group();
-  private lights: PointLight[] = [];
+  private lights: LocalLight[] = [];
   constructor(n = 4) {
     for (let k = 0; k < n; k++) {
-      const l = new PointLight("#ffcf82", 0, 7, 1.6);
+      const l = new LocalLight("#ffcf82", 0, 7, 1.6);
       this.lights.push(l);
       this.group.add(l);
     }

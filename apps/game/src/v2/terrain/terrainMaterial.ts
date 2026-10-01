@@ -2,7 +2,7 @@ import { fade } from "../gfx/tslUtil";
 import { cutawayOpacity } from "../gfx/cutaway";
 import { DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
 import { palette } from "../world/theme";
-import { abs, attribute, cameraPosition, color, dot, float, frontFacing, min, mix, normalize, uniform, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, normalWorld, positionWorld, sin, smoothstep, vec3 } from "three/tsl";
+import { Fn, If, abs, attribute, cameraPosition, color, dot, float, frontFacing, min, mix, normalize, uniform, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, normalWorld, positionWorld, sin, smoothstep, vec3 } from "three/tsl";
 
 /**
  * Painterly terrain: lush grass on gentle tops, warm soil on banks, cool stone below with
@@ -41,20 +41,32 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
   const mossy = smoothstep(0.35, 0.75, up.add(n1.mul(0.3)));
   const stone = mix(stoneBase, moss, mossy.mul(terrainLook.stoneMoss));
 
-  let col = soilLayer.mul(w.x).add(stone.mul(w.y)).add(wood.mul(w.z)).add(sand.mul(w.w));
+  const base = soilLayer.mul(w.x).add(stone.mul(w.y)).add(wood.mul(w.z)).add(sand.mul(w.w));
   // Crumble (the mesher's half stone, half sand): pale layered sandstone, crazed with dark
   // cracks, so it reads as "this could break" at a glance.
   const crumble = smoothstep(0.22, 0.4, min(w.y, w.w));
-  const cells = mx_worley_noise_vec2(p.mul(vec3(2.2, 3.2, 2.2)));
-  const crack = float(1).sub(smoothstep(0.02, 0.09, cells.y.sub(cells.x)));
-  const strata = abs(sin(p.y.mul(7).add(n1.mul(2.5)))).mul(0.12);
-  const sandstone = mix(color("#e2c79a"), color("#caa475"), smoothstep(-0.3, 0.5, n2).add(strata)).mul(float(1).sub(crack.mul(0.55)));
-  col = mix(col, sandstone, crumble);
   // Subtle cavity darkening from noise, plus a warm bounce tint on downward faces.
   const cavity = float(0.88).add(n3.mul(0.12));
   const bounce = mix(vec3(1), vec3(1.08, 0.95, 0.85), fade(0.0, -0.8, up));
-  const cutFace = mix(color("#4a3326"), color("#6b4a36"), mx_noise_float(p.mul(3)).mul(0.5).add(0.5));
-  m.colorNode = frontFacing.select(col.mul(cavity).mul(bounce), cutFace) as never;
+  // Real branches (not select, which works out both sides): the costly cell noise only where
+  // there is crumble, the cut-face noise only on back faces. Same colours, far less work.
+  m.colorNode = Fn(() => {
+    const out = vec3(0).toVar();
+    If(frontFacing, () => {
+      const col = base.toVar();
+      If(crumble.greaterThan(0), () => {
+        const cells = mx_worley_noise_vec2(p.mul(vec3(2.2, 3.2, 2.2)));
+        const crack = float(1).sub(smoothstep(0.02, 0.09, cells.y.sub(cells.x)));
+        const strata = abs(sin(p.y.mul(7).add(n1.mul(2.5)))).mul(0.12);
+        const sandstone = mix(color("#e2c79a"), color("#caa475"), smoothstep(-0.3, 0.5, n2).add(strata)).mul(float(1).sub(crack.mul(0.55)));
+        col.assign(mix(col, sandstone, crumble));
+      });
+      out.assign(col.mul(cavity).mul(bounce));
+    }).Else(() => {
+      out.assign(mix(color("#4a3326"), color("#6b4a36"), mx_noise_float(p.mul(3)).mul(0.5).add(0.5)));
+    });
+    return out;
+  })() as never;
   m.roughnessNode = mix(float(0.95), float(0.55), w.w.mul(0.6));
   // Builder planks exist in the field as thick wooden slabs (so lemmings can walk them) but
   // are drawn as crafted plank props instead: cut the wood-dominant surface out of the mesh.

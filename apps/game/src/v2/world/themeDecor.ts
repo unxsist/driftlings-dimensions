@@ -1,6 +1,8 @@
-import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicNodeMaterial, MeshStandardMaterial, PlaneGeometry, PointLight, Points, PointsNodeMaterial, Vector3, type Object3D, type Scene } from "three/webgpu";
+import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicNodeMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsNodeMaterial, Vector3, type Object3D, type Scene } from "three/webgpu";
+import { LocalLight } from "../gfx/localLights";
 import { color, float, length, positionWorld, sin, smoothstep, time, uv } from "three/tsl";
 import { loadKit, partNow, sizeOf } from "./kits";
+import { mergeStatic } from "../gfx/mergeStatic";
 import type { Theme } from "./theme";
 import type { WorldDef } from "./worldDefs";
 
@@ -35,6 +37,16 @@ export async function themedBigs(theme: Theme): Promise<((seed: number, h: numbe
     o.scale.setScalar(Math.max(0.6, want / nat));
     return o;
   };
+}
+
+/** Every model a world's island is built from (to start downloading them all at once). */
+export function worldModels(theme: Theme): string[] {
+  // Meadow and crystal kits are always in play (guide signposts, link props).
+  const kits = new Set<string>(["meadow", "crystal"]);
+  for (const s of SCATTER[theme.id]) kits.add(s.kit);
+  const b = BIGS[theme.trees];
+  if (b) kits.add(b.kit);
+  return ["tree", "rocks", "flowers", "mushrooms", "butterfly", "portal", "home", "lemming_v4", "tools", "umbrella", "items", ...kits].map((n) => `/assets/${n}.glb`);
 }
 
 /** Rocks take on the world's stone (a multiply tint on their materials). */
@@ -109,6 +121,7 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
         const blades = partNow(parts, "windmill_blades");
         if (hub && blades) {
           blades.position.copy(hub.position);
+          blades.userData.dynamic = true;
           o.add(blades);
           spinners.push(blades);
         }
@@ -120,7 +133,7 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
       g.add(o);
       placed.push({ x, z, r: s.clear * 0.6 });
       if (s.light && lights < 6 && rnd() < 0.35) {
-        const l = new PointLight(s.light, 3, 7, 1.8);
+        const l = new LocalLight(s.light, 3, 7, 1.8);
         l.position.set(x, h + 1.2, z);
         g.add(l);
         lights++;
@@ -128,6 +141,8 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
       k++;
     }
   }
+  // Everything but the turning sails is still: merge it into a few meshes.
+  mergeStatic(g);
   scene.add(g);
   return (dt) => {
     for (const b of spinners) b.rotation.z += dt * 0.6;

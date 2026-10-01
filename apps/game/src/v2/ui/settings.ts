@@ -45,11 +45,11 @@ export interface Graphics {
   grass: number;
   haze: number;
   wind: number;
-  /** Frames per second cap (0 = none), and an FPS counter. */
+  /** Frames per second cap (0 = none), and the performance stats panel (F3). */
   fpsCap: 0 | 30 | 60 | 120;
-  showFps: boolean;
+  stats: "off" | "fps" | "full";
 }
-type Look = Omit<Graphics, "preset" | "fpsCap" | "showFps" | "exposure" | "saturation" | "contrast" | "warmth" | "haze" | "wind" | "grain">;
+type Look = Omit<Graphics, "preset" | "fpsCap" | "stats" | "exposure" | "saturation" | "contrast" | "warmth" | "haze" | "wind" | "grain">;
 export interface Audio {
   master: number;
   music: number;
@@ -114,7 +114,7 @@ export const ACTION_NAME: Record<Action, string> = {
 };
 
 export const DEFAULTS: Settings = {
-  graphics: { preset: "high", ...PRESETS.high, ...COLOUR_DEFAULTS, fpsCap: 0, showFps: false },
+  graphics: { preset: "high", ...PRESETS.high, ...COLOUR_DEFAULTS, fpsCap: 0, stats: "off" },
   audio: { master: 0.8, music: 0.7, sfx: 0.85, voices: 0.8, muteInBackground: true },
   controls: { camera: { ...DEFAULT_PREFS }, keys: { ...DEFAULT_KEYS } },
   gameplay: { aimSlowmo: true, showDefaults: true, hints: true, autoPause: true, fastStart: false },

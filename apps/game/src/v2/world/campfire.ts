@@ -1,4 +1,5 @@
-import { AdditiveBlending, ConeGeometry, CylinderGeometry, DodecahedronGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, Vector3 } from "three/webgpu";
+import { AdditiveBlending, ConeGeometry, CylinderGeometry, DodecahedronGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Vector3 } from "three/webgpu";
+import { LocalLight } from "../gfx/localLights";
 import { color, float, positionLocal, sin, time } from "three/tsl";
 import { GlowParticles } from "./particles";
 
@@ -8,7 +9,7 @@ import { GlowParticles } from "./particles";
  */
 export class Campfire {
   readonly group = new Group();
-  private light: PointLight;
+  private light: LocalLight;
   private embers = new GlowParticles(40, true);
   private seeds: Float32Array;
 
@@ -42,7 +43,7 @@ export class Campfire {
       f.position.y = 0.2 + h / 2;
       this.group.add(f);
     }
-    this.light = new PointLight("#ffa04a", 5, 7, 1.5);
+    this.light = new LocalLight("#ffa04a", 5, 7, 1.5);
     this.light.position.y = 0.7;
     this.group.add(this.light);
     this.group.add(this.embers.mesh);

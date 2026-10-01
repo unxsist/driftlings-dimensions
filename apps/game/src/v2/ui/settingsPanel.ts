@@ -111,7 +111,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
             ${trow(ICONS.planet, "Soft shadows", "graphics.softShadows", g.softShadows)}
             ${trow(ICONS.eye, "Ambient occlusion", "graphics.ao", g.ao, "soft shading in creases and under things")}
             ${grow(ICONS.ff, "Frame rate cap", seg("graphics.fpsCap", [["0", "Off"], ["30", "30"], ["60", "60"], ["120", "120"]], String(g.fpsCap)))}
-            ${trow(ICONS.ff, "Show FPS", "graphics.showFps", g.showFps)}
+            ${grow(ICONS.ff, "Performance stats", seg("graphics.stats", [["off", "Off"], ["fps", "FPS"], ["full", "Full"]], g.stats), "or press F3")}
             <h3>${plain(ICONS.leaf)} World</h3>
             ${srow(ICONS.leaf, "Grass", "graphics.grass", g.grass, 0.2, 1.5, pct, "density")}
             ${srow(ICONS.wind, "Wind", "graphics.wind", g.wind, 0, 2, pct, "in the grass")}

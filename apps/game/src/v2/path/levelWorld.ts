@@ -1,6 +1,6 @@
-import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, SphereGeometry, Vector3, type Object3D } from "three/webgpu";
+import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, SphereGeometry, Vector3, type Object3D } from "three/webgpu";
+import { LocalLight } from "../gfx/localLights";
 import { color, sin, time, uniform } from "three/tsl";
-import { bake, serializeField } from "@lr/field";
 import { BASE_Y, CAMPAIGN3, generate, parseSpec, type Generated } from "@lr/levels3";
 import type { WorldDef } from "../world/worldDefs";
 import { makeStream } from "../world/water";
@@ -21,23 +21,85 @@ export const levelNames = (): string[] => [...CAMPAIGN3];
 /** Every level file there is (campaign or not). */
 export const allLevelFiles = (): string[] => Object.keys(FILES).map((f) => f.split("/").pop()!.replace(".level.json5", "")).sort();
 
-/** A level, ready to play: generated, its island baked right here (a second or so). */
-export function loadLevel(name: string): { gen: Generated; fieldBytes: Uint8Array; def: WorldDef } {
-  const gen = generate(parseSpec(levelText(name)));
-  const fieldBytes = serializeField(bake(gen.scene));
-  const url = URL.createObjectURL(new Blob([fieldBytes as BlobPart]));
-  return { gen, fieldBytes, def: worldDefOf(gen, url) };
+/**
+ * A level, ready to play: generated here (its paths, scenery and heights), while a worker bakes
+ * its island's terrain (`field`, the slow part) — or it comes from the cache of an earlier visit.
+ */
+export function loadLevel(name: string): { gen: Generated; field: Promise<Uint8Array>; def: WorldDef } {
+  const text = levelText(name);
+  const field = bakedField(name, text);
+  const gen = generate(parseSpec(text));
+  return { gen, field, def: worldDefOf(gen, field) };
+}
+
+/** Baked terrain for a level text: from IndexedDB if this build baked it before, else a worker. */
+async function bakedField(name: string, text: string): Promise<Uint8Array> {
+  // Keyed by the level's text and the build (a new build may generate differently); dev never caches.
+  const key = `${name}:${hashText(text)}:${__BUILD_ID__}`;
+  const cached = import.meta.env.DEV ? null : await idb("get", key);
+  if (cached) return cached;
+  const bytes = await new Promise<Uint8Array>((resolve, reject) => {
+    const w = new Worker(new URL("../terrain/bakeWorker.ts", import.meta.url), { type: "module" });
+    w.onmessage = (ev) => {
+      resolve(ev.data as Uint8Array);
+      w.terminate();
+    };
+    w.onerror = (e) => reject(new Error(e.message));
+    w.postMessage({ text });
+  });
+  if (!import.meta.env.DEV) void idb("put", key, bytes.slice());
+  return bytes;
+}
+
+function hashText(s: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+
+/** A tiny IndexedDB key/value store for baked terrain (quietly does nothing if unavailable). */
+function idb(op: "get", key: string): Promise<Uint8Array | null>;
+function idb(op: "put", key: string, value: Uint8Array): Promise<Uint8Array | null>;
+function idb(op: "get" | "put", key: string, value?: Uint8Array): Promise<Uint8Array | null> {
+  return new Promise((resolve) => {
+    try {
+      const open = indexedDB.open("driftlings-terrain", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("fields");
+      open.onerror = () => resolve(null);
+      open.onsuccess = () => {
+        const tx = open.result.transaction("fields", op === "get" ? "readonly" : "readwrite");
+        const store = tx.objectStore("fields");
+        if (op === "get") {
+          const r = store.get(key);
+          r.onsuccess = () => resolve((r.result as Uint8Array | undefined) ?? null);
+          r.onerror = () => resolve(null);
+        } else {
+          // One cached island per level: drop older bakes of the same level.
+          const name = key.split(":")[0]!;
+          const keys = store.getAllKeys(IDBKeyRange.bound(`${name}:`, `${name}:\uffff`));
+          keys.onsuccess = () => {
+            for (const k of keys.result) if (k !== key) store.delete(k);
+            store.put(value, key);
+          };
+          tx.oncomplete = () => resolve(null);
+          tx.onerror = () => resolve(null);
+        }
+      };
+    } catch {
+      resolve(null);
+    }
+  });
 }
 
 /** How a generated level looks: its heights, scenery, brooks and lanterns. */
-export function worldDefOf(gen: Generated, fieldUrl: string): WorldDef {
+export function worldDefOf(gen: Generated, field: Promise<Uint8Array>): WorldDef {
   const t = gen.terrain, d = gen.decor;
   const heightAt = (x: number, z: number) => {
     const h = t.heightAt(x, z);
     return Number.isNaN(h) ? BASE_Y - 3 : h;
   };
   return {
-    fieldUrl,
+    field,
     size: t.size,
     heightAt,
     sun: { az: 0.3, el: 0.42, tod: gen.spec.decor?.tod ?? themeOf(gen.spec.world).tod },
@@ -107,7 +169,7 @@ class LanternPosts {
       body.scale.set(1, 1.3, 1);
       lantern.add(body);
       if (k < 6) {
-        const l = new PointLight("#ffbf72", 2.2, 5, 1.6);
+        const l = new LocalLight("#ffbf72", 2.2, 5, 1.6);
         lantern.add(l);
       }
       this.lanterns.push(lantern);

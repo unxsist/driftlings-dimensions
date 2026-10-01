@@ -1,4 +1,5 @@
-import { AdditiveBlending, BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, RingGeometry, Shape, ShapeGeometry, Vector3, type Camera, type Object3D } from "three/webgpu";
+import { AdditiveBlending, BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, Shape, ShapeGeometry, Vector3, type Camera, type Object3D } from "three/webgpu";
+import { LocalLight } from "../gfx/localLights";
 import { color, float, mix, sin, time, uniform } from "three/tsl";
 import { edgePoint, type PathLevel, type PathSim } from "@lr/pathsim";
 import { departHeading } from "./pathView";
@@ -141,6 +142,15 @@ export class BranchArrows {
     this.guideSrc = await loadKit("meadow");
   }
 
+  /** A signpost like the ones guides plant (to draw once while loading: see gfx/warmUp.ts). */
+  specimen(): Object3D | null {
+    const n = this.junctions[0];
+    if (n === undefined) return null;
+    const p = this.makePost(n);
+    this.group.remove(p.group);
+    return p.group;
+  }
+
   /** A little wooden signpost: a stake, and a plank arrow that swings round to the way it points. */
   private makePost(n: number): Post {
     const g = new Group();
@@ -152,7 +162,7 @@ export class BranchArrows {
       kit.rotation.y = -Math.PI / 2;
       plank.add(kit);
       g.add(plank);
-      const light = new PointLight("#ffc76a", 2.5, 5, 1.6);
+      const light = new LocalLight("#ffc76a", 2.5, 5, 1.6);
       light.position.y = 1.3;
       g.add(light);
       const p = this.pos.get(n)!;

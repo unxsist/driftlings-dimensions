@@ -11,11 +11,19 @@ export const cutaway = {
   focus: uniform(new Vector3()),
   radius: uniform(2.2),
   on: uniform(1),
+  /** The camera's position, for passes that have no camera of their own (the grass compute). */
+  camera: uniform(new Vector3()),
 };
 
 /** 0..1: how strongly this fragment should give way to the view. */
 export function cutawayMask() {
-  const cam = cameraPosition, p = positionWorld, f = cutaway.focus;
+  return cutawayMaskAt(positionWorld, cameraPosition);
+}
+
+/** 0..1: how strongly a point `p` should give way to the view from `cam`. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function cutawayMaskAt(p: any, cam: any) {
+  const f = cutaway.focus;
   const seg = f.sub(cam);
   const t = clamp(dot(p.sub(cam), seg).div(dot(seg, seg)), 0, 1);
   const d = length(p.sub(cam.add(seg.mul(t))));

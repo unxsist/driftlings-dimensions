@@ -1,4 +1,5 @@
-import { Group, PointLight, type Object3D } from "three/webgpu";
+import { Group, type Object3D } from "three/webgpu";
+import { LocalLight } from "../gfx/localLights";
 import type { Generated } from "@lr/levels3";
 import { loadKit, partNow, sizeOf } from "../world/kits";
 import type { Theme } from "../world/theme";
@@ -65,7 +66,7 @@ export class Signposts {
         this.swing.push({ o: arrow, k });
       });
       if (lights < 6) {
-        const l = new PointLight(crystal ? "#9fe8ff" : "#ffbf72", 2.4, 6, 1.6);
+        const l = new LocalLight(crystal ? "#9fe8ff" : "#ffbf72", 2.4, 6, 1.6);
         l.position.set(x, y + top - 0.25, z);
         this.group.add(l);
         lights++;

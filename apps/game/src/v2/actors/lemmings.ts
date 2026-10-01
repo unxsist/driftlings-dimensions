@@ -1,7 +1,7 @@
 import {
   AnimationMixer, CatmullRomCurve3, Group, Mesh, Raycaster, Vector3, Quaternion, type AnimationAction, type AnimationClip, type Object3D,
 } from "three/webgpu";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { loadModel } from "../gfx/assets";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { feltMaterial } from "./felt";
 
@@ -33,7 +33,7 @@ export class LemmingParade {
   frozen = false;
 
   static async load(url: string): Promise<{ scene: Object3D; clips: AnimationClip[] }> {
-    const gltf = await new GLTFLoader().loadAsync(url);
+    const gltf = await loadModel(url);
     gltf.scene.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
@@ -46,11 +46,12 @@ export class LemmingParade {
     return { scene: gltf.scene, clips: gltf.animations };
   }
 
-  constructor(model: { scene: Object3D; clips: AnimationClip[] }, path: Vector3[], ground: Object3D[], count: number, groundGuess: (x: number, z: number) => number) {
+  /** `samples`: how finely the loop is ground-snapped (two raycasts each; fewer for small loops). */
+  constructor(model: { scene: Object3D; clips: AnimationClip[] }, path: Vector3[], ground: Object3D[], count: number, groundGuess: (x: number, z: number) => number, samples = 1200) {
     // Ground-snap the loop once.
     const curve = new CatmullRomCurve3(path, true, "centripetal", 0.5);
     const rc = new Raycaster();
-    const N = 1200;
+    const N = samples;
     for (let i = 0; i < N; i++) {
       const p = curve.getPointAt(i / N);
       // Cast from just above the true ground so overhangs (the arch) don't catch the ray;

@@ -1,4 +1,5 @@
 import { settings } from "../ui/settings";
+import { autoQuality } from "./autoQuality";
 import { ACESFilmicToneMapping, AgXToneMapping, PCFShadowMap, SRGBColorSpace, WebGPURenderer } from "three/webgpu";
 
 export interface RendererInfo {
@@ -23,5 +24,6 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Rendere
   renderer.shadowMap.type = PCFShadowMap;
   const webgpu = (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
   (window as unknown as { __backend: string }).__backend = webgpu ? "webgpu" : "webgl";
+  autoQuality(webgpu);
   return { renderer, webgpu };
 }

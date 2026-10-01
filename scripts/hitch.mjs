@@ -12,7 +12,7 @@ const browser = await chromium.launch({
 });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 await ctx.addInitScript(() => {
-  localStorage.setItem("lr.settings", JSON.stringify({ graphics: { preset: "ultra", renderScale: 1, upscaler: "fsr", antialias: "taa", shadows: "ultra", softShadows: true, ao: true, bloom: 0.8, dof: "tilt", dofStrength: 1, godrays: 0.45, vignette: 0.55, sharpen: 0.1, grass: 1.4, fpsCap: 0, stats: "off" }, gameplay: { hints: false } }));
+  localStorage.setItem("driftlings.settings", JSON.stringify({ graphics: { preset: "ultra", renderScale: 1, upscaler: "fsr", antialias: "taa", shadows: "ultra", softShadows: true, ao: true, bloom: 0.8, dof: "tilt", dofStrength: 1, godrays: 0.45, vignette: 0.55, sharpen: 0.1, grass: 1.4, fpsCap: 0, stats: "off" }, gameplay: { hints: false } }));
   // Every frame's length, from requestAnimationFrame.
   window.__frames = [];
   let last = 0;

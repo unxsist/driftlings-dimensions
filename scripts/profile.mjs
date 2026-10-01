@@ -18,7 +18,7 @@ const browser = await chromium.launch({
   args: ["--enable-unsafe-webgpu", "--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--disable-gpu-vsync", "--disable-frame-rate-limit"],
 });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
-await ctx.addInitScript((g) => localStorage.setItem("lr.settings", JSON.stringify({ graphics: g, gameplay: { hints: false } })), { preset, ...PRESETS[preset], fpsCap: 0, stats: "fps" });
+await ctx.addInitScript((g) => localStorage.setItem("driftlings.settings", JSON.stringify({ graphics: g, gameplay: { hints: false } })), { preset, ...PRESETS[preset], fpsCap: 0, stats: "fps" });
 const page = await ctx.newPage();
 const cdp = await ctx.newCDPSession(page);
 await cdp.send("Profiler.enable");

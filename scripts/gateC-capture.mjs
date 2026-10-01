@@ -11,7 +11,7 @@ const want = (k) => !only || only.split(",").includes(k);
 const browser = await chromium.launch({ executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true, args: ["--enable-unsafe-webgpu", "--use-angle=metal", "--ignore-gpu-blocklist"] });
 async function newPage(o = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, ...(o.video ? { recordVideo: { dir: `${OUT}/video`, size: { width: 1600, height: 1000 } } } : {}) });
-  if (o.settings) await ctx.addInitScript((s) => localStorage.setItem("lr.settings", JSON.stringify(s)), o.settings);
+  if (o.settings) await ctx.addInitScript((s) => localStorage.setItem("driftlings.settings", JSON.stringify(s)), o.settings);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("[pageerror] " + e.message));
   return { ctx, page };

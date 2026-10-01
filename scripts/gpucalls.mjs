@@ -9,7 +9,7 @@ const PRESETS = {
 const browser = await chromium.launch({ executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true, args: ["--enable-unsafe-webgpu", "--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--disable-gpu-vsync", "--disable-frame-rate-limit"] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 await ctx.addInitScript((g) => {
-  localStorage.setItem("lr.settings", JSON.stringify({ graphics: g, gameplay: { hints: false } }));
+  localStorage.setItem("driftlings.settings", JSON.stringify({ graphics: g, gameplay: { hints: false } }));
   const C = (window.__gpuc = { wb: 0, wbBytes: 0, sizes: {}, enc: 0, rpass: 0, cpass: 0, draw: 0, drawIdx: 0, setBG: 0, setVB: 0, setPipe: 0, submit: 0, stacks: {} });
   const wrap = (proto, name, f) => { const o = proto[name]; proto[name] = function (...a) { f(a); return o.apply(this, a); }; };
   wrap(GPUQueue.prototype, "writeBuffer", (a) => {

@@ -138,6 +138,15 @@ function merge<T extends object>(base: T, over: unknown): T {
   return out as T;
 }
 
+/** Whether this player had settings saved before this page loaded (no: a first launch). */
+export const hadSavedSettings: boolean = (() => {
+  try {
+    return localStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
+})();
+
 let current: Settings = (() => {
   try {
     return merge(DEFAULTS, JSON.parse(localStorage.getItem(KEY) ?? "null"));

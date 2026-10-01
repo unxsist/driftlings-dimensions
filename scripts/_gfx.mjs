@@ -5,7 +5,7 @@ const base = { preset: "custom", renderScale: 1, upscaler: "fsr", antialias: "sm
 const cases = { taa_lens: { antialias: "taa", dof: "lens" }, msaa_noao: { antialias: "msaa", ao: false }, low: { renderScale: 0.6, antialias: "fxaa", shadows: "low", softShadows: false, ao: false, bloom: 0.55, dof: "off", godrays: 0, sharpen: 0.3, grass: 0.3 }, off_grain: { antialias: "off", shadows: "off", ao: false, grain: 0.2, contrast: 1.3, saturation: 0.6 } };
 for (const [name, c] of Object.entries(cases)) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  await ctx.addInitScript((g) => localStorage.setItem("lr.settings", JSON.stringify({ graphics: g })), { ...base, ...c });
+  await ctx.addInitScript((g) => localStorage.setItem("driftlings.settings", JSON.stringify({ graphics: g })), { ...base, ...c });
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push(e.message));

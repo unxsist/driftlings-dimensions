@@ -90,7 +90,7 @@ for (const preset of presets) {
     // A retina-class window: 1440×900 CSS pixels at 2× (the heaviest common case).
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
     const graphics = { preset, ...PRESETS[preset], exposure: 1.05, saturation: 0.18, contrast: 1, warmth: 0.06, haze: 1, wind: 1, grain: 0, fpsCap: 0, stats: "full", ...overrides };
-    await ctx.addInitScript((g) => localStorage.setItem("lr.settings", JSON.stringify({ graphics: g, gameplay: { hints: false } })), graphics);
+    await ctx.addInitScript((g) => localStorage.setItem("driftlings.settings", JSON.stringify({ graphics: g, gameplay: { hints: false } })), graphics);
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));

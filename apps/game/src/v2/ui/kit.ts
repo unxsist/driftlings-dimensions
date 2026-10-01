@@ -1,8 +1,18 @@
 import "./lantern.css";
 import "./sprites.css";
 import { ensureAppliqueDefs } from "./icons";
+export { hangOn, lantern as hungLantern, rig, checkRigging, type HangOpts, type Rigging } from "./hang";
 
-/** Shared pieces of the lantern-lit felt UI: fonts, icons, lanterns, leaves, felt driftling faces. */
+/**
+ * Shared pieces of the lantern-lit felt UI: fonts, rendered icons and felt discs, the hanging
+ * system (re-exported from ./hang), and small helpers for player-facing text.
+ *
+ * Building a new screen on the kit:
+ *   - a wooden beam or branch as an anchor: `<div class="sp-beam" data-anchor="beam">`;
+ *   - boards and buttons hung from it with `hangOn("beam", …)`, lanterns with `hungLantern(…)`,
+ *     and `rig(screenRoot)` once (it keeps the ropes right through resizes);
+ *   - felt buttons with `discButton(…)` (round) or `.sp-pill.<colour>` (long), icons with `kitIcon()`.
+ */
 
 let fontsLoaded = false;
 export function loadFonts() {
@@ -126,16 +136,42 @@ export function applyUiPrefs(p: { uiScale: number; reduceMotion: boolean }) {
 
 // ---------------------------------------------------------------- rendered sprites
 export type FeltColor = "cream" | "sage" | "moss" | "rose" | "pink" | "sky" | "lilac" | "butter" | "peach" | "coral" | "teal" | "stone" | "slate" | "gold";
-export const disc = (c: FeltColor) => `url(/ui/felt_disc_${c}.png)`;
+/** A felt disc's image (for `background-image` or the `--disc` of `.sp-disc`). */
+export const disc = (c: FeltColor) => `url(/ui/kit/disc_${c}.webp)`;
 
-/** A glowing paper lantern hanging on a rope `drop` px long (position with left/right/top). */
+/** The rendered icons (tools/blender/ui_icons.py): skills and buttons. */
+export type KitIcon = "guide" | "builder" | "basher" | "digger" | "floater" | "bomber" | "climber" | "wisp" | "lantern" | "prism" | "kite"
+  | "gear" | "map" | "pause" | "play" | "speed" | "rewind" | "restart" | "nuke" | "home" | "back" | "check" | "plus" | "minus"
+  | "planet" | "book" | "hammer";
+/** An icon as an <img> (class `sp-ic`: centred over a disc; pass another class to place it yourself). */
+export const kitIcon = (name: KitIcon, cls = "sp-ic") => `<img class="${cls}" src="/ui/kit/icon_${name}.webp" alt="" draggable="false">`;
+
+/**
+ * A round felt button: a disc in a felt colour with a rendered icon on it, an optional wooden
+ * badge (a count or "2×"). Size it with CSS (width/height); 44 px or more for touch.
+ */
+export function discButton(o: { cls?: string; color: FeltColor; icon: KitIcon; title: string; badge?: string; attrs?: string }): string {
+  return `<button class="sp-disc kd ${o.cls ?? ""}" style="--disc:${disc(o.color)}" title="${o.title}" aria-label="${o.title}" ${o.attrs ?? ""}>${kitIcon(o.icon)}${o.badge !== undefined ? `<span class="badge sp-tag">${o.badge}</span>` : ""}</button>`;
+}
+
+/** A Driftling head for counters: home (saved), ghost (still to come), lost. */
+export const headImg = (state: "home" | "ghost" | "lost" = "home", cls = "") => `<i class="sp-head ${state === "home" ? "" : state} ${cls}"></i>`;
+
+/**
+ * A glowing paper lantern hanging on a rope `drop` px long (position with left/right/top).
+ * @deprecated Its rope ends wherever `top` puts it. Use `hungLantern()` (ui/hang.ts), which ties it to the beam or a branch.
+ */
 export function spLantern(o: { left?: string; right?: string; top: number; drop: number; size?: number; delay?: number; cls?: string }) {
   const side = o.left !== undefined ? `left:${o.left}` : `right:${o.right}`;
-  return `<div class="sp-lantern ${o.cls ?? ""}" style="${side};top:${o.top}px;width:${o.size ?? 46}px;animation-delay:${o.delay ?? 0}s"><div class="str" style="height:${o.drop}px"></div><img src="/ui/lantern.png" alt=""></div>`;
+  return `<div class="sp-lantern ${o.cls ?? ""}" style="${side};top:${o.top}px;width:${o.size ?? 46}px;animation-delay:${o.delay ?? 0}s"><div class="str" style="height:${o.drop}px"></div><img src="/ui/kit/lantern.webp" alt=""></div>`;
 }
-/** A rope hanging at `x` (px from the left of its container). */
+/**
+ * A rope hanging at `x` (px from the left of its container).
+ * @deprecated Fixed-length ropes come loose when layouts change. Use `hangOn()` (ui/hang.ts).
+ */
 export const spRope = (left: string, top: number, height: number) => `<span class="sp-rope" style="left:${left};top:${top}px;height:${height}px"></span>`;
-export const spFlowers = (cls = "") => `<img class="sp-flowers ${cls}" src="/ui/flowers.png" alt="">`;
+/** A cluster of felt flowers (position it with a class). */
+export const spFlowers = (cls = "") => `<i class="sp-bloom ${cls}" aria-hidden="true"></i>`;
 
 /** True on a touch screen without a mouse (a tablet): help text says "tap" and "pinch". */
 export const touchScreen = (): boolean => matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;

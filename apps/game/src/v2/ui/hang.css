@@ -1,0 +1,33 @@
+/* The hanging system's parts (ui/hang.ts): ropes, rope wraps on the anchor, brass eyelets, and
+   the gentle sway of everything hung. All drawn inside the hanger, so they move with it. */
+[data-hang] { isolation: isolate; }
+.hang-part { position: absolute; pointer-events: none; display: block; font-style: normal; }
+.hang-rope { width: var(--rope-w, 7px); margin-left: calc(var(--rope-w, 7px) / -2); transform-origin: 50% 100%; z-index: -1;
+  background: url(/ui/kit/rope.webp) center top / 100% auto repeat-y; filter: drop-shadow(1px 2px 1px rgba(40, 25, 10, 0.35)); }
+/* The rope wrapped round the log: centred on the tie point, a little below the log's axis. */
+.hang-knot { aspect-ratio: 0.8 / 1.54; translate: -50% -46%; background: url(/ui/kit/knot.webp) center / contain no-repeat; z-index: 0;
+  filter: drop-shadow(0 2px 1px rgba(40, 25, 10, 0.35)); }
+.hang-eye { width: var(--eye, 14px); height: var(--eye, 14px); translate: -50% -50%; background: url(/ui/kit/eyelet.webp) center / contain no-repeat; z-index: 3;
+  filter: drop-shadow(0 1px 1px rgba(40, 25, 10, 0.4)); }
+/* A hanger whose anchor isn't on screen: no ropes, it just sits there. */
+.hang-free > .hang-part { display: none; }
+
+/* Sway about the anchor (transform-origin is set by hang.ts). `rotate` composes with any
+   `transform` the hanger already has. */
+.hang-sways { animation: hang-sway var(--sway-t, 7s) ease-in-out var(--sway-d, 0s) infinite alternate; }
+@keyframes hang-sway { from { rotate: calc(var(--sway-a, 0.5deg) * -1); } to { rotate: var(--sway-a, 0.5deg); } }
+/* While hang.ts measures: every hanger upright (important beats the running animation). */
+.hang-measuring [data-hang] { rotate: none !important; transform: none !important; }
+/* A wrap round the hanger itself (a log hung from a log): above its own wood. */
+.hang-knot.end { z-index: 4; }
+@media (prefers-reduced-motion: reduce) { .hang-sways { animation: none; } }
+:root.lf-still .hang-sways { animation: none; }
+
+/* A paper lantern on its rope, glowing. */
+.hang-lantern { position: absolute; top: 0; pointer-events: none; z-index: 2; --rope-w: 5px; }
+.hang-lantern img { display: block; width: 100%; position: relative; filter: drop-shadow(0 0 10px rgba(255, 190, 90, 0.9)); }
+.hang-lantern::before { content: ""; position: absolute; left: 50%; top: 55%; width: 300%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 196, 110, 0.5), rgba(255, 170, 80, 0.16) 45%, transparent 70%); pointer-events: none; animation: hang-flicker 3.4s ease-in-out infinite; }
+@keyframes hang-flicker { 0%, 100% { opacity: 1; } 45% { opacity: 0.8; } 60% { opacity: 0.95; } }
+@media (prefers-reduced-motion: reduce) { .hang-lantern::before { animation: none; } }
+:root.lf-still .hang-lantern::before { animation: none; }

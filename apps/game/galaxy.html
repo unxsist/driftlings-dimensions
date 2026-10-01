@@ -7,7 +7,8 @@
     <title>The Galaxy · Driftlings: Dimensions</title>
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #b08ae8; }
-      canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+      canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       /* The loading screen (src/v2/ui/loading.ts fills the bar and fades it out). */
       .ld { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 16px;
         background: radial-gradient(ellipse at 50% 40%, #ffd3a8 0%, #f59ac0 38%, #9a78f0 78%, #5a3fb0 100%); transition: opacity 0.6s ease; font-family: "Fredoka", "Nunito", system-ui, sans-serif; }

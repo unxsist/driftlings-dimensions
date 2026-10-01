@@ -21,6 +21,8 @@ import { LinkProps } from "./path/linkProps";
 import { levelNames, levelText, loadLevel } from "./path/levelWorld";
 import { loading } from "./ui/loading";
 import { warmUp } from "./gfx/warmUp";
+import { TwoFinger } from "./gfx/twoFinger";
+import { tapWord, touchScreen } from "./ui/kit";
 import { preload } from "./gfx/assets";
 import { worldModels } from "./world/themeDecor";
 import { themeOf } from "./world/theme";
@@ -108,6 +110,11 @@ let target: Target = null;
 let pressed: Target = null;
 /** The junction the cursor is near while the guide is in hand (-1: none). */
 let nearJunction = -1;
+/** The last pointer was a finger: there's no hover, so aim where it lands. */
+let touchMode = false;
+/** On a touch screen, the junction a tap opened stays open for the next tap (-1: none). */
+let touchJunction = -1;
+let lastTap = { t: 0, x: 0, y: 0 };
 let selectedAt = 0;
 let settingsOpen: (() => void) | null = null;
 let focus = 1;
@@ -201,6 +208,7 @@ function rewind() {
 
 function selectSkill(s: Skill) {
   selected = s;
+  touchJunction = -1;
   selectedAt = performance.now();
   audio.sfx("uiClick");
 }
@@ -413,23 +421,61 @@ const mouse = new Vector2(2, 2);
 let drag: { x: number; y: number; moved: number; button: number } | null = null;
 const toNdc = (e: { clientX: number; clientY: number }) => new Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+const twoFinger = new TwoFinger(canvas, {
+  start() {
+    cam.cancelDrag();
+    drag = null;
+    pressed = null;
+  },
+  pinch: (k) => cam.pinch(k),
+  pan: (dx, dy) => cam.panScreen(dx, dy),
+  turn: (da) => cam.twist(da),
+});
 canvas.addEventListener("pointerdown", (e) => {
   void initAudio().then(() => {
     audio.setWorld("meadow");
     gate.audio();
   });
+  touchMode = e.pointerType === "touch";
+  if (twoFinger.active) return;
+  if (touchMode) {
+    // No hover on a touch screen: aim where the finger lands.
+    mouse.copy(toNdc(e));
+    mousePx.x = e.clientX;
+    mousePx.y = e.clientY;
+    if (selected === "guide") {
+      const j = junctionNearMouse();
+      if (j !== touchJunction) {
+        // The first tap near a junction opens its arrows; the next one picks a way.
+        touchJunction = j;
+        if (j >= 0) audio.sfx("uiClick", { pitch: 1.2 });
+      }
+    }
+    aim(false);
+  }
   cam.pointerDown(e);
   drag = { x: e.clientX, y: e.clientY, moved: 0, button: e.button };
   // The click goes to whatever was targeted when the button went down (driftlings move on).
   pressed = e.button === 0 ? target : null;
 });
-addEventListener("pointerup", () => {
+addEventListener("pointerup", (e: PointerEvent) => {
   const click = cam.pointerUp();
-  if (click && click.button === 0) act(pressed);
+  if (click && click.button === 0 && !twoFinger.active) {
+    act(pressed);
+    // Two quick taps in one spot: the same as a double-click.
+    if (e.pointerType === "touch") {
+      const now = performance.now();
+      if (now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+        lookThere();
+        lastTap.t = 0;
+      } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+    }
+  }
   pressed = null;
   drag = null;
 });
 addEventListener("pointermove", (e: PointerEvent) => {
+  if (twoFinger.active) return;
   mouse.copy(toNdc(e));
   mousePx.x = e.clientX;
   mousePx.y = e.clientY;
@@ -442,8 +488,9 @@ canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   cam.wheel(e, world.pickGround(toNdc(e)));
 }, { passive: false });
-// Double-click: follow a driftling, or look at the spot on the ground.
-canvas.addEventListener("dblclick", () => {
+// Double-click (or double-tap): follow a driftling, or look at the spot on the ground.
+canvas.addEventListener("dblclick", () => lookThere());
+function lookThere() {
   const i = hovered;
   if (i < 0) {
     const g = world.pickGround(mouse);
@@ -455,7 +502,7 @@ canvas.addEventListener("dblclick", () => {
     return p ? p.clone().setY(p.y + 0.4) : null;
   };
   rig.zoomGoal = Math.max(rig.zoomGoal, 0.7);
-});
+}
 // Space pauses — unless it was held to drag the camera around.
 let spaceDown = false, spaceDragged = false;
 addEventListener("keydown", (e: KeyboardEvent) => {
@@ -496,6 +543,18 @@ addEventListener("blur", () => {
 });
 
 const toPx = (v: Vector3) => [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight] as const;
+
+/** What would a click do? Junction arrows first (with the guide in hand), then a driftling. */
+function aim(dragging: boolean) {
+  nearJunction = selected === "guide" && !dragging ? (touchMode ? touchJunction : junctionNearMouse()) : -1;
+  target = null;
+  if (dragging || settingsOpen) return;
+  if (nearJunction >= 0) target = junctionTargetUnderMouse();
+  if (!target) {
+    const i = pick();
+    if (i >= 0) target = { kind: "driftling", i };
+  }
+}
 
 /** With the guide in hand: the junction nearest the cursor, if it's close enough on screen. */
 function junctionNearMouse(): number {
@@ -567,15 +626,15 @@ const WHAT: Record<Skill, string> = {
   lantern: "takes a lantern: lights spirit-glass bridges as it walks",
 };
 const INTRO: Record<Skill, string> = {
-  guide: "Guide: point near a junction and click an arrow to plant a signpost",
-  builder: "Builder: click a driftling to give it planks",
-  basher: "Basher: click a driftling to give it a pickaxe",
-  digger: "Digger: click a driftling to give it a shovel",
-  floater: "Floater: click a driftling to give it an umbrella",
-  climber: "Climber: click a driftling to give it a rope",
-  wisp: "Wisp: click a driftling to give it a wisp",
-  bomber: "Bomber: click a driftling to light its fuse",
-  lantern: "Lantern: click a driftling to give it a lantern",
+  guide: touchScreen() ? "Guide: tap near a junction, then tap an arrow to plant a signpost" : "Guide: point near a junction and click an arrow to plant a signpost",
+  builder: `Builder: ${tapWord()} a driftling to give it planks`,
+  basher: `Basher: ${tapWord()} a driftling to give it a pickaxe`,
+  digger: `Digger: ${tapWord()} a driftling to give it a shovel`,
+  floater: `Floater: ${tapWord()} a driftling to give it an umbrella`,
+  climber: `Climber: ${tapWord()} a driftling to give it a rope`,
+  wisp: `Wisp: ${tapWord()} a driftling to give it a wisp`,
+  bomber: `Bomber: ${tapWord()} a driftling to light its fuse`,
+  lantern: `Lantern: ${tapWord()} a driftling to give it a lantern`,
 };
 function whyNotText(i: number, s: Skill): string | null {
   const why = sim.whyNot(i, s);
@@ -591,7 +650,7 @@ function guidance(): { text: string | null; tone: "ok" | "no" | "" } {
     if (target?.kind === "post") return { text: sim.guideAt(nearJunction) >= 0 ? "Let the guide go (it follows its own sign)" : "Pull up the signpost", tone: "ok" };
     if (!has && sim.left("guide") <= 0) return { text: "No guides left — pull up a signpost to move it", tone: "no" };
     if (target?.kind === "arrow") return { text: has ? "Point the signpost this way" : "Plant a signpost this way — the next driftling along stands guide", tone: "ok" };
-    return { text: has ? "Click another arrow to re-point · click the sign to pull it up" : "Click an arrow to send everyone that way", tone: "" };
+    return { text: has ? `${tapWord(true)} another arrow to re-point · ${tapWord()} the sign to pull it up` : `${tapWord(true)} an arrow to send everyone that way`, tone: "" };
   }
   if (target?.kind === "driftling") {
     const i = target.i;
@@ -702,17 +761,12 @@ renderer.setAnimationLoop(() => {
   }
   if (sim.finished && !finishedShown) finish();
 
-  // What would a click do? Junction arrows first (with the guide in hand), then a driftling.
   const dragging = !!drag && drag.moved > 6;
-  nearJunction = selected === "guide" && !dragging ? junctionNearMouse() : -1;
-  target = null;
-  if (!dragging && !settingsOpen) {
-    if (nearJunction >= 0) target = junctionTargetUnderMouse();
-    if (!target) {
-      const i = pick();
-      if (i >= 0) target = { kind: "driftling", i };
-    }
-  }
+  // A finger only aims while it's down; a mouse aims wherever it hovers.
+  if (touchMode && !drag) {
+    nearJunction = selected === "guide" ? touchJunction : -1;
+    target = null;
+  } else aim(dragging);
   hovered = target?.kind === "driftling" ? target.i : -1;
   driftlings.hovered = hovered;
   const alpha = paused ? 1 : Math.min(1, acc / DT);
@@ -760,7 +814,7 @@ renderer.setAnimationLoop(() => {
     hud.target({ x, y, skill: selected, ok });
   } else hud.target(null);
   hud.status(g.text, g.tone);
-  hud.cursor(mousePx.x, mousePx.y, dragging || target?.kind === "arrow" || target?.kind === "post" ? null : selected, target ? (ok ? "ok" : "no") : "idle");
+  hud.cursor(mousePx.x, mousePx.y, touchMode || dragging || target?.kind === "arrow" || target?.kind === "post" ? null : selected, target ? (ok ? "ok" : "no") : "idle");
   canvas.style.cursor = dragging ? "grabbing" : target && target.kind !== "driftling" ? "pointer" : "default";
   const left: Partial<Record<Skill, number>> = {};
   for (const s of hud.skills) left[s] = sim.left(s);

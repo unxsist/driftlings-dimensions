@@ -14,11 +14,13 @@ import { onSettings, settings, type CamPrefs, type CamScheme } from "../ui/setti
  * scrolling up/down (a wheel, or two fingers) zooms, pinching zooms, scrolling sideways (two
  * fingers, or Shift + wheel) turns round the focus.
  * Keys everywhere: WASD / arrows pan · Q / E rotate.
+ * Touch: one finger orbits (a tap clicks), two fingers pinch to zoom, drag to pan and twist to
+ * turn (see TwoFinger).
  */
 export type { CamScheme, CamPrefs } from "../ui/settings";
 
 export class FreeCam {
-  private drag: { x: number; y: number; moved: number; button: number; t: number } | null = null;
+  private drag: { x: number; y: number; moved: number; button: number; t: number; slop: number } | null = null;
   private keys = new Set<string>();
   /** Pan velocity in screen px/s, for momentum after a drag. */
   private vel = { x: 0, y: 0 };
@@ -108,7 +110,9 @@ export class FreeCam {
   }
 
   pointerDown(e: PointerEvent) {
-    this.drag = { x: e.clientX, y: e.clientY, moved: 0, button: e.button, t: performance.now() };
+    // A fingertip wobbles more than a mouse: it takes a longer move to turn a tap into a drag.
+    const slop = e.pointerType === "touch" ? 12 : 5;
+    this.drag = { x: e.clientX, y: e.clientY, moved: 0, button: e.button, t: performance.now(), slop };
     this.vel.x = this.vel.y = 0;
   }
 
@@ -122,7 +126,7 @@ export class FreeCam {
     d.x = e.clientX;
     d.y = e.clientY;
     d.t = now;
-    if (d.moved <= 5) return false;
+    if (d.moved <= d.slop) return false;
     const s = this.scheme, space = this.keys.has(" ");
     let rotate: boolean, pan: boolean;
     if (s === "orbit") {
@@ -149,11 +153,27 @@ export class FreeCam {
     const d = this.drag;
     this.drag = null;
     if (d && performance.now() - d.t > 80) this.vel.x = this.vel.y = 0;
-    return d && d.moved <= 5 ? { button: d.button } : null;
+    return d && d.moved <= d.slop ? { button: d.button } : null;
+  }
+
+  /** Drops the drag in progress without a click (a second finger landed). */
+  cancelDrag() {
+    this.drag = null;
+    this.vel.x = this.vel.y = 0;
   }
 
   get dragging(): boolean {
-    return !!this.drag && this.drag.moved > 5;
+    return !!this.drag && this.drag.moved > this.drag.slop;
+  }
+
+  /** Two-finger pinch: fingers spreading by k zoom in. */
+  pinch(k: number) {
+    this.zoomBy(Math.log(k) * 0.6, null);
+  }
+
+  /** Two-finger twist: the world turns with the fingers. */
+  twist(da: number) {
+    this.rig.yaw += da * this.prefs.rotate;
   }
 
   private zoomBy(amount: number, toward: Vector3 | null) {

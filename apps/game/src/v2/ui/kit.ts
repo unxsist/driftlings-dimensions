@@ -136,3 +136,8 @@ export function spLantern(o: { left?: string; right?: string; top: number; drop:
 /** A rope hanging at `x` (px from the left of its container). */
 export const spRope = (left: string, top: number, height: number) => `<span class="sp-rope" style="left:${left};top:${top}px;height:${height}px"></span>`;
 export const spFlowers = (cls = "") => `<img class="sp-flowers ${cls}" src="/ui/flowers.png" alt="">`;
+
+/** True on a touch screen without a mouse (a tablet): help text says "tap" and "pinch". */
+export const touchScreen = (): boolean => matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+/** "tap" on a touch screen, else "click": for player-facing help text. */
+export const tapWord = (capital = false): string => (touchScreen() ? (capital ? "Tap" : "tap") : capital ? "Click" : "click");

@@ -7,7 +7,7 @@ import { atan, attribute, color, uniform, float, length, mix, mx_fractal_noise_f
 import { createRenderer } from "../gfx/renderer";
 import { buildPipeline, look } from "../gfx/pipeline";
 import { bindSettings } from "../ui/applySettings";
-import { disc, loadFonts, spFlowers, spLantern, spRope } from "../ui/kit";
+import { disc, loadFonts, spFlowers, spLantern, spRope, tapWord, touchScreen } from "../ui/kit";
 import { BUTTON_ART, MENU_ART } from "../ui/icons";
 import { openSettings } from "../ui/settingsPanel";
 import { onSettings, settings } from "../ui/settings";
@@ -21,6 +21,7 @@ import { loading } from "../ui/loading";
 import { loadModel, preload } from "../gfx/assets";
 import { LOOK as L, aura, clock, cloudSea, motes, puffs, skyDome, stars, waterfall } from "./atmosphere";
 import { audio, initAudio } from "../audio";
+import { TwoFinger } from "../gfx/twoFinger";
 
 /**
  * The galaxy: four worlds as clusters of floating islands above a pastel cloud sea, each
@@ -439,7 +440,7 @@ ui.innerHTML = `
   </div>
   <div class="labels"></div>
   <div class="card sp-panel" hidden></div>
-  <div class="hint sp-pill">Drag to look round · scroll to zoom · click a world to fly there</div>`;
+  <div class="hint sp-pill">${touchScreen() ? "Drag to look round · pinch to zoom · tap a world to fly there" : "Drag to look round · scroll to zoom · click a world to fly there"}</div>`;
 document.body.appendChild(ui);
 (ui.querySelector(".b-home") as HTMLButtonElement).onclick = () => (location.href = "/");
 (ui.querySelector(".b-all") as HTMLButtonElement).onclick = () => flyTo(null);
@@ -476,7 +477,7 @@ function showCard(s: Shrine | null) {
   card.innerHTML = `<h3>${title}</h3><div class="n">${worldName} · ${s.slot + 1} of 8</div>
     <div class="stars">${[0, 1, 2].map((i) => `<img src="/ui/${i < (best?.stars ?? 0) ? "star_on" : "star_off"}.png" alt="">`).join("")}</div>
     ${best ? `<div class="best">best ${best.score.toLocaleString()} · ${best.saved} home</div>` : ""}
-    <div class="go ${s.lit ? "" : "no"}">${!s.level ? "coming soon" : s.lit ? "click to play" : "earn a star on the one before"}</div>`;
+    <div class="go ${s.lit ? "" : "no"}">${!s.level ? "coming soon" : s.lit ? `${tapWord()} to play` : "earn a star on the one before"}</div>`;
 }
 
 // ─── Input ──────────────────────────────────────────────────────────────────
@@ -484,7 +485,15 @@ const ray = new Raycaster();
 const ndc = new Vector2(2, 2);
 let hover: Shrine | null = null;
 let drag: { x: number; y: number; moved: number } | null = null;
+// Two fingers: pinch to come closer, twist to turn, slide up or down to tilt.
+const twoFinger = new TwoFinger(canvas, {
+  start: () => (drag = null),
+  pinch: (k) => (goal.dist = MathUtils.clamp(goal.dist / k, 16, 170)),
+  pan: (_dx, dy) => (goal.pitch = MathUtils.clamp(goal.pitch + dy * 0.003, 0.08, 1.2)),
+  turn: (da) => (goal.yaw += da * settings().controls.camera.rotate),
+});
 canvas.addEventListener("pointerdown", (e: PointerEvent) => {
+  if (twoFinger.active) return;
   drag = { x: e.clientX, y: e.clientY, moved: 0 };
   void initAudio().then(() => {
     audio.setWorld("meadow");
@@ -493,7 +502,7 @@ canvas.addEventListener("pointerdown", (e: PointerEvent) => {
 });
 addEventListener("pointermove", (e: PointerEvent) => {
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  if (!drag) return;
+  if (!drag || twoFinger.active) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.moved += Math.abs(dx) + Math.abs(dy);
   drag.x = e.clientX;
@@ -501,8 +510,8 @@ addEventListener("pointermove", (e: PointerEvent) => {
   goal.yaw -= dx * 0.004 * settings().controls.camera.rotate;
   goal.pitch = MathUtils.clamp(goal.pitch + dy * 0.003, 0.08, 1.2);
 });
-addEventListener("pointerup", () => {
-  if (drag && drag.moved < 6) click();
+addEventListener("pointerup", (e: PointerEvent) => {
+  if (drag && drag.moved < (e.pointerType === "touch" ? 12 : 6)) click();
   drag = null;
 });
 canvas.addEventListener("wheel", (e: WheelEvent) => {

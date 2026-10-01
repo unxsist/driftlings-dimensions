@@ -1,9 +1,12 @@
+import { dhypot } from "./detMath";
 import type { PathEdge, QVec, EdgeKind, Route } from "./types";
 
 /**
  * Baking edges for levels (authoring time, float maths, done once): a smooth curve through
  * the control points (Catmull-Rom), resampled about every quarter unit into integer points
- * with a cumulative length table. The sim itself only ever reads the baked integers.
+ * with a cumulative length table. The sim itself only ever reads the baked integers. Only
+ * correctly rounded maths here (`dhypot`, no `Math.hypot` or `**`), so every machine bakes the
+ * same integers from the same level.
  */
 export function bakeEdge(a: number, b: number, kind: EdgeKind, ctrl: [number, number, number][], opts: { oneWay?: boolean; route?: Route; stone?: boolean; drop?: number; step?: number } = {}): PathEdge {
   const step = opts.step ?? 0.25;
@@ -13,7 +16,7 @@ export function bakeEdge(a: number, b: number, kind: EdgeKind, ctrl: [number, nu
   let acc = 0;
   for (let k = 1; k < dense.length; k++) {
     const p = dense[k - 1]!, q = dense[k]!;
-    let seg = Math.sqrt((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2);
+    let seg = dhypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
     let from = p;
     while (acc + seg >= step) {
       const t = (step - acc) / seg;
@@ -26,13 +29,14 @@ export function bakeEdge(a: number, b: number, kind: EdgeKind, ctrl: [number, nu
     acc += seg;
   }
   const last = dense[dense.length - 1]!;
-  if (Math.hypot(last[0] - out[out.length - 1]![0], last[2] - out[out.length - 1]![2], last[1] - out[out.length - 1]![1]) > 0.02) out.push(last);
+  const tail = out[out.length - 1]!;
+  if (dhypot(last[0] - tail[0], last[2] - tail[2], last[1] - tail[1]) > 0.02) out.push(last);
   else out[out.length - 1] = last;
   const pts: QVec[] = out.map(([x, y, z]) => [Math.round(x * 1024), Math.round(y * 1024), Math.round(z * 1024)]);
   const cum = [0];
   for (let k = 1; k < pts.length; k++) {
     const p = pts[k - 1]!, q = pts[k]!;
-    cum.push(cum[k - 1]! + Math.round(Math.sqrt((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2)));
+    cum.push(cum[k - 1]! + Math.round(dhypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])));
   }
   const e: PathEdge = { a, b, kind, pts, cum };
   if (opts.oneWay) e.oneWay = true;

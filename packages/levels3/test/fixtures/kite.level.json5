@@ -1,0 +1,34 @@
+// Test fixture (not in the campaign): kites and an updraft. The path runs to a cliff; an
+// updraft at its foot carries kite-bearers up to the ledge with the home. Umbrellas don't help.
+{
+  format: 2,
+  id: 'fixture-kite',
+  name: 'Kite Test',
+  world: 'cloud',
+  driftlings: 6,
+  quota: 3,
+  release: 1.8,
+  time: 240,
+  par: 40,
+  stars: [3000, 3600],
+  skills: { kite: 4, floater: 2 },
+  nodes: {
+    start: { at: [8, 20], h: 4, entrance: true },
+    foot: { at: [18, 20], h: 4 },
+    ledge: { at: [22, 20], h: 11 },
+    home: { at: [30, 20], h: 11, exit: true },
+    lip: { at: [18, 28], h: 4 },
+    sky: { at: [19, 34], h: -6, void: true },
+  },
+  edges: [
+    { from: 'start', to: 'foot' },
+    { from: 'foot', to: 'ledge', kind: 'updraft' },
+    { from: 'ledge', to: 'home' },
+    { from: 'foot', to: 'lip' },
+    { from: 'lip', to: 'sky', kind: 'drop' },
+  ],
+  defaults: [{ node: 'foot', from: 'start', to: 'lip' }],
+  solution: [
+    { driftling: 0, skill: 'kite' }, { driftling: 1, skill: 'kite' }, { driftling: 2, skill: 'kite' }, { driftling: 3, skill: 'kite' },
+  ],
+}

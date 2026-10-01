@@ -1,0 +1,42 @@
+// Test fixture (not in the campaign): teleport runes, one of them powered. The fork sends
+// everyone to a ledge over the abyss; a guide points them onto the first rune pair, which warps
+// them across a chasm in 48 ticks. A second pair, powered by a crystal that always shines, takes
+// them on to the home.
+{
+  format: 2,
+  id: 'fixture-rune',
+  name: 'Rune Test',
+  world: 'crystal',
+  driftlings: 8,
+  quota: 6,
+  release: 1.8,
+  time: 240,
+  par: 40,
+  stars: [6000, 7500],
+  skills: { guide: 1 },
+  nodes: {
+    start: { at: [8, 20], h: 4, entrance: true },
+    fork: { at: [16, 20], h: 4 },
+    runeA: { at: [20, 20], h: 4 },
+    runeB: { at: [32, 20], h: 4 },
+    runeC: { at: [36, 20], h: 4 },
+    runeD: { at: [44, 24], h: 7 },
+    home: { at: [50, 24], h: 7, exit: true },
+    ledge: { at: [16, 28], h: 4 },
+    sky: { at: [17, 34], h: -6, void: true },
+  },
+  beacons: { crystal: { at: [40, 16], h: 10 } },
+  light: { sources: ['crystal'], lanes: [] },
+  edges: [
+    { from: 'start', to: 'fork' },
+    { from: 'fork', to: 'runeA' },
+    { from: 'runeA', to: 'runeB', kind: 'rune' },
+    { from: 'runeB', to: 'runeC' },
+    { from: 'runeC', to: 'runeD', kind: 'rune', power: 'crystal' },
+    { from: 'runeD', to: 'home' },
+    { from: 'fork', to: 'ledge' },
+    { from: 'ledge', to: 'sky', kind: 'drop' },
+  ],
+  defaults: [{ node: 'fork', from: 'start', to: 'ledge' }],
+  solution: [{ driftling: 0, guide: 'fork', point: 'runeA' }],
+}

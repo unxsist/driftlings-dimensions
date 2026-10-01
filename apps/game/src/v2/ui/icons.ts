@@ -84,6 +84,16 @@ export const SKILL_ART: Record<string, string> = {
     <path d="M32 50c-6 0-9-5-7-9 4 3 8 1 8-2 0-4 3-8 7-10-1 5 2 7 3 10 1 6-4 11-11 11z" fill="#bfe6f2"/>
     <circle cx="29" cy="42" r="1.6" fill="#3d5160"/><circle cx="35" cy="42" r="1.6" fill="#3d5160"/>
     <path d="M14 18l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM50 44l1 2 2 1-2 1-1 2-1-2-2-1 2-1z" fill="#ffffff"/>`),
+  // Simple stand-ins until the felt art for the new skills is sewn.
+  prism: wrap(`
+    ${piece("M32 10L52 50H12z", "#c9b6ff")}
+    ${piece("M32 10L40 50H24z", "#e9e0ff")}
+    <path d="M4 34h14M46 30l14-6M46 38l14 6" stroke="#ffd27a" stroke-width="2.4" stroke-linecap="round"/>`),
+  kite: wrap(`
+    ${piece("M32 6L50 26 32 46 14 26z", "#ff9f6e")}
+    ${piece("M32 6L32 46 14 26z", "#ffc89a")}
+    <path d="M32 46c-4 5 4 8 0 12" stroke="${INK}" stroke-width="1.6" fill="none"/>
+    <path d="M28 52l4 2-4 2M30 58l4 2-4 2" stroke="#58b2f2" stroke-width="1.6" fill="none"/>`),
 };
 
 /** Embroidered tool icons for the round buttons (darker thread on felt). */

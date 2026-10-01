@@ -7,7 +7,10 @@ import { session } from "./guards";
 import { ApiError } from "./http";
 import { dbRateLimiter } from "./limits";
 import { auth } from "./routes/auth";
+import { levels } from "./routes/levels";
+import { mod } from "./routes/mod";
 import { runs } from "./routes/runs";
+import { share } from "./routes/share";
 
 export type { Deps } from "./context";
 
@@ -57,6 +60,9 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   });
   app.route("/", auth);
   app.route("/", runs);
+  app.route("/", levels);
+  app.route("/", mod);
+  app.route("/", share);
 
   app.notFound((c) => c.json({ error: "not_found", message: "Nothing lives at that path." }, 404));
   app.onError((err, c) => {

@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @lr/game dev",
-    "build": "pnpm --filter @lr/game build",
-    "deploy:game": "pnpm --filter @lr/game run deploy",
+    "dev": "pnpm --filter @driftlings/game dev",
+    "build": "pnpm --filter @driftlings/game build",
+    "deploy:game": "pnpm --filter @driftlings/game run deploy",
     "test": "vitest run",
     "typecheck": "tsc -b"
   },

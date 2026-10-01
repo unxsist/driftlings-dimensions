@@ -1,6 +1,6 @@
 import { Color, DirectionalLight, HemisphereLight, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, Vector4, type Object3D, type WebGPURenderer, Group } from "three/webgpu";
 import { color, exponentialHeightFogFactor, fog, float, rangeFogFactor, uniform } from "three/tsl";
-import { fbm } from "@lr/field";
+import { fbm } from "@driftlings/field";
 import { makeSky } from "./sky";
 import { Post, look } from "../gfx/pipeline";
 import { CameraRig } from "../gfx/cameraRig";
@@ -185,7 +185,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     const chance = (drift > 0.56 ? (drift - 0.56) * 5 : 0) + (nearPath > 0.7 && nearPath < 1.8 ? 0.35 : 0);
     if (((x * 928.37 + z * 311.9) % 1 + 1) % 1 < chance) flowerSpots.push({ p: new Vector3(x, y, z), s: 1.1 + ((x * 17.3) % 1 + 1) % 1 * 0.9, kind: Math.floor((drift * 97) % 3) });
   }
-  // Along the lemmings' way some flowers wait as buds and open as lemmings pass.
+  // Along the driftlings' way some flowers wait as buds and open as driftlings pass.
   const budSpots: typeof flowerSpots = [];
   for (let i = 0; i < scattered.blades.length && budSpots.length < 140; i += 4 * 3) {
     const x = scattered.blades[i]!, y = scattered.blades[i + 1]!, z = scattered.blades[i + 2]!;
@@ -279,7 +279,7 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
   }
 
   let fireflyTick = 0;
-  function update(t: number, dt: number, lemmings: Vector3[], cursor: Vector2) {
+  function update(t: number, dt: number, driftlings: Vector3[], cursor: Vector2) {
     rig.update(dt);
     look.focusDistance.value = rig.camera.position.distanceTo(rig.target);
     // The cutaway window follows what the camera looks at; wider when zoomed out.
@@ -305,12 +305,12 @@ export async function buildWorld(o: WorldOptions, def: WorldDef) {
     }
     lanternLights.update(lanterns, t);
     swayTrees(trees, t, grass.wind.value);
-    grass.setTramplers(lemmings);
+    grass.setTramplers(driftlings);
     grass.compute(renderer);
     dirt.update(dt);
     themeUpdate(dt);
     birds.update(t, dt);
-    butterflies.update(t, dt, lemmings);
+    butterflies.update(t, dt, driftlings);
     if (++fireflyTick % 3 === 0) fireflies.attract = pickGround(cursor);
   }
 

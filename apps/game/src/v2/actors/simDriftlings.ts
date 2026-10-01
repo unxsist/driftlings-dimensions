@@ -6,7 +6,7 @@ import { loadModel } from "../gfx/assets";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { ACTOR_BUBBLE as FLAG_BUBBLE, ACTOR_CLIMBER as FLAG_CLIMBER, ACTOR_FLOATER as FLAG_FLOATER, ACTOR_LANTERN as FLAG_LANTERN, ActorState as LState, SIGNPOST, type ActorView } from "./actorView";
 import { bubbleMaterial } from "../world/portals";
-import { LemmingParade } from "./lemmings";
+import { DriftlingParade } from "./driftlings";
 
 interface Actor {
   root: Group;
@@ -16,7 +16,7 @@ interface Actor {
   shovel: Object3D;
   mallet: Object3D;
   umbrella: Object3D;
-  /** Kit that shows a lemming's skills at a glance. */
+  /** Kit that shows a driftling's skills at a glance. */
   kit: { umbrellaBack: Object3D; rope: Object3D; planks: Object3D[]; sign: Object3D; spark: Mesh; lantern: Object3D };
   bubble: Mesh;
   /** This actor's own materials (so it can go ghostly on its own). */
@@ -39,10 +39,10 @@ const Q = 1024;
 export const STRIDE_BY_MODEL: Record<string, number> = { lemming: 0.1, lemming_v1: 0.21, lemming_v2: 0.14, lemming_v3: 0.2, lemming_v4: 0.21 };
 
 /**
- * Draws the simulation's lemmings as felt plush characters: positions interpolated between
+ * Draws the simulation's driftlings as felt plush characters: positions interpolated between
  * sim ticks, yaw eased toward the sim heading, and an animation per sim state.
  */
-export class SimLemmings {
+export class SimDriftlings {
   readonly group = new Group();
   private actors: Actor[] = [];
   private model!: { scene: Object3D; clips: AnimationClip[] };
@@ -52,16 +52,16 @@ export class SimLemmings {
   private prevZ = new Int32Array(0);
   readonly ring: Mesh;
   hovered = -1;
-  /** The exit whirligig's hub: lemmings that make it are whisked up into it. */
+  /** The exit whirligig's hub: driftlings that make it are whisked up into it. */
   exitHub: Vector3 | null = null;
   private bubbleMat = bubbleMaterial();
   private stride = 0.1;
   private ropeCoil: Object3D | null = null;
   private handLantern: Object3D | null = null;
 
-  static async create(modelUrl: string): Promise<SimLemmings> {
-    const s = new SimLemmings();
-    s.model = await LemmingParade.load(modelUrl);
+  static async create(modelUrl: string): Promise<SimDriftlings> {
+    const s = new SimDriftlings();
+    s.model = await DriftlingParade.load(modelUrl);
     s.stride = STRIDE_BY_MODEL[modelUrl.split("/").pop()!.replace(".glb", "")] ?? 0.1;
     const tools = await loadModel("/assets/tools.glb");
     const umb = await loadModel("/assets/umbrella.glb");
@@ -106,13 +106,13 @@ export class SimLemmings {
     this.group.add(this.ring);
   }
 
-  /** Make the actors for this many lemmings now (cloning one mid-game stutters). */
+  /** Make the actors for this many driftlings now (cloning one mid-game stutters). */
   prepare(n: number) {
     if (n > 0) this.actor(n - 1);
   }
 
   /**
-   * Every prepared lemming with everything it can carry, and its bubble, to draw once while
+   * Every prepared driftling with everything it can carry, and its bubble, to draw once while
    * loading (see gfx/warmUp.ts): each has its own materials (tints, ghosting), so each one's
    * shaders compile on its first frame.
    */
@@ -293,7 +293,7 @@ export class SimLemmings {
     }
   }
 
-  /** World position (feet) of lemming i, or null when not visible. */
+  /** World position (feet) of driftling i, or null when not visible. */
   positionOf(i: number): Vector3 | null {
     const a = this.actors[i];
     return a && a.shown ? a.pos : null;
@@ -364,7 +364,7 @@ export class SimLemmings {
       a.shovel.visible = s === LState.DIG;
       a.mallet.visible = s === LState.BASH;
       a.umbrella.visible = clip === "float";
-      // Skill kit: what this lemming is carrying says what it can do.
+      // Skill kit: what this driftling is carrying says what it can do.
       const k = a.kit;
       k.umbrellaBack.visible = floater && clip !== "float";
       k.rope.visible = (L.flags[i]! & FLAG_CLIMBER) !== 0;

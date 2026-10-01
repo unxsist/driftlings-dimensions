@@ -7,7 +7,7 @@ import { color, mx_noise_float, positionLocal, float, vec3 } from "three/tsl";
 
 const Q = 1024;
 
-/** Felt-ish material: rough with soft fibre noise (props share the lemmings' handmade look). */
+/** Felt-ish material: rough with soft fibre noise (props share the driftlings' handmade look). */
 function felt(hex: string, rough = 0.95) {
   const m = new MeshStandardNodeMaterial({ roughness: rough });
   m.colorNode = color(hex).mul(float(0.9).add(mx_noise_float(positionLocal.mul(60)).mul(0.1)));
@@ -92,7 +92,7 @@ export class ExitHouse {
     }
     g.add(body, roof, band, door, pole, this.flag, lamp);
     g.position.copy(pos).add(new Vector3(0, -0.06, 0));
-    // The door faces the way lemmings arrive.
+    // The door faces the way driftlings arrive.
     g.rotation.y = (facing / 4096) * Math.PI * 2 + Math.PI;
   }
 

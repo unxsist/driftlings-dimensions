@@ -1,5 +1,5 @@
 // Bake every written level into the terrain file the game loads: `bun scripts/bake.ts [name]`.
-import { bake, serializeField } from "@lr/field";
+import { bake, serializeField } from "@driftlings/field";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { generate, parseSpec } from "../src";
 

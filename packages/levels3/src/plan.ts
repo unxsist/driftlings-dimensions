@@ -1,16 +1,16 @@
-import { LState, PathSim, edgeLen, type Input, type Skill } from "@lr/pathsim";
+import { LState, PathSim, edgeLen, type Input, type Skill } from "@driftlings/pathsim";
 import type { Compiled } from "./compile";
 
 /**
  * A way to play a level, written as steps (for tests and demos):
- *   { lemming: 0, skill: "builder" }                       give lemming 0 a builder kit
- *   { lemming: 1, guide: "fork", point: "bank" }            lemming 1 stands at `fork`, pointing to `bank`
- *   { lemming: 1, release: true, after: { saved: 8 } }      let the guide go once 8 are home
- *   { lemming: 3, skill: "bomber", near: "wall", within: 2 }  light it when it's near node `wall`
- * Each step waits for its lemming (and its `after` condition), then acts once.
+ *   { driftling: 0, skill: "builder" }                       give driftling 0 a builder kit
+ *   { driftling: 1, guide: "fork", point: "bank" }            driftling 1 stands at `fork`, pointing to `bank`
+ *   { driftling: 1, release: true, after: { saved: 8 } }      let the guide go once 8 are home
+ *   { driftling: 3, skill: "bomber", near: "wall", within: 2 }  light it when it's near node `wall`
+ * Each step waits for its driftling (and its `after` condition), then acts once.
  */
 export interface PlanStep {
-  lemming: number;
+  driftling: number;
   skill?: Skill;
   guide?: string;
   point?: string;
@@ -18,7 +18,7 @@ export interface PlanStep {
   /** Only once this node is within `within` units (along its path) ahead. */
   near?: string;
   within?: number;
-  /** Wait: until a tick, until so many are home, or until this lemming stands as a guide. */
+  /** Wait: until a tick, until so many are home, or until this driftling stands as a guide. */
   after?: { tick?: number; saved?: number; guiding?: boolean };
 }
 
@@ -31,7 +31,7 @@ export function runPlan(c: Compiled, steps: PlanStep[], seed = 1, until = c.leve
     sim.push(i);
     log.push(i);
   };
-  // The distance (Q) from lemming i to node n along its edge, if it's heading there.
+  // The distance (Q) from driftling i to node n along its edge, if it's heading there.
   const aheadTo = (i: number, n: number) => {
     const L = sim.lem, e = c.level.edges[L.edge[i]!]!;
     const to = L.dir[i]! > 0 ? e.b : e.a;
@@ -40,14 +40,14 @@ export function runPlan(c: Compiled, steps: PlanStep[], seed = 1, until = c.leve
   };
   while (!sim.finished && sim.tick < until) {
     steps.forEach((st, k) => {
-      if (done[k] || st.lemming >= sim.stats.spawned) return;
+      if (done[k] || st.driftling >= sim.stats.spawned) return;
       if (st.after?.tick !== undefined && sim.tick < st.after.tick) return;
       if (st.after?.saved !== undefined && sim.stats.saved < st.after.saved) return;
-      const i = st.lemming, L = sim.lem;
+      const i = st.driftling, L = sim.lem;
       if (st.after?.guiding && L.state[i] !== LState.GUIDE) return;
       if (st.release) {
         if (L.state[i] === LState.GUIDE) {
-          push({ tick: sim.tick, kind: "release", lemming: i });
+          push({ tick: sim.tick, kind: "release", driftling: i });
           done[k] = true;
         }
         return;
@@ -60,18 +60,18 @@ export function runPlan(c: Compiled, steps: PlanStep[], seed = 1, until = c.leve
               const E = c.level.edges[x.edge]!;
               return c.nodeNames[E.a === n ? E.b : E.a] === st.point || c.edges[x.edge]!.name === st.point;
             });
-            if (e) push({ tick: sim.tick, kind: "point", lemming: i, edge: e.edge });
+            if (e) push({ tick: sim.tick, kind: "point", driftling: i, edge: e.edge });
           }
           done[k] = true;
           return;
         }
-        if (L.state[i] === LState.WALK && !L.pendingGuide[i] && aheadTo(i, n) < 1500 && sim.canAssign(i, "guide")) push({ tick: sim.tick, kind: "assign", lemming: i, skill: "guide" });
+        if (L.state[i] === LState.WALK && !L.pendingGuide[i] && aheadTo(i, n) < 1500 && sim.canAssign(i, "guide")) push({ tick: sim.tick, kind: "assign", driftling: i, skill: "guide" });
         return;
       }
       if (st.skill) {
         if (st.near !== undefined && aheadTo(i, node(st.near)) > (st.within ?? 1) * 1024) return;
         if (sim.canAssign(i, st.skill)) {
-          push({ tick: sim.tick, kind: "assign", lemming: i, skill: st.skill });
+          push({ tick: sim.tick, kind: "assign", driftling: i, skill: st.skill });
           done[k] = true;
         }
       }

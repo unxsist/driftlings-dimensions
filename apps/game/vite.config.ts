@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 function levelSaver(): Plugin {
   const dir = fileURLToPath(new URL("../../packages/levels3/levels/", import.meta.url));
   return {
-    name: "lr-level-saver",
+    name: "driftlings-level-saver",
     configureServer(server) {
       // New level files (outside the app) should reach the level list without a restart.
       server.watcher.add(dir);

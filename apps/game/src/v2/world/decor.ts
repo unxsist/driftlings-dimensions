@@ -92,7 +92,7 @@ interface Fly {
   until: number;
 }
 
-/** Butterflies flutter around the meadow; now and then one goes to circle a lemming's head. */
+/** Butterflies flutter around the meadow; now and then one goes to circle a driftling's head. */
 export class Butterflies {
   readonly group = new Group();
   private flies: Fly[] = [];
@@ -120,15 +120,15 @@ export class Butterflies {
     return b;
   }
 
-  update(t: number, dt: number, lemmings: Vector3[]) {
+  update(t: number, dt: number, driftlings: Vector3[]) {
     for (const f of this.flies) {
-      if (f.target < 0 && Math.random() < dt * 0.04 && lemmings.length) {
-        f.target = Math.floor(Math.random() * lemmings.length);
+      if (f.target < 0 && Math.random() < dt * 0.04 && driftlings.length) {
+        f.target = Math.floor(Math.random() * driftlings.length);
         f.until = t + 6 + Math.random() * 6;
       }
-      if (f.target >= 0 && (t > f.until || f.target >= lemmings.length)) f.target = -1;
+      if (f.target >= 0 && (t > f.until || f.target >= driftlings.length)) f.target = -1;
       f.phase += dt * f.speed;
-      const c = f.target >= 0 ? lemmings[f.target]!.clone().setY(lemmings[f.target]!.y + 1.35) : f.home;
+      const c = f.target >= 0 ? driftlings[f.target]!.clone().setY(driftlings[f.target]!.y + 1.35) : f.home;
       const r = f.target >= 0 ? 0.45 : 2.2;
       const want = new Vector3(c.x + Math.cos(f.phase * 2.1) * r, c.y + Math.sin(f.phase * 3.3) * 0.35, c.z + Math.sin(f.phase * 1.7) * r);
       const prev = f.root.position.clone();
@@ -155,7 +155,7 @@ interface Bud {
 const easeOutBack = (x: number) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2;
 
 /**
- * Flower buds along the lemmings' way that pop open as a lemming strolls past: the meadow
+ * Flower buds along the driftlings' way that pop open as a driftling strolls past: the meadow
  * notices them. Instanced per flower kind; only buds that are opening get re-uploaded.
  */
 export class BloomFlowers {

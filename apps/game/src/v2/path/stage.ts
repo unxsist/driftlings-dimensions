@@ -1,5 +1,5 @@
 import { Vector3, type Scene } from "three/webgpu";
-import type { PathLevel } from "@lr/pathsim";
+import type { PathLevel } from "@driftlings/pathsim";
 import { HomeTree, StonePortal } from "../world/home3d";
 import { departHeading } from "./pathView";
 

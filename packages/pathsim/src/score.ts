@@ -44,7 +44,7 @@ export function score3(level: PathLevel, stats: Stats, ticks: number, skillsLeft
   const unused = Object.values(skillsLeft).reduce((a, b) => a + (b ?? 0), 0);
   const technique = passed ? stats.linksOpened * 250 + stats.heroes * 600 + unused * 80 + chainPts : 0;
   const route = passed ? stats.routes[1] * 120 + stats.routes[2] * 250 + stats.collected * 750 : 0;
-  const perfect = passed && stats.saved >= (level.perfect ?? level.lemmings) ? 2000 : 0;
+  const perfect = passed && stats.saved >= (level.perfect ?? level.driftlings) ? 2000 : 0;
   const total = Math.max(0, base + time + technique + route + perfect);
   const stars: 0 | 1 | 2 | 3 = !passed ? 0 : total >= level.stars[1] ? 3 : total >= level.stars[0] ? 2 : 1;
   const lines = [

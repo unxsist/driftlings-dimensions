@@ -1,11 +1,11 @@
 // The title island (main menu backdrop, not in the campaign), laid out for the menu's camera
 // (from the south, the menu on the right): the lantern-tree home on the left, the portal in the
-// middle, a campfire glade in front, a brook falling off the right. Lemmings stroll home forever.
+// middle, a campfire glade in front, a brook falling off the right. Driftlings stroll home forever.
 {
   id: "v3-title-island",
-  name: "Driftlings",
+  name: "Driftlings Reignited",
   world: "meadow",
-  lemmings: 40, quota: 1, release: 3.0, time: 900, par: 600, stars: [1, 2],
+  driftlings: 40, quota: 1, release: 3.0, time: 900, par: 600, stars: [1, 2],
   skills: {},
   nodes: {
     start: { at: [33, 20], h: 1, entrance: true },

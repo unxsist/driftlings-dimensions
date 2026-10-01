@@ -1,6 +1,6 @@
 import { SIN_Q14 } from "./trigTable";
 
-/** Fixed point: 1 world unit (one lemming height) = 1024. */
+/** Fixed point: 1 world unit (one driftling height) = 1024. */
 export const Q = 10;
 export const ONE = 1 << Q;
 export const ANGLES = 4096;

@@ -82,6 +82,6 @@ for (const skill of skills) {
     console.log(`${skill.padEnd(32)} (no Driftling could take it)`);
     continue;
   }
-  await around(`assign ${skill}`, `window.__v2.send({ tick: window.__v2.sim.tick, kind: "assign", lemming: ${ok}, skill: "${skill}" })`, 2500);
+  await around(`assign ${skill}`, `window.__v2.send({ tick: window.__v2.sim.tick, kind: "assign", driftling: ${ok}, skill: "${skill}" })`, 2500);
 }
 await browser.close();

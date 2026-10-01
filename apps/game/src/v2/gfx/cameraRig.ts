@@ -1,7 +1,7 @@
 import { MathUtils, PerspectiveCamera, Raycaster, Vector3, type Object3D } from "three/webgpu";
 
 /**
- * One zoom scalar (0 = overview, 1 = down among the lemmings) drives distance, pitch,
+ * One zoom scalar (0 = overview, 1 = down among the driftlings) drives distance, pitch,
  * FOV and how strong the miniature effect is. Drag orbits; the target eases to a focus.
  */
 export class CameraRig {

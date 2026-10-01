@@ -1,5 +1,5 @@
 {
-  "name": "@lr/game",
+  "name": "@driftlings/game",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -10,10 +10,10 @@
     "deploy": "vite build && cf deploy"
   },
   "dependencies": {
-    "@lr/audio": "workspace:*",
-    "@lr/field": "workspace:*",
-    "@lr/levels3": "workspace:*",
-    "@lr/pathsim": "workspace:*",
+    "@driftlings/audio": "workspace:*",
+    "@driftlings/field": "workspace:*",
+    "@driftlings/levels3": "workspace:*",
+    "@driftlings/pathsim": "workspace:*",
     "three": "^0.186.1"
   },
   "devDependencies": {

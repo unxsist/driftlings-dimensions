@@ -1,9 +1,9 @@
 /**
- * The path sim: lemmings walk authored path lines (a graph of edges between nodes) instead of
+ * The path sim: driftlings walk authored path lines (a graph of edges between nodes) instead of
  * roaming the terrain. The terrain is scenery; what matters is which edges are open, which
- * way each junction sends people, and what skills the lemmings carry.
+ * way each junction sends people, and what skills the driftlings carry.
  *
- * All positions are Q10 fixed point: 1024 = one lemming height (one world unit).
+ * All positions are Q10 fixed point: 1024 = one driftling height (one world unit).
  */
 export type QVec = [number, number, number];
 
@@ -19,12 +19,12 @@ export type Skill = (typeof SKILLS)[number];
  *   (and splats if it's high).
  * - climb: up a wall; only climbers take it.
  * - lift: up a column of floating light. Open to all if a float stone powers it (`stone`),
- *   otherwise only for lemmings carrying a wisp.
- * - spirit: a spirit-glass bridge, faint and unwalkable until a lemming carrying a lantern
+ *   otherwise only for driftlings carrying a wisp.
+ * - spirit: a spirit-glass bridge, faint and unwalkable until a driftling carrying a lantern
  *   walks onto it; then it stays solid for everyone (Mushroom Forest).
  * - bounce: a springy mushroom that throws anyone up to a higher ledge (one way).
  * - cart: a mine-cart ride along rails — quick, one way (Crystal Caverns).
- * - gust: a wind current across a gap; lemmings with an umbrella glide over it, the rest
+ * - gust: a wind current across a gap; driftlings with an umbrella glide over it, the rest
  *   won't step off (one way; Cloud Sea).
  */
 export type EdgeKind = "walk" | "bridge" | "tunnel" | "dig" | "blast" | "drop" | "climb" | "lift" | "spirit" | "bounce" | "cart" | "gust";
@@ -34,7 +34,7 @@ export type Route = "easy" | "hard" | "secret";
 
 export interface PathNode {
   pos: QVec;
-  /** Reaching this node brings a lemming home. */
+  /** Reaching this node brings a driftling home. */
   exit?: boolean;
 }
 
@@ -55,7 +55,7 @@ export interface PathEdge {
   drop?: number;
 }
 
-/** Something to pick up on the way (the first lemming past collects it). */
+/** Something to pick up on the way (the first driftling past collects it). */
 export interface Collectible {
   edge: number;
   s: number;
@@ -72,10 +72,10 @@ export interface PathLevel {
    * arrive on to the edge they leave by. Missing: the straightest way on.
    */
   defaults: Record<number, Record<number, number>>;
-  /** The entrance node and the edge the lemmings set off along. */
+  /** The entrance node and the edge the driftlings set off along. */
   entrance: { node: number; edge: number };
   collectibles?: Collectible[];
-  lemmings: number;
+  driftlings: number;
   saveQuota: number;
   /** Saves for the perfect bonus (default: all). */
   perfect?: number;
@@ -118,7 +118,7 @@ export const enum Cause {
   DROWNED = 3,
 }
 
-/** The kit a lemming carries until it reaches the link it opens. */
+/** The kit a driftling carries until it reaches the link it opens. */
 export const enum Kit {
   NONE = 0,
   BUILDER = 1,
@@ -127,11 +127,11 @@ export const enum Kit {
 }
 
 export type Input =
-  | { tick: number; kind: "assign"; lemming: number; skill: Skill }
+  | { tick: number; kind: "assign"; driftling: number; skill: Skill }
   /** Point a guide along one of its junction's edges. */
-  | { tick: number; kind: "point"; lemming: number; edge: number }
+  | { tick: number; kind: "point"; driftling: number; edge: number }
   /** Let a guide go: it rejoins the crowd along the way it points. */
-  | { tick: number; kind: "release"; lemming: number }
+  | { tick: number; kind: "release"; driftling: number }
   /** Plant a signpost at junction `node` pointing along `edge` (or point the guide there). */
   | { tick: number; kind: "post"; node: number; edge: number }
   /** Pull up a waiting signpost, or let go of the guide standing at `node`. */

@@ -1,5 +1,5 @@
 import "./lanternHud.css";
-import type { Skill } from "@lr/pathsim";
+import type { Skill } from "@driftlings/pathsim";
 import { disc, loadFonts, spFlowers, spLantern, spRope, type FeltColor } from "../ui/kit";
 import { BUTTON_ART, SKILL_ART } from "../ui/icons";
 import { onSettings, settings } from "../ui/settings";
@@ -49,7 +49,7 @@ export interface HudState {
 /**
  * The in-game HUD (docs/art/ref/ui-hud-lantern-felt.png), built from rendered sprites: a log
  * beam with glowing paper lanterns across the top; the level's weathered plank sign hung on
- * ropes, with felt lemming heads counting them home; round felt buttons on a plank rail; and the
+ * ropes, with felt driftling heads counting them home; round felt buttons on a plank rail; and the
  * skill shelf — a thick plank of big felt badges with sewn-on pictures and wooden number tags.
  */
 export class LanternHud {
@@ -88,7 +88,7 @@ export class LanternHud {
     onSettings(() => this.recolour());
   }
 
-  setup(o: { world: string; name: string; lemmings: number; quota: number; skills: Partial<Record<Skill, number>>; hint?: string }) {
+  setup(o: { world: string; name: string; driftlings: number; quota: number; skills: Partial<Record<Skill, number>>; hint?: string }) {
     this.skills = ORDER.filter((s) => (o.skills[s] ?? 0) > 0);
     const btn = (cls: string, c: FeltColor, art: string, title: string, badge = "") =>
       `<button class="btn ${cls}" style="background-image:${disc(c)}" title="${title}" aria-label="${title}">${art}${badge ? `<span class="badge sp-tag">${badge}</span>` : ""}</button>`;
@@ -156,7 +156,7 @@ export class LanternHud {
       this.skillEls.set(s, el);
     });
     this.recolour();
-    // Felt lemming heads: one per lemming to bring home (the quota).
+    // Felt driftling heads: one per driftling to bring home (the quota).
     this.faces = [];
     this.facesKey = "";
     const fc = this.q<HTMLDivElement>(".faces");
@@ -254,7 +254,7 @@ export class LanternHud {
     this.curEl.style.translate = `${x + 14}px ${y + 12}px`;
   }
 
-  /** A felt badge bobbing over the lemming the click will go to (null: none). */
+  /** A felt badge bobbing over the driftling the click will go to (null: none). */
   target(p: { x: number; y: number; skill: Skill; ok: boolean } | null) {
     this.targetEl.hidden = !p;
     if (!p) return;
@@ -269,7 +269,7 @@ export class LanternHud {
     this.targetEl.style.top = `${p.y}px`;
   }
 
-  /** Per-lemming markers: a felt countdown over bombers, small badges for what they carry. */
+  /** Per-driftling markers: a felt countdown over bombers, small badges for what they carry. */
   markers(list: { id: number; x: number; y: number; fuse: number; badges: Skill[] }[]) {
     const seen = new Set<number>();
     for (const m of list) {

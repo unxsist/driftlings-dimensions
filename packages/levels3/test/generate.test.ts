@@ -20,8 +20,8 @@ describe("generator", () => {
 });
 
 describe("the title island", () => {
-  it("generates, and its lemmings stroll home on their own", async () => {
-    const { PathSim } = await import("@lr/pathsim");
+  it("generates, and its driftlings stroll home on their own", async () => {
+    const { PathSim } = await import("@driftlings/pathsim");
     const g = load("title-island");
     const sim = new PathSim(g.level, 1);
     while (!sim.finished && sim.tick < 60 * 60 * 3) sim.step();

@@ -1,6 +1,6 @@
 /**
  * Chunked Int8 density field. Positive = solid, negative = air, surface at 0.
- * Cells are 0.25 world units (4 per lemming height). A parallel Uint8 array stores
+ * Cells are 0.25 world units (4 per driftling height). A parallel Uint8 array stores
  * the material of each cell. Chunks that are entirely air or solid store no data.
  */
 export const CELL = 0.25;

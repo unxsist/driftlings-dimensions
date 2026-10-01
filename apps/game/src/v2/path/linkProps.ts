@@ -4,7 +4,7 @@ import {
 import { LocalLight } from "../gfx/localLights";
 import { color, float, mix, positionLocal, positionWorld, sin, time, uniform, uv } from "three/tsl";
 import { BoxGeometry, BufferGeometry, Float32BufferAttribute, SphereGeometry } from "three/webgpu";
-import { LState, edgeLen, edgePoint, type PathLevel, type PathSim } from "@lr/pathsim";
+import { LState, edgeLen, edgePoint, type PathLevel, type PathSim } from "@driftlings/pathsim";
 import { loadKit, partNow } from "../world/kits";
 import { GlowParticles } from "../world/particles";
 import { aurora } from "../world/portals";

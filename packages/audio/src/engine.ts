@@ -36,7 +36,7 @@ interface Graph {
 type WebkitWindow = { webkitAudioContext?: typeof AudioContext };
 
 /**
- * Procedural, adaptive audio for Driftlings. Everything is synthesized
+ * Procedural, adaptive audio for Driftlings Reignited. Everything is synthesized
  * with the Web Audio API: no assets. Safe to call any method before `init()`
  * (calls are no-ops, but world / intensity / volume state is remembered).
  */
@@ -359,7 +359,7 @@ export class AudioEngine {
     this.register(name, now, dur);
   }
 
-  /** Cute lemming voice blip. */
+  /** Cute driftling voice blip. */
   voice(kind: VoiceKind, opts: VoiceOptions = {}): void {
     const ctx = this.ctx;
     const g = this.g;

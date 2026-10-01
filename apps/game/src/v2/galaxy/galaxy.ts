@@ -14,8 +14,8 @@ import { onSettings, settings } from "../ui/settings";
 import { bestOf, unlocked } from "../ui/progress";
 import { levelNames, levelText } from "../path/levelWorld";
 import { loadKit, partNow } from "../world/kits";
-import { parseSpec } from "@lr/levels3";
-import { LemmingParade } from "../actors/lemmings";
+import { parseSpec } from "@driftlings/levels3";
+import { DriftlingParade } from "../actors/driftlings";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { loading } from "../ui/loading";
 import { loadModel, preload } from "../gfx/assets";
@@ -333,9 +333,9 @@ const crystal = buildWorld("crystal", "Crystal Caverns", new Vector3(-30, 6, -22
 const cloud = buildWorld("cloud", "Cloud Sea Ruins", new Vector3(4, 14, -40), 17);
 const mushroom = buildWorld("mushroom", "Mushroom Forest", new Vector3(28, 3, -8), 23);
 // A few Driftlings strolling round each open world's home island.
-const parades: LemmingParade[] = [];
+const parades: DriftlingParade[] = [];
 try {
-  const model = await LemmingParade.load("/assets/lemming_v4.glb");
+  const model = await DriftlingParade.load("/assets/lemming_v4.glb");
   for (const w of worlds) {
     if (!w.open || !w.home) continue;
     w.group.updateMatrixWorld(true);
@@ -345,7 +345,7 @@ try {
       return at.clone().add(w.centre).add(new Vector3(Math.cos(a) * 1.25 * size, 0, Math.sin(a) * 1.05 * size));
     });
     // The loop is ground-snapped in world space; the group then rides along with its island.
-    const parade = new LemmingParade(model, loop, [isle, isle], 3, () => at.y + w.centre.y + 1.5, 160);
+    const parade = new DriftlingParade(model, loop, [isle, isle], 3, () => at.y + w.centre.y + 1.5, 160);
     parade.group.position.copy(w.centre).negate();
     parade.stride = 0.21 * 0.55;
     parade.speedScale = 0.45;

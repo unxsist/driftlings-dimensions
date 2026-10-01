@@ -1,10 +1,10 @@
 /// <reference lib="webworker" />
-import { CELLS_PER_UNIT, DensityField, Mat, SUB, addPlank, carveSphere, cutPlank, deserializeField, meshChunk } from "@lr/field";
+import { CELLS_PER_UNIT, DensityField, Mat, SUB, addPlank, carveSphere, cutPlank, deserializeField, meshChunk } from "@driftlings/field";
 
 /**
  * Terrain worker: owns a copy of the density field, loaded from the same baked bytes as
  * the simulation, and applies the sim's brush edits with the same integer code, so the
- * mesh always matches the terrain the lemmings walk on.
+ * mesh always matches the terrain the driftlings walk on.
  */
 let field: DensityField | null = null;
 /** The other phase's terrain (echo levels): used to mark surfaces both phases share. */

@@ -46,7 +46,7 @@ export function ringMaterial(speed: number, dashes: number) {
 /**
  * The entrance: a magic whirl hanging in the sky — nested rings of aurora light spinning
  * against each other round a spiral vortex, sparkles orbiting inward. It turns to face the
- * camera, tipped toward the ground. Lemmings drop out of its eye in bubbles.
+ * camera, tipped toward the ground. Driftlings drop out of its eye in bubbles.
  */
 export class MagicWhirl {
   readonly group = new Group();
@@ -88,7 +88,7 @@ export class MagicWhirl {
     this.group.scale.setScalar(1.1);
   }
 
-  /** A lemming just dropped out: the whirl flares and spins up for a moment. */
+  /** A driftling just dropped out: the whirl flares and spins up for a moment. */
   spawn() {
     this.kick = 1;
   }
@@ -114,12 +114,12 @@ export class MagicWhirl {
 }
 
 /**
- * The exit: an old lantern tree. A warm glowing hollow at its foot draws the lemmings in;
+ * The exit: an old lantern tree. A warm glowing hollow at its foot draws the driftlings in;
  * paper lanterns hang in its crown and fireflies circle it. Every arrival makes it glow.
  */
 export class LanternTree {
   readonly group = new Group();
-  /** Where lemmings vanish into (the heart of the hollow). */
+  /** Where driftlings vanish into (the heart of the hollow). */
   readonly hub = new Vector3();
   private tree: Tree;
   private hollow: ReturnType<typeof vortexMaterial>;
@@ -131,7 +131,7 @@ export class LanternTree {
   private cheerAmt = 0;
 
   constructor(treeSrc: Object3D, treeH: number, pos: Vector3, heading: number) {
-    // The trunk stands just beyond the exit point, its hollow facing the way lemmings come.
+    // The trunk stands just beyond the exit point, its hollow facing the way driftlings come.
     const yaw = (heading / 4096) * Math.PI * 2;
     const fwd = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     const H = 7.5;
@@ -201,7 +201,7 @@ export class LanternTree {
   }
 }
 
-/** Iridescent soap-bubble material for lemmings drifting down from the sky portal. */
+/** Iridescent soap-bubble material for driftlings drifting down from the sky portal. */
 export function bubbleMaterial() {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
   const n = positionLocal.normalize();

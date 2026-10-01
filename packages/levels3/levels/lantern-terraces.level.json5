@@ -10,7 +10,7 @@
   name: "Lantern Terraces",
   world: "meadow",
   hint: "Up is home. Some ways up are for everyone; some are only for the few you choose.",
-  lemmings: 30, quota: 20, release: 1.3, time: 360, par: 150, stars: [28000, 38000],
+  driftlings: 30, quota: 20, release: 1.3, time: 360, par: 150, stars: [28000, 38000],
   skills: { guide: 4, climber: 3, wisp: 2, bomber: 1, digger: 1, floater: 2 },
   nodes: {
     start:    { at: [10, 40], h: 3, entrance: true },
@@ -94,7 +94,7 @@
   decor: { bigTrees: [[53, 31, 10], [13, 50, 8]], tod: 0.6 },
   solution: [
     // A digger opens the crack; a guide at the four-way keeps everyone coming south until it's done.
-    { lemming: 0, skill: "digger" },
-    { lemming: 1, guide: "x4", point: "s1" },
+    { driftling: 0, skill: "digger" },
+    { driftling: 1, guide: "x4", point: "s1" },
   ],
 }

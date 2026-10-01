@@ -9,7 +9,7 @@
   name: "Geode Deeps",
   world: "crystal",
   hint: "Crystals block the station. Some doors only open with a bang.",
-  lemmings: 30, quota: 22, release: 1.2, time: 360, par: 150, stars: [34000, 41000],
+  driftlings: 30, quota: 22, release: 1.2, time: 360, par: 150, stars: [34000, 41000],
   skills: { guide: 3, bomber: 1, digger: 1, floater: 3 },
   nodes: {
     start:   { at: [10, 40], h: 8, entrance: true },
@@ -75,8 +75,8 @@
   solution: [
     // A guide sends everyone north; a bomber lit ~5 s from the rockfall goes off right at it;
     // a second guide down in the deep cavern turns them home.
-    { lemming: 0, guide: "x", point: "n1" },
-    { lemming: 1, skill: "bomber", near: "gate", within: 5.6 },
-    { lemming: 2, guide: "d2", point: "home" },
+    { driftling: 0, guide: "x", point: "n1" },
+    { driftling: 1, skill: "bomber", near: "gate", within: 5.6 },
+    { driftling: 2, guide: "d2", point: "home" },
   ],
 }

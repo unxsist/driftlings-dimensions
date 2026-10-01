@@ -25,7 +25,7 @@ function toy(extra: Partial<PathLevel> = {}): PathLevel {
     edges: [e0, e1, e2, e3, e4, e5, e6],
     defaults: { 1: { 0: 1 } },
     entrance: { node: 0, edge: 0 },
-    lemmings: 5, saveQuota: 3, releaseInterval: 90,
+    driftlings: 5, saveQuota: 3, releaseInterval: 90,
     skills: { guide: 2, builder: 1, floater: 3, bomber: 1, climber: 1, wisp: 1 },
     timeLimit: 60 * 60, parTime: 30 * 60, stars: [5000, 8000],
     ...extra,
@@ -51,7 +51,7 @@ describe("path sim", () => {
   it("a floater drifts down the drop and walks home", () => {
     const sim = new PathSim(toy());
     run(sim, 60 * 60, (s) => {
-      if (s.stats.spawned > 0 && s.lem.state[0] === LState.WALK && s.canAssign(0, "floater")) s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "floater" });
+      if (s.stats.spawned > 0 && s.lem.state[0] === LState.WALK && s.canAssign(0, "floater")) s.push({ tick: s.tick, kind: "assign", driftling: 0, skill: "floater" });
     });
     expect(sim.lem.state[0]).toBe(LState.SAVED);
     expect(sim.stats.saved).toBe(1);
@@ -62,10 +62,10 @@ describe("path sim", () => {
     let guided = false;
     run(sim, 60 * 60, (s) => {
       const L = s.lem;
-      if (s.stats.spawned === 1 && L.state[0] === LState.WALK && s.canAssign(0, "builder")) s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "builder" });
-      if (s.stats.spawned >= 2 && L.state[1] === LState.WALK && L.s[1]! > 6144 - 1500 && s.canAssign(1, "guide")) s.push({ tick: s.tick, kind: "assign", lemming: 1, skill: "guide" });
+      if (s.stats.spawned === 1 && L.state[0] === LState.WALK && s.canAssign(0, "builder")) s.push({ tick: s.tick, kind: "assign", driftling: 0, skill: "builder" });
+      if (s.stats.spawned >= 2 && L.state[1] === LState.WALK && L.s[1]! > 6144 - 1500 && s.canAssign(1, "guide")) s.push({ tick: s.tick, kind: "assign", driftling: 1, skill: "guide" });
       if (!guided && s.guideNode(1) === 1) {
-        s.push({ tick: s.tick, kind: "point", lemming: 1, edge: 3 });
+        s.push({ tick: s.tick, kind: "point", driftling: 1, edge: 3 });
         guided = true;
       }
     });
@@ -79,12 +79,12 @@ describe("path sim", () => {
   it("a signpost planted at a junction is taken by the next plain walker", () => {
     const sim = new PathSim(toy());
     // Before anyone arrives: plant a post at node 1 pointing over the (closed) blast edge… no,
-    // along e3 — and give lemming 0 a builder so it opens the bridge first.
+    // along e3 — and give driftling 0 a builder so it opens the bridge first.
     sim.push({ tick: 0, kind: "post", node: 1, edge: 3 });
     run(sim, 60 * 60, (s) => {
-      if (s.stats.spawned === 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "builder")) s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "builder" });
+      if (s.stats.spawned === 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "builder")) s.push({ tick: s.tick, kind: "assign", driftling: 0, skill: "builder" });
     });
-    // The builder (carrying a kit) walks past the post; lemming 1 takes it.
+    // The builder (carrying a kit) walks past the post; driftling 1 takes it.
     expect(sim.lem.state[1]).toBe(LState.GUIDE);
     expect(sim.lem.gNode[1]).toBe(1);
     expect(sim.skills.guide).toBe(1);
@@ -116,11 +116,11 @@ describe("path sim", () => {
     let step = 0;
     run(sim, 60 * 60, (s) => {
       const L = s.lem;
-      if (step === 0 && s.stats.spawned === 1 && L.state[0] === LState.WALK) { s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "builder" }); step = 1; }
-      if (step === 1 && s.stats.spawned >= 2 && L.state[1] === LState.WALK && L.s[1]! > 6144 - 1500) { s.push({ tick: s.tick, kind: "assign", lemming: 1, skill: "guide" }); step = 2; }
-      if (step === 2 && s.guideNode(1) === 1) { s.push({ tick: s.tick, kind: "point", lemming: 1, edge: 3 }); step = 3; }
+      if (step === 0 && s.stats.spawned === 1 && L.state[0] === LState.WALK) { s.push({ tick: s.tick, kind: "assign", driftling: 0, skill: "builder" }); step = 1; }
+      if (step === 1 && s.stats.spawned >= 2 && L.state[1] === LState.WALK && L.s[1]! > 6144 - 1500) { s.push({ tick: s.tick, kind: "assign", driftling: 1, skill: "guide" }); step = 2; }
+      if (step === 2 && s.guideNode(1) === 1) { s.push({ tick: s.tick, kind: "point", driftling: 1, edge: 3 }); step = 3; }
       if (step === 3 && s.stats.spawned === 5 && s.lem.state[4] !== LState.ARRIVE && s.lem.state[4] !== LState.WALK || (step === 3 && s.stats.saved >= 3)) {
-        s.push({ tick: s.tick, kind: "release", lemming: 1 });
+        s.push({ tick: s.tick, kind: "release", driftling: 1 });
         step = 4;
       }
     });
@@ -128,11 +128,11 @@ describe("path sim", () => {
   });
 
   it("a guide standing mid-path turns walkers back", () => {
-    const sim = new PathSim(toy({ lemmings: 2, releaseInterval: 200 }));
+    const sim = new PathSim(toy({ driftlings: 2, releaseInterval: 200 }));
     let seen = 0;
     run(sim, 1500, (s) => {
       const L = s.lem;
-      if (s.stats.spawned === 1 && L.state[0] === LState.WALK && L.s[0]! > 1500 && s.canAssign(0, "guide")) s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "guide" });
+      if (s.stats.spawned === 1 && L.state[0] === LState.WALK && L.s[0]! > 1500 && s.canAssign(0, "guide")) s.push({ tick: s.tick, kind: "assign", driftling: 0, skill: "guide" });
       if (s.stats.spawned === 2 && L.state[1] === LState.WALK && L.dir[1] === -1) seen++;
     });
     expect(sim.lem.state[0]).toBe(LState.GUIDE);
@@ -140,11 +140,11 @@ describe("path sim", () => {
   });
 
   it("a bomber blasts a closed way open: a hero", () => {
-    const sim = new PathSim(toy({ lemmings: 3 }));
+    const sim = new PathSim(toy({ driftlings: 3 }));
     run(sim, 60 * 60, (s) => {
       const L = s.lem;
       // Light it just before it reaches the junction by the blast wall.
-      if (s.stats.spawned === 1 && L.state[0] === LState.WALK && L.s[0]! > 5 * 1024 - 20 * 60 * 5 && s.canAssign(0, "bomber")) s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "bomber" });
+      if (s.stats.spawned === 1 && L.state[0] === LState.WALK && L.s[0]! > 5 * 1024 - 20 * 60 * 5 && s.canAssign(0, "bomber")) s.push({ tick: s.tick, kind: "assign", driftling: 0, skill: "bomber" });
     });
     expect(sim.open[5]).toBe(1);
     expect(sim.stats.heroes).toBe(1);
@@ -152,7 +152,7 @@ describe("path sim", () => {
   });
 
   it("is deterministic, and rewinds exactly", () => {
-    const inputs: Input[] = [{ tick: 200, kind: "assign", lemming: 0, skill: "floater" }, { tick: 300, kind: "rate", rate: 80 }];
+    const inputs: Input[] = [{ tick: 200, kind: "assign", driftling: 0, skill: "floater" }, { tick: 300, kind: "rate", rate: 80 }];
     const go = () => {
       const s = new PathSim(toy(), 7);
       for (const i of inputs) s.push(i);
@@ -174,8 +174,8 @@ describe("path sim", () => {
   it("scores routes, technique and speed", () => {
     const sim = new PathSim(toy());
     run(sim, 60 * 60, (s) => {
-      if (s.stats.spawned === 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "builder")) s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "builder" });
-      for (let i = 1; i < s.stats.spawned; i++) if (s.lem.state[i] === LState.WALK && s.canAssign(i, "floater")) s.push({ tick: s.tick, kind: "assign", lemming: i, skill: "floater" });
+      if (s.stats.spawned === 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "builder")) s.push({ tick: s.tick, kind: "assign", driftling: 0, skill: "builder" });
+      for (let i = 1; i < s.stats.spawned; i++) if (s.lem.state[i] === LState.WALK && s.canAssign(i, "floater")) s.push({ tick: s.tick, kind: "assign", driftling: i, skill: "floater" });
     });
     const sc = score3(sim.level, sim.stats, sim.tick, sim.skills);
     expect(sc.passed).toBe(true);
@@ -194,12 +194,12 @@ describe("path sim", () => {
         bakeEdge(1, 4, "walk", [[4, 0, 0], [8, 0, 0]]),
       ],
       defaults: { 1: { 0: stone ? 2 : 3 } }, entrance: { node: 0, edge: 0 },
-      lemmings: 3, saveQuota: 1, releaseInterval: 120, skills: { climber: 1, wisp: 1 }, timeLimit: 3000, parTime: 3000, stars: [1, 2],
+      driftlings: 3, saveQuota: 1, releaseInterval: 120, skills: { climber: 1, wisp: 1 }, timeLimit: 3000, parTime: 3000, stars: [1, 2],
     });
     const sim = new PathSim(mk(false));
     run(sim, 3000, (s) => {
-      if (s.stats.spawned >= 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "climber")) s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "climber" });
-      if (s.stats.spawned >= 2 && s.lem.state[1] === LState.WALK && s.canAssign(1, "wisp")) s.push({ tick: s.tick, kind: "assign", lemming: 1, skill: "wisp" });
+      if (s.stats.spawned >= 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "climber")) s.push({ tick: s.tick, kind: "assign", driftling: 0, skill: "climber" });
+      if (s.stats.spawned >= 2 && s.lem.state[1] === LState.WALK && s.canAssign(1, "wisp")) s.push({ tick: s.tick, kind: "assign", driftling: 1, skill: "wisp" });
     });
     expect(sim.lem.state[0]).toBe(LState.SAVED);
     expect(sim.lem.state[1]).toBe(LState.SAVED);
@@ -221,7 +221,7 @@ describe("world mechanics", () => {
       id: "w", name: "W",
       nodes: [{ pos: [0, 10240, 0] }, { pos: [6144, 10240, 0] }, { pos: far.map((v) => v * 1024) as [number, number, number], exit: true }, { pos: [6144, 10240, 5120] }, { pos: [7168, 0, 6144] }],
       edges: [e0, e1, e2, e3], defaults: { 1: { 0: 2 } }, entrance: { node: 0, edge: 0 },
-      lemmings: 4, saveQuota: 3, releaseInterval: 60, skills: { lantern: 1, floater: 4 }, timeLimit: 60 * 60, parTime: 30 * 60, stars: [1, 2],
+      driftlings: 4, saveQuota: 3, releaseInterval: 60, skills: { lantern: 1, floater: 4 }, timeLimit: 60 * 60, parTime: 30 * 60, stars: [1, 2],
       ...extra,
     };
   }
@@ -230,7 +230,7 @@ describe("world mechanics", () => {
     expect(idle.stats.saved).toBe(0);
     const sim = new PathSim(two("spirit"));
     run(sim, 60 * 60, (s) => {
-      if (s.stats.spawned === 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "lantern")) s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "lantern" });
+      if (s.stats.spawned === 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "lantern")) s.push({ tick: s.tick, kind: "assign", driftling: 0, skill: "lantern" });
     });
     expect(sim.open[1]).toBe(1);
     // The lantern-bearer lit it; the rest follow the default… unless it points there: the
@@ -238,7 +238,7 @@ describe("world mechanics", () => {
     expect(sim.stats.saved).toBeGreaterThanOrEqual(1);
     const lit = new PathSim(two("spirit", { defaults: { 1: { 0: 1 } } }));
     run(lit, 60 * 60, (s) => {
-      if (s.stats.spawned === 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "lantern")) s.push({ tick: s.tick, kind: "assign", lemming: 0, skill: "lantern" });
+      if (s.stats.spawned === 1 && s.lem.state[0] === LState.WALK && s.canAssign(0, "lantern")) s.push({ tick: s.tick, kind: "assign", driftling: 0, skill: "lantern" });
     });
     expect(lit.stats.saved).toBe(4);
   });
@@ -257,7 +257,7 @@ describe("world mechanics", () => {
     expect(idle.stats.saved).toBe(0);
     const sim = new PathSim(two("gust", { defaults: { 1: { 0: 1 } } }));
     run(sim, 60 * 60, (s) => {
-      for (let i = 0; i < s.stats.spawned; i++) if (s.lem.state[i] === LState.WALK && s.canAssign(i, "floater")) s.push({ tick: s.tick, kind: "assign", lemming: i, skill: "floater" });
+      for (let i = 0; i < s.stats.spawned; i++) if (s.lem.state[i] === LState.WALK && s.canAssign(i, "floater")) s.push({ tick: s.tick, kind: "assign", driftling: i, skill: "floater" });
     });
     expect(sim.stats.saved).toBe(4);
   });

@@ -1,6 +1,6 @@
 import { Group, type Object3D } from "three/webgpu";
 import { LocalLight } from "../gfx/localLights";
-import type { Generated } from "@lr/levels3";
+import type { Generated } from "@driftlings/levels3";
 import { loadKit, partNow, sizeOf } from "../world/kits";
 import type { Theme } from "../world/theme";
 import { departHeading } from "./pathView";

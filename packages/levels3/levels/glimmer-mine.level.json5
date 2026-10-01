@@ -1,5 +1,5 @@
 // Glimmer Mine — the first cave level. A mine cart waits by the fork: it rattles down to the
-// lower cavern and home, quick and safe — but left alone the lemmings follow the glow to a
+// lower cavern and home, quick and safe — but left alone the driftlings follow the glow to a
 // crystal ledge and step off it. A basher can tunnel through the crystal wall ahead for a
 // shorter, braver way (with a treasure in the tunnel).
 {
@@ -7,7 +7,7 @@
   name: "Glimmer Mine",
   world: "crystal",
   hint: "Mine carts carry anyone who climbs in. Point the way with a guide.",
-  lemmings: 14, quota: 10, release: 1.8, time: 240, par: 70, stars: [13000, 16000],
+  driftlings: 14, quota: 10, release: 1.8, time: 240, par: 70, stars: [13000, 16000],
   skills: { guide: 2, basher: 1 },
   nodes: {
     start:   { at: [8, 22], h: 3, entrance: true },
@@ -47,7 +47,7 @@
   decor: { bigTrees: [[31, 16, 7], [12, 14, 6]] },
   solution: [
     // A guide at the fork points everyone at the crystal wall; the next one tunnels through it.
-    { lemming: 0, guide: "fork", point: "wallA" },
-    { lemming: 1, skill: "basher" },
+    { driftling: 0, guide: "fork", point: "wallA" },
+    { driftling: 1, skill: "basher" },
   ],
 }

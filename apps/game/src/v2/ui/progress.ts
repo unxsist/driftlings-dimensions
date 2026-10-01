@@ -1,4 +1,5 @@
-/** The player's progress (localStorage `lr.progress`): best result per level, and the last played. */
+import { SAVE_PREFIX, migrateSaves } from "./saves";
+/** The player's progress (localStorage `driftlings.progress`): best result per level, and the last played. */
 export interface LevelBest {
   stars: number;
   score: number;
@@ -8,7 +9,8 @@ interface Progress {
   levels: Record<string, LevelBest>;
   last?: string;
 }
-const KEY = "lr.progress";
+const KEY = SAVE_PREFIX + "progress";
+migrateSaves();
 
 function load(): Progress {
   try {

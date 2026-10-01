@@ -1,9 +1,9 @@
 import "./menu.css";
 import { Vector3 } from "three/webgpu";
-import { PathSim } from "@lr/pathsim";
+import { PathSim } from "@driftlings/pathsim";
 import { createRenderer } from "./gfx/renderer";
 import { buildWorld } from "./world/world";
-import { SimLemmings } from "./actors/simLemmings";
+import { SimDriftlings } from "./actors/simDriftlings";
 import { Campfire } from "./world/campfire";
 import { PathView } from "./path/pathView";
 import { levelNames, loadLevel } from "./path/levelWorld";
@@ -22,7 +22,7 @@ import { worldModels } from "./world/themeDecor";
 import { themeOf } from "./world/theme";
 
 /**
- * The main menu: the title island, alive — lemmings stroll from the portal over the brook to the
+ * The main menu: the title island, alive — driftlings stroll from the portal over the brook to the
  * lantern-tree home, a campfire crackles in the glade, the camera drifts round at dusk — with
  * the felt banner and the hanging menu tags over it.
  */
@@ -45,17 +45,17 @@ const level = gen.level;
 const trails = gen.compiled.edges.filter((e) => e.kind === "walk").map((e) => e.pts.map((p) => new Vector3(p[0], p[1], p[2])));
 const isl = gen.decor.island;
 const overview = new Vector3(isl.cx, def.heightAt(isl.cx, isl.cz), isl.cz);
-const lemmingsP = SimLemmings.create("/assets/lemming_v4.glb");
+const driftlingsP = SimDriftlings.create("/assets/lemming_v4.glb");
 load.begin("world", "Planting the island");
 const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview }, def);
 load.end("world");
 load.begin("actors", "Waking the Driftlings");
 const gate = bindSettings({ renderer, sun: world.sun, post: world.pipeline, world });
 const { rig } = world;
-const lemmings = await lemmingsP;
-world.scene.add(lemmings.group);
+const driftlings = await driftlingsP;
+world.scene.add(driftlings.group);
 const { entrance, homes } = await stageLevel(world.scene, level);
-lemmings.exitHub = homes[0]?.tree.hub ?? null;
+driftlings.exitHub = homes[0]?.tree.hub ?? null;
 const fireAt = new Vector3(24, def.heightAt(24, 33), 33);
 const fire = new Campfire(fireAt);
 fire.group.scale.setScalar(1.5);
@@ -84,7 +84,7 @@ function again() {
   sim = new PathSim(level, 1 + Math.floor(Math.random() * 1000));
   view = new PathView(sim);
   view.arriveFrom = arriveFrom();
-  lemmings.reset();
+  driftlings.reset();
 }
 
 // ─── The menu ───────────────────────────────────────────────────────────────
@@ -156,7 +156,7 @@ function credits() {
   w.className = "card-wrap";
   w.innerHTML = `<div class="card" role="dialog" aria-label="Credits"><div class="board sp-panel">
     <h2>Credits</h2>
-    <p><b>Driftlings: Dimensions</b> — a love letter to <i>Lemmings</i> (DMA Design, 1991), rebuilt as a cozy floating-island puzzle across the dimensions.</p>
+    <p><b>Driftlings: Dimensions</b> — a love letter to <i>Driftlings</i> (DMA Design, 1991), rebuilt as a cozy floating-island puzzle across the dimensions.</p>
     <p>Design & direction — unxsist<br>Code, models & music — made together with Claude</p>
     <p>Built with three.js (WebGPU), Blender and the Web Audio API.</p>
     <div class="actions"><button class="sp-pill moss">${plain(ICONS.check, "#fff", 2.6).replace("<svg ", '<svg width="22" height="22" ')} lovely</button></div>
@@ -182,8 +182,8 @@ addEventListener("pointermove", (e: PointerEvent) => {
 const still = () => settings().access.reduceMotion;
 (window as unknown as Record<string, unknown>).__menu = { world, rig, get sim() { return sim; } };
 // Every Driftling the island sends out, made now, and drawn once in the first frame.
-lemmings.prepare(level.lemmings);
-const warmSet = [world.scene, ...lemmings.specimens()];
+driftlings.prepare(level.driftlings);
+const warmSet = [world.scene, ...driftlings.specimens()];
 load.end("actors");
 stopModels();
 // The first frame compiles every shader (a second or so); the loading screen stays up over it.
@@ -205,10 +205,10 @@ renderer.setAnimationLoop(() => {
   acc += dt;
   while (acc >= DT) {
     acc -= DT;
-    lemmings.beforeStep(view);
+    driftlings.beforeStep(view);
     sim.step();
     view.sync();
-    if (sim.finished || sim.stats.saved >= level.lemmings - 2) again();
+    if (sim.finished || sim.stats.saved >= level.driftlings - 2) again();
   }
   // A slow sway to and fro (the portal stays left, the home right).
   if (!still()) drift += dt;
@@ -217,8 +217,8 @@ renderer.setAnimationLoop(() => {
   rig.yaw = yaw + mouse.x * 0.08;
   rig.goal.copy(focusFor(rig.yaw));
   rig.pitchBias = 0.04 - mouse.y * 0.03;
-  lemmings.update(view, Math.min(1, acc / DT), t, dt, 1);
-  world.update(t, dt, lemmings.positions(), { x: 2, y: 2 } as never);
+  driftlings.update(view, Math.min(1, acc / DT), t, dt, 1);
+  world.update(t, dt, driftlings.positions(), { x: 2, y: 2 } as never);
   entrance.update(t, dt, rig.camera.position);
   for (const h of homes) h.tree.update(dt, t);
   fire.update(t);

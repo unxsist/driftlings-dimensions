@@ -2,7 +2,7 @@
 // is the temple on top. From the three-way:
 //   north: fallen pillars block the rune lift (blast them), which lifts everyone to the top
 //   east:  a gust across the chasm to the far ruins and their rune stone (umbrellas only)
-//   west:  a tall column of light, lifting only lemmings who carry a wisp
+//   west:  a tall column of light, lifting only driftlings who carry a wisp
 // Left alone they try the gust (and won't step off), the wisp column (it won't take them),
 // then drift south to the terrace edge and fall.
 {
@@ -10,7 +10,7 @@
   name: "Temple of Winds",
   world: "cloud",
   hint: "Fallen pillars bar the rune lift. Wind and light carry the few you equip.",
-  lemmings: 30, quota: 20, release: 1.2, time: 400, par: 170, stars: [34000, 43000],
+  driftlings: 30, quota: 20, release: 1.2, time: 400, par: 170, stars: [34000, 43000],
   skills: { guide: 3, bomber: 1, floater: 4, wisp: 2 },
   nodes: {
     start:    { at: [12, 42], h: 6, entrance: true },
@@ -78,7 +78,7 @@
   decor: { bigTrees: [[44, 30, 8], [12, 34, 7], [60, 50, 7], [66, 16, 8]] },
   solution: [
     // A guide sends everyone north; a bomber lit ~5 s from the pillars clears them.
-    { lemming: 0, guide: "x", point: "n1" },
-    { lemming: 1, skill: "bomber", near: "pillars", within: 5.6 },
+    { driftling: 0, guide: "x", point: "n1" },
+    { driftling: 1, skill: "bomber", near: "pillars", within: 5.6 },
   ],
 }

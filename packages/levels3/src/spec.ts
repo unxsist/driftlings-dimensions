@@ -1,9 +1,9 @@
-import type { EdgeKind, Route, Skill } from "@lr/pathsim";
+import type { EdgeKind, Route, Skill } from "@driftlings/pathsim";
 import type { PlanStep } from "./plan";
 
 /**
  * A level, as we write it (`levels/*.level.json5`). Everything in world units (1 = one
- * lemming height); x runs east, z runs south, `h` is height above the world's base.
+ * driftling height); x runs east, z runs south, `h` is height above the world's base.
  *
  *   nodes:   named points on the paths (junctions, ends, cliff lips, landings, exits)
  *   edges:   paths between nodes, bending through `via` points; links are edges with a kind
@@ -17,7 +17,7 @@ export interface LevelSpec {
   name: string;
   world: "meadow" | "crystal" | "cloud" | "mushroom";
   hint?: string;
-  lemmings: number;
+  driftlings: number;
   quota: number;
   /** Saves for the perfect bonus (default: all). */
   perfect?: number;
@@ -46,7 +46,7 @@ export interface LevelSpec {
 export interface NodeSpec {
   at: [number, number];
   h: number;
-  /** The portal hangs above this node; lemmings drift down onto it. */
+  /** The portal hangs above this node; driftlings drift down onto it. */
   entrance?: boolean;
   exit?: boolean;
   /** A lantern post (junctions get one automatically). */

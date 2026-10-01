@@ -1,3 +1,4 @@
+import { SAVE_PREFIX, migrateSaves } from "./saves";
 export type CamScheme = "strategy" | "orbit" | "glade";
 export interface CamPrefs {
   scheme: CamScheme;
@@ -10,7 +11,7 @@ export interface CamPrefs {
 export const DEFAULT_PREFS: CamPrefs = { scheme: "orbit", pan: 1, rotate: 1, zoom: 1, edgePan: false, invertY: false };
 
 /**
- * Everything the player can set, kept in localStorage (`lr.settings`) and shared by the main
+ * Everything the player can set, kept in localStorage (`driftlings.settings`) and shared by the main
  * menu, the galaxy and the game. Listeners hear every change, so settings apply live.
  */
 export type Preset = "low" | "medium" | "high" | "ultra" | "custom";
@@ -66,7 +67,7 @@ export interface Controls {
   keys: Record<Action, string>;
 }
 export interface Gameplay {
-  /** Time eases a little while you aim a skill at a lemming. */
+  /** Time eases a little while you aim a skill at a driftling. */
   aimSlowmo: boolean;
   /** Show the faint chevrons for each junction's default way. */
   showDefaults: boolean;
@@ -81,7 +82,7 @@ export interface Access {
   uiScale: number;
   reduceMotion: boolean;
   screenShake: boolean;
-  /** A stronger outline round lemmings and a bolder cursor ring. */
+  /** A stronger outline round driftlings and a bolder cursor ring. */
   highContrast: boolean;
   /** Skill colours chosen to stay distinct for colour-blind players. */
   colorSafe: boolean;
@@ -121,7 +122,8 @@ export const DEFAULTS: Settings = {
   access: { uiScale: 1, reduceMotion: false, screenShake: true, highContrast: false, colorSafe: false },
 };
 
-const KEY = "lr.settings";
+const KEY = SAVE_PREFIX + "settings";
+migrateSaves();
 type Listener = (s: Settings) => void;
 const listeners = new Set<Listener>();
 

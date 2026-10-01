@@ -1,6 +1,6 @@
 import JSON5 from "json5";
-import type { PathLevel } from "@lr/pathsim";
-import type { SdfScene } from "@lr/field";
+import type { PathLevel } from "@driftlings/pathsim";
+import type { SdfScene } from "@driftlings/field";
 import { compile, type Compiled } from "./compile";
 import { placeDecor, type Decor } from "./decor";
 import type { LevelSpec } from "./spec";

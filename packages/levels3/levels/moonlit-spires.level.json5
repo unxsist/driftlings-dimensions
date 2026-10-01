@@ -8,7 +8,7 @@
   name: "Moonlit Spires",
   world: "mushroom",
   hint: "Bounce caps throw you up. A lantern lights the glass — and the way.",
-  lemmings: 28, quota: 20, release: 1.3, time: 360, par: 140, stars: [27000, 34000],
+  driftlings: 28, quota: 20, release: 1.3, time: 360, par: 140, stars: [27000, 34000],
   skills: { lantern: 2, guide: 3, floater: 2 },
   nodes: {
     start:   { at: [10, 40], h: 0, entrance: true },
@@ -67,7 +67,7 @@
   decor: { bigTrees: [[12, 30, 9], [34, 41, 8], [70, 44, 8], [52, 32, 7]] },
   solution: [
     // A guide at the fork sends everyone south; the next one carries a lantern to the glass.
-    { lemming: 0, guide: "a", point: "a2" },
-    { lemming: 1, skill: "lantern" },
+    { driftling: 0, guide: "a", point: "a2" },
+    { driftling: 1, skill: "lantern" },
   ],
 }

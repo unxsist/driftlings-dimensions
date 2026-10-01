@@ -1,14 +1,14 @@
 import { ACTOR_BUBBLE as FLAG_BUBBLE, ACTOR_CLIMBER as C2, ACTOR_FLOATER as F2, ACTOR_LANTERN as LN2, ActorState as S2, SIGNPOST, type ActorArrays, type ActorView } from "../actors/actorView";
-import { FLAG_CLIMBER, FLAG_FLOATER, FLAG_LANTERN, LState, edgePoint, h32, type PathLevel, type PathSim } from "@lr/pathsim";
+import { FLAG_CLIMBER, FLAG_FLOATER, FLAG_LANTERN, LState, edgePoint, h32, type PathLevel, type PathSim } from "@driftlings/pathsim";
 
 const Q = 1024;
-/** How far above its node the portal hangs (lemmings drift down from it). */
+/** How far above its node the portal hangs (driftlings drift down from it). */
 export const PORTAL_UP = 5.5;
 const ARRIVE_TICKS = 50;
 
 /**
- * The path sim, seen the way the lemming renderer (SimLemmings) reads a sim: world positions,
- * a heading, and an animation state per lemming. Walkers sway gently either side of their
+ * The path sim, seen the way the driftling renderer (SimDriftlings) reads a sim: world positions,
+ * a heading, and an animation state per driftling. Walkers sway gently either side of their
  * path so the crowd reads as a loose, living single file rather than beads on a wire.
  */
 export class PathView implements ActorView {
@@ -16,11 +16,11 @@ export class PathView implements ActorView {
   stats = { spawned: 0 };
   tick = 0;
   private sway: Float32Array;
-  /** Where arriving lemmings come out of (the portal's core, Q); they drift down to the path. */
+  /** Where arriving driftlings come out of (the portal's core, Q); they drift down to the path. */
   arriveFrom: [number, number, number] | null = null;
 
   constructor(public sim: PathSim) {
-    const n = sim.level.lemmings;
+    const n = sim.level.driftlings;
     this.lem = {
       n,
       x: new Int32Array(n), y: new Int32Array(n), z: new Int32Array(n),
@@ -106,7 +106,7 @@ export class PathView implements ActorView {
     }
   }
 
-  /** World position (units) of lemming i, from the view. */
+  /** World position (units) of driftling i, from the view. */
   pos(i: number): [number, number, number] {
     return [this.lem.x[i]! / Q, this.lem.y[i]! / Q, this.lem.z[i]! / Q];
   }

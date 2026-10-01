@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
-import { bake, serializeField } from "@lr/field";
-import { generate, parseSpec } from "@lr/levels3";
+import { bake, serializeField } from "@driftlings/field";
+import { generate, parseSpec } from "@driftlings/levels3";
 
 /**
  * Bakes a level's island off the main thread: generates it from the level text and bakes its

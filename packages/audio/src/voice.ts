@@ -5,7 +5,7 @@ import { Rng, hashInt } from "./util";
 type Vowel = "a" | "e" | "i" | "o" | "u" | "m";
 type Cons = "h" | "t" | "k" | "n" | "l" | "g" | "w" | "y" | "s";
 
-/** [F1, F2, F3] in Hz (adult-ish; scaled up per lemming for cuteness) */
+/** [F1, F2, F3] in Hz (adult-ish; scaled up per driftling for cuteness) */
 const FORMANTS: Record<Vowel, [number, number, number]> = {
   a: [780, 1200, 2700],
   e: [480, 1900, 2600],

@@ -8,7 +8,7 @@
   name: "Three Hollows",
   world: "meadow",
   hint: "Three ways down. The quick one is a long way to fall.",
-  lemmings: 20, quota: 14, release: 1.6, time: 300, par: 130, stars: [21000, 26000],
+  driftlings: 20, quota: 14, release: 1.6, time: 300, par: 130, stars: [21000, 26000],
   skills: { guide: 3, basher: 1, builder: 1, floater: 3 },
   nodes: {
     start: { at: [10, 30], h: 6, entrance: true },
@@ -75,11 +75,11 @@
   decor: { bigTrees: [[15, 19, 10], [62, 41, 8]], tod: 0.5 },
   solution: [
     // A basher sets off north to open the hill.
-    { lemming: 0, skill: "basher" },
+    { driftling: 0, skill: "basher" },
     // A guide at the first fork sends the next three — floaters — down the quick way first…
-    { lemming: 1, guide: "j1", point: "lip" },
-    { lemming: 2, skill: "floater" }, { lemming: 3, skill: "floater" }, { lemming: 4, skill: "floater" },
+    { driftling: 1, guide: "j1", point: "lip" },
+    { driftling: 2, skill: "floater" }, { driftling: 3, skill: "floater" }, { driftling: 4, skill: "floater" },
     // …then swings north for everyone else (they wait at the hill until it's open).
-    { lemming: 1, guide: "j1", point: "n1", after: { tick: 1040 } },
+    { driftling: 1, guide: "j1", point: "n1", after: { tick: 1040 } },
   ],
 }

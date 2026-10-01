@@ -60,7 +60,7 @@ packages/levels3   Level specs (*.level.json5), the generator (graph → island 
 packages/field     SDF terrain baking.
 packages/audio     Procedural Web Audio: music, spatial SFX, voices.
 apps/game          three.js (WebGPU) client: src/v2 is the current game (menu, galaxy, play, editor, UI kit).
-tools/blender      Headless Blender scripts: prop kits per world, UI sprites, the lemming models, the portal and home.
+tools/blender      Headless Blender scripts: prop kits per world, UI sprites, the Driftling models, the portal and home.
 scripts/           Capture scripts (headless Chrome).
 docs/              Art direction, reference images, and each gate's captures.
 ```

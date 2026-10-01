@@ -98,7 +98,7 @@ export class Terrain {
     this.onUpdate(changed);
   }
 
-  /** Which batch a chunk belongs to (chunk index = x + cx·(z + cz·y), as in @lr/field). */
+  /** Which batch a chunk belongs to (chunk index = x + cx·(z + cz·y), as in @driftlings/field). */
   private batchOf(ci: number): number {
     const [cx, , cz] = this.dims ?? [1, 1, 1];
     const x = ci % cx, z = Math.floor(ci / cx) % cz, y = Math.floor(ci / (cx * cz));

@@ -68,7 +68,7 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
     return out;
   })() as never;
   m.roughnessNode = mix(float(0.95), float(0.55), w.w.mul(0.6));
-  // Builder planks exist in the field as thick wooden slabs (so lemmings can walk them) but
+  // Builder planks exist in the field as thick wooden slabs (so driftlings can walk them) but
   // are drawn as crafted plank props instead: cut the wood-dominant surface out of the mesh.
   // …and dissolve whatever stands between the camera and what you're looking at.
   m.opacityNode = float(1).sub(smoothstep(0.35, 0.55, w.z)).mul(cutawayOpacity());

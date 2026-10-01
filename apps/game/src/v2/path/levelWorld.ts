@@ -1,7 +1,7 @@
 import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, SphereGeometry, Vector3, type Object3D } from "three/webgpu";
 import { LocalLight } from "../gfx/localLights";
 import { color, sin, time, uniform } from "three/tsl";
-import { BASE_Y, CAMPAIGN3, generate, parseSpec, type Generated } from "@lr/levels3";
+import { BASE_Y, CAMPAIGN3, generate, parseSpec, type Generated } from "@driftlings/levels3";
 import type { WorldDef } from "../world/worldDefs";
 import { makeStream } from "../world/water";
 import { Mist } from "../world/particles";

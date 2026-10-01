@@ -1,5 +1,5 @@
 {
-  "name": "@lr/levels3",
+  "name": "@driftlings/levels3",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -9,8 +9,8 @@
     "bake": "bun scripts/bake.ts"
   },
   "dependencies": {
-    "@lr/field": "workspace:*",
-    "@lr/pathsim": "workspace:*",
+    "@driftlings/field": "workspace:*",
+    "@driftlings/pathsim": "workspace:*",
     "json5": "^2.2.3"
   },
   "devDependencies": {

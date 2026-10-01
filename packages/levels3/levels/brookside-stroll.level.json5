@@ -4,7 +4,7 @@
   name: 'Brookside Stroll',
   world: 'meadow',
   hint: 'Driftlings go the way the path leads them. A guide at a junction can point them elsewhere.',
-  lemmings: 12,
+  driftlings: 12,
   quota: 8,
   release: 2,
   time: 240,
@@ -226,11 +226,11 @@
   },
   solution: [
     {
-      lemming: 0,
+      driftling: 0,
       skill: 'builder',
     },
     {
-      lemming: 1,
+      driftling: 1,
       guide: 'fork',
       point: 'bank',
     },

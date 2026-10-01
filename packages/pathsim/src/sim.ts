@@ -1,7 +1,7 @@
 import { Cause, Kit, LState, type EdgeKind, type Input, type PathEdge, type PathLevel, type QVec, type SimEvent, type Skill } from "./types";
 
 /**
- * The path sim. Lemmings walk the level's path graph: along an edge, then at each node they
+ * The path sim. Driftlings walk the level's path graph: along an edge, then at each node they
  * take the way a guide points, or open a link they carry the kit for, or climb/float if they
  * can, or else follow the junction's default. Integer-only and deterministic: the same level,
  * seed and inputs always give the same run.
@@ -36,7 +36,7 @@ export const FLAG_CLIMBER = 2;
 export const FLAG_WISP = 4;
 export const FLAG_LANTERN = 8;
 
-/** Route tiers a saved lemming went by (easy 0, hard 1, secret 2). */
+/** Route tiers a saved driftling went by (easy 0, hard 1, secret 2). */
 const ROUTE_TIER: Record<string, number> = { easy: 0, hard: 1, secret: 2 };
 
 export function h32(a: number, b: number, c: number): number {
@@ -49,7 +49,7 @@ export function h32(a: number, b: number, c: number): number {
   return h >>> 0;
 }
 
-export class Lemmings {
+export class Driftlings {
   readonly n: number;
   edge: Int16Array;
   /** Distance along the edge from its `a` end (Q). */
@@ -65,7 +65,7 @@ export class Lemmings {
   kit: Uint8Array;
   fuse: Int16Array;
   cause: Uint8Array;
-  /** Highest route tier this lemming has walked. */
+  /** Highest route tier this driftling has walked. */
   route: Uint8Array;
   /** Guides: the node they stand at (-1 = mid-path), and the edge they point along. */
   gNode: Int16Array;
@@ -95,8 +95,8 @@ export class Lemmings {
     this.work = new Int16Array(n);
     this.workN = new Int16Array(n);
   }
-  clone(): Lemmings {
-    const c = new Lemmings(this.n);
+  clone(): Driftlings {
+    const c = new Driftlings(this.n);
     for (const k of FIELDS) (c[k] as { set(a: ArrayLike<number>): void }).set(this[k]);
     return c;
   }
@@ -113,13 +113,13 @@ export interface Stats {
   /** Bombs that blasted a way open. */
   heroes: number;
   collected: number;
-  /** Saved lemmings by the hardest route they took: [easy, hard, secret]. */
+  /** Saved driftlings by the hardest route they took: [easy, hard, secret]. */
   routes: [number, number, number];
 }
 
 export interface Snapshot {
   tick: number;
-  lem: Lemmings;
+  lem: Driftlings;
   open: Uint8Array;
   taken: Uint8Array;
   posts: Int16Array;
@@ -141,7 +141,7 @@ export class PathSim {
   readonly level: PathLevel;
   readonly seed: number;
   tick = 0;
-  lem: Lemmings;
+  lem: Driftlings;
   /** Which edges are open (links start closed). */
   open: Uint8Array;
   /** Collectibles already picked up. */
@@ -164,7 +164,7 @@ export class PathSim {
   constructor(level: PathLevel, seed = 1) {
     this.level = level;
     this.seed = seed;
-    this.lem = new Lemmings(level.lemmings);
+    this.lem = new Driftlings(level.driftlings);
     this.open = new Uint8Array(level.edges.map((e) => (e.kind === "bridge" || e.kind === "tunnel" || e.kind === "dig" || e.kind === "blast" || e.kind === "spirit" ? 0 : 1)));
     this.taken = new Uint8Array(level.collectibles?.length ?? 0);
     this.posts = new Int16Array(level.nodes.length).fill(-1);
@@ -178,7 +178,7 @@ export class PathSim {
 
   // ─── Queries ───────────────────────────────────────────────────────────────
 
-  /** Why skill `skill` can't be given to lemming i right now (null = it can). */
+  /** Why skill `skill` can't be given to driftling i right now (null = it can). */
   whyNot(i: number, skill: Skill): AssignBlock | null {
     const L = this.lem;
     if (i < 0 || i >= this.stats.spawned) return "gone";
@@ -219,13 +219,13 @@ export class PathSim {
     }
   }
 
-  /** World position of lemming i (Q). */
+  /** World position of driftling i (Q). */
   posOf(i: number): QVec {
     const L = this.lem;
     return edgePoint(this.level.edges[L.edge[i]!]!, L.s[i]!);
   }
 
-  /** The node lemming i stands at as a guide (or -1). */
+  /** The node driftling i stands at as a guide (or -1). */
   guideNode(i: number) {
     return this.lem.state[i] === LState.GUIDE ? this.lem.gNode[i]! : -1;
   }
@@ -240,7 +240,7 @@ export class PathSim {
     return out;
   }
 
-  /** Lemmings still on their way (guides standing at their posts don't count: once only
+  /** Driftlings still on their way (guides standing at their posts don't count: once only
    * they are left, the level is over — release a guide in time to bring it home too). */
   get active() {
     let n = 0;
@@ -269,7 +269,7 @@ export class PathSim {
       this.update(i);
     }
     this.tick++;
-    const allOut = this.stats.spawned === this.level.lemmings || this.nuked;
+    const allOut = this.stats.spawned === this.level.driftlings || this.nuked;
     if ((allOut && this.active === 0) || this.tick >= this.level.timeLimit) this.finished = true;
     return this.events;
   }
@@ -336,7 +336,7 @@ export class PathSim {
         this.rate = Math.max(1, Math.min(99, inp.rate | 0));
         return;
       case "point": {
-        const i = inp.lemming;
+        const i = inp.driftling;
         if (L.state[i] !== LState.GUIDE || L.gNode[i]! < 0) return;
         if (this.edgesAt(L.gNode[i]!).some((x) => x.edge === inp.edge)) {
           L.gEdge[i] = inp.edge;
@@ -368,11 +368,11 @@ export class PathSim {
           return;
         }
         const g = this.guideAt(n);
-        if (g >= 0) this.apply({ tick: inp.tick, kind: "release", lemming: g });
+        if (g >= 0) this.apply({ tick: inp.tick, kind: "release", driftling: g });
         return;
       }
       case "release": {
-        const i = inp.lemming;
+        const i = inp.driftling;
         if (L.state[i] !== LState.GUIDE) return;
         this.emit({ t: "release", id: i });
         const n = L.gNode[i]!;
@@ -383,7 +383,7 @@ export class PathSim {
         return;
       }
       case "assign": {
-        const i = inp.lemming, skill = inp.skill;
+        const i = inp.driftling, skill = inp.skill;
         if (!this.canAssign(i, skill)) return;
         this.skills[skill] = (this.skills[skill] ?? 0) - 1;
         this.stats.skillsUsed++;
@@ -417,7 +417,7 @@ export class PathSim {
 
   private spawn() {
     const lv = this.level;
-    if (this.nuked || this.stats.spawned >= lv.lemmings || this.tick < this.nextSpawn) return;
+    if (this.nuked || this.stats.spawned >= lv.driftlings || this.tick < this.nextSpawn) return;
     const i = this.stats.spawned++;
     const L = this.lem;
     const e = lv.edges[lv.entrance.edge]!;
@@ -523,7 +523,7 @@ export class PathSim {
     });
   }
 
-  /** Can lemming i walk edge e leaving node n (and which way)? */
+  /** Can driftling i walk edge e leaving node n (and which way)? */
   private way(i: number, e: number, n: number): { dir: 1 | -1; open: boolean; opener: boolean } | null {
     const E = this.level.edges[e]!, L = this.lem;
     const dir: 1 | -1 = E.a === n ? 1 : -1;
@@ -540,7 +540,7 @@ export class PathSim {
   }
 
   /**
-   * Lemming i is at node n, having come along edge `inc`. Home? Stand as a guide? Otherwise
+   * Driftling i is at node n, having come along edge `inc`. Home? Stand as a guide? Otherwise
    * pick the way on: a guide's pointing, a link it can open, a climb or a wisp-lift it's
    * equipped for, the junction's default, the straightest open way — or back the way it came.
    * `leaving` (a released guide): `inc` is the way it wants to go, not the way it came.
@@ -593,7 +593,7 @@ export class PathSim {
     this.take(i, n, next, w.dir, w.open);
   }
 
-  /** Which edge lemming i leaves node n by (null: none it can take). */
+  /** Which edge driftling i leaves node n by (null: none it can take). */
   private choose(i: number, n: number, inc: number): number | null {
     const L = this.lem, lv = this.level;
     const options = this.edgesAt(n).filter((x) => x.edge !== inc);
@@ -792,7 +792,7 @@ export function departDirOf(e: PathEdge): [number, number, number] {
 }
 
 /** Where a blast edge's crumbly wall stands: a little way in from its `a` end (where the
- * lemmings can reach it), or its middle if it's short. */
+ * driftlings can reach it), or its middle if it's short. */
 export function blastPoint(e: PathEdge): QVec {
   return edgePoint(e, Math.min(1229, Math.trunc(edgeLen(e) / 2)));
 }

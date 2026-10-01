@@ -5,7 +5,7 @@ import { fade } from "./tslUtil";
 /**
  * Keep the view clear without ever moving the camera: anything between the camera and the
  * point you're looking at dissolves in a soft dithered window. Ground below the focus is
- * left alone, so the lemmings never lose the floor under their feet.
+ * left alone, so the driftlings never lose the floor under their feet.
  */
 export const cutaway = {
   focus: uniform(new Vector3()),

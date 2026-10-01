@@ -1,7 +1,7 @@
 import { AdditiveBlending, BoxGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RingGeometry, Shape, ShapeGeometry, Vector3, type Camera, type Object3D } from "three/webgpu";
 import { LocalLight } from "../gfx/localLights";
 import { color, float, mix, sin, time, uniform } from "three/tsl";
-import { edgePoint, type PathLevel, type PathSim } from "@lr/pathsim";
+import { edgePoint, type PathLevel, type PathSim } from "@driftlings/pathsim";
 import { departHeading } from "./pathView";
 import { loadKit, partNow } from "../world/kits";
 

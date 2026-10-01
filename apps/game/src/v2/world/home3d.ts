@@ -33,12 +33,12 @@ const named = (root: Object3D, name: string) => {
 /**
  * The entrance: a ring of carved standing stones on a mossy outcrop (Blender: portal.glb).
  * Runes glow in drifting aurora colours; inside the ring a soft orb of light turns slowly,
- * its swirl clearly visible, with a halo and motes orbiting it. It pulses as each lemming
+ * its swirl clearly visible, with a halo and motes orbiting it. It pulses as each driftling
  * steps out of it.
  */
 export class StonePortal {
   readonly group = new Group();
-  /** World position of the core (lemmings emerge here). */
+  /** World position of the core (driftlings emerge here). */
   readonly core = new Vector3();
   private swirl = uniform(0);
   private pulse = uniform(0);
@@ -53,7 +53,7 @@ export class StonePortal {
     return g.scene;
   }
 
-  /** `at`: the ground in front of the ring; `yaw`: the way the lemmings set off. */
+  /** `at`: the ground in front of the ring; `yaw`: the way the driftlings set off. */
   constructor(src: Object3D, at: Vector3, yaw: number) {
     const m = src.clone(true);
     m.traverse((o) => {
@@ -154,12 +154,12 @@ function haloMaterial(pulse: UNum) {
 
 /**
  * The exit: the lantern-tree home (Blender: home.glb) — a wide old trunk with a round door,
- * warm windows, a porch and a chimney, paper lanterns hanging all round its crown. Lemmings
+ * warm windows, a porch and a chimney, paper lanterns hanging all round its crown. Driftlings
  * walk up to the door and slip inside; every arrival makes the windows and lanterns glow.
  */
 export class HomeTree {
   readonly group = new Group();
-  /** Where lemmings go in (the door). */
+  /** Where driftlings go in (the door). */
   readonly hub = new Vector3();
   private glow = uniform(1);
   private cheerAmt = 0;
@@ -177,7 +177,7 @@ export class HomeTree {
     return g.scene;
   }
 
-  /** `door`: where the lemmings arrive (the door stands just behind it); `yaw`: the door faces this way. */
+  /** `door`: where the driftlings arrive (the door stands just behind it); `yaw`: the door faces this way. */
   constructor(src: Object3D, door: Vector3, yaw: number) {
     const m = src.clone(true);
     m.traverse((o) => {

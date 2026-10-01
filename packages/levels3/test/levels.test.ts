@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { score3 } from "@lr/pathsim";
+import { score3 } from "@driftlings/pathsim";
 import { CAMPAIGN3, generate, parseSpec, runPlan } from "../src";
 
 const load = (n: string) => generate(parseSpec(readFileSync(new URL(`../levels/${n}.level.json5`, import.meta.url), "utf8")));

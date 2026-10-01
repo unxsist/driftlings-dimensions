@@ -1,5 +1,5 @@
 /**
- * What the Driftling renderer (SimLemmings) reads from a simulation: per-Driftling world
+ * What the Driftling renderer (SimDriftlings) reads from a simulation: per-Driftling world
  * positions (Q10), a heading, an animation state and a few flags. PathView fills it from the
  * path sim each tick.
  */

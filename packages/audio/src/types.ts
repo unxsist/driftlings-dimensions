@@ -55,7 +55,7 @@ export type StingerKind = (typeof STINGER_KINDS)[number];
 export type Vec3 = [number, number, number];
 
 export interface Intensity {
-  /** 0..1, how close lemmings are to peril */
+  /** 0..1, how close driftlings are to peril */
   danger: number;
   /** 0..1, saved / quota */
   progress: number;
@@ -81,7 +81,7 @@ export interface SfxOptions {
 
 export interface VoiceOptions {
   pos?: Vec3;
-  /** Per-lemming seed: gives each lemming a consistent voice pitch/timbre. */
+  /** Per-driftling seed: gives each driftling a consistent voice pitch/timbre. */
   seed?: number;
 }
 

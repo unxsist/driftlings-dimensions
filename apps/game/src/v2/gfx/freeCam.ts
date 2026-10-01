@@ -22,7 +22,7 @@ export class FreeCam {
   private keys = new Set<string>();
   /** Pan velocity in screen px/s, for momentum after a drag. */
   private vel = { x: 0, y: 0 };
-  /** When set, the camera follows this point (e.g. a lemming) until the player pans. */
+  /** When set, the camera follows this point (e.g. a driftling) until the player pans. */
   follow: (() => Vector3 | null) | null = null;
   /** The player has moved the focus: from then on it rides the terrain height. */
   private panned = false;

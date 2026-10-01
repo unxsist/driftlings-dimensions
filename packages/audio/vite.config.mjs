@@ -1,4 +1,4 @@
-// Standalone demo page for @lr/audio. Plain object export so no `vite` import
+// Standalone demo page for @driftlings/audio. Plain object export so no `vite` import
 // is needed at type-check time.
 import { fileURLToPath } from "node:url";
 

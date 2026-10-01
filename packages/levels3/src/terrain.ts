@@ -1,4 +1,4 @@
-import { Mat, fbm, sdBox, sdCapsule, sdEllipsoid, smax, smin, type SdfScene } from "@lr/field";
+import { Mat, fbm, sdBox, sdCapsule, sdEllipsoid, smax, smin, type SdfScene } from "@driftlings/field";
 import type { Compiled, EdgeGeo } from "./compile";
 import { BASE_Y } from "./spec";
 

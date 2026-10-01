@@ -20,10 +20,10 @@ interface Walker {
 
 
 /**
- * Gate 1 stand-in for the sim: felt lemmings strolling a ground-snapped loop with a
- * render-only personality layer (pauses, glances, yawns, per-lemming speed).
+ * Gate 1 stand-in for the sim: felt driftlings strolling a ground-snapped loop with a
+ * render-only personality layer (pauses, glances, yawns, per-driftling speed).
  */
-export class LemmingParade {
+export class DriftlingParade {
   readonly group = new Group();
   private walkers: Walker[] = [];
   private samples: Vector3[] = [];
@@ -134,7 +134,7 @@ export class LemmingParade {
     return this.samples;
   }
 
-  /** World yaw the lemming faces (radians, 0 = +Z). */
+  /** World yaw the driftling faces (radians, 0 = +Z). */
   yawOf(i: number): number {
     const w = this.walkers[i]!;
     const d = new Vector3(0, 0, 1).applyQuaternion(w.root.quaternion);

@@ -1,11 +1,11 @@
 import { Vector2, Vector3 } from "three/webgpu";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
-import { Cause, LState, PathSim, blastPoint, departDirOf, edgeLen, edgePoint, score3, type Input, type SimEvent, type Skill } from "@lr/pathsim";
-import { runPlan } from "@lr/levels3";
+import { Cause, LState, PathSim, blastPoint, departDirOf, edgeLen, edgePoint, score3, type Input, type SimEvent, type Skill } from "@driftlings/pathsim";
+import { runPlan } from "@driftlings/levels3";
 import { createRenderer } from "./gfx/renderer";
 import { buildWorld } from "./world/world";
 import { FreeCam } from "./gfx/freeCam";
-import { SimLemmings } from "./actors/simLemmings";
+import { SimDriftlings } from "./actors/simDriftlings";
 import { Planks } from "./world/levelProps";
 import { stageLevel } from "./path/stage";
 import { loadBridge } from "./world/decor";
@@ -24,7 +24,7 @@ import { warmUp } from "./gfx/warmUp";
 import { preload } from "./gfx/assets";
 import { worldModels } from "./world/themeDecor";
 import { themeOf } from "./world/theme";
-import { parseSpec } from "@lr/levels3";
+import { parseSpec } from "@driftlings/levels3";
 
 const Q = 1024;
 const DT = 1 / 60;
@@ -60,7 +60,7 @@ const wv = (p: [number, number, number]) => new Vector3(p[0] / Q, p[1] / Q, p[2]
 const trails = gen.compiled.edges.filter((e) => (e.kind === "walk" || e.kind === "tunnel" || e.kind === "blast") && !e.cave).map((e) => e.pts.map((p) => new Vector3(p[0], p[1], p[2])));
 const isl = gen.decor.island;
 const overview = new Vector3(isl.cx, def.heightAt(isl.cx, isl.cz), isl.cz);
-const lemmingsP = SimLemmings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
+const driftlingsP = SimDriftlings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
 load.begin("world", "Planting the island");
 const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview, lanterns: (level.skills.lantern ?? 0) > 0 }, def);
 load.end("world");
@@ -74,10 +74,10 @@ rig.pitchBias = 0.12;
 const cam = new FreeCam(rig, { heightAt: def.heightAt, bounds: { x0: 2, x1: def.size[0] - 2, z0: 2, z1: def.size[2] - 2 } });
 rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? 0.28);
 
-const lemmings = await lemmingsP;
-world.scene.add(lemmings.group);
+const driftlings = await driftlingsP;
+world.scene.add(driftlings.group);
 const { entrance, homes } = await stageLevel(world.scene, level);
-lemmings.exitHub = homes[0]?.tree.hub ?? null;
+driftlings.exitHub = homes[0]?.tree.hub ?? null;
 const { plank } = await loadBridge();
 const planks = new Planks(plank.clone(true));
 world.scene.add(planks.group);
@@ -103,7 +103,7 @@ let nukeArmed = false;
 let selected: Skill | null = null;
 let hovered = -1;
 /** What a click right now would do (worked out each frame; locked in on press). */
-type Target = { kind: "arrow"; node: number; edge: number } | { kind: "post"; node: number } | { kind: "lemming"; i: number } | null;
+type Target = { kind: "arrow"; node: number; edge: number } | { kind: "post"; node: number } | { kind: "driftling"; i: number } | null;
 let target: Target = null;
 let pressed: Target = null;
 /** The junction the cursor is near while the guide is in hand (-1: none). */
@@ -164,11 +164,11 @@ function start() {
   finishedShown = false;
   planks.clear();
   world.grass.clearHoles();
-  lemmings.reset();
+  driftlings.reset();
   world.buds.reset();
   rewindsLeft = REWINDS;
   world.terrain.reload(fieldBytes.slice());
-  hud.setup({ world: `the ${spec.world}`, name: level.name, lemmings: level.lemmings, quota: level.saveQuota, skills: level.skills, hint: level.hint });
+  hud.setup({ world: `the ${spec.world}`, name: level.name, driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: level.hint });
   selected = hud.skills[0] ?? null;
   selectedAt = performance.now();
   markPlayed(fileName);
@@ -191,7 +191,7 @@ function rewind() {
   world.terrain.reload(fieldBytes.slice(), brushes);
   view = new PathView(sim);
   view.arriveFrom = [entrance.core.x * Q, entrance.core.y * Q, entrance.core.z * Q].map(Math.round) as [number, number, number];
-  lemmings.reset();
+  driftlings.reset();
   acc = 0;
   chain = 0;
   rewindsLeft--;
@@ -246,14 +246,14 @@ function act(t: Target) {
   const i = t.i;
   // Clicking a guide lets it go (back into the crowd, the way it points).
   if (sim.lem.state[i] === LState.GUIDE && (selected === "guide" || !selected || !sim.canAssign(i, selected))) {
-    send({ tick: sim.tick, kind: "release", lemming: i });
+    send({ tick: sim.tick, kind: "release", driftling: i });
     return;
   }
   if (!selected || !sim.canAssign(i, selected)) {
     audio.sfx("uiBack");
     return;
   }
-  send({ tick: sim.tick, kind: "assign", lemming: i, skill: selected });
+  send({ tick: sim.tick, kind: "assign", driftling: i, skill: selected });
 }
 
 // ─── Sim events → world, audio, HUD ─────────────────────────────────────────
@@ -305,7 +305,7 @@ function handle(events: SimEvent[]) {
           world.dirt.burst(p, 12, 0.5, [0.8, 0.92, 1.0]);
           audio.sfx("collectGem", { pos: at(p), pitch: 1.6 });
         }
-        lemmings.onLand(e.id, 800, performance.now() / 1000);
+        driftlings.onLand(e.id, 800, performance.now() / 1000);
         break;
       }
       case "saved": {
@@ -330,7 +330,7 @@ function handle(events: SimEvent[]) {
       }
       case "assign": {
         audio.sfx("assign", { pos: at(lemWorld(e.id)) });
-        const hp = lemmings.positionOf(e.id);
+        const hp = driftlings.positionOf(e.id);
         if (hp) {
           const v = hp.clone().setY(hp.y + 0.6).project(rig.camera);
           hud.pop((v.x * 0.5 + 0.5) * innerWidth + 44, (-v.y * 0.5 + 0.5) * innerHeight, e.skill as never);
@@ -420,7 +420,7 @@ canvas.addEventListener("pointerdown", (e) => {
   });
   cam.pointerDown(e);
   drag = { x: e.clientX, y: e.clientY, moved: 0, button: e.button };
-  // The click goes to whatever was targeted when the button went down (lemmings move on).
+  // The click goes to whatever was targeted when the button went down (driftlings move on).
   pressed = e.button === 0 ? target : null;
 });
 addEventListener("pointerup", () => {
@@ -442,7 +442,7 @@ canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   cam.wheel(e, world.pickGround(toNdc(e)));
 }, { passive: false });
-// Double-click: follow a lemming, or look at the spot on the ground.
+// Double-click: follow a driftling, or look at the spot on the ground.
 canvas.addEventListener("dblclick", () => {
   const i = hovered;
   if (i < 0) {
@@ -451,7 +451,7 @@ canvas.addEventListener("dblclick", () => {
     return;
   }
   cam.follow = () => {
-    const p = lemmings.positionOf(i);
+    const p = driftlings.positionOf(i);
     return p ? p.clone().setY(p.y + 0.4) : null;
   };
   rig.zoomGoal = Math.max(rig.zoomGoal, 0.7);
@@ -526,14 +526,14 @@ function junctionTargetUnderMouse(): Target {
 }
 
 /**
- * The lemming a click would go to: the one nearest the cursor within a generous reach (never
+ * The driftling a click would go to: the one nearest the cursor within a generous reach (never
  * less than 44 px, more when zoomed in), preferring those that can take the skill in hand.
  */
 function pick(): number {
   const mx = mousePx.x, my = mousePx.y;
   let best = -1, bestScore = Infinity;
   for (let i = 0; i < sim.stats.spawned; i++) {
-    const p = lemmings.positionOf(i);
+    const p = driftlings.positionOf(i);
     const st = sim.lem.state[i]!;
     if (!p || st === LState.EXITING || st === LState.SAVED || st === LState.DEAD) continue;
     const [fx, fy] = toPx(p.clone().setY(p.y + 0.1).project(rig.camera));
@@ -593,7 +593,7 @@ function guidance(): { text: string | null; tone: "ok" | "no" | "" } {
     if (target?.kind === "arrow") return { text: has ? "Point the signpost this way" : "Plant a signpost this way — the next driftling along stands guide", tone: "ok" };
     return { text: has ? "Click another arrow to re-point · click the sign to pull it up" : "Click an arrow to send everyone that way", tone: "" };
   }
-  if (target?.kind === "lemming") {
+  if (target?.kind === "driftling") {
     const i = target.i;
     if (selected === "guide" && sim.lem.state[i] === LState.GUIDE) return { text: "Let this guide go", tone: "ok" };
     const no = whyNotText(i, selected);
@@ -614,10 +614,10 @@ function finish() {
   setTimeout(() => {
     hud.results(
       {
-        passed: sc.passed, saved: sim.stats.saved, quota: level.saveQuota, total: level.lemmings, stars: sc.stars, score: sc.total, best,
+        passed: sc.passed, saved: sim.stats.saved, quota: level.saveQuota, total: level.driftlings, stars: sc.stars, score: sc.total, best,
         timeText: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`,
         rows: sc.lines.filter((l, k) => l.points !== 0 || k === 0).map((l) => [l.label, `${l.points > 0 ? "+" : ""}${l.points.toLocaleString()}`]),
-        note: !sc.passed ? `${level.saveQuota} needed` : sc.stars < 3 ? `3 stars at ${level.stars[1].toLocaleString()}` : sim.stats.saved === level.lemmings ? "everyone home — perfect!" : "three stars!",
+        note: !sc.passed ? `${level.saveQuota} needed` : sc.stars < 3 ? `3 stars at ${level.stars[1].toLocaleString()}` : sim.stats.saved === level.driftlings ? "everyone home — perfect!" : "three stars!",
       },
       {
         retry: () => start(),
@@ -642,7 +642,7 @@ w.__v2 = {
     start();
     autoQueue = runPlan(gen.compiled, spec.solution ?? [], seed).inputs;
   },
-  get sim() { return sim; }, get view() { return view; }, lemmings, start, get inputs() { return inputs; },
+  get sim() { return sim; }, get view() { return view; }, driftlings, start, get inputs() { return inputs; },
   setSpeed: (s: number) => (speed = s),
   select: (s: Skill) => selectSkill(s),
   mouseAt: (x: number, y: number) => {
@@ -659,10 +659,10 @@ w.__v2 = {
 const KIT_BADGE: Skill[] = ["guide", "builder", "basher", "digger"];
 let last = performance.now();
 // Every Driftling the level has, made now; and everything that can turn up mid-game (all that's
-// hidden in the scene, every lemming with all its gear, a planted signpost, a laid plank) drawn
+// hidden in the scene, every driftling with all its gear, a planted signpost, a laid plank) drawn
 // in the first frame, so no shader compiles during play (scripts/hitch.mjs checks).
-lemmings.prepare(level.lemmings);
-const warmSet = [world.scene, ...lemmings.specimens(), arrows.specimen(), planks.specimen()];
+driftlings.prepare(level.driftlings);
+const warmSet = [world.scene, ...driftlings.specimens(), arrows.specimen(), planks.specimen()];
 load.end("actors");
 stopModels();
 // The first frame compiles every shader (a second or so); the loading screen stays up over it.
@@ -693,7 +693,7 @@ renderer.setAnimationLoop(() => {
     while (acc >= DT && steps < 16) {
       acc -= DT;
       if (autoQueue) while (autoQueue.length && autoQueue[0]!.tick <= sim.tick) send(autoQueue.shift()!);
-      lemmings.beforeStep(view);
+      driftlings.beforeStep(view);
       handle(sim.step());
       view.sync();
       steps++;
@@ -702,7 +702,7 @@ renderer.setAnimationLoop(() => {
   }
   if (sim.finished && !finishedShown) finish();
 
-  // What would a click do? Junction arrows first (with the guide in hand), then a lemming.
+  // What would a click do? Junction arrows first (with the guide in hand), then a driftling.
   const dragging = !!drag && drag.moved > 6;
   nearJunction = selected === "guide" && !dragging ? junctionNearMouse() : -1;
   target = null;
@@ -710,16 +710,16 @@ renderer.setAnimationLoop(() => {
     if (nearJunction >= 0) target = junctionTargetUnderMouse();
     if (!target) {
       const i = pick();
-      if (i >= 0) target = { kind: "lemming", i };
+      if (i >= 0) target = { kind: "driftling", i };
     }
   }
-  hovered = target?.kind === "lemming" ? target.i : -1;
-  lemmings.hovered = hovered;
+  hovered = target?.kind === "driftling" ? target.i : -1;
+  driftlings.hovered = hovered;
   const alpha = paused ? 1 : Math.min(1, acc / DT);
-  lemmings.update(view, alpha, t, paused ? 0 : dt, speed);
-  for (const p of world.buds.update(lemmings.positions(), dt)) world.dirt.burst(p.clone().setY(p.y + 0.3), 6, 0.25, [1.0, 0.85, 0.9]);
+  driftlings.update(view, alpha, t, paused ? 0 : dt, speed);
+  for (const p of world.buds.update(driftlings.positions(), dt)) world.dirt.burst(p.clone().setY(p.y + 0.3), 6, 0.25, [1.0, 0.85, 0.9]);
   cam.update(dt);
-  // Markers: fuses, and what each lemming carries (kits, umbrellas, ropes, wisps).
+  // Markers: fuses, and what each driftling carries (kits, umbrellas, ropes, wisps).
   const marks: { id: number; x: number; y: number; fuse: number; badges: Skill[] }[] = [];
   for (let i = 0; i < sim.stats.spawned; i++) {
     const L = sim.lem, st = L.state[i]!;
@@ -731,7 +731,7 @@ renderer.setAnimationLoop(() => {
     if (L.flags[i]! & 4) badges.push("wisp");
     const fuse = L.fuse[i]! >= 0 ? Math.ceil(L.fuse[i]! / 60) : 0;
     if (!badges.length && !fuse) continue;
-    const p = lemmings.positionOf(i);
+    const p = driftlings.positionOf(i);
     if (!p) continue;
     const v = p.clone().setY(p.y + 1.25).project(rig.camera);
     if (v.z > 1) continue;
@@ -741,31 +741,31 @@ renderer.setAnimationLoop(() => {
   hud.markers(marks);
   const armedForJunctions = selected === "guide" && (sim.left("guide") > 0 || arrows.junctions.some((n) => sim.posts[n]! >= 0 || sim.guideAt(n) >= 0));
   arrows.update(sim, dt, nearJunction, armedForJunctions && !sim.finished, target?.kind === "arrow" ? `${target.node}:${target.edge}` : "");
-  world.update(t, dt, lemmings.positions(), mouse);
+  world.update(t, dt, driftlings.positions(), mouse);
   entrance.update(t, dt, rig.camera.position);
   for (const h of homes) h.tree.update(dt, t);
   planks.update(dt);
-  links.update(dt, t, sim, (i) => lemmings.positionOf(i) ?? null);
+  links.update(dt, t, sim, (i) => driftlings.positionOf(i) ?? null);
   // Lantern-bearers light their surroundings (and any spirit glass they near).
-  world.setLanterns(lemmings.lanternSpots(view));
-  // The ring under the target lemming, the badge over it, the line of guidance on the shelf.
+  world.setLanterns(driftlings.lanternSpots(view));
+  // The ring under the target driftling, the badge over it, the line of guidance on the shelf.
   const g = guidance();
   const ok = g.tone !== "no";
   const hc = settings().access.highContrast;
-  (lemmings.ring.material as MeshBasicNodeMaterial).color.set(hovered >= 0 && selected ? (ok ? (hc ? "#ffffff" : skillColor(selected)) : "#e0685a") : "#fff4c8");
-  lemmings.ring.scale.setScalar(hc ? 1.35 : 1);
+  (driftlings.ring.material as MeshBasicNodeMaterial).color.set(hovered >= 0 && selected ? (ok ? (hc ? "#ffffff" : skillColor(selected)) : "#e0685a") : "#fff4c8");
+  driftlings.ring.scale.setScalar(hc ? 1.35 : 1);
   if (hovered >= 0 && selected) {
-    const p = lemmings.positionOf(hovered)!;
+    const p = driftlings.positionOf(hovered)!;
     const [x, y] = toPx(p.clone().setY(p.y + 1.55).project(rig.camera));
     hud.target({ x, y, skill: selected, ok });
   } else hud.target(null);
   hud.status(g.text, g.tone);
   hud.cursor(mousePx.x, mousePx.y, dragging || target?.kind === "arrow" || target?.kind === "post" ? null : selected, target ? (ok ? "ok" : "no") : "idle");
-  canvas.style.cursor = dragging ? "grabbing" : target && target.kind !== "lemming" ? "pointer" : "default";
+  canvas.style.cursor = dragging ? "grabbing" : target && target.kind !== "driftling" ? "pointer" : "default";
   const left: Partial<Record<Skill, number>> = {};
   for (const s of hud.skills) left[s] = sim.left(s);
   hud.update({
-    saved: sim.stats.saved, lost: sim.stats.dead, out: sim.stats.spawned, total: level.lemmings, quota: level.saveQuota,
+    saved: sim.stats.saved, lost: sim.stats.dead, out: sim.stats.spawned, total: level.driftlings, quota: level.saveQuota,
     timeLeft: level.timeLimit - sim.tick, par: level.parTime, elapsed: sim.tick, skills: left, selected, paused, speed, nukeArmed, rewinds: rewindsLeft, rate: sim.rate,
   });
   // The first frame also draws the warm-up set (shown just for this render).

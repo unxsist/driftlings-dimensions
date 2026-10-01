@@ -35,7 +35,7 @@ export const look = {
   bokeh: uniform(2.5),
   /** Film grain amount. */
   grain: uniform(0.0),
-  /** 0 at overview → 1 down among the lemmings; set by the world from the camera zoom. */
+  /** 0 at overview → 1 down among the driftlings; set by the world from the camera zoom. */
   close: uniform(0),
   /** 0 today → 1 viewing the echo: the grade turns to a cool violet watercolor. */
   echo: uniform(0),

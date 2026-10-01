@@ -1,4 +1,4 @@
-import { TPS, bakeEdge, type EdgeKind, type PathLevel } from "@lr/pathsim";
+import { TPS, bakeEdge, type EdgeKind, type PathLevel } from "@driftlings/pathsim";
 import { BASE_Y, DEFAULT_MARGIN, DEFAULT_WIDTH, type EdgeSpec, type LevelSpec } from "./spec";
 
 type V3 = [number, number, number];
@@ -86,7 +86,7 @@ export function compile(spec: LevelSpec): Compiled {
       const cum = pathEdges[e]!.cum;
       return { edge: e, s: Math.round(cum[cum.length - 1]! * c.at) };
     }),
-    lemmings: spec.lemmings,
+    driftlings: spec.driftlings,
     saveQuota: spec.quota,
     perfect: spec.perfect,
     releaseInterval: Math.round(spec.release * TPS),

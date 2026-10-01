@@ -1,12 +1,12 @@
 // Lantern Glade — night in the mushroom forest. Home is across a gap spanned by spirit glass:
 // faint and untouchable until a lantern walks onto it; then solid for everyone. Left alone the
-// lemmings wander down the glade and off the island's edge.
+// driftlings wander down the glade and off the island's edge.
 {
   id: "v3-lantern-glade",
   name: "Lantern Glade",
   world: "mushroom",
   hint: "Spirit glass wakes when a lantern touches it.",
-  lemmings: 12, quota: 8, release: 2.0, time: 240, par: 75, stars: [11000, 13500],
+  driftlings: 12, quota: 8, release: 2.0, time: 240, par: 75, stars: [11000, 13500],
   skills: { lantern: 1, guide: 2 },
   nodes: {
     start:   { at: [9, 22], h: 0, entrance: true },
@@ -39,7 +39,7 @@
   decor: { bigTrees: [[14, 13, 7], [43, 32, 6]] },
   solution: [
     // A guide at the fork sends everyone to the glass; the next one carries the lantern.
-    { lemming: 0, guide: "fork", point: "glassA" },
-    { lemming: 1, skill: "lantern" },
+    { driftling: 0, guide: "fork", point: "glassA" },
+    { driftling: 1, skill: "lantern" },
   ],
 }

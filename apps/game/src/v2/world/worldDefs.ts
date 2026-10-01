@@ -16,7 +16,7 @@ export interface WorldDef {
   sun: { az: number; el: number; tod: number };
   /** Trees: x, z, height, rotation, seed. */
   trees: [number, number, number, number, number][];
-  /** Rock props: x, z, scale (given a seeded rng and distance to the lemmings' path). */
+  /** Rock props: x, z, scale (given a seeded rng and distance to the driftlings' path). */
   rocks(rr: () => number, pathDist: (x: number, z: number) => number): [number, number, number][];
   /** Mushroom clusters: centre x, z and count. */
   mushrooms: [number, number, number][];

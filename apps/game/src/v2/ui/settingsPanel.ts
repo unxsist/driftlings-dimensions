@@ -8,7 +8,7 @@ const TABS: { id: Tab; name: string; icon: string }[] = [
   { id: "graphics", name: "Graphics", icon: ICONS.eye },
   { id: "audio", name: "Audio", icon: ICONS.music },
   { id: "controls", name: "Controls", icon: ICONS.controller },
-  { id: "gameplay", name: "Gameplay", icon: ICONS.lemming },
+  { id: "gameplay", name: "Gameplay", icon: ICONS.driftling },
   { id: "access", name: "Accessibility", icon: ICONS.person },
 ];
 const FILL = ["moss", "rose", "sky", "butter", "lilac", "peach"];
@@ -162,7 +162,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       }
       case "gameplay":
         return `<div class="cols one">
-          <h3>${plain(ICONS.lemming)} Play</h3>
+          <h3>${plain(ICONS.driftling)} Play</h3>
           ${trow(ICONS.eye, "Slow time while aiming", "gameplay.aimSlowmo", p.aimSlowmo, "time eases a little while a skill hovers over a driftling")}
           ${trow(ICONS.map, "Show junction defaults", "gameplay.showDefaults", p.showDefaults, "the faint golden chevrons")}
           ${trow(ICONS.book, "Tips", "gameplay.hints", p.hints, "how-to-play notes on the first levels")}

@@ -32,7 +32,7 @@ function bladeGeometry(): InstancedBufferGeometry {
 
 /**
  * GPU-instanced grass: each blade is placed/rotated/bent in the vertex shader. Wind is
- * layered noise; lemmings part the grass as they walk (a small uniform array of positions).
+ * layered noise; driftlings part the grass as they walk (a small uniform array of positions).
  * Tips pick up a warm backlit glow when the sun is behind them, which feeds the bloom.
  *
  * On WebGPU a compute pass works out each blade's wind gust, trample push and crater cut-out
@@ -41,7 +41,7 @@ function bladeGeometry(): InstancedBufferGeometry {
  */
 export class Grass {
   readonly mesh: Mesh;
-  /** Row 0: lemming positions (tramplers). Row 1: carved craters (xyz + radius). Float texture = reliable per-frame upload. */
+  /** Row 0: driftling positions (tramplers). Row 1: carved craters (xyz + radius). Float texture = reliable per-frame upload. */
   private data = new Float32Array(MAX_TRAMPLERS * 2 * 4);
   private tex = new DataTexture(this.data, MAX_TRAMPLERS, 2, RGBAFormat, FloatType);
   readonly sunDir = uniform(new Vector3(0, 1, 0));
@@ -92,7 +92,7 @@ export class Grass {
     const root = blade.xyz;
 
     // Per blade: wind gust (two octaves of travelling noise), the push away from nearby
-    // lemmings, and whether a crater has taken it. `tapAt(i, row)` reads a trampler/crater slot.
+    // driftlings, and whether a crater has taken it. `tapAt(i, row)` reads a trampler/crater slot.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const bladeEffects = (root: any, tapAt: (i: any, row: number) => any) => {
       const wp = root.mul(0.35).add(vec3(time.mul(0.55), 0, time.mul(0.3)));

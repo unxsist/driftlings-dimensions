@@ -2,7 +2,7 @@ import "./lantern.css";
 import "./sprites.css";
 import { ensureAppliqueDefs } from "./icons";
 
-/** Shared pieces of the lantern-lit felt UI: fonts, icons, lanterns, leaves, felt lemming faces. */
+/** Shared pieces of the lantern-lit felt UI: fonts, icons, lanterns, leaves, felt driftling faces. */
 
 let fontsLoaded = false;
 export function loadFonts() {
@@ -42,7 +42,7 @@ export const ICONS = {
   star: '<path d="M12 3.5l2.6 5.5 6 .8-4.4 4.1 1.1 6-5.3-2.9-5.3 2.9 1.1-6-4.4-4.1 6-.8z"/>',
   book: '<path d="M4 5.5c3-1.3 5.5-1.3 8 .5 2.5-1.8 5-1.8 8-.5v13c-3-1.3-5.5-1.3-8 .5-2.5-1.8-5-1.8-8-.5z"/><path d="M12 6v13"/>',
   planet: '<circle cx="12" cy="12" r="5.5"/><path d="M3 15c3 2.5 15-1.5 18-6.5-1.2-1.5-3.5-1.2-5-.5"/>',
-  lemming: '<circle cx="12" cy="11" r="6"/><circle cx="10" cy="11" r="0.8" fill="currentColor"/><circle cx="14" cy="11" r="0.8" fill="currentColor"/><path d="M9 4l1.5 2.5M12 3.5v3M15 4l-1.5 2.5"/>',
+  driftling: '<circle cx="12" cy="11" r="6"/><circle cx="10" cy="11" r="0.8" fill="currentColor"/><circle cx="14" cy="11" r="0.8" fill="currentColor"/><path d="M9 4l1.5 2.5M12 3.5v3M15 4l-1.5 2.5"/>',
   spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
   eye: '<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/>',
   keys: '<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14.5h8"/>',
@@ -88,8 +88,8 @@ export function sprig(flip = false, flower = "#f3c6d0") {
   </svg>`;
 }
 
-/** A fluffy felt lemming face (the saved counter): green tuft-head, cream face, button eyes. */
-export function lemmingFace(state: "home" | "wait" | "lost" = "home") {
+/** A fluffy felt driftling face (the saved counter): green tuft-head, cream face, button eyes. */
+export function driftlingFace(state: "home" | "wait" | "lost" = "home") {
   const fur = state === "home" ? "#8fbf5a" : state === "lost" ? "#c9a79b" : "#a58a66";
   const face = state === "home" ? "#f6ead2" : state === "lost" ? "#ece2cf" : "#dccbad";
   const op = state === "wait" ? 0.5 : 1;

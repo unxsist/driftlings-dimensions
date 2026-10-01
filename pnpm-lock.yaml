@@ -32,16 +32,16 @@ importers:
 
   apps/game:
     dependencies:
-      '@lr/audio':
+      '@driftlings/audio':
         specifier: workspace:*
         version: link:../../packages/audio
-      '@lr/field':
+      '@driftlings/field':
         specifier: workspace:*
         version: link:../../packages/field
-      '@lr/levels3':
+      '@driftlings/levels3':
         specifier: workspace:*
         version: link:../../packages/levels3
-      '@lr/pathsim':
+      '@driftlings/pathsim':
         specifier: workspace:*
         version: link:../../packages/pathsim
       three:
@@ -75,10 +75,10 @@ importers:
 
   packages/levels3:
     dependencies:
-      '@lr/field':
+      '@driftlings/field':
         specifier: workspace:*
         version: link:../field
-      '@lr/pathsim':
+      '@driftlings/pathsim':
         specifier: workspace:*
         version: link:../pathsim
       json5:

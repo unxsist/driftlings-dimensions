@@ -1,13 +1,13 @@
 // Updraft Steps — ruins in the clouds. A rune stone's column of wind lifts everyone up to the
 // temple terrace, whose path runs on to the edge of the world unless a guide turns it home.
-// Across the chasm below, a gust blows toward a short cut — but only lemmings holding an
+// Across the chasm below, a gust blows toward a short cut — but only driftlings holding an
 // umbrella will step into the wind.
 {
   id: "v3-updraft-steps",
   name: "Updraft Steps",
   world: "cloud",
   hint: "Rune stones lift anyone. The wind only carries those with an umbrella.",
-  lemmings: 18, quota: 12, release: 1.6, time: 300, par: 110, stars: [16000, 19500],
+  driftlings: 18, quota: 12, release: 1.6, time: 300, par: 110, stars: [16000, 19500],
   skills: { guide: 2, floater: 5 },
   nodes: {
     start:    { at: [10, 30], h: 0, entrance: true },
@@ -53,6 +53,6 @@
   decor: { bigTrees: [[34, 26, 7], [14, 38, 6], [58, 15, 7]] },
   solution: [
     // Everyone up the rune lift; a guide at the terrace turns them home.
-    { lemming: 0, guide: "t1", point: "t2" },
+    { driftling: 0, guide: "t1", point: "t2" },
   ],
 }

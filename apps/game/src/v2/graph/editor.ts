@@ -1,8 +1,9 @@
 import "./editor.css";
-import { LState, PathSim, score3, type EdgeKind } from "@lr/pathsim";
-import { BASE_Y, generate, parseSpec, runPlan, stringifySpec, type EdgeSpec, type Generated, type LevelSpec, type NodeSpec } from "@lr/levels3";
+import { LState, PathSim, score3, type EdgeKind } from "@driftlings/pathsim";
+import { BASE_Y, generate, parseSpec, runPlan, stringifySpec, type EdgeSpec, type Generated, type LevelSpec, type NodeSpec } from "@driftlings/levels3";
 import { allLevelFiles, levelText } from "../path/levelWorld";
 import { ICONS, disc, loadFonts, plain, type FeltColor } from "../ui/kit";
+import { SAVE_PREFIX, migrateSaves } from "../ui/saves";
 
 /**
  * The level editor: a top-down map of a level (the island the generator grows under it) that
@@ -102,7 +103,8 @@ const cv = $<HTMLCanvasElement>("cv");
 const ctx = cv.getContext("2d")!;
 
 // ─── Loading, saving, drafts ────────────────────────────────────────────────
-const draftKey = (n: string) => `lr.editor.draft.${n}`;
+migrateSaves();
+const draftKey = (n: string) => `${SAVE_PREFIX}editor.draft.${n}`;
 function fillFiles() {
   const files = allLevelFiles();
   if (!files.includes(name)) files.push(name);
@@ -259,7 +261,7 @@ function test() {
     if (a.tick % 12 === 0) trace(a, idle);
   }
   const L = gen.level;
-  if (a.stats.saved >= L.saveQuota) problems.push({ tone: "bad", text: `Too easy: left alone, ${a.stats.saved} of ${L.lemmings} get home (${L.saveQuota} needed).` });
+  if (a.stats.saved >= L.saveQuota) problems.push({ tone: "bad", text: `Too easy: left alone, ${a.stats.saved} of ${L.driftlings} get home (${L.saveQuota} needed).` });
   let solLine = "no reference solution yet";
   if (spec.solution?.length) {
     const b = runPlan(gen.compiled, spec.solution);
@@ -270,7 +272,7 @@ function test() {
       if (r.tick % 12 === 0) trace(r, sol);
     }
     const sc = score3(L, b.sim.stats, b.sim.tick, b.sim.skills);
-    solLine = `solution: ${b.sim.stats.saved}/${L.lemmings} home, ${"★".repeat(sc.stars)}${"☆".repeat(3 - sc.stars)} (${sc.total.toLocaleString()})`;
+    solLine = `solution: ${b.sim.stats.saved}/${L.driftlings} home, ${"★".repeat(sc.stars)}${"☆".repeat(3 - sc.stars)} (${sc.total.toLocaleString()})`;
     if (b.sim.stats.saved < L.saveQuota) problems.push({ tone: "bad", text: `The reference solution only brings ${b.sim.stats.saved} home (${L.saveQuota} needed).` });
     else if (sc.stars < 3) problems.push({ tone: "warn", text: `The reference solution earns ${sc.stars} star${sc.stars === 1 ? "" : "s"} — lower the star scores, or improve it.` });
   } else problems.push({ tone: "info", text: "No reference solution yet (add one in the level file)." });
@@ -869,7 +871,7 @@ $<HTMLButtonElement>("new").onclick = () => {
   while (allLevelFiles().includes(`new-level-${k}`)) k++;
   const n = `new-level-${k}`;
   const fresh: LevelSpec = {
-    id: `v3-${n}`, name: `New level ${k}`, world: "meadow", lemmings: 10, quota: 7, release: 2, time: 240, par: 90, stars: [9000, 12000],
+    id: `v3-${n}`, name: `New level ${k}`, world: "meadow", driftlings: 10, quota: 7, release: 2, time: 240, par: 90, stars: [9000, 12000],
     skills: { guide: 2 },
     nodes: { start: { at: [10, 20], h: 0, entrance: true }, fork: { at: [22, 20], h: 0 }, home: { at: [36, 16], h: 0, exit: true }, edge: { at: [32, 28], h: 0 } },
     edges: [{ from: "start", to: "fork" }, { from: "fork", to: "home", via: [[28, 17]] }, { from: "fork", to: "edge", via: [[27, 25]] }],
@@ -949,7 +951,7 @@ function levelBlock(open: boolean) {
     <div class="f"><span>Name</span><input type="text" id="lName" value="${spec.name}" style="width:170px"></div>
     <div class="f"><span>Tip shown at the start</span></div><input type="text" id="lHint" value="${(spec.hint ?? "").replace(/"/g, "&quot;")}">
     <h3>World</h3>${chips("world", [["meadow", "meadow"], ["crystal", "crystal"], ["cloud", "cloud"], ["mushroom", "mushroom"]], spec.world)}
-    <div class="f"><span>Driftlings</span>${stepper("lemmings", spec.lemmings)}</div>
+    <div class="f"><span>Driftlings</span>${stepper("driftlings", spec.driftlings)}</div>
     <div class="f"><span>To save</span>${stepper("quota", spec.quota)}</div>
     <div class="f"><span>Seconds between releases</span>${stepper("release", spec.release, 0.1)}</div>
     <div class="f"><span>Time limit (s)</span>${stepper("time", spec.time, 10)}</div>

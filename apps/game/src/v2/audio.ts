@@ -1,5 +1,5 @@
 /**
- * Audio facade. The procedural engine lives in @lr/audio; this wrapper keeps the
+ * Audio facade. The procedural engine lives in @driftlings/audio; this wrapper keeps the
  * game resilient (no audio before a user gesture, or if Web Audio is unavailable).
  */
 export type Vec3 = [number, number, number];
@@ -26,7 +26,7 @@ export let audio: AudioLike = noop;
 export async function initAudio(): Promise<void> {
   if (audio !== noop) return;
   try {
-    const mod = (await import("@lr/audio")) as unknown as { AudioEngine: new () => AudioLike };
+    const mod = (await import("@driftlings/audio")) as unknown as { AudioEngine: new () => AudioLike };
     const eng = new mod.AudioEngine();
     await eng.init();
     audio = eng;

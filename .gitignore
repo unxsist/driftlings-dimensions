@@ -12,3 +12,7 @@ docs/gate3b/gameplay.webm
 
 # Cloudflare build output
 .cloudflare/
+
+# The local API server's database and thumbnails, and its secrets
+apps/api/data/
+apps/api/.env

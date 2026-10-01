@@ -1,0 +1,25 @@
+{
+  "name": "@driftlings/api",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/node.ts",
+    "start": "tsx src/node.ts",
+    "admin": "tsx src/admin.ts",
+    "smoke": "tsx ../../scripts/api-smoke.mjs",
+    "test": "vitest run --root ../.. apps/api",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@driftlings/levels3": "workspace:*",
+    "@driftlings/net": "workspace:*",
+    "@driftlings/pathsim": "workspace:*",
+    "@hono/node-server": "^2.1.3",
+    "hono": "^4.13.12"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.3",
+    "tsx": "^4.23.15"
+  }
+}

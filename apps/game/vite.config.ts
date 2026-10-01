@@ -30,7 +30,11 @@ function levelSaver(): Plugin {
 
 export default defineConfig({
   plugins: [levelSaver()],
-  server: { port: 5173 },
+  server: {
+    port: 5173,
+    // The community API (`pnpm dev:api`) on the same origin in dev.
+    proxy: { "/api": "http://localhost:8787", "/l/": "http://localhost:8787" },
+  },
   resolve: { dedupe: ["three"] },
   build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", galaxy: "galaxy.html", play: "play.html", graph: "graph.html" } } },
   worker: { format: "es" },

@@ -1,0 +1,15 @@
+{
+  "name": "@driftlings/native",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Prototype desktop shell (Electron) that runs the built game; see docs/native/README.md",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "pnpm --filter @driftlings/game build && electron .",
+    "start:built": "electron ."
+  },
+  "devDependencies": {
+    "electron": "44.5.1"
+  }
+}

@@ -718,7 +718,7 @@ function pick(): number {
 
 // ─── What the armed skill will do ───────────────────────────────────────────
 const WHAT: Record<Skill, string> = {
-  guide: "stands here and turns the others back",
+  guide: "stands at a junction and sends everyone the way you point",
   builder: "takes planks: bridges the next gap it comes to",
   basher: "takes a pickaxe: tunnels through the next rock wall",
   digger: "takes a shovel: digs down through the next soft floor",

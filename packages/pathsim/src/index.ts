@@ -4,3 +4,4 @@ export * from "./score";
 export * from "./graph";
 export * from "./detMath";
 export * from "./version";
+export * from "./replay";

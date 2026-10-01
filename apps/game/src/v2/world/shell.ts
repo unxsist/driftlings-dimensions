@@ -80,10 +80,11 @@ export async function buildShell(o: ShellOptions) {
   sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
 
-  const hazeAmt = uniform(0.85 * theme.haze);
-  /** The player's haze setting (× the grade), until the settings say otherwise. */
-  let hazeSetting = theme.haze;
-  const applyHaze = () => (hazeAmt.value = 0.85 * hazeSetting);
+  // The haze: the world's own, as much as the level asks for, times the player's setting.
+  const hazeAmt = uniform(0.85 * theme.haze * weather.haze);
+  /** The player's haze setting (× the grade): 1 until the settings say otherwise. */
+  let hazeSetting = 1;
+  const applyHaze = () => (hazeAmt.value = 0.85 * theme.haze * weather.haze * hazeSetting);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   scene.fogNode = fog(palette.fog, (rangeFogFactor(float(140), float(520)) as any).mul(hazeAmt).max((exponentialHeightFogFactor(float(0.0035), float(3)) as any).mul(hazeAmt)));
 
@@ -214,7 +215,7 @@ export async function buildShell(o: ShellOptions) {
     },
     pickGround,
     lowHaze: () => (hazeAmt.value = 0.35),
-    /** Haze/fog amount (0 … 1.5 × the default). */
+    /** The player's haze setting (0 … 1.5 × the default): it scales the world's and level's own. */
     setHaze: (k: number) => {
       hazeSetting = k;
       applyHaze();

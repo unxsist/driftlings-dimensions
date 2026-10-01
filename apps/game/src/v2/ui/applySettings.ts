@@ -5,8 +5,12 @@ import { applyUiPrefs } from "./kit";
 import { onSettings, settings, updateSettings, type Settings } from "./settings";
 import { PerfStats } from "../gfx/stats";
 
-/** The game's own grade (the Sunset Portal look), under the player's colour settings. */
-const GRADE = { saturation: 0.3, contrast: 1.1, bloom: 1, vignette: 0.85, exposure: 1.02, haze: 0.45 };
+/**
+ * The game's own grade (the Sunset Portal look), under the player's colour settings. Haze scales
+ * each world's own (`theme.haze`, times the level's `weather.haze`): 0.5625 keeps the Meadow's
+ * (0.8) where it was when the slider ignored the world.
+ */
+const GRADE = { saturation: 0.3, contrast: 1.1, bloom: 1, vignette: 0.85, exposure: 1.02, haze: 0.5625 };
 
 const SHADOW_SIZE = { off: 0, low: 1024, medium: 2048, high: 3072, ultra: 4096 } as const;
 
@@ -52,6 +56,7 @@ export function bindSettings(o: {
       if (size > 0) o.sun.shadow.mapSize.set(size, size);
       o.sun.shadow.radius = g.softShadows ? 3 : 1;
     }
+    // The world multiplies in its own haze and the level's (world/shell.ts).
     o.world?.setHaze?.(g.haze * GRADE.haze);
     o.world?.setGrass?.(g.grass);
     if (o.world?.grass) o.world.grass.wind.value = g.wind;

@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import {
   LIMITS, REPORT_REASONS, WORLDS,
   type DeleteLevelResponse, type LevelDetailResponse, type LevelListResponse, type LevelTab, type LikeResponse,
-  type PlayResponse, type PublishResponse, type ReportReason, type ReportResponse, type ThumbResponse, type World,
+  type PlayResponse, type Problem, type PublishResponse, type ReportReason, type ReportResponse, type ThumbResponse, type World,
 } from "@driftlings/net";
 import { BLOB_KEY } from "../blobs";
 import type { AppEnv, Ctx, PlayerRow } from "../context";
@@ -66,7 +66,10 @@ levels.post("/api/levels", async (c) => {
   try {
     prepared = ctx.game.compile(spec);
   } catch (e) {
-    return fail(422, "invalid_level", "The level doesn't compile.", { problems: [{ code: "compile", level: "error", text: (e as Error).message }] });
+    // levels3 throws a LevelError carrying its problems; anything else becomes one problem.
+    const listed = (e as { problems?: unknown }).problems;
+    const problems = Array.isArray(listed) && listed.length ? (listed as Problem[]) : [{ code: "compile", level: "error" as const, text: (e as Error).message }];
+    return fail(422, "invalid_level", "The level doesn't compile.", { problems });
   }
   const { verdict } = await verifyRun(ctx, { levelKey: "u:new", prepared, replay, claimed, playerId: player.id });
   if (!verdict.passed) fail(422, "not_cleared", "Clear your island once (bring enough Driftlings home) before you share it.");

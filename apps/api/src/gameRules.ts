@@ -1,14 +1,7 @@
-// @ts-nocheck
-// TODO(merge): remove the @ts-nocheck above once the sim track lands in main. This file is the
-// real `GameRules`, built on names that track adds: pathsim's `SIM_VERSION`, `fingerprint`,
-// `decodeReplay` and `verifyReplay`, and levels3's `validate`. Until then it can't typecheck (and
-// it's left out of tsconfig.json); tests and `GAME_RULES=fake` use `fakeGame.ts` instead. After the
-// merge: drop the nocheck line, add this file back to tsconfig.json, and run test/gameRules.test.ts.
-import * as pathsim from "@driftlings/pathsim";
-import { SIM_VERSION, decodeReplay, encodeReplay, fingerprint, verifyReplay, type PathLevel, type Replay as SimReplay } from "@driftlings/pathsim";
+import { SIM_VERSION, decodeReplay, encodeReplay, fingerprint, replayLimits, verifyReplay, type PathLevel, type Replay as SimReplay } from "@driftlings/pathsim";
 import { CAMPAIGN3, compile, parseSpec, runPlan, validate, type LevelSpec } from "@driftlings/levels3";
 import type { Problem } from "@driftlings/net";
-import type { GameRules, PreparedLevel, Replay, Verdict } from "./game";
+import type { GameRules, PreparedLevel, Verdict } from "./game";
 
 /** Where the campaign's level files come from (the Node entry reads them from disk). */
 export interface CampaignSource {
@@ -16,10 +9,7 @@ export interface CampaignSource {
   read(file: string): string | null;
 }
 
-/** Caps for replays sent to the server (generous for any real run, tight for abuse). */
-const REPLAY_LIMITS = { maxInputs: 4000, maxTicks: 60 * 60 * 60 };
-
-/** The real rules: levels3 compiles and validates, pathsim decodes, verifies and fingerprints. */
+/** The real rules: levels3 validates and compiles, pathsim decodes, verifies and fingerprints. */
 export function realGameRules(source: CampaignSource): GameRules {
   const campaign = new Map<string, PreparedLevel | null>();
   const prepare = (spec: LevelSpec): PreparedLevel => {
@@ -30,7 +20,7 @@ export function realGameRules(source: CampaignSource): GameRules {
     label: "pathsim",
     simVersion: String(SIM_VERSION),
     campaignKeys: CAMPAIGN3,
-    campaignLevel(file: string) {
+    campaignLevel(file) {
       if (!(CAMPAIGN3 as readonly string[]).includes(file)) return null;
       if (!campaign.has(file)) {
         const text = source.read(file);
@@ -38,21 +28,22 @@ export function realGameRules(source: CampaignSource): GameRules {
       }
       return campaign.get(file) ?? null;
     },
-    decodeReplay(text: string): Replay {
-      return decodeReplay(text, REPLAY_LIMITS) as Replay;
+    decodeReplay(text, level) {
+      // Caps from the level: its Driftlings, nodes and edges, and its time.
+      return decodeReplay(text, replayLimits(level as PathLevel));
     },
-    verify(level: unknown, replay: Replay): Verdict {
+    verify(level, replay): Verdict {
       const r = verifyReplay(level as PathLevel, replay as SimReplay);
       return { saved: r.saved, dead: r.dead, ticks: r.ticks, score: r.score, stars: r.stars, passed: r.passed, hash: r.hash };
     },
-    limits(level: unknown) {
+    limits(level) {
       const l = level as PathLevel;
       return { maxTicks: l.timeLimit, quota: l.saveQuota };
     },
-    validate(spec: unknown): Problem[] {
-      return validate(spec as LevelSpec) as Problem[];
+    validate(spec): Problem[] {
+      return validate(spec as LevelSpec);
     },
-    compile(spec: unknown): PreparedLevel {
+    compile(spec) {
       return prepare(spec as LevelSpec);
     },
   };
@@ -65,8 +56,7 @@ export function realGameRules(source: CampaignSource): GameRules {
 export function solutionRun(rules: GameRules, spec: LevelSpec): { replay: string; claimed: { saved: number; score: number; ticks: number } } {
   const compiled = compile(spec);
   const { inputs, sim } = runPlan(compiled, spec.solution ?? []);
-  // TODO(merge): use pathsim's replay version constant if it exports one under another name.
-  const replay = encodeReplay({ v: pathsim.REPLAY_VERSION ?? 1, seed: 1, ticks: sim.tick, inputs });
-  const v = rules.verify(compiled.level, rules.decodeReplay(replay));
+  const replay = encodeReplay({ v: SIM_VERSION, seed: 1, ticks: sim.tick, inputs });
+  const v = rules.verify(compiled.level, rules.decodeReplay(replay, compiled.level));
   return { replay, claimed: { saved: v.saved, score: v.score, ticks: v.ticks } };
 }

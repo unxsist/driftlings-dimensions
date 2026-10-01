@@ -28,7 +28,7 @@ export function sameSim(ctx: Ctx, simVersion: string): void {
 export async function verifyRun(ctx: Ctx, o: { levelKey: string; prepared: PreparedLevel; replay: string; claimed: ClaimedResult; playerId: string }): Promise<{ replay: Replay; verdict: Verdict }> {
   let replay: Replay;
   try {
-    replay = ctx.game.decodeReplay(o.replay);
+    replay = ctx.game.decodeReplay(o.replay, o.prepared.level);
   } catch (e) {
     return fail(400, "bad_replay", `That replay doesn't read (${(e as Error).message}).`);
   }

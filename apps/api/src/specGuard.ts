@@ -1,4 +1,4 @@
-import { LIMITS, WORLDS, type Problem } from "@driftlings/net";
+import { LIMITS, WORLDS, type Problem, type ProblemTarget } from "@driftlings/net";
 import { profane } from "./words";
 
 /**
@@ -62,10 +62,12 @@ const isPoint = (v: unknown) => Array.isArray(v) && (v.length === 2 || v.length 
 /** Check a published spec's shape. Returns the clean copy and any problems (errors only). */
 export function guardSpec(raw: unknown): { spec: Record<string, unknown>; problems: Problem[] } {
   const problems: Problem[] = [];
-  const bad = (target: string, text: string) => problems.push({ code: "shape", level: "error", text, target });
+  const bad = (target: ProblemTarget | string, text: string) => {
+    problems.push({ code: "shape", level: "error", text, target: typeof target === "string" ? { field: target } : target });
+  };
   const clean = cleanJson(raw);
   if ("why" in clean) {
-    bad(clean.at || "spec", clean.why);
+    bad({ field: clean.at || "spec" }, clean.why);
     return { spec: {}, problems };
   }
   const s = clean.value;
@@ -77,7 +79,7 @@ export function guardSpec(raw: unknown): { spec: Record<string, unknown>; proble
   const title = typeof s.name === "string" ? s.name.trim() : "";
   if (title.length < LIMITS.titleMin || title.length > LIMITS.titleMax) bad("name", `The title is ${LIMITS.titleMin} to ${LIMITS.titleMax} characters.`);
   if (!WORLDS.includes(s.world as never)) bad("world", "The world is meadow, crystal, cloud or mushroom.");
-  if (s.hint !== undefined && (typeof s.hint !== "string" || s.hint.length > LIMITS.aboutMax)) bad("hint", `The hint is at most ${LIMITS.aboutMax} characters.`);
+  if (s.hint !== undefined && (typeof s.hint !== "string" || s.hint.length > LIMITS.hintMax)) bad("hint", `The hint is at most ${LIMITS.hintMax} characters.`);
   if (!isInt(s.driftlings, 1, 200)) bad("driftlings", "Between 1 and 200 Driftlings.");
   if (!isInt(s.quota, 1, 200) || (isInt(s.driftlings, 1, 200) && (s.quota as number) > (s.driftlings as number))) bad("quota", "The number needed is at least 1 and no more than the Driftlings.");
   if (s.perfect !== undefined && !isInt(s.perfect, 1, 200)) bad("perfect", "The perfect bonus needs a whole number.");
@@ -92,14 +94,14 @@ export function guardSpec(raw: unknown): { spec: Record<string, unknown>; proble
     if (names.length < 2 || names.length > LIMITS.specNodes) bad("nodes", `Between 2 and ${LIMITS.specNodes} points.`);
     for (const n of names) {
       const node = s.nodes[n];
-      if (!NODE_NAME.test(n)) bad(n, `"${n}": point names are letters, digits, dashes and underscores, starting with a letter.`);
-      else if (!isObj(node) || !isPoint(node.at) || (node.at as unknown[]).length !== 2 || !isNum(node.h, -100, 100)) bad(n, `"${n}" needs a place (at) and a height (h).`);
+      if (!NODE_NAME.test(n)) bad({ node: n }, `"${n}": point names are letters, digits, dashes and underscores, starting with a letter.`);
+      else if (!isObj(node) || !isPoint(node.at) || (node.at as unknown[]).length !== 2 || !isNum(node.h, -100, 100)) bad({ node: n }, `"${n}" needs a place (at) and a height (h).`);
     }
   }
   if (!Array.isArray(s.edges) || s.edges.length < 1 || s.edges.length > LIMITS.specEdges) bad("edges", `Between 1 and ${LIMITS.specEdges} paths.`);
   else {
     s.edges.forEach((e, k) => {
-      const at = isObj(e) && typeof e.name === "string" ? e.name : `edges[${k}]`;
+      const at = { edge: k };
       if (!isObj(e) || typeof e.from !== "string" || typeof e.to !== "string") return bad(at, "Each path joins two points (from, to).");
       if (e.name !== undefined && (typeof e.name !== "string" || !NODE_NAME.test(e.name))) bad(at, "Path names are letters, digits, dashes and underscores.");
       if (e.via !== undefined && (!Array.isArray(e.via) || e.via.length > 64 || !e.via.every(isPoint))) bad(at, "A path bends through at most 64 points.");
@@ -109,7 +111,7 @@ export function guardSpec(raw: unknown): { spec: Record<string, unknown>; proble
     if (!isObj(s.meta)) bad("meta", "meta should be an object.");
     else {
       if (s.meta.about !== undefined && (typeof s.meta.about !== "string" || s.meta.about.length > LIMITS.aboutMax)) bad("meta.about", `The blurb is at most ${LIMITS.aboutMax} characters.`);
-      if (s.meta.author !== undefined && (typeof s.meta.author !== "string" || s.meta.author.length > LIMITS.nameMax)) bad("meta.author", "The author name is too long.");
+      if (s.meta.author !== undefined && (typeof s.meta.author !== "string" || s.meta.author.length > LIMITS.authorMax)) bad("meta.author", "The author name is too long.");
     }
   }
   return { spec: s, problems };
@@ -118,16 +120,17 @@ export function guardSpec(raw: unknown): { spec: Record<string, unknown>; proble
 /** Words we don't allow in a level's title, blurb, hint and names. */
 export function wordProblems(spec: Record<string, unknown>): Problem[] {
   const out: Problem[] = [];
-  const check = (target: string, text: unknown) => {
+  const check = (target: ProblemTarget, text: unknown) => {
     if (typeof text === "string" && profane(text)) out.push({ code: "words", level: "error", text: "Let's keep it kind: please change this wording.", target });
   };
-  check("name", spec.name);
-  check("hint", spec.hint);
+  check({ field: "name" }, spec.name);
+  check({ field: "hint" }, spec.hint);
   const meta = isObj(spec.meta) ? spec.meta : {};
-  check("meta.about", meta.about);
-  check("meta.author", meta.author);
-  if (isObj(spec.nodes)) for (const n of Object.keys(spec.nodes)) check(n, n);
-  if (Array.isArray(spec.edges)) for (const e of spec.edges) if (isObj(e)) check(String(e.name ?? ""), e.name);
+  check({ field: "meta.about" }, meta.about);
+  check({ field: "meta.author" }, meta.author);
+  if (isObj(spec.nodes)) for (const n of Object.keys(spec.nodes)) check({ node: n }, n);
+  if (isObj(spec.beacons)) for (const b of Object.keys(spec.beacons)) check({ beacon: b }, b);
+  if (Array.isArray(spec.edges)) spec.edges.forEach((e, k) => isObj(e) && check({ edge: k }, e.name));
   return out;
 }
 

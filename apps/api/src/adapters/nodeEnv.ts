@@ -53,21 +53,12 @@ export function campaignFromDisk() {
   };
 }
 
-/** The game rules: the real ones, or the stand-in when `GAME_RULES=fake`. */
+/** The game rules: the real ones (pathsim and levels3), or the stand-in when `GAME_RULES=fake`. */
 export async function loadGameRules(env: Env): Promise<GameRules> {
   if (env.GAME_RULES === "fake") {
     const { fakeGame } = await import("../fakeGame");
     return fakeGame();
   }
-  try {
-    const { realGameRules } = await import("../gameRules");
-    const rules = realGameRules(campaignFromDisk());
-    if (!rules.simVersion || rules.simVersion === "undefined") throw new Error("pathsim has no SIM_VERSION yet");
-    return rules;
-  } catch (e) {
-    throw new Error(
-      `The real game rules didn't load (${(e as Error).message}).\n` +
-        "pathsim's replay verifier may not be merged yet: set GAME_RULES=fake in apps/api/.env to run on the stand-in.",
-    );
-  }
+  const { realGameRules } = await import("../gameRules");
+  return realGameRules(campaignFromDisk());
 }

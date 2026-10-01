@@ -17,8 +17,8 @@ export interface GameRules {
   readonly campaignKeys: readonly string[];
   /** A campaign level by file name, compiled, or null if there's no such level. */
   campaignLevel(file: string): PreparedLevel | null;
-  /** Decode a replay string strictly; throws on anything malformed or over the caps. */
-  decodeReplay(text: string): Replay;
+  /** Decode a replay for a level strictly (caps from the level); throws on anything malformed. */
+  decodeReplay(text: string, level: unknown): Replay;
   /** Re-run a replay on a level and score it (pure and deterministic). */
   verify(level: unknown, replay: Replay): Verdict;
   /** Limits read from a compiled level. */

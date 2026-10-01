@@ -2,10 +2,10 @@ import type { Problem } from "@driftlings/net";
 import type { GameRules, PreparedLevel, Replay, Verdict } from "./game";
 
 /**
- * A stand-in for the real game rules: tests use it, and `GAME_RULES=fake` runs the dev server on
- * it before pathsim's replay verifier exists. Nothing is simulated: a fake replay simply states
- * its outcome, `fake1:<seed>:<ticks>:<saved>`, and the "verifier" scores that deterministically.
- * Never run a public server on it: anyone could claim any score.
+ * A stand-in for the real game rules: the route tests use it (fast, and with outcomes chosen at
+ * will), and `GAME_RULES=fake` runs the dev server on it. Nothing is simulated: a fake replay
+ * simply states its outcome, `fake1:<seed>:<ticks>:<saved>`, and the "verifier" scores that
+ * deterministically. Never run a public server on it: anyone could claim any score.
  */
 
 export interface FakeLevel {
@@ -100,9 +100,10 @@ export function fakeGame(o: { simVersion?: string } = {}): GameRules {
       if (!campaign.has(file)) campaign.set(file, compileFake(spec));
       return campaign.get(file)!;
     },
-    decodeReplay(text): Replay {
+    decodeReplay(text, level): Replay {
       const m = REPLAY.exec(text);
       if (!m) throw new Error("not a replay");
+      if (Number(m[2]) > (level as FakeLevel).maxTicks * 2) throw new Error("too long");
       return { v: 1, seed: Number(m[1]), ticks: Number(m[2]), inputs: [{ saved: Number(m[3]) }] };
     },
     verify(level, replay): Verdict {

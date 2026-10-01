@@ -52,11 +52,12 @@ describe("publishing", () => {
     const h = await setup();
     const a = await h.anon();
     const post = (spec: unknown) => h.call("POST", "/api/levels", { token: a.token, body: { ...h.publishBody(), spec } });
+    /** A problem whose target names `target` (a field, or a node). */
     const problemFor = async (spec: unknown, target: string) => {
       const r = await post(spec);
       expect(r.status, target).toBe(422);
       expect(r.json.error).toBe("invalid_level");
-      const targets: string[] = r.json.problems.map((p: { target: string }) => p.target);
+      const targets: string[] = r.json.problems.map((p: { target: { field?: string; node?: string } }) => p.target.field ?? p.target.node);
       expect(targets.some((t) => t === target || t.startsWith(`${target}[`)), `${target} in ${targets}`).toBe(true);
     };
     const { name: _n, ...noName } = fakeSpec();
@@ -89,14 +90,15 @@ describe("publishing", () => {
     const h = await setup();
     const a = await h.anon();
     for (const [spec, target] of [
-      [fakeSpec({ name: "Shit Island" }), "name"],
-      [fakeSpec({ meta: { about: "what the fuck" } }), "meta.about"],
-      [fakeSpec({ nodes: { start: { at: [0, 0], h: 0, entrance: true }, bitch: { at: [5, 0], h: 0, exit: true } }, edges: [{ from: "start", to: "bitch" }] }), "bitch"],
+      [fakeSpec({ name: "Shit Island" }), { field: "name" }],
+      [fakeSpec({ meta: { about: "what the fuck" } }), { field: "meta.about" }],
+      [fakeSpec({ nodes: { start: { at: [0, 0], h: 0, entrance: true }, bitch: { at: [5, 0], h: 0, exit: true } }, edges: [{ from: "start", to: "bitch" }] }), { node: "bitch" }],
+      [fakeSpec({ edges: [{ from: "start", to: "fork" }, { name: "wanker", from: "fork", to: "home" }] }), { edge: 1 }],
     ] as const) {
       const r = await h.call("POST", "/api/levels", { token: a.token, body: h.publishBody(spec) });
       expect(r.status).toBe(422);
       expect(r.json.error).toBe("profanity");
-      expect(r.json.problems[0].target).toBe(target);
+      expect(r.json.problems[0].target).toEqual(target);
     }
   });
 

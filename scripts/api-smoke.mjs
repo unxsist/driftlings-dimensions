@@ -75,7 +75,7 @@ async function material() {
   // The real rules: the campaign's first level and its reference solution.
   const { realGameRules, solutionRun } = await import("../apps/api/src/gameRules.ts");
   const { campaignFromDisk } = await import("../apps/api/src/adapters/nodeEnv.ts");
-  const { parseSpec } = await import("@driftlings/levels3");
+  const { parseSpec } = await import("../packages/levels3/src/index.ts");
   const rules = realGameRules(campaignFromDisk());
   ok(rules.simVersion === health.simVersion, `this checkout's sim version (${rules.simVersion}) differs from the server's (${health.simVersion})`);
   const file = rules.campaignKeys[0];

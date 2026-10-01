@@ -17,13 +17,7 @@ const env = readEnv();
 const config = loadConfig(env);
 const db = openDb(env);
 const applied = await migrate(db, readMigrations());
-let game: GameRules;
-try {
-  game = await loadGameRules(env);
-} catch (e) {
-  console.error(`\n${(e as Error).message}\n`);
-  process.exit(1);
-}
+const game: GameRules = await loadGameRules(env);
 
 let mailer: Mailer | null = null;
 if (env.RESEND_API_KEY) mailer = resendMailer(env.RESEND_API_KEY, env.MAIL_FROM || "Driftlings <onboarding@resend.dev>");

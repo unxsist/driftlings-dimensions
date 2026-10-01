@@ -25,7 +25,9 @@ export const LIMITS = {
   /** Level titles (the spec's `name`) and blurbs (`meta.about`). */
   titleMin: 1,
   titleMax: 48,
-  aboutMax: 280,
+  aboutMax: 600,
+  hintMax: 240,
+  authorMax: 40,
   /** A report's free-text note. */
   reportNoteMax: 500,
   /** Publishes per player per day, and per network address per day. */
@@ -38,7 +40,7 @@ export const LIMITS = {
   aroundSpan: 2,
   /** Level cards per page. */
   pageSize: 24,
-  /** Spec shape caps (the full rules live in levels3's `validate`). */
+  /** Outer caps on a spec's shape (levels3's `validate` and its CAPS hold the real rules). */
   specNodes: 200,
   specEdges: 400,
   specDepth: 10,
@@ -71,7 +73,7 @@ export const LIMITS = {
  * - bad_name: a player name breaks the rules (422).
  * - name_taken: another player has that name (409).
  * - already_reported: this player has reported this level already (409).
- * - bad_image: a thumbnail isn't a WebP or PNG (415) or is too big (413).
+ * - bad_image: a thumbnail isn't a WebP or PNG (415); too big is too_large (413).
  * - bad_link: a magic link or auth code is unknown, used or expired (400).
  * - provider_unavailable: that sign-in provider isn't configured on this server (404).
  * - provider_failed: the provider refused or failed the exchange (502).
@@ -83,13 +85,27 @@ export type ApiErrorCode =
   | "invalid_level" | "not_cleared" | "profanity" | "bad_name" | "name_taken" | "already_reported"
   | "bad_image" | "bad_link" | "provider_unavailable" | "provider_failed" | "server_error";
 
-/** A friendly problem with a level (from levels3's `validate`, or the server's shape and word checks). */
+/**
+ * What a problem is about, to jump to it in the editor: a node (by name), an edge (by index in
+ * `spec.edges`), a placed prop (by index), a beacon (by name), or a field of the spec such as
+ * "name" or "meta.about" (the server's own shape and word checks).
+ */
+export interface ProblemTarget {
+  node?: string;
+  edge?: number;
+  prop?: number;
+  beacon?: string;
+  field?: string;
+}
+
+/** A friendly problem with a level (levels3's `validate`, or the server's shape and word checks). */
 export interface Problem {
+  /** Stable, for code: "exit-many", "unreachable", "shape", "words", … */
   code: string;
+  /** Errors stop a level being published; warnings and notes don't. */
   level: "error" | "warn" | "info";
   text: string;
-  /** What it's about, e.g. a node or edge name, or a field like "name" or "meta.about". */
-  target?: string;
+  target?: ProblemTarget;
 }
 
 export interface ApiErrorBody {
@@ -204,9 +220,10 @@ export interface ClaimedResult {
 /** `POST /api/runs`. */
 export interface RunRequest {
   levelKey: LevelKey;
-  /** pathsim's `encodeReplay` string. */
+  /** pathsim's `encodeReplay` string, played with seed 1. */
   replay: string;
   claimed: ClaimedResult;
+  /** `String(SIM_VERSION)` from pathsim. */
   simVersion: string;
   /** pathsim's `fingerprint` of the compiled level the run was played on. */
   fingerprint: string;

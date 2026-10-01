@@ -6,6 +6,7 @@ import { secureRandom } from "./crypto";
 import { session } from "./guards";
 import { ApiError } from "./http";
 import { dbRateLimiter } from "./limits";
+import { auth } from "./routes/auth";
 
 export type { Deps } from "./context";
 
@@ -53,6 +54,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     c.header("Cache-Control", "no-store");
     return c.json(body);
   });
+  app.route("/", auth);
 
   app.notFound((c) => c.json({ error: "not_found", message: "Nothing lives at that path." }, 404));
   app.onError((err, c) => {

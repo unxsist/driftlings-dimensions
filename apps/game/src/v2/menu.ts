@@ -45,7 +45,7 @@ const level = gen.level;
 const trails = gen.compiled.edges.filter((e) => e.kind === "walk").map((e) => e.pts.map((p) => new Vector3(p[0], p[1], p[2])));
 const isl = gen.decor.island;
 const overview = new Vector3(isl.cx, def.heightAt(isl.cx, isl.cz), isl.cz);
-const driftlingsP = SimDriftlings.create("/assets/lemming_v4.glb");
+const driftlingsP = SimDriftlings.create("/assets/driftling.glb");
 load.begin("world", "Planting the island");
 const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview }, def);
 load.end("world");

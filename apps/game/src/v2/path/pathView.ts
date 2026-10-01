@@ -1,5 +1,5 @@
 import { ACTOR_BUBBLE as FLAG_BUBBLE, ACTOR_CLIMBER as C2, ACTOR_FLOATER as F2, ACTOR_LANTERN as LN2, ActorState as S2, SIGNPOST, type ActorArrays, type ActorView } from "../actors/actorView";
-import { FLAG_CLIMBER, FLAG_FLOATER, FLAG_LANTERN, LState, edgePoint, h32, type PathLevel, type PathSim } from "@driftlings/pathsim";
+import { FLAG_CLIMBER, FLAG_FLOATER, FLAG_LANTERN, LState, SPLAT_HEIGHT, edgePoint, h32, type PathLevel, type PathSim } from "@driftlings/pathsim";
 
 const Q = 1024;
 /** How far above its node the portal hangs (driftlings drift down from it). */
@@ -16,6 +16,7 @@ export class PathView implements ActorView {
   stats = { spawned: 0 };
   tick = 0;
   private sway: Float32Array;
+  private cliff: Uint8Array;
   /** Where arriving driftlings come out of (the portal's core, Q); they drift down to the path. */
   arriveFrom: [number, number, number] | null = null;
 
@@ -26,9 +27,12 @@ export class PathView implements ActorView {
       x: new Int32Array(n), y: new Int32Array(n), z: new Int32Array(n),
       heading: new Int16Array(n), face: new Int16Array(n),
       state: new Uint8Array(n), flags: new Uint8Array(n), fuse: new Int16Array(n).fill(-1), count: new Int16Array(n), timer: new Int32Array(n),
-      speed: new Uint8Array(n), pause: new Int16Array(n), fallStart: new Int32Array(n),
+      speed: new Uint8Array(n), pause: new Int16Array(n), fallStart: new Int32Array(n), fear: new Uint8Array(n),
     };
     this.sway = new Float32Array(n);
+    // Nodes where a deadly drop begins (as far as an umbrella-less walker is concerned).
+    this.cliff = new Uint8Array(sim.level.nodes.length);
+    for (const e of sim.level.edges) if (e.kind === "drop" && (e.drop ?? 0) > SPLAT_HEIGHT) this.cliff[e.a] = 1;
     this.sync();
   }
 
@@ -103,6 +107,13 @@ export class PathView implements ActorView {
       V.heading[i] = heading; V.face[i] = heading;
       V.state[i] = state; V.flags[i] = flags; V.fuse[i] = L.fuse[i]!; V.count[i] = count; V.timer[i] = timer;
       V.speed[i] = st === LState.RIDE ? 0 : L.speed[i]!; V.fallStart[i] = fallStart;
+      // Teetering: walking the last stretch before a node where a deadly drop starts, no umbrella.
+      let fear = 0;
+      if (st === LState.WALK && !(L.flags[i]! & FLAG_FLOATER)) {
+        const end = L.dir[i]! > 0 ? E.b : E.a, left = L.dir[i]! > 0 ? E.cum[E.cum.length - 1]! - L.s[i]! : L.s[i]!;
+        fear = this.cliff[end] && left < 1.6 * Q ? 1 : 0;
+      }
+      V.fear[i] = fear;
     }
   }
 

@@ -62,7 +62,7 @@ const wv = (p: [number, number, number]) => new Vector3(p[0] / Q, p[1] / Q, p[2]
 const trails = gen.compiled.edges.filter((e) => (e.kind === "walk" || e.kind === "tunnel" || e.kind === "blast") && !e.cave).map((e) => e.pts.map((p) => new Vector3(p[0], p[1], p[2])));
 const isl = gen.decor.island;
 const overview = new Vector3(isl.cx, def.heightAt(isl.cx, isl.cz), isl.cz);
-const driftlingsP = SimDriftlings.create(`/assets/${q.get("model") ?? "lemming_v4"}.glb`);
+const driftlingsP = SimDriftlings.create(`/assets/${q.get("model") ?? "driftling"}.glb`);
 load.begin("world", "Planting the island");
 const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview, lanterns: (level.skills.lantern ?? 0) > 0 }, def);
 load.end("world");
@@ -89,6 +89,8 @@ await arrows.loadKits();
 const showDefaults = () => (arrows.group.children[0]!.visible = settings().gameplay.showDefaults);
 showDefaults();
 onSettings(showDefaults);
+driftlings.still = settings().access.reduceMotion;
+onSettings((st) => (driftlings.still = st.access.reduceMotion));
 const links = new LinkProps(level);
 world.scene.add(links.group);
 await links.loadKits();
@@ -262,6 +264,7 @@ function act(t: Target) {
     return;
   }
   send({ tick: sim.tick, kind: "assign", driftling: i, skill: selected });
+  driftlings.onPicked(i, performance.now() / 1000);
 }
 
 // ─── Sim events → world, audio, HUD ─────────────────────────────────────────

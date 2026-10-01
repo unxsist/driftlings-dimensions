@@ -35,6 +35,8 @@ export interface ActorArrays {
   heading: Int16Array; face: Int16Array;
   state: Uint8Array; flags: Uint8Array; fuse: Int16Array; count: Int16Array; timer: Int32Array;
   speed: Uint8Array; pause: Int16Array; fallStart: Int32Array;
+  /** 1: walking up to the lip of a drop that would be the end of it (no umbrella): it wobbles. */
+  fear: Uint8Array;
 }
 
 export interface ActorView {

@@ -29,6 +29,10 @@ interface Actor {
   shown: boolean;
   scale: number;
   landUntil: number;
+  /** A short wave when it's given a skill (until this time). */
+  pickedUntil: number;
+  /** How scared it is right now (eases 0 … 1): the wobble at a cliff edge. */
+  fear: number;
 }
 
 const Q = 1024;
@@ -36,13 +40,17 @@ const Q = 1024;
  * Half the distance each model's feet cover per walk cycle. Tying the clip rate to this keeps
  * the feet planted instead of sliding (the "clumsy" look at Gate 1).
  */
-export const STRIDE_BY_MODEL: Record<string, number> = { lemming: 0.1, lemming_v1: 0.21, lemming_v2: 0.14, lemming_v3: 0.2, lemming_v4: 0.21 };
+export const STRIDE_BY_MODEL: Record<string, number> = { lemming: 0.1, lemming_v1: 0.21, lemming_v2: 0.14, lemming_v3: 0.2, lemming_v4: 0.21, driftling: 0.21 };
+
+const WOBBLE = new Quaternion(), FORWARD = new Vector3(0, 0, 1);
 
 /**
  * Draws the simulation's driftlings as felt plush characters: positions interpolated between
  * sim ticks, yaw eased toward the sim heading, and an animation per sim state.
  */
 export class SimDriftlings {
+  /** Reduced motion: no wobbling. */
+  still = false;
   readonly group = new Group();
   private actors: Actor[] = [];
   private model!: { scene: Object3D; clips: AnimationClip[] };
@@ -154,7 +162,7 @@ export class SimDriftlings {
       bubble.renderOrder = 6;
       this.group.add(bubble);
       actions.walk!.play();
-      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, mats, ghosted: false, exitFrom: null, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0 });
+      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, mats, ghosted: false, exitFrom: null, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0, pickedUntil: 0, fear: 0 });
     }
     return this.actors[i]!;
   }
@@ -293,6 +301,14 @@ export class SimDriftlings {
     }
   }
 
+  /** It was just given a skill: a quick happy wave (only while it's walking along). */
+  onPicked(i: number, now: number) {
+    const a = this.actor(i);
+    a.pickedUntil = now + 0.7;
+    this.play(a, "wave", 0.1);
+    a.actions.wave?.reset().play();
+  }
+
   /** World position (feet) of driftling i, or null when not visible. */
   positionOf(i: number): Vector3 | null {
     const a = this.actors[i];
@@ -338,8 +354,10 @@ export class SimDriftlings {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       a.yaw += d * (1 - Math.exp(-dt * 10));
       q.setFromAxisAngle(new Vector3(0, 1, 0), a.yaw);
-      // Gravity: stand on walls and ceilings, turning smoothly into a new down.
       a.root.quaternion.copy(q);
+      // At the lip of a deadly drop: a nervous side-to-side wobble (none with reduced motion).
+      a.fear += ((L.fear[i] ? 1 : 0) - a.fear) * Math.min(1, dt * 6);
+      if (a.fear > 0.01 && !this.still) a.root.quaternion.multiply(WOBBLE.setFromAxisAngle(FORWARD, Math.sin(now * 19 + i) * 0.14 * a.fear));
 
       const floater = (L.flags[i]! & FLAG_FLOATER) !== 0;
       let clip = "walk";
@@ -354,6 +372,7 @@ export class SimDriftlings {
         case LState.EXITING: clip = "cheer"; break;
       }
       if (clip === "walk" && now < a.landUntil) clip = "land";
+      if (clip === "walk" && now < a.pickedUntil) clip = "wave";
       // Standing still a moment: looking about (dawdlers) or sniffing something (curious ones).
       if (clip === "walk" && L.pause[i]! > 0) clip = (i + Math.floor(sim.tick / 200)) % 3 === 0 ? "idle_look" : "idle";
       if (clip === "wave" && a.clip === "wave" && !a.actions.wave!.isRunning()) a.actions.wave!.reset().play();

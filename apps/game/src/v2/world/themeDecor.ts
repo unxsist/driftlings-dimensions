@@ -46,7 +46,7 @@ export function worldModels(theme: Theme): string[] {
   for (const s of SCATTER[theme.id]) kits.add(s.kit);
   const b = BIGS[theme.trees];
   if (b) kits.add(b.kit);
-  return ["tree", "rocks", "flowers", "mushrooms", "butterfly", "portal", "home", "lemming_v4", "tools", "umbrella", "items", ...kits].map((n) => `/assets/${n}.glb`);
+  return ["tree", "rocks", "flowers", "mushrooms", "butterfly", "portal", "home", "driftling", "tools", "umbrella", "items", ...kits].map((n) => `/assets/${n}.glb`);
 }
 
 /** Rocks take on the world's stone (a multiply tint on their materials). */

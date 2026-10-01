@@ -31,7 +31,7 @@ import { TwoFinger } from "../gfx/twoFinger";
  */
 loadFonts();
 const load = loading({ gpu: 1, models: 4, world: 2, shaders: 2 });
-preload(["/assets/galaxy.glb", "/assets/meadow.glb", "/assets/crystal.glb", "/assets/cloud.glb", "/assets/mushroom.glb", "/assets/lemming_v4.glb"]);
+preload(["/assets/galaxy.glb", "/assets/meadow.glb", "/assets/crystal.glb", "/assets/cloud.glb", "/assets/mushroom.glb", "/assets/driftling.glb"]);
 const stopModels = load.models("models");
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 load.begin("gpu");
@@ -336,7 +336,7 @@ const mushroom = buildWorld("mushroom", "Mushroom Forest", new Vector3(28, 3, -8
 // A few Driftlings strolling round each open world's home island.
 const parades: DriftlingParade[] = [];
 try {
-  const model = await DriftlingParade.load("/assets/lemming_v4.glb");
+  const model = await DriftlingParade.load("/assets/driftling.glb");
   for (const w of worlds) {
     if (!w.open || !w.home) continue;
     w.group.updateMatrixWorld(true);

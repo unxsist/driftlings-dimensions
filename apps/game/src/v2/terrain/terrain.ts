@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, type Material } from "three/webgpu";
 import { terrainMaterial } from "./terrainMaterial";
 
-interface ChunkMesh {
+/** One chunk's mesh data, as the terrain worker sends it. */
+export interface ChunkMesh {
   ci: number;
   positions: Float32Array;
   normals: Float32Array;
@@ -30,7 +31,18 @@ export class Terrain {
   onUpdate: (chunks: Mesh[]) => void = () => {};
   /** Raw mesh data of the initial bake (for scattering grass/flowers). */
   initial: ChunkMesh[] = [];
+  /**
+   * Raw mesh data of the latest full bake (the first, or the last `reload`). It's shared with the
+   * chunks' geometry: read it, don't change it.
+   */
+  latest: ChunkMesh[] = [];
+  /** Called after every full bake (the first and each `reload`) with its chunk data. */
+  onBaked: ((chunks: ChunkMesh[]) => void) | null = null;
   ready: Promise<void>;
+  /** Who waits for the bakes asked for so far, in order (the worker answers them in order). */
+  private waiting: ((chunks: ChunkMesh[]) => void)[] = [];
+  /** The last batch of chunk meshes (a full bake's, when "baked" follows it). */
+  private lastMeshes: ChunkMesh[] = [];
 
   /** Drawn as the other phase's watercolor ghost (echo levels). */
   private ghostMat: Material | null = null;
@@ -38,21 +50,23 @@ export class Terrain {
 
   constructor(fieldBytes: Uint8Array, otherBytes?: Uint8Array) {
     this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-    this.ready = new Promise((res) => {
-      this.worker.onmessage = (ev) => {
-        const msg = ev.data;
-        if (msg.type === "meshes") {
-          this.dims = msg.dims as [number, number, number];
-          if (!this.initial.length) this.initial = (msg.meshes as ChunkMesh[]).map((m) => ({ ...m, positions: m.positions.slice(), normals: m.normals.slice(), mats: m.mats.slice(), indices: m.indices.slice() }));
-          this.apply(msg.meshes as ChunkMesh[]);
-        }
-        if (msg.type === "carved") console.log(`[terrain] carved ${msg.cells} cells, remeshing ${msg.chunks} chunks`);
-        if (msg.type === "baked") {
-          console.log(`[terrain] bake ${Math.round(msg.ms[0])} ms, mesh ${Math.round(msg.ms[1])} ms`);
-          res();
-        }
-      };
-    });
+    this.ready = new Promise((res) => this.waiting.push(() => res()));
+    this.worker.onmessage = (ev) => {
+      const msg = ev.data;
+      if (msg.type === "meshes") {
+        this.dims = msg.dims as [number, number, number];
+        if (!this.initial.length) this.initial = (msg.meshes as ChunkMesh[]).map((m) => ({ ...m, positions: m.positions.slice(), normals: m.normals.slice(), mats: m.mats.slice(), indices: m.indices.slice() }));
+        this.lastMeshes = msg.meshes as ChunkMesh[];
+        this.apply(msg.meshes as ChunkMesh[]);
+      }
+      if (msg.type === "carved") console.log(`[terrain] carved ${msg.cells} cells, remeshing ${msg.chunks} chunks`);
+      if (msg.type === "baked") {
+        console.log(`[terrain] bake ${Math.round(msg.ms[0])} ms, mesh ${Math.round(msg.ms[1])} ms`);
+        this.latest = this.lastMeshes;
+        this.waiting.shift()?.(this.latest);
+        this.onBaked?.(this.latest);
+      }
+    };
     this.worker.onerror = (e) => console.error("[terrain] worker error", e.message);
     this.worker.onmessageerror = () => console.error("[terrain] worker message error");
     this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer, otherBytes: otherBytes?.buffer }, [fieldBytes.buffer, ...(otherBytes ? [otherBytes.buffer] : [])]);
@@ -152,9 +166,15 @@ export class Terrain {
     this.batches.set(b, mesh);
   }
 
-  /** Reset to pristine baked terrain (restart), optionally with edits re-applied (rewind). */
-  reload(fieldBytes: Uint8Array, brushes?: unknown[], otherBytes?: Uint8Array, otherBrushes?: unknown[]) {
+  /**
+   * Reset to pristine baked terrain (restart), optionally with edits re-applied (rewind), or show
+   * a freshly baked field (the editor). Resolves with the new bake's chunk data once it's drawn
+   * (`onBaked` hears of it too).
+   */
+  reload(fieldBytes: Uint8Array, brushes?: unknown[], otherBytes?: Uint8Array, otherBrushes?: unknown[]): Promise<ChunkMesh[]> {
+    const baked = new Promise<ChunkMesh[]>((res) => this.waiting.push(res));
     this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer, brushes, otherBytes: otherBytes?.buffer, otherBrushes }, [fieldBytes.buffer, ...(otherBytes ? [otherBytes.buffer] : [])]);
+    return baked;
   }
 
   /** Replay the simulation's terrain edits (identical integer brushes → identical mesh). */
@@ -169,5 +189,23 @@ export class Terrain {
 
   get chunks(): Mesh[] {
     return [...this.meshes.values()];
+  }
+
+  /** Stop the worker and free every mesh and the materials (the ghost one too, if set). */
+  dispose() {
+    this.worker.terminate();
+    this.waiting = [];
+    this.onBaked = null;
+    this.onUpdate = () => {};
+    for (const m of this.meshes.values()) m.geometry.dispose();
+    for (const m of this.batches.values()) {
+      this.group.remove(m);
+      m.geometry.dispose();
+    }
+    this.meshes.clear();
+    this.batches.clear();
+    this.material.dispose();
+    this.ghostMat?.dispose();
+    this.group.removeFromParent();
   }
 }

@@ -2,7 +2,7 @@ import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeM
 import { LocalLight } from "../gfx/localLights";
 import { color, sin, time, uniform } from "three/tsl";
 import { BASE_Y, CAMPAIGN3, generate, parseSpec, type Generated } from "@driftlings/levels3";
-import type { WorldDef } from "../world/worldDefs";
+import type { PropPlacement, Weather, WorldDef } from "../world/worldDefs";
 import { makeStream } from "../world/water";
 import { Mist } from "../world/particles";
 import { themeOf } from "../world/theme";
@@ -26,11 +26,21 @@ export const allLevelFiles = (): string[] => Object.keys(FILES).map((f) => f.spl
  * its island's terrain (`field`, the slow part) — or it comes from the cache of an earlier visit.
  */
 export function loadLevel(name: string): { gen: Generated; field: Promise<Uint8Array>; def: WorldDef } {
-  const text = levelText(name);
-  const field = bakedField(name, text);
+  return loadLevelFromText(name, levelText(name));
+}
+
+/**
+ * A level from its text (a community level, the editor's draft), the same way: `key` names it
+ * (the baked-terrain cache keeps one island per key).
+ */
+export function loadLevelFromText(key: string, text: string): { gen: Generated; field: Promise<Uint8Array>; def: WorldDef } {
+  const field = bakedField(key, text);
   const gen = generate(parseSpec(text));
   return { gen, field, def: worldDefOf(gen, field) };
 }
+
+/** The LevelSpec v2 fields this module reads, until the spec types have them. */
+type SpecV2 = Generated["spec"] & { props?: PropPlacement[]; weather?: Weather };
 
 /** Baked terrain for a level text: from IndexedDB if this build baked it before, else a worker. */
 async function bakedField(name: string, text: string): Promise<Uint8Array> {
@@ -98,8 +108,11 @@ export function worldDefOf(gen: Generated, field: Promise<Uint8Array>): WorldDef
     const h = t.heightAt(x, z);
     return Number.isNaN(h) ? BASE_Y - 3 : h;
   };
+  const v2 = gen.spec as SpecV2;
   return {
     field,
+    props: v2.props,
+    weather: v2.weather,
     size: t.size,
     heightAt,
     sun: { az: 0.3, el: 0.42, tod: gen.spec.decor?.tod ?? themeOf(gen.spec.world).tod },

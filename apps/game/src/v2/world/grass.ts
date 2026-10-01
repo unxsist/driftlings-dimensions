@@ -220,6 +220,15 @@ export class Grass {
     this.active.value = this.geo.instanceCount;
     renderer.compute(this.computeNode);
   }
+
+  /** Free the blades, their material, the trampling data and the effects pass (a re-dress). */
+  dispose() {
+    this.mesh.removeFromParent();
+    this.geo.dispose();
+    (this.mesh.material as MeshStandardNodeMaterial).dispose();
+    this.tex.dispose();
+    this.computeNode?.dispose();
+  }
 }
 
 /**

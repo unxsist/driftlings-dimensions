@@ -1,5 +1,32 @@
 import type { Object3D } from "three/webgpu";
 
+/**
+ * A decor prop the level places (LevelSpec v2 `props`): a part of a Blender kit (world/kits.ts)
+ * standing on the ground at `at` (x, z), raised by `y`, turned by `rot` (radians about the
+ * vertical) and scaled by `scale`.
+ */
+export interface PropPlacement {
+  kit: string;
+  part: string;
+  at: [number, number];
+  y?: number;
+  rot?: number;
+  scale?: number;
+}
+
+/**
+ * The level's sky and air (LevelSpec v2 `weather`): time of day (0 dusk … 1 noon), the sun's
+ * direction (radians), and how many fireflies, how much haze and how many motes, as a share of
+ * the world's own (1 = as the world has them).
+ */
+export interface Weather {
+  tod?: number;
+  sunAz?: number;
+  fireflies?: number;
+  haze?: number;
+  motes?: number;
+}
+
 /** Everything level-specific about how a world looks; the builder does the rest. */
 export interface WorldDef {
   /** The island's baked terrain (see path/levelWorld.ts loadLevel). */
@@ -34,4 +61,8 @@ export interface WorldDef {
   hangingExit?: boolean;
   /** Level-specific extras (the brook and its waterfall mist). */
   extras?(scene: { add(o: Object3D): void }): { update(dt: number): void };
+  /** Decor props the level places. */
+  props?: PropPlacement[];
+  /** The level's sky and air (unset: the world's own). */
+  weather?: Weather;
 }

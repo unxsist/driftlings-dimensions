@@ -42,7 +42,7 @@ export async function playerById(ctx: Ctx, id: string): Promise<PlayerRow | unde
 /** A player as the API shows it. */
 export async function playerView(ctx: Ctx, row: PlayerRow): Promise<Player> {
   const ids = await ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM identities WHERE player_id = ?", row.id);
-  return { id: row.id, name: row.name, role: row.role, createdAt: row.created_at, linked: (ids?.n ?? 0) > 0 };
+  return { id: row.id, name: row.name, role: row.role, createdAt: row.created_at, linked: (ids?.n ?? 0) > 0, banned: row.banned === 1 };
 }
 
 export async function identitiesOf(ctx: Ctx, playerId: string) {

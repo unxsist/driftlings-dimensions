@@ -150,7 +150,7 @@ describe("moderation", () => {
     expect((await h.call("POST", "/api/levels", { token: author.token, body: h.publishBody() })).json.error).toBe("banned");
     expect((await h.call("POST", `/api/levels/${code}/like`, { token: author.token })).json.error).toBe("banned");
     // They can still look around.
-    expect((await h.call("GET", "/api/me", { token: author.token })).status).toBe(200);
+    expect((await h.call("GET", "/api/me", { token: author.token })).json.player.banned).toBe(true);
 
     await ban("unban");
     expect(codes(await h.call("GET", "/api/levels"))).toEqual([code]);

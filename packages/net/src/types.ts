@@ -130,6 +130,8 @@ export interface Player {
   createdAt: number;
   /** Signed in with at least one provider (not only this device's anonymous token). */
   linked: boolean;
+  /** A moderator has stopped this player posting (runs, levels, likes, reports). */
+  banned: boolean;
 }
 
 export interface Identity {

@@ -4,10 +4,14 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @driftlings/game dev",
+    "dev:api": "pnpm --filter @driftlings/api dev",
     "build": "pnpm --filter @driftlings/game build",
     "deploy:game": "pnpm --filter @driftlings/game run deploy",
     "test": "vitest run",
-    "typecheck": "tsc -b"
+    "test:api": "vitest run apps/api",
+    "typecheck": "tsc -b",
+    "typecheck:api": "pnpm --filter @driftlings/api typecheck",
+    "smoke:api": "pnpm --filter @driftlings/api smoke"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",

@@ -11,6 +11,8 @@ Parts (one object each, pivot at the base centre on the ground, fronts face -Y):
   glow_plants        ~0.8 tall: bioluminescent ferns, fiddleheads and bulb plants
   moss_rock          ~1 tall: a dark mossy rock with tiny glowing mushrooms
   spirit_post        ~1.6 tall: a carved stone post with a rune and a lantern on an iron hook (hangs to -Y)
+  (Gate E, props_mushroom_e.py: mushroom_house_a/b/c + *_window, lantern_string_frame + lantern_string_bulbs,
+   lantern_string_a_hub / lantern_string_b_hub, glow_fence)
 Materials are plain glTF PBR; glowing things carry an emissive colour (the game adds bloom).
 COLOR_0: rgb = baked ambient occlusion (the game multiplies base colour by it), a = 1.
 Units: 1 = one lemming height.
@@ -801,6 +803,9 @@ def post(name, x, h, M, seed):
     return parts, top
 
 
+LS_ENDS = {}      # where the rope meets the posts (Blender space), for the Gate E hubs
+
+
 def lantern_string(M):
     parts = []
     p0, t0 = post("ls_l", -3.0, 2.2, M, 1)
@@ -808,6 +813,7 @@ def lantern_string(M):
     parts += p0 + p1
     a = Vector((t0.x + 0.06, t0.y, 2.2 - 0.26))
     b = Vector((t1.x - 0.06, t1.y, 2.15 - 0.26))
+    LS_ENDS["a"], LS_ENDS["b"] = a.copy(), b.copy()
     sag = 0.62
 
     def rope_at(t):
@@ -1260,18 +1266,22 @@ def main():
     ensure_dirs()
     reset()
     M = make_materials()
+    E.materials(M)
     objs = []
     for name, fn in PARTS:
         if ONLY and name not in ONLY:
             continue
-        ob = fn(M)
-        assert ob.name == name, ob.name
-        objs.append(ob)
-        d = ob.dimensions
-        print("TRIS", name, tri_count([ob]), "size %.2f x %.2f x %.2f" % (d.x, d.y, d.z),
-              "mats", ",".join(m.name for m in ob.data.materials))
+        out = fn(M)
+        obs = list(out) if isinstance(out, tuple) else [out]
+        assert obs[0].name == name, obs[0].name
+        objs += obs
+        for ob in obs:
+            d = ob.dimensions
+            print("TRIS", ob.name, tri_count([ob]), "size %.2f x %.2f x %.2f" % (d.x, d.y, d.z),
+                  "mats", ",".join(m.name for m in ob.data.materials))
+    hubs = E.hub_objects()
     if not ONLY:
-        export_glb(os.path.join(ASSETS, "mushroom.glb"), objs)
+        export_glb(os.path.join(ASSETS, "mushroom.glb"), objs + hubs)
     if "--previews" in ARGS:
         setup_previews()
         for ob in objs:
@@ -1283,6 +1293,17 @@ def main():
             front = [by[n] for n in ("spirit_post", "shelf_fungi", "bounce_mushroom", "glow_plants", "moss_rock")]
             night_rig(4.5, target=(0, 0.4, 0.2))
             layout_rows([front, back], os.path.join(PREVIEWS, "mushroom_parts.png"), gap=0.8, row_gap=1.2)
+            E.village_preview(objs, os.path.join(PREVIEWS, "mushroom_village.png"))
+            new = [os.path.join(PREVIEWS, f"mushroom_{n}.png") for n in ("mushroom_house_a", "mushroom_house_b", "mushroom_house_c",
+                                                                         "lantern_string_frame", "glow_fence", "lantern_string")]
+            contact_sheet(new, os.path.join(PREVIEWS, "mushroom_gateE_parts.png"), cols=3)
+            docs = os.path.join(REPO, "docs", "gateE", "art")
+            save_jpg(os.path.join(PREVIEWS, "mushroom_village.png"), os.path.join(docs, "mushroom_village.jpg"))
+            save_jpg(os.path.join(PREVIEWS, "mushroom_gateE_parts.png"), os.path.join(docs, "mushroom_parts.jpg"))
+
+
+import props_mushroom_e as E      # noqa: E402  (Gate E: mushroom village houses, lantern string hubs, glow fence)
+E.register(sys.modules[__name__])
 
 
 if __name__ == "__main__":

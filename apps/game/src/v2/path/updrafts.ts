@@ -3,6 +3,7 @@ import { color, float, positionWorld, sin, uv } from "three/tsl";
 import type { PathLevel } from "@driftlings/pathsim";
 import { loadKit, partNow } from "../world/kits";
 import { GlowParticles } from "../world/particles";
+import { settings } from "../ui/settings";
 import type { Glimmer } from "./glimmer";
 import { besidePath, wv, type Ground } from "./spots";
 
@@ -12,7 +13,6 @@ type N = any;
 /** Where the wind leaves the vent, above its pivot (`vent_hub`). */
 const VENT_HUB = 0.24;
 const RIBBONS = 5;
-const MOTES = 26;
 
 interface Draft { pts: Vector3[]; foot: Vector3; post: Vector3; yaw: number }
 
@@ -27,6 +27,7 @@ export class Updrafts {
   private drafts: Draft[] = [];
   private motes: GlowParticles;
   private life: Float32Array;
+  private perDraft: number;
 
   constructor(level: PathLevel, private glimmer: Glimmer, ground: Ground) {
     const mat = this.windMat();
@@ -67,7 +68,9 @@ export class Updrafts {
         this.group.add(tube);
       }
     }
-    this.motes = new GlowParticles(Math.max(1, this.drafts.length * MOTES));
+    // Motes rising in each draft (fewer on the low preset).
+    this.perDraft = settings().graphics.preset === "low" ? 10 : 26;
+    this.motes = new GlowParticles(Math.max(1, this.drafts.length * this.perDraft));
     this.life = new Float32Array(this.motes.count).map(() => Math.random());
     this.group.add(this.motes.mesh);
   }
@@ -104,7 +107,7 @@ export class Updrafts {
   update(dt: number, still: boolean) {
     const P = this.motes.pos, C = this.motes.col;
     for (let i = 0; i < this.motes.count && this.drafts.length; i++) {
-      const d = this.drafts[Math.floor(i / MOTES)]!, pts = d.pts;
+      const d = this.drafts[Math.floor(i / this.perDraft)]!, pts = d.pts;
       if (!still) this.life[i] = (this.life[i]! + dt * 0.32) % 1;
       const l = this.life[i]!, f = l * (pts.length - 1), j = Math.floor(f), t = f - j;
       const a = pts[j]!, b = pts[Math.min(pts.length - 1, j + 1)]!;

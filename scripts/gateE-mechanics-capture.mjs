@@ -101,7 +101,7 @@ await level("prism-hall", async (page, shot) => {
 
 // ─── Rune Hollow: teleport runes, a powered pair, a powered lift ─────────────
 await level("rune-hollow", async (page, shot) => {
-  await page.evaluate(() => window.__look(25.2, 18.5, 21.5, 0.6, -2.27, 0.1));
+  await page.evaluate(() => window.__look(25.2, 19.5, 21.5, 0.6, -2.0, 0.25));
   await shot("05-runes-hollow");
   await page.evaluate(() => window.__look(22.5, 18.5, 32, 0.8, -0.6, 0.08));
   await shot("08a-secret-runes-asleep");
@@ -115,7 +115,7 @@ await level("rune-hollow", async (page, shot) => {
   await shot("06a-warp-sink", 400);
   await page.evaluate(async () => {
     const v = window.__v2;
-    window.__look(25.2, 19.5, 21.5, 0.6, -2.27, 0.1);
+    window.__look(25.2, 19.5, 21.5, 0.6, -2.0, 0.25);
     v.setSpeed(0.35);
     await window.__until((i, v) => v.sim.lem.state[i] === 17 && v.sim.lem.timer[i] <= 23 && v.sim.lem.timer[i] >= 20, 0.12);
   });

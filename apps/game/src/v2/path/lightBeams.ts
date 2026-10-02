@@ -1,6 +1,7 @@
 import { AdditiveBlending, CylinderGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicNodeMaterial, Quaternion, Vector3 } from "three/webgpu";
 import { color, float, instancedBufferAttribute, max, mix, normalView, positionGeometry, positionViewDirection, sin, smoothstep } from "three/tsl";
 import { GlowParticles } from "../world/particles";
+import { settings } from "../ui/settings";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -11,8 +12,8 @@ type Clock = N;
 const RUN = 16;
 /** Each beam further from the source waits this long, so the light spreads from it. */
 const STAGGER = 0.28;
-/** Motes drifting along each lit beam. */
-const MOTES = 7;
+/** Motes drifting along each lit beam (fewer on the low preset). */
+const motesPerBeam = () => (settings().graphics.preset === "low" ? 3 : 7);
 const UP = new Vector3(0, 1, 0);
 
 /**
@@ -37,6 +38,7 @@ export class LightBeams {
   private motes: GlowParticles;
   private moteT: Float32Array;
   private clock = 0;
+  private perBeam: number;
 
   constructor(ends: Vector3[], lanes: [number, number][], private flow: Clock) {
     const n = lanes.length;
@@ -66,7 +68,8 @@ export class LightBeams {
     });
     if (!n) this.mesh.setMatrixAt(0, m.makeScale(0, 0, 0));
     this.group.add(this.mesh);
-    this.motes = new GlowParticles(Math.max(1, n * MOTES));
+    this.perBeam = motesPerBeam();
+    this.motes = new GlowParticles(Math.max(1, n * this.perBeam));
     this.moteT = new Float32Array(this.motes.count).map(() => Math.random());
     this.group.add(this.motes.mesh);
   }
@@ -130,7 +133,7 @@ export class LightBeams {
     // Motes drift along each lit beam, away from its source.
     const P = this.motes.pos, C = this.motes.col;
     for (let i = 0; i < this.motes.count && n; i++) {
-      const l = Math.floor(i / MOTES), [a, b] = this.lanes[l]!;
+      const l = Math.floor(i / this.perBeam), [a, b] = this.lanes[l]!;
       const len = B[l * 4 + 3]!, g = B[l * 4]!, run = B[l * 4 + 1]!, dir = B[l * 4 + 2]!;
       if (!still) this.moteT[i] = (this.moteT[i]! + (dt * 1.1) / Math.max(1, len)) % 1;
       const k = this.moteT[i]!;

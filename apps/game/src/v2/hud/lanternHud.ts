@@ -1,7 +1,6 @@
 import "./lanternHud.css";
 import type { Skill } from "@driftlings/pathsim";
-import { disc, loadFonts, spFlowers, spLantern, spRope, type FeltColor } from "../ui/kit";
-import { BUTTON_ART, SKILL_ART } from "../ui/icons";
+import { disc, discButton, hungLantern, kitIcon, loadFonts, rig, type FeltColor, type KitIcon } from "../ui/kit";
 import { onSettings, settings } from "../ui/settings";
 
 export const SKILL_NAME: Record<Skill, string> = {
@@ -27,6 +26,9 @@ const feltOf = (s: Skill): FeltColor => (settings().access.colorSafe ? FELT_SAFE
 export function skillColor(s: Skill): string {
   return HEX[feltOf(s)];
 }
+/** A skill's felt disc and rendered icon, for any screen that shows skills (cards, editor, hub). */
+export const skillFelt = (s: Skill): FeltColor => feltOf(s);
+export const skillIcon = (s: Skill, cls = "sp-ic"): string => kitIcon(s as KitIcon, cls);
 
 const ORDER: Skill[] = ["guide", "builder", "basher", "digger", "floater", "bomber", "climber", "wisp", "lantern", "prism", "kite"];
 
@@ -50,10 +52,12 @@ export interface HudState {
 }
 
 /**
- * The in-game HUD (docs/art/ref/ui-hud-lantern-felt.png), built from rendered sprites: a log
- * beam with glowing paper lanterns across the top; the level's weathered plank sign hung on
- * ropes, with felt driftling heads counting them home; round felt buttons on a plank rail; and the
- * skill shelf — a thick plank of big felt badges with sewn-on pictures and wooden number tags.
+ * The in-game HUD (docs/art/ref/ui-hud-lantern-felt.png), built from rendered pieces and the
+ * hanging system (ui/hang.ts): a bark-and-moss log beam across the top with paper lanterns hung
+ * from it; the level's sign hung from the beam, with V5 Driftling heads counting them home; the
+ * four main buttons (settings, map, pause, home) as chunky felt discs on a short log hung from the
+ * beam; and the skill shelf, a thick plank of big felt discs with wooden count tags, the release
+ * rate dial at its left end and the play controls (speed, rewind, restart, nuke) at its right.
  */
 export class LanternHud {
   readonly el: HTMLDivElement;
@@ -61,7 +65,7 @@ export class LanternHud {
   readonly world: HTMLDivElement;
   skills: Skill[] = [];
   private cb: HudCallbacks;
-  private faces: HTMLImageElement[] = [];
+  private faces: HTMLElement[] = [];
   private facesKey = "";
   private skillEls = new Map<Skill, HTMLElement>();
   private q = <T extends HTMLElement>(sel: string) => this.el.querySelector(sel) as T;
@@ -82,55 +86,57 @@ export class LanternHud {
     this.world.className = "lh-world lf";
     document.body.append(this.world, this.el);
     this.curEl = document.createElement("div");
-    this.curEl.className = "cur";
+    this.curEl.className = "cur sp-disc";
     this.curEl.hidden = true;
     this.targetEl = document.createElement("div");
-    this.targetEl.className = "target";
+    this.targetEl.className = "target sp-disc";
     this.targetEl.hidden = true;
     this.world.append(this.curEl, this.targetEl);
     onSettings(() => this.recolour());
+    rig(this.el);
+    addEventListener("resize", () => this.fitShelf());
   }
 
   setup(o: { world: string; name: string; driftlings: number; quota: number; skills: Partial<Record<Skill, number>>; hint?: string }) {
     this.skills = ORDER.filter((s) => (o.skills[s] ?? 0) > 0);
-    const btn = (cls: string, c: FeltColor, art: string, title: string, badge = "") =>
-      `<button class="btn ${cls}" style="background-image:${disc(c)}" title="${title}" aria-label="${title}">${art}${badge ? `<span class="badge sp-tag">${badge}</span>` : ""}</button>`;
+    const world = o.world.replace(/^the /, "The ");
     this.el.innerHTML = `
-      <div class="beam sp-beam"></div>
-      ${spLantern({ left: "24px", top: 22, drop: 18, size: 48 })}
-      ${spLantern({ right: "22px", top: 22, drop: 92, size: 44, delay: -2.2 })}
-      ${spLantern({ left: "calc(50% + 330px)", top: 22, drop: 10, size: 34, delay: -1.1 })}
-      <div class="sign sp-plank">
-        ${spRope("34px", -58, 60)}${spRope("calc(100% - 40px)", -58, 60)}
-        <div class="world">${o.world}</div>
-        <div class="name">${o.name}</div>
+      <div class="beam sp-beam" data-anchor="beam" data-tie="0.48"></div>
+      ${hungLantern({ anchor: "beam", left: "16px", drop: 22, size: 44, cls: "l1" })}
+      ${hungLantern({ anchor: "beam", left: "520px", drop: 46, size: 38, cls: "l2" })}
+      ${hungLantern({ anchor: "beam", right: "12px", drop: 128, size: 42, cls: "l3" })}
+      <div class="sign sp-sign" data-hang="beam" data-eyes="34,-34" data-eye-y="16" data-drop="18" data-sway="0.35">
+        <div class="hd">
+          <div class="tt"><div class="world">${world}</div><div class="name">${o.name}</div></div>
+          <div class="clock sp-tag"><span class="t">0:00</span><small class="p"></small></div>
+        </div>
         <div class="faces"></div>
         <div class="count"></div>
-        ${spFlowers()}
-        <div class="clock sp-tag">${spRope("50%", -44, 46)}<span class="t">0:00</span><small class="p"></small></div>
+        <i class="sp-bloom sb" aria-hidden="true"></i><i class="sp-sprig sr" aria-hidden="true"></i>
       </div>
-      <div class="rail sp-rail">
-        ${spRope("30px", -48, 50)}${spRope("calc(100% - 36px)", -48, 50)}
-        ${btn("b-pause", "sky", BUTTON_ART.pause!, "Pause (Space)")}
-        ${btn("b-speed", "peach", BUTTON_ART.ff!, "Fast forward (F)", "1×")}
-        ${btn("b-rewind", "sage", BUTTON_ART.rewind!, "Rewind 5 s (Z)", "3")}
-        ${btn("b-restart", "lilac", BUTTON_ART.restart!, "Restart (R)")}
-        ${btn("b-nuke", "rose", BUTTON_ART.nuke!, "Nuke (N twice)")}
-        ${btn("b-map", "sage", BUTTON_ART.map!, "Galaxy map")}
-        ${btn("b-settings", "cream", BUTTON_ART.gear!, "Settings (Esc)")}
-        ${btn("b-home", "coral", BUTTON_ART.home!, "Main menu")}
+      <div class="perch sp-perch" data-hang="beam" data-eyes="6.5%,93.5%" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
+        <div class="discs">
+          ${discButton({ cls: "b-settings", color: "cream", icon: "gear", title: "Settings (Esc)" })}
+          ${discButton({ cls: "b-map", color: "sage", icon: "map", title: "Galaxy map" })}
+          ${discButton({ cls: "b-pause", color: "sky", icon: "pause", title: "Pause (Space)" })}
+          ${discButton({ cls: "b-home", color: "rose", icon: "home", title: "Main menu" })}
+        </div>
       </div>
-      <div class="plaque sp-pill" hidden></div>
-      <div class="hint sp-pill">${o.hint ?? ""}</div>
       <div class="shelf">
-        <div class="plank sp-shelf"></div>${spFlowers("l")}${spFlowers("r")}
+        <div class="over"><div class="hint sp-pill">${o.hint ?? ""}</div><div class="plaque sp-pill" hidden></div></div>
+        <div class="plank sp-shelf"></div>
+        <i class="sp-bloom l" aria-hidden="true"></i><i class="sp-sprig r" aria-hidden="true"></i>
         <div class="rate" title="Release rate (− / +)">
-          <div class="row">
-            ${btn("r-down", "cream", BUTTON_ART.minus!, "Release slower")}
-            <span class="v sp-tag">50</span>
-            ${btn("r-up", "cream", BUTTON_ART.plus!, "Release faster")}
-          </div>
-          <small>release</small>
+          ${discButton({ cls: "r-down", color: "stone", icon: "minus", title: "Release slower" })}
+          <div class="dial sp-disc" style="--disc:${disc("cream")}"><b class="v">50</b><small>release</small></div>
+          ${discButton({ cls: "r-up", color: "stone", icon: "plus", title: "Release faster" })}
+        </div>
+        <div class="skills"></div>
+        <div class="ctl">
+          ${discButton({ cls: "b-speed", color: "peach", icon: "speed", title: "Fast forward (F)", badge: "1×" })}
+          ${discButton({ cls: "b-rewind", color: "sage", icon: "rewind", title: "Rewind 5 s (Z)", badge: "3" })}
+          ${discButton({ cls: "b-restart", color: "lilac", icon: "restart", title: "Restart (R)" })}
+          ${discButton({ cls: "b-nuke", color: "coral", icon: "nuke", title: "Nuke (N twice)" })}
         </div>
       </div>`;
     const hint = this.q<HTMLDivElement>(".hint");
@@ -146,30 +152,32 @@ export class LanternHud {
     on(".b-home", () => (location.href = "/"));
     on(".r-down", () => this.cb.onRate(-10));
     on(".r-up", () => this.cb.onRate(10));
-    const shelf = this.q<HTMLDivElement>(".shelf");
+    const shelf = this.q<HTMLDivElement>(".skills");
     this.skillEls.clear();
     this.skills.forEach((s, i) => {
       const el = document.createElement("div");
       el.className = "skill";
-      const sparks = [[-6, 12], [84, 20], [70, -6], [10, 80], [88, 70]].map(([x, y], k) => `<span class="spark" style="left:${x}px;top:${y}px;animation-delay:${k * 0.3}s"></span>`).join("");
-      el.innerHTML = `<button class="patch" aria-label="${SKILL_NAME[s]}">${SKILL_ART[s]}</button>${sparks}
+      const sparks = [[-4, 14], [88, 22], [72, -4], [8, 82], [92, 72]].map(([x, y], k) => `<span class="spark" style="left:${x}%;top:${y}%;animation-delay:${k * 0.3}s"></span>`).join("");
+      el.innerHTML = `<button class="patch sp-disc" aria-label="${SKILL_NAME[s]}"><i class="sp-ring"></i>${skillIcon(s)}</button>${sparks}
         <span class="tag sp-tag">0</span><span class="key">${i + 1}</span><span class="nm sp-pill">${SKILL_NAME[s]}</span>`;
       (el.querySelector(".patch") as HTMLButtonElement).onclick = () => this.cb.onSkill(s);
       shelf.appendChild(el);
       this.skillEls.set(s, el);
     });
     this.recolour();
-    // Felt driftling heads: one per driftling to bring home (the quota).
+    this.fitShelf();
+    // Felt Driftling heads: one per Driftling to bring home (the quota), ghosts until they're home.
     this.faces = [];
     this.facesKey = "";
     const fc = this.q<HTMLDivElement>(".faces");
+    const per = o.quota <= 12 ? o.quota : Math.ceil(o.quota / 2);
+    fc.style.setProperty("--per", String(Math.max(1, per)));
+    fc.classList.toggle("small", o.quota > 12);
     for (let i = 0; i < o.quota; i++) {
-      const img = document.createElement("img");
-      img.src = "/ui/lemming_head.png";
-      img.alt = "";
-      img.className = "wait";
-      fc.appendChild(img);
-      this.faces.push(img);
+      const h = document.createElement("i");
+      h.className = "sp-head ghost";
+      fc.appendChild(h);
+      this.faces.push(h);
     }
     this.last = {};
     clearTimeout(this.hintTimer);
@@ -179,8 +187,19 @@ export class LanternHud {
     this.el.querySelectorAll(".card-wrap").forEach((c) => c.remove());
   }
 
+  /** Skill discs as big as the screen allows (resize only, never per frame). */
+  private fitShelf() {
+    const sk = this.el.querySelector<HTMLElement>(".shelf");
+    if (!sk) return;
+    const scale = settings().access.uiScale || 1;
+    const room = innerWidth / scale - 24 - 400;
+    const n = Math.max(1, this.skills.length);
+    const sd = Math.max(58, Math.min(116, room / n - 16));
+    sk.style.setProperty("--sd", `${Math.round(sd)}px`);
+  }
+
   private recolour() {
-    for (const [s, el] of this.skillEls) (el.querySelector(".patch") as HTMLElement).style.backgroundImage = disc(feltOf(s));
+    for (const [s, el] of this.skillEls) (el.querySelector(".patch") as HTMLElement).style.setProperty("--disc", disc(feltOf(s)));
     this.curKey = "";
     this.targetKey = "";
   }
@@ -201,7 +220,7 @@ export class LanternHud {
       this.facesKey = key;
       this.faces.forEach((f, i) => {
         const home = i < st.saved;
-        f.classList.toggle("wait", !home);
+        f.classList.toggle("ghost", !home);
         if (home && i >= before) {
           f.classList.add("pop");
           setTimeout(() => f.classList.remove("pop"), 400);
@@ -216,8 +235,7 @@ export class LanternHud {
       return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
     };
     this.text(".clock .t", mmss(st.elapsed));
-    this.q<HTMLElement>(".clock .t").classList.remove("low");
-    this.text(".clock .p", st.elapsed <= st.par ? `par ${mmss(st.par)}` : "past par · no rush");
+    this.text(".clock .p", st.elapsed <= st.par ? `par ${mmss(st.par)}` : "no rush");
     for (const [s, el] of this.skillEls) {
       const n = st.skills[s] ?? 0;
       const tag = el.querySelector(".tag") as HTMLElement;
@@ -229,7 +247,8 @@ export class LanternHud {
     const pk = st.paused ? "play" : "pause";
     if (pause.dataset.k !== pk) {
       pause.dataset.k = pk;
-      pause.innerHTML = (st.paused ? BUTTON_ART.play : BUTTON_ART.pause)!;
+      (pause.querySelector(".sp-ic") as HTMLImageElement).src = `/ui/kit/icon_${pk}.webp`;
+      pause.title = pause.ariaLabel = st.paused ? "Play (Space)" : "Pause (Space)";
     }
     pause.classList.toggle("on", st.paused);
     this.text(".b-speed .badge", `${Math.max(1, Math.round(st.speed))}×`);
@@ -244,7 +263,8 @@ export class LanternHud {
     const p = this.q<HTMLDivElement>(".plaque");
     p.hidden = !text;
     if (text && p.textContent !== text) p.textContent = text;
-    p.className = `plaque sp-pill ${tone}`;
+    const cls = `plaque sp-pill ${tone === "no" ? "rose" : tone === "ok" ? "sage" : "cream"} ${tone}`;
+    if (p.className !== cls) p.className = cls;
   }
 
   /** The armed skill's badge, trailing the cursor. */
@@ -253,8 +273,8 @@ export class LanternHud {
     if (!skill) return;
     if (skill !== this.curKey) {
       this.curKey = skill;
-      this.curEl.style.backgroundImage = disc(feltOf(skill));
-      this.curEl.innerHTML = SKILL_ART[skill]!;
+      this.curEl.style.setProperty("--disc", disc(feltOf(skill)));
+      this.curEl.innerHTML = skillIcon(skill);
     }
     this.curEl.classList.toggle("no", tone === "no");
     this.curEl.style.translate = `${x + 14}px ${y + 12}px`;
@@ -267,8 +287,8 @@ export class LanternHud {
     const key = `${p.skill}|${p.ok}`;
     if (key !== this.targetKey) {
       this.targetKey = key;
-      this.targetEl.style.backgroundImage = disc(feltOf(p.skill));
-      this.targetEl.innerHTML = SKILL_ART[p.skill]! + (p.ok ? "" : '<span class="x">×</span>');
+      this.targetEl.style.setProperty("--disc", disc(feltOf(p.skill)));
+      this.targetEl.innerHTML = skillIcon(p.skill) + (p.ok ? "" : '<span class="x">×</span>');
       this.targetEl.classList.toggle("no", !p.ok);
     }
     this.targetEl.style.left = `${p.x}px`;
@@ -291,8 +311,8 @@ export class LanternHud {
       if (el.dataset.key !== key) {
         el.dataset.key = key;
         el.innerHTML =
-          (m.fuse ? `<span class="fuse${m.fuse <= 1 ? " last" : ""}" style="background-image:${disc("coral")}">${m.fuse}</span>` : "") +
-          m.badges.map((b) => `<span class="badge" style="background-image:${disc(feltOf(b))}">${SKILL_ART[b]}</span>`).join("");
+          (m.fuse ? `<span class="fuse sp-disc${m.fuse <= 1 ? " last" : ""}" style="--disc:${disc("coral")}">${m.fuse}</span>` : "") +
+          m.badges.map((b) => `<span class="badge sp-disc" style="--disc:${disc(feltOf(b))}">${skillIcon(b)}</span>`).join("");
       }
       el.style.translate = `${m.x}px ${m.y}px`;
     }
@@ -304,11 +324,11 @@ export class LanternHud {
 
   pop(x: number, y: number, skill: Skill) {
     const p = document.createElement("div");
-    p.className = "pop";
-    p.style.backgroundImage = disc(feltOf(skill));
+    p.className = "pop sp-disc";
+    p.style.setProperty("--disc", disc(feltOf(skill)));
     p.style.left = `${x}px`;
     p.style.top = `${y}px`;
-    p.innerHTML = SKILL_ART[skill]!;
+    p.innerHTML = skillIcon(skill);
     this.world.appendChild(p);
     setTimeout(() => p.remove(), 950);
     const el = this.skillEls.get(skill);
@@ -337,29 +357,20 @@ export class LanternHud {
   }
 
   results(r: { passed: boolean; saved: number; quota: number; total: number; stars: number; score: number; timeText: string; rows: [string, string][]; note: string; best?: boolean }, actions: { retry(): void; next?(): void; map(): void }) {
-    const wrap = document.createElement("div");
-    wrap.className = "card-wrap";
     const title = r.passed ? (r.saved === r.total ? "Everyone's home!" : "Level complete!") : "Not quite…";
     const star = (on: boolean, i: number) => `<img src="/ui/${on ? "star_on" : "star_off"}.png" alt="${on ? "star" : ""}" style="animation-delay:${0.3 + i * 0.25}s">`;
-    const icon = (art: string) => art.replace("<svg ", '<svg width="22" height="22" ');
-    wrap.innerHTML = `
-      <div class="card" role="dialog" aria-label="${title}">
-        ${spLantern({ left: "-26px", top: -10, drop: 30, cls: "l" })}${spLantern({ right: "-26px", top: -10, drop: 52, size: 40, delay: -3, cls: "r" })}
-        <div class="title sp-plank">${title}</div>
-        <div class="board sp-panel">
-          <div class="sub">${r.saved} of ${r.total} home · needed ${r.quota} · ${r.timeText}</div>
-          <div class="stars">${[0, 1, 2].map((i) => star(i < r.stars, i)).join("")}</div>
-          <div class="rows">${r.rows.map(([k, v]) => `<span>${k}</span><span class="v">${v}</span>`).join("")}</div>
-          <div class="total">${r.score.toLocaleString()}${r.best ? " <small>new best!</small>" : ""}</div>
-          <div class="note">${r.note}</div>
-          <div class="actions">
-            <button class="sp-pill sage r-map">${icon(BUTTON_ART.map!)} galaxy</button>
-            <button class="sp-pill sky r-retry">${icon(BUTTON_ART.restart!)} try again</button>
-            ${actions.next ? `<button class="sp-pill gold glow r-next">next level ${icon(BUTTON_ART.play!)}</button>` : ""}
-          </div>
-        </div>
+    const body = `
+      <div class="sub">${r.saved} of ${r.total} home · needed ${r.quota} · ${r.timeText}</div>
+      <div class="stars">${[0, 1, 2].map((i) => star(i < r.stars, i)).join("")}</div>
+      <div class="rows">${r.rows.map(([k, v]) => `<span>${k}</span><span class="v">${v}</span>`).join("")}</div>
+      <div class="total">${r.score.toLocaleString()}${r.best ? " <small>new best!</small>" : ""}</div>
+      <div class="note">${r.note}</div>
+      <div class="actions">
+        <button class="sp-pill sage r-map">${kitIcon("map", "bi")} Galaxy</button>
+        <button class="sp-pill sky r-retry">${kitIcon("restart", "bi")} Try again</button>
+        ${actions.next ? `<button class="sp-pill gold glow r-next">Next level ${kitIcon("play", "bi")}</button>` : ""}
       </div>`;
-    this.el.appendChild(wrap);
+    const wrap = hudCard("results", title, body, this.el);
     (wrap.querySelector(".r-retry") as HTMLButtonElement).onclick = () => {
       wrap.remove();
       actions.retry();
@@ -369,4 +380,20 @@ export class LanternHud {
     if (nx && actions.next) nx.onclick = () => actions.next!();
     (nx ?? (wrap.querySelector(".r-retry") as HTMLButtonElement)).focus();
   }
+}
+
+/**
+ * A card over the level (results, intro, pause): a felt board under a wooden title sign, hung on
+ * two ropes from the HUD's log beam (ui/hang.ts ties them on). Returns the overlay (`.card-wrap`).
+ */
+export function hudCard(cls: string, title: string, body: string, parent: Element = document.querySelector(".lh") ?? document.body): HTMLDivElement {
+  const wrap = document.createElement("div");
+  wrap.className = `card-wrap ${cls}`;
+  wrap.innerHTML = `
+    <div class="card" role="dialog" aria-modal="true" aria-label="${title.replace(/"/g, "&quot;")}" data-hang="beam" data-eyes="19%,81%" data-eye-y="22" data-sway="0.25">
+      <div class="title sp-sign">${title}</div>
+      <div class="board sp-panel">${body}</div>
+    </div>`;
+  parent.appendChild(wrap);
+  return wrap;
 }

@@ -7,8 +7,7 @@ import { atan, attribute, color, uniform, float, length, mix, mx_fractal_noise_f
 import { createRenderer } from "../gfx/renderer";
 import { buildPipeline, look } from "../gfx/pipeline";
 import { bindSettings } from "../ui/applySettings";
-import { disc, loadFonts, spFlowers, spLantern, spRope, tapWord, touchScreen } from "../ui/kit";
-import { BUTTON_ART, MENU_ART } from "../ui/icons";
+import { discButton, hungLantern, loadFonts, rig, tapWord, touchScreen } from "../ui/kit";
 import { openSettings } from "../ui/settingsPanel";
 import { onSettings, settings } from "../ui/settings";
 import { bestOf, unlocked } from "../ui/progress";
@@ -430,19 +429,24 @@ function updateCamera(dt: number) {
 const ui = document.createElement("div");
 ui.className = "gx lf";
 ui.innerHTML = `
-  <div class="beam sp-beam"></div>
-  ${spLantern({ left: "22px", top: 22, drop: 20, size: 46 })}${spLantern({ right: "20px", top: 22, drop: 96, size: 42, delay: -2 })}
-  <div class="sign sp-plank">${spRope("30px", -58, 60)}${spRope("calc(100% - 36px)", -58, 60)}${spFlowers()}
-    <h1>The Galaxy</h1><p>pick a world, then a lantern</p></div>
-  <div class="rail sp-rail">${spRope("28px", -48, 50)}${spRope("calc(100% - 34px)", -48, 50)}
-    <button class="btn b-home" style="background-image:${disc("coral")}" title="Main menu" aria-label="Main menu">${BUTTON_ART.home}</button>
-    <button class="btn b-all" style="background-image:${disc("sky")}" title="See every world" aria-label="See every world">${MENU_ART.galaxy}</button>
-    <button class="btn b-set" style="background-image:${disc("cream")}" title="Settings" aria-label="Settings">${BUTTON_ART.gear}</button>
+  <div class="top">
+    <div class="beam sp-beam" data-anchor="beam" data-tie="0.48"></div>
+    ${hungLantern({ anchor: "beam", left: "16px", drop: 22, size: 44 })}${hungLantern({ anchor: "beam", right: "12px", drop: 128, size: 42 })}
+    <div class="sign sp-sign" data-hang="beam" data-eyes="30,-30" data-eye-y="14" data-drop="18" data-sway="0.35">
+      <h1>The Galaxy</h1><p>pick a world, then a lantern</p><i class="sp-bloom sb" aria-hidden="true"></i><i class="sp-sprig sr" aria-hidden="true"></i></div>
+    <div class="perch sp-perch" data-hang="beam" data-eyes="10%,90%" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
+      <div class="discs">
+        ${discButton({ cls: "b-set", color: "cream", icon: "gear", title: "Settings" })}
+        ${discButton({ cls: "b-all", color: "lilac", icon: "planet", title: "See every world" })}
+        ${discButton({ cls: "b-home", color: "rose", icon: "home", title: "Main menu" })}
+      </div>
+    </div>
   </div>
   <div class="labels"></div>
   <div class="card sp-panel" hidden></div>
   <div class="hint sp-pill">${touchScreen() ? "Drag to look round · pinch to zoom · tap a world to fly there" : "Drag to look round · scroll to zoom · click a world to fly there"}</div>`;
 document.body.appendChild(ui);
+rig(ui);
 (ui.querySelector(".b-home") as HTMLButtonElement).onclick = () => (location.href = "/");
 (ui.querySelector(".b-all") as HTMLButtonElement).onclick = () => flyTo(null);
 (ui.querySelector(".b-set") as HTMLButtonElement).onclick = () => openSettings();

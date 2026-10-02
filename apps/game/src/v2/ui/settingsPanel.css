@@ -1,68 +1,125 @@
-/* Settings (docs/art/ref/ui-settings-lantern-felt.png): a felt board in a frame of lashed logs,
-   felt tabs, stitched felt rows, ribbon sliders with wooden leaf knobs, felt toggles, keycaps. */
-.ls { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 12px; background: radial-gradient(ellipse at center, rgba(70, 45, 70, 0.2), var(--lf-overlay)); backdrop-filter: blur(2px); animation: ls-fade 0.3s; font-family: var(--lf-body); color: var(--lf-ink); transition: background 0.25s, backdrop-filter 0.25s; }
+/* Settings (docs/art/ref/ui-settings-lantern-felt.png): felt folder tabs on a frame of lashed logs,
+   a cream felt board in two columns with sewn header plaques, ribbon sliders with wooden leaf
+   knobs, felt toggles, keycaps; Back and Apply hang from the bottom log (ui/hang.ts). */
+.ls { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 10px; background: radial-gradient(ellipse at center, rgba(70, 45, 70, 0.22), var(--lf-overlay)); backdrop-filter: blur(3px); animation: ls-fade 0.3s; font-family: var(--lf-title); color: var(--lf-ink); transition: background 0.25s, backdrop-filter 0.25s; }
 @keyframes ls-fade { from { opacity: 0; } }
 .ls.peek { background: transparent; backdrop-filter: none; }
 .ls.peek .frame { opacity: 0.16; }
 .ls.peek-all .frame { opacity: 0; }
 .ls.peek .frame .peek { opacity: 1; }
-.ls .frame { position: relative; width: min(1060px, 100%); height: min(calc((100vh - 24px) / var(--lf-ui-scale)), 760px); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 0 30px 10px; zoom: var(--lf-ui-scale); animation: ls-drop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); transition: opacity 0.25s; }
-@keyframes ls-drop { from { transform: translateY(-30px) rotate(-1deg); opacity: 0; } }
-/* The log frame around the board (9-slice, empty middle), drawn over the board's edges. */
-.ls .logs { position: absolute; left: 0; right: 0; top: 50px; bottom: 58px; border-style: solid; border-width: 52px; border-image: url(/ui/log_frame.png) 150 / 52px stretch; pointer-events: none; z-index: 2; filter: drop-shadow(0 8px 10px rgba(40, 25, 10, 0.4)); }
-.ls .board { position: relative; margin: 14px 12px 0; min-height: 0; overflow-y: auto; padding: 8px 18px 10px; z-index: 1; scrollbar-width: thin; scrollbar-color: #c8ad86 transparent; }
-.ls .tabs { position: relative; display: flex; gap: 6px; justify-content: center; align-items: flex-end; z-index: 3; height: 64px; padding: 0 60px; margin-bottom: -18px; }
-.ls .tab { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px; font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: var(--lf-ink-strong); border-style: solid; border-width: 16px 22px 6px; border-image: url(/ui/felt_tab_stone.png) 40 50 10 fill / 16px 22px 6px stretch; transition: transform 0.2s, filter 0.2s; filter: drop-shadow(0 3px 4px rgba(40, 25, 10, 0.3)); background: none; cursor: pointer; }
-.ls .tab > * { margin: -12px 0 0; }
-.ls .tab svg { width: 22px; height: 22px; }
+.ls .frame { position: relative; width: min(1120px, calc((100vw - 20px) / var(--lf-ui-scale))); height: min(800px, calc((100vh - 20px) / var(--lf-ui-scale))); display: grid; grid-template-rows: auto minmax(0, 1fr) 84px; grid-template-columns: minmax(0, 1fr); zoom: var(--lf-ui-scale); animation: ls-drop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); transition: opacity 0.25s; }
+@keyframes ls-drop { from { transform: translateY(-24px); opacity: 0; } }
+:root.lf-still .ls .frame { animation: none; }
+
+/* Tabs: fat felt folder tabs tucked under the top log; the active one green, glowing, a plush
+   Driftling peeking over it. */
+.ls .tabs { position: relative; z-index: 2; display: flex; gap: 8px; justify-content: center; align-items: flex-end; height: 92px; padding: 0 70px; margin-bottom: -22px; }
+.ls .tab { position: relative; display: flex; align-items: center; gap: 10px; height: 62px; padding: 0 12px 14px; font-weight: 600; font-size: 20px; color: var(--lf-ink-strong); transition: transform 0.2s, filter 0.2s, height 0.2s; background: none; cursor: pointer; white-space: nowrap; }
+.ls .tab svg { width: 24px; height: 24px; flex: none; }
 .ls .tab:hover { transform: translateY(-3px); }
-.ls .tab:focus-visible { outline: none; }
-.ls .tab.on { height: 60px; color: #fff; border-image-source: url(/ui/felt_tab_moss.png); filter: drop-shadow(0 0 6px rgba(255, 230, 160, 0.8)) drop-shadow(0 0 16px rgba(255, 200, 110, 0.55)); text-shadow: 0 1px 2px rgba(40, 60, 20, 0.5); }
-.ls .tabs .peeker { position: absolute; left: 22px; bottom: 6px; width: 64px; filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.35)); transform: rotate(-8deg); }
-.ls .cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 4px 22px; }
-.ls .cols.one { grid-template-columns: minmax(0, 1fr); max-width: 680px; margin: 0 auto; }
-@media (max-width: 800px) { .ls .cols { grid-template-columns: minmax(0, 1fr); } }
-.ls h3 { display: inline-flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-family: var(--lf-title); font-weight: 600; font-size: 21px; color: var(--lf-ink-strong); }
-.ls h3 svg { width: 20px; height: 20px; color: #6f8f45; }
-.ls .row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(120px, 1.25fr) 50px; align-items: center; gap: 8px; min-height: 44px; margin: 5px 0; padding: 4px 14px; border: 0; border-image: none; border-radius: 24px; background: linear-gradient(180deg, rgba(255, 252, 244, 0.55), rgba(245, 234, 214, 0.45)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -2px 3px rgba(150, 110, 70, 0.12), 0 1px 2px rgba(120, 85, 50, 0.12); outline: 1.6px dashed rgba(160, 120, 80, 0.38); outline-offset: -5px; filter: none; }
-.ls .row.wide { grid-template-columns: 24px minmax(0, 1fr) auto; }
-.ls .row .ic svg { width: 21px; height: 21px; color: var(--lf-ink-3); }
-.ls .row .lbl { font-size: 16px; font-weight: 800; line-height: 1.15; color: var(--lf-ink-strong); }
-.ls .row .lbl small { display: block; font-size: 12.5px; font-weight: 700; color: var(--lf-ink-2); }
-.ls .row .val { text-align: right; font-family: var(--lf-title); font-weight: 600; font-size: 16px; color: var(--lf-ink-3); font-variant-numeric: tabular-nums; }
-/* Slider: a felt track, a stitched coloured ribbon, a wooden leaf knob. */
-.ls .ss { position: relative; height: 30px; cursor: pointer; touch-action: none; }
-.ls .ss .track { position: absolute; left: 0; right: 0; top: 6px; height: 18px; border-width: 9px 12px; border-image-width: 9px 12px; box-sizing: border-box; filter: none; opacity: 0.9; }
-.ls .ss .fill { position: absolute; left: 0; top: 6px; height: 18px; min-width: 24px; max-width: 100%; border-width: 9px 12px; border-image-width: 9px 12px; box-sizing: border-box; filter: none; }
-.ls .ss .knob { position: absolute; top: -2px; width: 34px; height: 34px; margin-left: -17px; filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.45)); pointer-events: none; }
-.ls .ss:focus-visible { outline: 3px dashed #e8b64a; outline-offset: 4px; border-radius: 10px; }
-/* Toggle: felt pill, On/Off, knob slides across. */
-.ls .tg { position: relative; width: 84px; height: 36px; border-width: 12px 16px; border-image-width: 14px 18px; box-sizing: border-box; font-family: var(--lf-title); font-weight: 600; font-size: 15px; color: var(--lf-ink-3); cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.25)); }
-.ls .tg .lbl { position: absolute; top: -3px; right: -4px; }
-.ls .tg.on { color: #fff; }
-.ls .tg.on .lbl { left: -4px; right: auto; }
-.ls .tg .knob { position: absolute; top: -10px; left: -14px; width: 34px; height: 34px; transition: left 0.22s cubic-bezier(0.3, 1.5, 0.5, 1); filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.4)); }
-.ls .tg.on .knob { left: 34px; }
+.ls .tab:focus-visible { outline: none; filter: drop-shadow(0 0 6px rgba(255, 230, 160, 0.9)); }
+.ls .tab.on { height: 72px; color: #fff; filter: drop-shadow(0 0 6px rgba(255, 230, 160, 0.85)) drop-shadow(0 0 18px rgba(255, 200, 110, 0.6)); text-shadow: 0 1px 2px rgba(40, 60, 20, 0.55); }
+.ls .tabs > .peek { position: absolute; bottom: 40px; width: 86px; translate: -50% 0; z-index: -1; transition: left 0.3s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.ls .tab .tb { width: 54px; right: -26px; top: -16px; }
+
+/* The box: the felt board, the log frame over its edges, anchors on the top and bottom logs. */
+.ls .box { position: relative; z-index: 1; min-height: 0; }
+.ls .logs { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.ls .ftop { position: absolute; left: 4px; right: 4px; top: 14px; height: 40px; pointer-events: none; }
+.ls .fbot { position: absolute; left: 8px; right: 8px; bottom: 12px; height: 42px; pointer-events: none; }
+.ls .board { position: absolute; inset: 38px 40px 40px; z-index: 1; overflow-y: auto; padding: 18px 26px 16px; scrollbar-width: thin; scrollbar-color: #c8ad86 transparent; }
+.ls .box > .hang-lantern { z-index: 4; }
+.ls .box > .hang-lantern.fl { left: 4px; }
+.ls .box > .hang-lantern.fr { right: 4px; }
+
+/* Two columns, each opened by a sewn plaque. */
+.ls .cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 4px 34px; }
+.ls .cols > .col + .col { border-left: 2px dashed rgba(160, 120, 80, 0.32); padding-left: 30px; }
+.ls .plq { position: relative; display: inline-flex; align-items: center; gap: 10px; margin: 6px 0 8px -6px; padding: 4px 34px 4px 10px; font-weight: 600; font-size: 24px; color: var(--lf-ink-strong); }
+.ls .plq + * { margin-top: 0; }
+.ls .col .plq ~ .plq { margin-top: 18px; }
+.ls .plq .ic svg { width: 24px; height: 24px; color: var(--lf-ink-3); display: block; }
+.ls .plq .sp-sprig { right: -26px; top: -10px; width: 58px; rotate: -18deg; }
+
+/* Rows: a stitched felt strip, an icon, a label (and a subline), the control. */
+.ls .row { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(130px, 1.3fr) 52px; align-items: center; gap: 10px; min-height: 52px; margin: 6px 0; padding: 5px 16px; border-radius: 26px;
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.6), rgba(245, 232, 210, 0.5)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -2px 3px rgba(150, 110, 70, 0.12), 0 1px 2px rgba(120, 85, 50, 0.14);
+  outline: 1.8px dashed rgba(160, 120, 80, 0.36); outline-offset: -5px; }
+.ls .row.wide { grid-template-columns: 26px minmax(150px, 1fr) auto; }
+.ls .row.wide:has(.sg) { grid-template-columns: 26px minmax(130px, 0.8fr) minmax(0, 1.4fr); }
+.ls .row .ic svg { width: 23px; height: 23px; color: var(--lf-ink-3); display: block; }
+.ls .row .lbl { font-weight: 600; font-size: 18px; line-height: 1.15; color: var(--lf-ink-strong); }
+.ls .row .lbl small { display: block; font-family: var(--lf-body); font-size: 13px; font-weight: 700; color: var(--lf-ink-2); margin-top: 1px; }
+.ls .row .val { text-align: right; font-weight: 600; font-size: 17px; color: var(--lf-ink-3); font-variant-numeric: tabular-nums; }
+.ls .divider { position: relative; height: 22px; margin: 6px 6px; }
+.ls .divider::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed rgba(160, 120, 80, 0.4); }
+.ls .divider i { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, #f2c14e 0 30%, #7fa84c 32% 100%); box-shadow: 0 0 0 4px #f6e8cc; }
+
+/* Slider: a felt channel, a stitched coloured ribbon, a wooden leaf knob. */
+.ls .ss { position: relative; height: 38px; cursor: pointer; touch-action: none; }
+.ls .ss .track { position: absolute; left: 0; right: 0; top: 8px; height: 22px; border-width: 4px 10px; border-image-width: 11px 12px; filter: brightness(0.92) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.6)); opacity: 0.95; }
+.ls .ss .fill { position: absolute; left: 0; top: 8px; height: 22px; min-width: 26px; max-width: 100%; border-width: 4px 10px; border-image-width: 11px 12px; filter: none; }
+.ls .ss .knob { position: absolute; top: -1px; width: 40px; height: 40px; margin-left: -20px; filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.45)); pointer-events: none; }
+.ls .ss:focus-visible { outline: 3px dashed #e8b64a; outline-offset: 4px; border-radius: 12px; }
+
+/* Toggle: a fat felt pill, On (moss) or Off (rose), the knob at its end. */
+.ls .tg { position: relative; width: 100px; height: 44px; border-width: 4px 12px; border-image-width: 22px 24px; font-weight: 600; font-size: 18px; color: #fff; cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.28)); text-shadow: 0 1px 2px rgba(60, 30, 20, 0.5); }
+.ls .tg .lbl { position: absolute; top: 50%; translate: 0 -50%; right: 6px; }
+.ls .tg.on .lbl { left: 6px; right: auto; }
+.ls .tg .knob { position: absolute; top: 50%; left: -10px; width: 44px; height: 44px; translate: 0 -50%; transition: left 0.22s cubic-bezier(0.3, 1.5, 0.5, 1); filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.4)); }
+.ls .tg.on .knob { left: 42px; }
+.ls .tg:focus-visible { outline: 3px dashed #e8b64a; outline-offset: 4px; border-radius: 22px; }
+
 /* Segmented choices: small felt pills. */
-.ls .sg { display: inline-flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; }
-.ls .sg button { height: 32px; border-width: 10px 12px; border-image-width: 12px 14px; box-sizing: border-box; font-family: var(--lf-title); font-weight: 600; font-size: 14px; color: var(--lf-ink-3); line-height: 10px; cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.2)); padding: 0; }
+.ls .sg { display: inline-flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
+.ls .sg button { min-height: 34px; padding: 2px 11px; border-width: 4px 10px; border-image-width: 14px 16px; font-weight: 600; font-size: 14.5px; color: var(--lf-ink-3); cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.2)); }
 .ls .sg button.on { color: #fff; text-shadow: 0 1px 2px rgba(40, 60, 20, 0.5); }
-/* Keys: wooden keycaps. */
-.ls .keys { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; font-size: 15px; font-weight: 800; color: var(--lf-ink-strong); }
-.ls .kc { justify-self: end; min-width: 36px; height: 34px; padding: 0 4px; border-style: solid; border-width: 10px; border-image: url(/ui/keycap.png) 30 fill / 10px stretch; font-family: var(--lf-title); font-weight: 600; font-size: 15px; color: var(--lf-ink-strong); line-height: 12px; cursor: pointer; filter: drop-shadow(0 3px 2px rgba(40, 25, 10, 0.35)); }
-.ls .kc.listening { filter: drop-shadow(0 0 6px #ffe3a0) drop-shadow(0 0 12px rgba(255, 190, 90, 0.8)); animation: ls-pulse 0.9s ease-in-out infinite; }
-@keyframes ls-pulse { 50% { transform: scale(1.08); } }
-.ls .note { font-size: 13px; font-weight: 700; color: var(--lf-ink-2); margin: 6px 0 0; }
-.ls .scheme-help { font-size: 13px; font-weight: 700; color: var(--lf-ink-2); margin: -2px 0 6px 34px; }
-/* Foot: a wooden Back plank, reset, peek, a green felt Apply. */
-.ls .foot { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; flex-wrap: wrap; }
-.ls .foot button { display: inline-flex; align-items: center; gap: 8px; font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: var(--lf-ink-strong); cursor: pointer; transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; }
-.ls .foot button:hover { transform: translateY(-2px); filter: drop-shadow(0 0 6px #fff1c0) drop-shadow(0 0 12px rgba(255, 190, 90, 0.7)); }
-.ls .foot .back { padding: 0 8px; }
-.ls .foot .apply { color: #fff; text-shadow: 0 1px 2px rgba(40, 60, 20, 0.5); padding: 0 6px; }
-.ls .foot .peek { font-size: 15px; padding: 0 4px; margin-left: auto; }
-.ls .foot .peek svg { width: 18px; height: 18px; }
-.ls .foot .reset { font-family: var(--lf-body); font-weight: 800; font-size: 14px; color: #fff4dc; text-decoration: underline dotted; text-shadow: 0 1px 2px rgba(40, 20, 5, 0.8); }
-.ls .frame > .sp-flowers.fl { left: -6px; bottom: 60px; width: 96px; z-index: 3; transform: scaleX(-1); }
-.ls .frame > .sp-flowers.fr { right: -8px; bottom: 60px; width: 96px; z-index: 3; }
-.ls .frame > .sp-lantern { z-index: 4; }
+
+/* Keys: rows with wooden keycaps. */
+.ls .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.ls .keys.one { grid-template-columns: 1fr; }
+.ls .krow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; padding: 3px 8px 3px 14px; border-radius: 24px; font-weight: 600; font-size: 16px; color: var(--lf-ink-strong);
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.55), rgba(245, 232, 210, 0.45)); outline: 1.6px dashed rgba(160, 120, 80, 0.32); outline-offset: -4px; }
+.ls .kc { min-width: 44px; min-height: 40px; padding: 5px 10px; font-weight: 600; font-size: 17px; color: var(--lf-ink-strong); cursor: pointer; }
+.ls .kc.listening { filter: drop-shadow(0 0 6px #ffe3a0) drop-shadow(0 0 12px rgba(255, 190, 90, 0.8)); animation: ls-pulse 0.9s ease-in-out infinite; font-size: 14px; }
+@keyframes ls-pulse { 50% { transform: scale(1.06); } }
+.ls .note { font-family: var(--lf-body); font-size: 14px; font-weight: 700; color: var(--lf-ink-2); margin: 10px 4px 0; line-height: 1.4; }
+.ls .note .reset { font: inherit; color: var(--lf-ink-strong); text-decoration: underline dotted; cursor: pointer; background: none; border: 0; padding: 0; }
+.ls .scheme-help { font-family: var(--lf-body); font-size: 13.5px; font-weight: 700; color: var(--lf-ink-2); margin: -2px 0 6px 40px; line-height: 1.35; }
+
+/* A stitched note with a little embroidered picture (right-hand columns). */
+.ls .note-card { margin: 4px 0; padding: 14px 18px; border-radius: 22px; outline: 2px dashed rgba(160, 120, 80, 0.38); outline-offset: -7px; background: rgba(255, 250, 238, 0.5); font-family: var(--lf-body); font-size: 15px; font-weight: 700; line-height: 1.45; color: var(--lf-ink-3); }
+.ls .note-card .emb { display: block; width: min(100%, 300px); margin: 0 auto 6px; }
+.ls .note-card p { margin: 6px 0; }
+.ls .preview .pv-discs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0 8px; }
+.ls .preview .pv-discs .sp-disc { width: 62px; height: 62px; }
+
+/* The foot: everything hangs from the bottom log. */
+.ls .foot { position: relative; z-index: 2; display: flex; align-items: flex-start; gap: 12px; padding: 22px 46px 0; }
+.ls .foot .apply { margin-left: 12px; }
+.ls .foot button { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 21px; color: var(--lf-ink-strong); cursor: pointer; transition: filter 0.2s; }
+.ls .foot button:hover, .ls .foot button:focus-visible { outline: none; filter: drop-shadow(0 0 6px #fff1c0) drop-shadow(0 0 12px rgba(255, 190, 90, 0.7)); }
+.ls .foot .fi { width: 34px; height: 34px; margin: -6px 0; }
+.ls .foot .back { padding: 10px 26px 10px 18px; min-height: 54px; }
+.ls .foot .apply { padding: 10px 24px; min-height: 54px; color: #fff; text-shadow: 0 1px 2px rgba(30, 60, 20, 0.55); }
+.ls .foot .small { font-size: 15px; padding: 7px 16px; min-height: 44px; margin-top: 10px; }
+.ls .foot .small svg { width: 18px; height: 18px; }
+.ls .foot [data-resettab] { margin-left: auto; }
+
+/* Decoration outside the frame: flowers at the lower left, a plush on a stack of books at the right. */
+.ls .box > .d1 { left: -64px; bottom: -6px; width: 140px; z-index: 4; }
+.ls .box > .d2 { right: -92px; bottom: -14px; width: 160px; z-index: 4; }
+.ls .box > .d3 { right: -48px; bottom: 74px; width: 84px; z-index: 4; }
+@media (max-width: 1340px) { .ls .box > .d2, .ls .box > .d3 { display: none; } .ls .box > .d1 { left: -30px; width: 110px; } }
+
+@media (max-width: 900px) {
+  .ls .cols { grid-template-columns: minmax(0, 1fr); }
+  .ls .cols > .col + .col { border-left: 0; padding-left: 0; }
+  .ls .tabs { padding: 0 30px; gap: 4px; }
+  .ls .tab { font-size: 17px; padding: 0 8px 14px; }
+  .ls .tab:not(.on) span { display: none; }
+  .ls .foot .apply { margin-left: 8px; } .ls .foot button { font-size: 18px; }
+  .ls .board { inset: 36px 34px 38px; padding: 12px 14px; }
+  .ls .foot { padding: 18px 20px 0; }
+}
+@media (max-width: 720px) { .ls .tab span { display: none; } .ls .foot .small { display: none; } }

@@ -1,0 +1,32 @@
+/* The loading screen (src/v2/ui/loading.ts fills the bar and fades it out). Static, so it shows
+   before any script runs: a birch branch, the logo on a felt banner hung from it, and a felt
+   progress ribbon hung under the banner. It's one fixed composition in units of --u (≤ 1px),
+   scaled to the screen as a whole, so every rope stays tied at any size. */
+.ld { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 12px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 38%, #ffd8b0 0%, #f7a7c4 36%, #a07ff0 76%, #5e42b4 100%); transition: opacity 0.6s ease; font-family: "Fredoka", "Nunito", system-ui, sans-serif;
+  --u: min(1px, calc((100vw - 24px) / 600), calc((100vh - 24px) / 600)); }
+.ld.gone { opacity: 0; pointer-events: none; }
+.ld-rig { position: relative; width: calc(560 * var(--u)); height: calc(590 * var(--u)); }
+.ld-rig > * { position: absolute; display: block; }
+.ld-branch { left: calc(-50 * var(--u)); top: 0; width: calc(660 * var(--u)); filter: drop-shadow(0 6px 6px rgba(60, 30, 50, 0.3)); z-index: 2; }
+.ld-rope { width: calc(7 * var(--u)); margin-left: calc(-3.5 * var(--u)); background: url(/ui/kit/rope.webp) center top / 100% auto repeat-y; filter: drop-shadow(1px 2px 1px rgba(40, 25, 10, 0.3)); z-index: 1; }
+.ld-rope.a { left: calc(97 * var(--u)); top: calc(58 * var(--u)); height: calc(104 * var(--u)); }
+.ld-rope.b { left: calc(463 * var(--u)); top: calc(58 * var(--u)); height: calc(104 * var(--u)); }
+.ld-rope.c { left: calc(97 * var(--u)); top: calc(398 * var(--u)); height: calc(71 * var(--u)); z-index: 3; }
+.ld-rope.d { left: calc(463 * var(--u)); top: calc(398 * var(--u)); height: calc(71 * var(--u)); z-index: 3; }
+.ld-rope.e { left: calc(588 * var(--u)); top: calc(66 * var(--u)); height: calc(70 * var(--u)); width: calc(5 * var(--u)); }
+.ld-lantern { left: calc(564 * var(--u)); top: calc(130 * var(--u)); width: calc(48 * var(--u)); filter: drop-shadow(0 0 12px rgba(255, 190, 90, 0.95)); z-index: 2; }
+.ld-banner { left: calc(60 * var(--u)); top: calc(132 * var(--u)); width: calc(440 * var(--u)); aspect-ratio: 7.8 / 5.2; display: grid; place-items: center;
+  background: url(/ui/kit/banner.webp) center / 100% 100% no-repeat; filter: drop-shadow(0 12px 16px rgba(70, 30, 70, 0.35)); z-index: 2; }
+.ld-banner img { width: 88%; margin-top: 2%; }
+.ld .bar { left: calc(60 * var(--u)); top: calc(460 * var(--u)); width: calc(440 * var(--u)); height: calc(46 * var(--u)); box-sizing: border-box; z-index: 2;
+  border: calc(11 * var(--u)) solid transparent; border-image: url(/ui/kit/pill_stone.webp) 80 82 fill / calc(23 * var(--u)) calc(26 * var(--u)) stretch; filter: drop-shadow(0 5px 6px rgba(60, 25, 40, 0.3)); }
+.ld .bar i { position: absolute; inset: calc(-5 * var(--u)) calc(-8 * var(--u)); display: block; border: calc(9 * var(--u)) solid transparent;
+  border-image: url(/ui/kit/pill_moss.webp) 80 82 fill / calc(18 * var(--u)) calc(20 * var(--u)) stretch; clip-path: inset(0 calc((1 - var(--p, 0.03)) * 100%) 0 0 round calc(18 * var(--u))); transition: clip-path 0.35s ease; }
+.ld .bar::before, .ld .bar::after { content: ""; position: absolute; top: calc(-8 * var(--u)); width: calc(13 * var(--u)); height: calc(13 * var(--u)); background: url(/ui/kit/eyelet.webp) center / contain no-repeat; z-index: 2; }
+.ld .bar::before { left: calc(19.5 * var(--u)); }
+.ld .bar::after { right: calc(19.5 * var(--u)); }
+.ld p { left: 0; right: 0; top: calc(524 * var(--u)); margin: 0; text-align: center; font-size: calc(22 * var(--u)); font-weight: 600; color: #52291a; text-shadow: 0 1px 0 rgba(255, 240, 220, 0.8); }
+.ld .spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fff6cf; box-shadow: 0 0 10px 3px rgba(255, 210, 110, 0.8); animation: ld-rise 6s linear infinite; }
+@keyframes ld-rise { from { transform: translateY(20vh); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(-80vh); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ld .spark { display: none; } }

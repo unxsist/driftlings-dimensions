@@ -2,6 +2,7 @@ import { Box3, Group, Raycaster, Vector3, type Material, type Mesh, type MeshSta
 import { attribute, float, mix, normalize, positionLocal, sin, uniform, vec2, vec3 } from "three/tsl";
 import { loadKit, partNow } from "./kits";
 import { mergeStatic } from "../gfx/mergeStatic";
+import { LocalLight } from "../gfx/localLights";
 import { fade } from "../gfx/tslUtil";
 import { settings } from "../ui/settings";
 import type { WorldDef } from "./worldDefs";
@@ -47,9 +48,10 @@ export async function buildGrotto(def: WorldDef, renderer: WebGPURenderer): Prom
   const box = new Box3().setFromObject(shellPart);
   const size = box.getSize(new Vector3());
   const s = (2.5 * R) / Math.max(1, size.x);
-  shellPart.scale.setScalar(s);
+  // Taller than the kit's (so its walls rise behind the island and its foot is out of sight).
+  shellPart.scale.set(s, s * 1.5, s);
   shellPart.rotation.y = OPENING_YAW;
-  shellPart.position.set(cx, ground - 0.35 * R, cz).addScaledVector(back, 0.1 * R);
+  shellPart.position.set(cx, ground - 0.55 * R, cz).addScaledVector(back, 0.1 * R);
   shellPart.traverse((o) => {
     const m = o as Mesh;
     if (!m.isMesh) return;
@@ -67,19 +69,20 @@ export async function buildGrotto(def: WorldDef, renderer: WebGPURenderer): Prom
   const hanging = new Group();
   const names = ["stalactite_a", "stalactite_b", "stalactite_c", "stalactite_b"];
   const roots: { x: number; y: number; z: number }[] = [];
-  for (let tries = 0; roots.length < 22 && tries < 400; tries++) {
-    const a = (rnd() - 0.5) * Math.PI * 1.5, d = (0.35 + rnd() * 0.85) * R * 1.15;
+  for (let tries = 0; roots.length < 24 && tries < 600; tries++) {
+    const a = (rnd() - 0.5) * Math.PI * 1.5, d = (0.55 + rnd() * 0.75) * R * 1.2;
     const dir = back.clone().applyAxisAngle(new Vector3(0, 1, 0), a);
     const x = cx + dir.x * d, z = cz + dir.z * d;
     ray.set(new Vector3(x, ground + 2, z), new Vector3(0, 1, 0));
     const hit = ray.intersectObjects(roofMeshes, false)[0];
-    if (!hit) continue;
-    if (roots.some((r) => Math.hypot(r.x - x, r.z - z) < 3.2)) continue;
+    // Where the roof comes down toward the walls: in sight from the play camera, above the play.
+    if (!hit || hit.point.y < ground + 9 || hit.point.y > ground + 34) continue;
+    if (roots.some((r) => Math.hypot(r.x - x, r.z - z) < 3.6)) continue;
     const o = partNow(parts, names[roots.length % names.length]!);
     if (!o) continue;
     o.position.set(x, hit.point.y + 0.6, z);
     o.rotation.y = rnd() * Math.PI * 2;
-    o.scale.setScalar(1.6 + rnd() * 2.2);
+    o.scale.setScalar(2.4 + rnd() * 2.6);
     o.traverse((c) => ((c as Mesh).isMesh ? (((c as Mesh).castShadow = false), ((c as Mesh).receiveShadow = false)) : null));
     o.userData.root = [x, hit.point.y + 0.6, z];
     hanging.add(o);
@@ -148,6 +151,13 @@ export async function buildGrotto(def: WorldDef, renderer: WebGPURenderer): Prom
   mergeStatic(shards, { perVertex: { shardPhase: phaseOf }, material: drift });
   // And the shell: a few meshes as it is (one per material).
   mergeStatic(shellPart);
+  // Crystal glow pooling on the walls behind the island (violet, cyan, rose): three small lights.
+  ["#8f6bff", "#45e0f0", "#ff7ac8"].forEach((hex, k) => {
+    const dir = back.clone().applyAxisAngle(new Vector3(0, 1, 0), (k - 1) * 0.75);
+    const l = new LocalLight(hex, 9, 16, 1.4);
+    l.position.set(cx + dir.x * R * 1.05, ground + 4 + k * 3, cz + dir.z * R * 1.05);
+    group.add(l);
+  });
 
   return {
     group,

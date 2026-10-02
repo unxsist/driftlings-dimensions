@@ -3,7 +3,7 @@
 //   node scripts/perf.mjs <label> [--presets ultra,high,low] [--scenes menu,galaxy,l1,l5,l8] [--shots] [--set key=value,…] [--eval "js run once the scene is ready"]
 //   node scripts/perf.mjs --compare <before> <after>
 // Results go to docs/perf/<label>.json (and docs/perf/shots/<label>/ with --shots).
-// Needs the dev server on :5173. Don't edit source files while it runs (HMR reloads the page).
+// Needs the dev server on :5173 (or BASE=http://localhost:<port>). Don't edit source files while it runs (HMR reloads the page).
 import { chromium } from "playwright-core";
 import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -27,6 +27,8 @@ const SCENES = {
   l1: { path: "/play.html?level=brookside-stroll", ready: "window.__v2 && window.__v2.sim" },
   l5: { path: "/play.html?level=geode-deeps", ready: "window.__v2 && window.__v2.sim" },
   l8: { path: "/play.html?level=lantern-glade", ready: "window.__v2 && window.__v2.sim" },
+  cloud: { path: "/play.html?level=temple-of-winds", ready: "window.__v2 && window.__v2.sim" },
+  village: { path: "/play.html?level=glowcap-village", ready: "window.__v2 && window.__v2.sim" },
 };
 
 function compare(a, b) {
@@ -94,7 +96,7 @@ for (const preset of presets) {
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    const url = `http://localhost:5173${S.path}${S.path.includes("?") ? "&" : "?"}perf`;
+    const url = `${process.env.BASE ?? "http://localhost:5173"}${S.path}${S.path.includes("?") ? "&" : "?"}perf`;
     await page.goto(url);
     await page.waitForFunction(`(${S.ready}) && window.__perf && window.__perf().firstFrame > 0`, null, { timeout: 180000 });
     if (opt("eval")) await page.evaluate(opt("eval"));

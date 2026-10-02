@@ -107,13 +107,18 @@ export class EditorUi {
     // Wide screens hang the status board from the beam between the signs; narrower ones show it
     // as a felt strip over the island's lower edge instead (no rope to tie it to there).
     const wide = matchMedia("(min-width: 1400px)");
+    // Upright tablets: the big buttons hang lower, under the island's sign.
+    const upright = matchMedia("(max-width: 900px) and (orientation: portrait)");
+    const acts = $<HTMLElement>(".ce-acts");
     const place = () => {
       if (wide.matches) this.status.setAttribute("data-hang", "ce-beam");
       else this.status.removeAttribute("data-hang");
       this.status.classList.toggle("strip", !wide.matches);
+      acts.dataset.drop = upright.matches ? "104" : "16";
       rigging.refresh();
     };
     wide.addEventListener("change", place);
+    upright.addEventListener("change", place);
     place();
     ed.onRefresh = (why) => this.refresh(why);
     ed.onToast = (t, tone) => this.toast(t, tone);
@@ -130,7 +135,8 @@ export class EditorUi {
       b.innerHTML = `<span class="d sp-disc" style="--disc:${disc(t.felt as FeltColor)}">${t.art}<i class="sp-ring"></i></span><span class="nm">${t.name}</span><span class="k">${(i + 1) % 10}</span><span class="bad" hidden></span>`;
       b.onclick = () => {
         this.ed.setTool(id);
-        if (innerWidth < innerHeight && innerWidth < 1000) this.drawer(true);
+        // Upright: tools that are mostly their panel open the drawer; map tools leave the island in view.
+        if (innerWidth < innerHeight && innerWidth < 1000) this.drawer(["rules", "checklist", "sky", "dress"].includes(id));
       };
       rail.append(b);
       this.railButtons.set(id, b);
@@ -206,6 +212,8 @@ export class EditorUi {
   }
 
   toast(text: string, tone: "ok" | "warn" | "bad" = "ok") {
+    // The same words again: just keep the one already showing.
+    for (const t of this.toasts.querySelectorAll<HTMLElement>(".ce-toast")) if (t.textContent === text && !t.classList.contains("out")) return;
     const t = el("div", { class: `ce-toast sp-pill ${tone === "ok" ? "cream" : tone === "warn" ? "butter" : "rose"}` });
     t.innerHTML = `<span>${text}</span>`;
     this.toasts.append(t);

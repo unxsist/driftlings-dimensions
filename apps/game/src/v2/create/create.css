@@ -108,10 +108,11 @@
 .ce .ce-field .err { color: #b8442e; font-weight: 800; font-size: 12px; min-height: 0; }
 .ce .ce-choose select { width: auto; max-width: 190px; }
 .ce .ce-switch { cursor: pointer; }
-.ce .ce-toggle { position: relative; flex: none; width: 70px; height: 36px; border: 0; border-radius: 19px; background: #e5d6bb; box-shadow: inset 0 2px 4px rgba(90, 60, 30, 0.28); transition: background 0.2s; }
-.ce .ce-toggle .knob { position: absolute; top: 2px; left: 3px; width: 32px; height: 32px; border-radius: 50%; background: center / contain no-repeat; transition: left 0.22s cubic-bezier(0.3, 1.5, 0.5, 1); filter: drop-shadow(0 2px 2px rgba(50, 30, 15, 0.35)); }
+.ce .ce-toggle { position: relative; flex: none; width: 76px; height: 44px; border: 0; border-radius: 23px; background: #e5d6bb; box-shadow: inset 0 2px 4px rgba(90, 60, 30, 0.28); transition: background 0.2s; }
+.ce .ce-toggle .knob { position: absolute; top: 3px; left: 3px; width: 38px; height: 38px; border-radius: 50%; background: center / contain no-repeat; transition: left 0.22s cubic-bezier(0.3, 1.5, 0.5, 1); filter: drop-shadow(0 2px 2px rgba(50, 30, 15, 0.35)); }
 .ce .ce-toggle.on { background: #9fd27a; }
 .ce .ce-toggle.on .knob { left: 35px; }
+.ce .ce-switch .ce-toggle { pointer-events: none; }
 .ce .ce-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; align-items: center; }
 .ce .ce-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 46px; padding: 2px 14px 4px; font-family: var(--lf-title); font-size: 16px; font-weight: 600; color: var(--lf-ink-strong); transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .ce .ce-pill svg.ce-art { width: 26px; height: 26px; }
@@ -149,7 +150,7 @@
 @media (pointer: coarse) { .ce .ce-skill .pm { width: 40px; height: 40px; } }
 
 /* Worlds (Rules). */
-.ce .ce-worlds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ce .ce-worlds { display: grid; grid-template-columns: repeat(4, minmax(0, 96px)); gap: 6px; justify-content: start; }
 .ce .ce-world { aspect-ratio: 1; min-width: 0; border: 0; display: grid; place-items: center; text-align: center; font-family: var(--lf-title); font-weight: 600; font-size: 11.5px; line-height: 1.05; color: var(--lf-ink-strong); padding: 6px; transition: transform 0.2s; }
 .ce .ce-world.on { transform: scale(1.06); filter: drop-shadow(0 0 8px rgba(255, 200, 90, 0.9)); }
 .ce .ce-world span { background: rgba(255, 248, 234, 0.85); border-radius: 8px; padding: 2px 3px; max-width: 100%; overflow-wrap: anywhere; }
@@ -279,7 +280,8 @@
 /* ── A tablet held upright (or a narrow window): the panel becomes a bottom drawer ── */
 @media (max-width: 900px) and (orientation: portrait) {
   .ce .ce-sign { left: 10px; min-width: 0; max-width: calc(100vw - 20px); right: 10px; }
-  .ce .ce-acts { top: 136px; right: 50%; translate: 50% 0; }
+  .ce .ce-acts { right: auto; left: 10px; }
+  .ce .ce-status.strip { bottom: calc(var(--rail-h) + var(--drawer-h) + 10px); left: 10px; translate: none; min-width: 0; }
   .ce .ce-status { display: block; left: 10px; right: auto; top: auto; bottom: calc(var(--rail-h) + var(--drawer-h) + 8px); width: auto; max-width: calc(100vw - 20px); padding: 8px 12px 6px; }
   .ce { --rail-h: 96px; --drawer-h: 70px; }
   .ce.drawer-open { --drawer-h: 44vh; }
@@ -292,7 +294,7 @@
   .ce .ce-phead { margin: -10px -4px 4px; }
   .ce .ce-mini { display: none; }
   .ce .ce-frame { left: auto; right: 12px; bottom: calc(var(--rail-h) + var(--drawer-h) + 10px); }
-  .ce .ce-toasts { top: 210px; }
+  .ce .ce-toasts { top: 250px; }
   .ce .ce-tip { display: none; }
 }
 @media (pointer: coarse) {

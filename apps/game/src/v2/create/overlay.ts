@@ -121,7 +121,7 @@ export class Overlay {
     this.beads = new Handles(g, new SphereGeometry(0.2, 12, 8), 600, { order: 35 });
     this.beadsFaint = new Handles(g, new SphereGeometry(0.17, 10, 8), 600, { opacity: 0.5, order: 35 });
     this.tiers = new Handles(g, new CircleGeometry(1.6, 32).rotateX(-Math.PI / 2), 16, { opacity: 0.35, xray: false, order: 26 });
-    this.feet = new Handles(g, new CircleGeometry(0.13, 8).rotateX(-Math.PI / 2), 1600, { opacity: 0.85, xray: false, order: 24 });
+    this.feet = new Handles(g, new CircleGeometry(0.1, 8).rotateX(-Math.PI / 2), 1600, { opacity: 0.85, xray: false, order: 24 });
     this.gems = new Handles(g, new OctahedronGeometry(0.26).scale(1, 1.6, 1), 64, { order: 36 });
     this.arrows = new Handles(g, new ConeGeometry(0.3, 0.8, 4).rotateY(Math.PI / 4), 200, { order: 37 });
     this.acorns = new Handles(g, new SphereGeometry(0.22, 12, 10), 64, { order: 36 });

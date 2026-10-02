@@ -332,6 +332,8 @@ export class DressTool implements Tool {
 
   private arm(a: Armed) {
     this.armed = a;
+    // Upright tablets: tuck the drawer away so the island is there to place it on.
+    if (a && innerWidth < innerHeight && innerWidth < 1000) this.ed.ui?.drawer(false);
     if (a?.kind === "part") this.scale = a.part.scale ?? 1;
     else this.ed.props.hideGhost();
     this.ed.doc.select(null);

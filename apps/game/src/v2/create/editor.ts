@@ -67,7 +67,7 @@ export class Editor implements OverlayHost {
   record: Island;
   tools = {} as Record<ToolId, Tool>;
   /** The screen around the island (ui/shell.ts). */
-  ui: { test(): Promise<void> } | null = null;
+  ui: { test(): Promise<void>; drawer(open: boolean): void } | null = null;
   tool!: Tool;
   mode: "edit" | "test" = "edit";
 
@@ -530,21 +530,30 @@ export class Editor implements OverlayHost {
       return;
     }
     if (e.button !== 0) return;
+    // A finger held still opens the menu for what's under it (even a handle it took hold of).
+    const hold = () => {
+      if (!p.touch) return;
+      window.clearTimeout(this.longPress);
+      this.longPress = window.setTimeout(() => {
+        const g2 = this.gesture;
+        if (!g2 || g2.id !== e.pointerId || g2.moved > 10 || (g2.kind !== "pending" && g2.kind !== "tool")) return;
+        if (g2.kind === "tool") {
+          this.tool.release?.(p);
+          this.doc.cancel();
+        }
+        this.gesture = null;
+        this.context(p);
+      }, 520);
+    };
     if (this.tool.grab?.(p)) {
       this.gesture = { kind: "tool", ...g };
       this.overlay.rebuild();
       this.relabel();
+      hold();
       return;
     }
     this.gesture = { kind: "pending", ...g };
-    if (p.touch) {
-      window.clearTimeout(this.longPress);
-      this.longPress = window.setTimeout(() => {
-        if (this.gesture?.kind !== "pending" || this.gesture.moved > 10) return;
-        this.gesture = null;
-        this.context(p);
-      }, 520);
-    }
+    hold();
   }
 
   private move(e: PointerEvent) {
@@ -559,10 +568,8 @@ export class Editor implements OverlayHost {
       g.y = e.clientY;
       if (this.controls.twoFinger.active) return;
       const slop = g.touch ? 12 : 5;
-      if (g.kind === "pending" && g.moved > slop) {
-        window.clearTimeout(this.longPress);
-        g.kind = "orbit";
-      }
+      if (g.moved > slop) window.clearTimeout(this.longPress);
+      if (g.kind === "pending" && g.moved > slop) g.kind = "orbit";
       if (g.kind === "orbit" && g.moved > slop) this.orbit(dx, dy);
       else if (g.kind === "pan") this.controls.cam.panScreen(dx, dy);
       else if (g.kind === "tool") {

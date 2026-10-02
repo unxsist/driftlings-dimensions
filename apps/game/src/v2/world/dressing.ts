@@ -12,6 +12,8 @@ import { themeOf } from "./theme";
 import { scatterTheme, themedBigs, tintRock } from "./themeDecor";
 import { buildGrotto } from "./grotto";
 import { buildVillage, type Landmarks } from "./village";
+import { buildCloudDecor } from "./cloudDecor";
+import { kitLife } from "./kitLife";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { placeProps } from "./placedProps";
 import { disposeObject } from "./dispose";
@@ -197,6 +199,9 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   if (grotto) root.add(grotto.group);
   const village = theme.id === "mushroom" && !o.noVillage ? await buildVillage(def, o.paths, pathDist, o.landmarks) : null;
   if (village) root.add(village);
+  // The Cloud Sea's temple gardens, banners and sky life.
+  const cloudGardens = theme.id === "cloud" && !o.noVillage ? await buildCloudDecor(def, o.paths, pathDist, o.landmarks) : null;
+  if (cloudGardens) root.add(cloudGardens.group);
   const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
     const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
     return sp.clone().setY(sp.y + 1.1);
@@ -218,6 +223,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
 
   const placed = await propsP;
   if (placed) root.add(placed);
+  // Rotors, bells, vanes and tethered balloons move (and silk and water with the wind clock).
+  const life = kitLife(root);
 
   // The time of day: fireflies come out and mushrooms glow as it gets dark; the grass's backlight.
   // (And the weather: how many fireflies.)
@@ -256,6 +263,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       grass.setTramplers(driftlings);
       grass.compute(renderer);
       themeUpdate(dt);
+      life(dt);
+      cloudGardens?.update(dt);
       grotto?.update(t, rig.camera.position);
       butterflies.update(t, dt, driftlings);
       if (++fireflyTick % 3 === 0) fireflies.attract = shell.pickGround(cursor);

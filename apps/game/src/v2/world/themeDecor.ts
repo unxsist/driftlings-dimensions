@@ -2,6 +2,7 @@ import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group,
 import { LocalLight } from "../gfx/localLights";
 import { color, float, length, positionWorld, sin, smoothstep, time, uv } from "three/tsl";
 import { loadKit, partNow, sizeOf } from "./kits";
+import { assemblePart } from "./kitCatalog";
 import { mergeStatic } from "../gfx/mergeStatic";
 import type { Theme } from "./theme";
 import type { WorldDef } from "./worldDefs";
@@ -15,7 +16,7 @@ import type { WorldDef } from "./worldDefs";
 const BIGS: Record<Theme["trees"], { kit: "crystal" | "cloud" | "mushroom"; parts: string[] } | null> = {
   oak: null,
   crystal: { kit: "crystal", parts: ["crystal_giant", "crystal_cluster_b", "crystal_giant", "stalagmite_b", "crystal_cluster_a"] },
-  ruin: { kit: "cloud", parts: ["arch", "pillar", "pillar_broken_a", "sail", "pillar"] },
+  ruin: { kit: "cloud", parts: ["blossom_tree", "arch", "topiary_cypress", "pillar", "blossom_tree", "sail", "bell_tower", "pillar_broken_a"] },
   mushroom: { kit: "mushroom", parts: ["giant_mushroom_a", "giant_mushroom_b", "giant_mushroom_a", "mushroom_house", "giant_mushroom_b"] },
 };
 
@@ -28,7 +29,7 @@ export async function themedBigs(theme: Theme): Promise<((seed: number, h: numbe
   const heights = new Map<string, number>();
   return (seed, h) => {
     const name = b.parts[seed % b.parts.length]!;
-    const o = partNow(parts, name);
+    const o = assemblePart(parts, name);
     if (!o) return null;
     let nat = heights.get(name);
     if (nat === undefined) heights.set(name, (nat = sizeOf(o).y || 1));
@@ -76,9 +77,11 @@ const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mush
     { kit: "crystal", parts: ["lantern_post"], per100: 0.25, clear: 2, scale: [1, 1] },
   ],
   cloud: [
-    { kit: "cloud", parts: ["pillar_broken_a", "pillar_broken_b", "pillar"], per100: 0.8, clear: 2.4, scale: [0.8, 1.2] },
-    { kit: "cloud", parts: ["banner", "wind_chime", "bird_nest"], per100: 0.4, clear: 2.2, scale: [0.9, 1.1] },
-    { kit: "cloud", parts: ["steps", "rune_pedestal"], per100: 0.2, clear: 2.6, scale: [1, 1] },
+    { kit: "cloud", parts: ["pillar_broken_a", "pillar_broken_b", "pillar", "nest_pillar"], per100: 0.55, clear: 2.4, scale: [0.85, 1.15] },
+    { kit: "cloud", parts: ["cloud_bush", "flower_bed", "cloud_bush", "flower_pots", "planter_urn", "topiary_ball", "planter_box"], per100: 1.2, clear: 1.7, scale: [0.85, 1.2] },
+    { kit: "cloud", parts: ["blossom_tree", "topiary_cypress", "blossom_tree", "hedge"], per100: 0.4, clear: 2.4, scale: [0.85, 1.2] },
+    { kit: "cloud", parts: ["banner", "bird_nest", "kite_post", "sundial"], per100: 0.25, clear: 2.2, scale: [0.9, 1.1] },
+    { kit: "cloud", parts: ["steps", "marble_stairs", "rune_pedestal", "mosaic_floor"], per100: 0.15, clear: 2.6, scale: [1, 1] },
   ],
   mushroom: [
     { kit: "mushroom", parts: ["shelf_fungi", "glow_plants", "moss_rock", "glow_plants"], per100: 1.7, clear: 1.8, scale: [0.8, 1.3], light: "#5fe8d8" },

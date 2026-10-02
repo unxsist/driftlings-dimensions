@@ -163,7 +163,8 @@
 .lh .card .new .nb.dot svg { width: 52%; height: 52%; filter: drop-shadow(0 1px 1px rgba(60, 30, 20, 0.45)); }
 .lh .card .tiny { margin-top: 4px; font-family: var(--lf-body); font-size: 12.5px; font-weight: 700; color: var(--lf-ink-3); opacity: 0.85; }
 .lh .card .actions.col { flex-direction: column; align-items: center; gap: 8px; margin: 12px 0 8px; }
-.lh .card .actions.col button { min-width: 270px; }
+.lh .card .actions.col button { width: 310px; max-width: 100%; justify-content: flex-start; padding-left: 14px; font-size: 21px; }
+.lh .card .actions.col button .bi { width: 34px; height: 34px; margin-right: 6px; }
 :root.lf-still .lh .card-wrap, :root.lf-still .lh .card { animation: none; }
 
 /* Narrow screens (tablet portrait): smaller top boards, no middle lantern. */

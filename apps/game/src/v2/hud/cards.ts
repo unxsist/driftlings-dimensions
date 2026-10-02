@@ -91,9 +91,9 @@ export function pauseCard(a: { resume(): void; restart(): void; settings(): void
   const body = `
     <div class="sub">The Driftlings are waiting for you</div>
     <div class="actions col">
-      <button class="sp-pill gold glow c-resume">${kitIcon("play", "bi")} Carry on</button>
-      <button class="sp-pill sky c-restart">${kitIcon("restart", "bi")} Start again</button>
-      ${a.how ? `<button class="sp-pill butter c-how-p">${kitIcon("book", "bi")} How it works</button>` : ""}
+      <button class="sp-pill cream glow c-resume">${kitIcon("play", "bi")} Carry on</button>
+      <button class="sp-pill cream c-restart">${kitIcon("restart", "bi")} Start again</button>
+      ${a.how ? `<button class="sp-pill cream c-how-p">${kitIcon("book", "bi")} How it works</button>` : ""}
       <button class="sp-pill cream c-settings">${kitIcon("gear", "bi")} Settings</button>
       <button class="sp-pill sage c-galaxy">${kitIcon("map", "bi")} Back to the galaxy</button>
     </div>`;

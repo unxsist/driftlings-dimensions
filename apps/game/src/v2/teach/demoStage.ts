@@ -161,7 +161,7 @@ export class DemoStage {
     const trails = gen.compiled.edges.filter((e) => (e.kind === "walk" || e.kind === "tunnel" || e.kind === "blast") && !e.cave).map((e) => e.pts.map((p) => new Vector3(p[0], p[1], p[2])));
     // The dressing sets the terrain's moss for its world: the game's stays as it is.
     const moss = terrainLook.stoneMoss.value;
-    const dressingP = dressIsland(shell as unknown as Shell, def, { paths: trails, lanterns: (level.skills.lantern ?? 0) > 0, grassDensity: 70 });
+    const dressingP = dressIsland(shell as unknown as Shell, def, { paths: trails, lanterns: (level.skills.lantern ?? 0) > 0, grassDensity: 70, noVillage: true });
     const stoneMoss = terrainLook.stoneMoss.value;
     terrainLook.stoneMoss.value = moss;
     const [dressing, fieldBytes, staged] = await Promise.all([dressingP, field, stageLevel(group as unknown as Scene, level)]);

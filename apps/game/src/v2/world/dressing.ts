@@ -33,6 +33,8 @@ export interface DressOptions {
   terrain?: Terrain;
   /** Where the level's homes and path nodes are (the Mushroom villages gather round the homes). */
   landmarks?: Landmarks;
+  /** Leave out the Mushroom village (a teaching demo's tiny island has no room for it). */
+  noVillage?: boolean;
 }
 
 /** Grass is scattered at the densest setting; the density setting draws a share of it. */
@@ -183,7 +185,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   // The Crystal Caverns lie in a grotto; the Mushroom forest's Driftlings live in villages.
   const grotto = theme.id === "crystal" ? await buildGrotto(def, renderer) : null;
   if (grotto) root.add(grotto.group);
-  const village = theme.id === "mushroom" ? await buildVillage(def, o.paths, pathDist, o.landmarks) : null;
+  const village = theme.id === "mushroom" && !o.noVillage ? await buildVillage(def, o.paths, pathDist, o.landmarks) : null;
   if (village) root.add(village);
   const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
     const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;

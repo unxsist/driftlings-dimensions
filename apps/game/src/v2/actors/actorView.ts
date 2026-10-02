@@ -17,6 +17,10 @@ export const enum ActorState {
   EXITING = 8,
   SAVED = 9,
   DEAD = 10,
+  /** Riding an updraft up, kite aloft. */
+  SOAR = 11,
+  /** Warping between teleport runes (`timer`: ticks left of the warp). */
+  WARP = 12,
 }
 
 /** Gear flags shown on a Driftling. */
@@ -25,6 +29,10 @@ export const ACTOR_FLOATER = 2;
 /** Drifting down from the portal in a bubble. */
 export const ACTOR_BUBBLE = 4;
 export const ACTOR_LANTERN = 8;
+/** Carrying a kite. */
+export const ACTOR_KITE = 16;
+/** Carrying a prism to a prism spot. */
+export const ACTOR_PRISM = 32;
 /** `count` value of a BLOCK actor that is a guide holding a signpost. */
 export const SIGNPOST = -1;
 

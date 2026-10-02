@@ -61,6 +61,7 @@ export class DemoPlayer {
       this.driftlings = d;
       this.planks = new Planks(plank.clone(true));
       d.prepare(8);
+      d.eye = this.stage.rig.camera.position;
     })();
   }
 

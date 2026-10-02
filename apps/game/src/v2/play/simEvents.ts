@@ -214,6 +214,32 @@ export class SimEvents {
           audio.sfx("gravityFlip", { pos: at(this.lemWorld(e.id)), pitch: 1.3 });
           world.dirt.burst(this.lemWorld(e.id), 20, 0.7, [0.75, 0.9, 1.0]);
           break;
+        case "prism": {
+          // A prism set down: it pops in with a sparkle, and the light shifts (the "light" event).
+          const p = links.light.prismPlaced(e.node);
+          audio.sfx("collectGem", { pos: p ? at(p) : at(this.lemWorld(e.by)), pitch: 1.2 });
+          break;
+        }
+        case "light":
+          // The light runs on to somewhere new (not the lamps already shining at the start).
+          if (sim.tick > 1 && e.beams.length) audio.sfx("perspectiveAlign", { volume: 0.8 });
+          break;
+        case "door": {
+          const p = links.light.doorChanged(e.edge, e.open);
+          audio.sfx("shift", { pos: p ? at(p) : undefined, pitch: e.open ? 1 : 0.7 });
+          break;
+        }
+        case "warp": {
+          const p = this.lemWorld(e.id);
+          links.runes.warped(e.edge, p);
+          audio.sfx("teleport", { pos: at(p), pitch: 0.8 });
+          break;
+        }
+        case "soar":
+          audio.sfx("gravityFlip", { pos: at(this.lemWorld(e.id)), pitch: 1.15 });
+          audio.voice("wheee", { pos: at(this.lemWorld(e.id)), seed: e.id });
+          world.dirt.burst(this.lemWorld(e.id), 14, 0.5, [0.85, 0.95, 1.0]);
+          break;
         default:
           break;
       }

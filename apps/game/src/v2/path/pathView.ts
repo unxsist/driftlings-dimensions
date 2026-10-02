@@ -1,5 +1,5 @@
-import { ACTOR_BUBBLE as FLAG_BUBBLE, ACTOR_CLIMBER as C2, ACTOR_FLOATER as F2, ACTOR_LANTERN as LN2, ActorState as S2, SIGNPOST, type ActorArrays, type ActorView } from "../actors/actorView";
-import { FLAG_CLIMBER, FLAG_FLOATER, FLAG_LANTERN, LState, SPLAT_HEIGHT, edgePoint, h32, type PathLevel, type PathSim } from "@driftlings/pathsim";
+import { ACTOR_BUBBLE as FLAG_BUBBLE, ACTOR_CLIMBER as C2, ACTOR_FLOATER as F2, ACTOR_KITE as K2, ACTOR_LANTERN as LN2, ACTOR_PRISM as P2, ActorState as S2, SIGNPOST, type ActorArrays, type ActorView } from "../actors/actorView";
+import { WARP_TICKS, FLAG_CLIMBER, FLAG_FLOATER, FLAG_KITE, FLAG_LANTERN, Kit, LState, SPLAT_HEIGHT, edgePoint, h32, type PathLevel, type PathSim } from "@driftlings/pathsim";
 
 const Q = 1024;
 /** How far above its node the portal hangs (driftlings drift down from it). */
@@ -68,6 +68,8 @@ export class PathView implements ActorView {
       if (L.flags[i]! & FLAG_FLOATER) flags |= F2;
       if (L.flags[i]! & FLAG_CLIMBER) flags |= C2;
       if (L.flags[i]! & FLAG_LANTERN) flags |= LN2;
+      if (L.flags[i]! & FLAG_KITE) flags |= K2;
+      if (L.kit[i] === Kit.PRISM) flags |= P2;
       switch (st) {
         case LState.ARRIVE: {
           // Drifting out of the portal's core in a bubble, down onto the path.
@@ -93,17 +95,26 @@ export class PathView implements ActorView {
         case LState.CLIMB: state = S2.CLIMB; break;
         case LState.BOUNCE: state = S2.FALL; fallStart = y + 5000; break;
         case LState.GLIDE: state = S2.FALL; flags |= F2; fallStart = y + 5000; break;
-        // Kites and runes get their own looks later: for now a kite flies like an umbrella, and
-        // a warp walks.
-        case LState.SOAR: state = S2.FALL; flags |= F2; fallStart = y + 5000; break;
-        case LState.WARP: state = S2.WALK; break;
+        case LState.SOAR: state = S2.SOAR; break;
+        case LState.WARP: {
+          // Sinking into the near rune, then (hidden) across, then rising from the far one: it
+          // stands at whichever end it's at rather than drifting over the gap.
+          state = S2.WARP;
+          timer = L.timer[i]!;
+          const far = timer <= WARP_TICKS / 2, fwd = L.dir[i]! > 0;
+          const end = E.pts[far === fwd ? E.pts.length - 1 : 0]!;
+          V.x[i] = end[0];
+          V.z[i] = end[2];
+          y = end[1];
+          break;
+        }
         case LState.RIDE: state = S2.WALK; break;
         case LState.EXITING: state = S2.EXITING; timer = L.timer[i]!; break;
         case LState.SAVED: state = S2.SAVED; break;
         case LState.DEAD: state = S2.DEAD; break;
         default: state = S2.WALK;
       }
-      if (st !== LState.ARRIVE || !this.arriveFrom) {
+      if ((st !== LState.ARRIVE || !this.arriveFrom) && st !== LState.WARP) {
         V.x[i] = x;
         V.z[i] = z;
       }

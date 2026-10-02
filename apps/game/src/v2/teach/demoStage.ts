@@ -173,7 +173,7 @@ export class DemoStage {
     // No butterflies: forty-odd draw calls for something too small to see in the window.
     dressing.butterflies.group.visible = false;
     const arrows = new BranchArrows(level);
-    const links = new LinkProps(level);
+    const links = new LinkProps(level, (x, z) => gen.terrain.heightAt(x, z));
     await Promise.all([arrows.loadKits(), links.loadKits()]);
     arrows.group.children[0]!.visible = settings().gameplay.showDefaults;
     group.add(arrows.group, links.group);

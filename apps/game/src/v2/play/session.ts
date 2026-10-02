@@ -167,9 +167,10 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     const showDefaults = () => (this.arrows.group.children[0]!.visible = settings().gameplay.showDefaults);
     showDefaults();
     this.stops.push(onSettings(showDefaults));
+    this.driftlings.eye = world.rig.camera.position;
     this.driftlings.still = settings().access.reduceMotion;
     this.stops.push(onSettings((st) => (this.driftlings.still = st.access.reduceMotion)));
-    this.links = new LinkProps(level);
+    this.links = new LinkProps(level, (x, z) => this.gen.terrain.heightAt(x, z));
     scene.add(this.links.group);
     await this.links.loadKits();
 

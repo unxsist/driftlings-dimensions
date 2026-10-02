@@ -26,6 +26,10 @@ export const MECH: Partial<Record<string, NewThing>> = {
   gust: { color: "sky", name: "Gusts", text: "wind across a gap. Only Driftlings with an umbrella glide over." },
   crumble: { color: "peach", name: "Crumbling bridges", text: "hold only a few crossings: a knot on the post for each. Then they fall away." },
   gate: { color: "butter", name: "Garden gates", text: "open only while a guide stands on their switch stone." },
+  light: { color: "gold", name: "Light beams", text: "run from the crystal lamps. A prism set on a pedestal splits the beam towards every lamp around it." },
+  door: { color: "lilac", name: "Crystal doors", text: "sink into the ground while the lamp that powers them is lit." },
+  rune: { color: "teal", name: "Rune stones", text: "warp anyone across to their twin. A dark pair needs its lamp lit first." },
+  updraft: { color: "sky", name: "Updrafts", text: "wind rising from a vent. Only a Driftling with a kite rides it up." },
 };
 
 /** What the armed skill will do. */
@@ -39,8 +43,8 @@ export const WHAT: Record<Skill, string> = {
   wisp: "takes a wisp: floats up the next column of light",
   bomber: "goes boom in 5 s: blasts crumbly walls open",
   lantern: "takes a lantern: lights spirit-glass bridges as it walks",
-  prism: "takes a prism: sets it down at the next prism spot to split the light",
-  kite: "takes a kite: rides updrafts up",
+  prism: "takes a prism: sets it on the next empty pedestal, splitting the light",
+  kite: "takes a kite: rides every updraft it meets up into the sky",
 };
 
 /** How to use a skill, shown for a moment when it's picked. */
@@ -54,6 +58,6 @@ export const INTRO: Record<Skill, string> = {
   wisp: `Wisp: ${tapWord()} a driftling to give it a wisp`,
   bomber: `Bomber: ${tapWord()} a driftling to light its fuse`,
   lantern: `Lantern: ${tapWord()} a driftling to give it a lantern`,
-  prism: `Prism: ${tapWord()} a driftling to give it a prism`,
-  kite: `Kite: ${tapWord()} a driftling to give it a kite`,
+  prism: `Prism: ${tapWord()} a driftling to carry a prism to the next pedestal`,
+  kite: `Kite: ${tapWord()} a driftling to give it a kite for the updrafts`,
 };

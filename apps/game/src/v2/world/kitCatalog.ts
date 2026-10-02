@@ -43,7 +43,10 @@ const MEADOW: CatalogPart[] = [
   P("meadow", "boulder_b", "Round boulder", "rocks"),
   P("meadow", "stepping_stones", "Stepping stones", "rocks"),
   P("meadow", "reeds", "Reeds", "plants"),
+  P("meadow", "pine_a", "Pine", "trees"),
+  P("meadow", "pine_b", "Tall pine", "trees"),
   P("meadow", "fence", "Fence", "buildings"),
+  P("meadow", "cottage", "Thatched cottage", "buildings"),
   P("meadow", "windmill_body", "Windmill", "buildings"),
   P("meadow", "beehive_skep", "Straw beehive", "creatures"),
   P("meadow", "beehive_box", "Beehive box", "creatures"),
@@ -129,6 +132,7 @@ export function catalogEntry(kit: string, part: string): CatalogPart | undefined
 /** Pieces that belong with a part (sharing its pivot, or mounted on a hub). */
 const WITH: Record<string, { part: string; hub?: string }[]> = {
   windmill_body: [{ part: "windmill_blades", hub: "windmill_hub" }],
+  cottage: [{ part: "cottage_window" }],
   mushroom_house_a: [{ part: "mushroom_house_a_window" }],
   mushroom_house_b: [{ part: "mushroom_house_b_window" }],
   mushroom_house_c: [{ part: "mushroom_house_c_window" }],

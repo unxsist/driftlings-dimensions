@@ -128,9 +128,27 @@ export function knots(seed: number, n = 2) {
   return out;
 }
 
+let wantedScale = 1;
+let scaleWatch = false;
+/**
+ * The interface size actually used: the player's choice, but never more than the window has room
+ * for (the HUD is laid out for about 1100 × 700 CSS px at 100%), so a big interface on a tablet
+ * grows as far as it can without the signs and buttons running into each other.
+ */
+function fitScale() {
+  const room = Math.min(innerWidth / 1100, innerHeight / 700);
+  const s = Math.max(0.8, Math.min(wantedScale, Math.max(1, room)));
+  document.documentElement.style.setProperty("--lf-ui-scale", String(Math.round(s * 100) / 100));
+}
+
 /** The uiScale / reduced-motion accessibility settings, applied to the document. */
 export function applyUiPrefs(p: { uiScale: number; reduceMotion: boolean }) {
-  document.documentElement.style.setProperty("--lf-ui-scale", String(p.uiScale));
+  wantedScale = p.uiScale;
+  fitScale();
+  if (!scaleWatch) {
+    scaleWatch = true;
+    addEventListener("resize", fitScale);
+  }
   document.documentElement.classList.toggle("lf-still", p.reduceMotion);
 }
 

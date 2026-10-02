@@ -111,7 +111,7 @@ if (want("still")) {
 if (want("demos")) {
   console.log("every demo");
   const p = await open("/play.html?level=1", { seen: ALL });
-  for (const key of DEMOS) {
+  for (const key of process.env.KEYS ? process.env.KEYS.split(",") : DEMOS) {
     const [thing, at] = LESSON[key] ?? [key, 0];
     await p.evaluate(([thing, at]) => {
       const c = window.__v2.session.debug.cards;
@@ -119,13 +119,25 @@ if (want("demos")) {
       c.showLibrary(thing);
       if (at) setTimeout(() => window.__v2.session.debug.teacher.top.select(at, false), 400);
     }, [thing, at]);
-    await p.waitForTimeout(6500);
+    // Shoot at the demo's poster moment (the thing happening), live.
+    await p.waitForTimeout(1500);
+    await p.waitForFunction(() => { const pl = window.__v2.session.debug.teacher.player; return pl.sim && pl.sim.tick >= (pl.frames[pl.frame] ?? 0) - 10; }, null, { timeout: 30000 }).catch(() => console.log("  (poster moment not reached)"));
     const st = await p.evaluate(() => { const pl = window.__v2.session.debug.teacher.player; return `${pl.isl?.key} tick ${pl.sim?.tick} out ${pl.sim?.stats.spawned} home ${pl.sim?.stats.saved}`; });
     console.log(" ", key, "→", st);
     await p.locator(".library .demo-slot").first().screenshot({ path: `${out}/demos/${key}.png` });
   }
   await p.close();
-  execFileSync("magick", ["montage", ...DEMOS.map((k) => `${out}/demos/${k}.png`), "-tile", "4x", "-geometry", "+6+6", "-title", "Teaching demos", "-background", "#f3e3c8", `${out}/demos-sheet.png`]);
+  if (!process.env.KEYS) {
+  // Rows of four (plain appends: montage needs a font this machine may not have).
+  const rows = [];
+  for (let k = 0; k < DEMOS.length; k += 4) {
+    const row = `${out}/demos/_row${k / 4}.png`;
+    execFileSync("magick", [...DEMOS.slice(k, k + 4).map((d) => `${out}/demos/${d}.png`), "-bordercolor", "#f3e3c8", "-border", "6", "+append", row]);
+    rows.push(row);
+  }
+  execFileSync("magick", [...rows, "-background", "#f3e3c8", "-append", `${out}/demos-sheet.png`]);
+  execFileSync("rm", rows);
+  }
   console.log("  wrote", `${out}/demos-sheet.png`);
 }
 

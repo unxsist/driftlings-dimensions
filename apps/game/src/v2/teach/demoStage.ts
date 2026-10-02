@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, Group, HemisphereLight, PMREMGenerator, Scene, Vector3, Vector4, type Object3D, type Texture, type WebGPURenderer } from "three/webgpu";
+import { Color, DirectionalLight, Group, HemisphereLight, PMREMGenerator, Raycaster, Scene, Vector3, Vector4, type InstancedMesh, type Mesh, type Object3D, type Texture, type WebGPURenderer } from "three/webgpu";
 import { exponentialHeightFogFactor, float, fog, rangeFogFactor, uniform } from "three/tsl";
 import { runPlan, type DemoKey, type DemoSpec, type Generated, type LevelSpec } from "@driftlings/levels3";
 import type { Input, PathLevel } from "@driftlings/pathsim";
@@ -180,7 +180,7 @@ export class DemoStage {
       tod: spec.weather?.tod ?? spec.decor?.tod ?? theme.tod,
       sunAz: spec.weather?.sunAz !== undefined ? radians(spec.weather.sunAz) : 0.3,
       inputs: plan.inputs, ends: plan.sim.tick,
-      focus: new Vector3(fx, def.heightAt(fx, fz), fz),
+      focus: new Vector3(fx, focusHeight(level, fx, fz), fz),
     };
   }
 
@@ -237,12 +237,56 @@ export class DemoStage {
       const p = isl.level.nodes[names.indexOf(name)]?.pos ?? [0, 0, 0];
       return new Vector3(p[0] / Q, p[1] / Q, p[2] / Q);
     });
-    // The home's lantern tree is big: keep it behind the paths, not between them and the camera
-    // (the demo's own yaw if it does, else the view turned round).
+    // The demo's own yaw, unless that puts the home's big lantern tree between the camera and
+    // the paths, or a cliff hides them: then the clearest of the view turned round or aside.
     const home = isl.level.nodes.find((n) => n.exit);
     const toward = (y: number) => (home ? (home.pos[0] / Q - isl.focus.x) * Math.sin(y) + (home.pos[2] / Q - isl.focus.z) * Math.cos(y) : 0);
-    const turns = [0, Math.PI, Math.PI / 2, -Math.PI / 2].map((t) => isl.demo.cam.yaw + t);
-    this.yaw = toward(turns[0]!) <= 0.5 ? turns[0]! : turns.reduce((a, b) => (toward(b) < toward(a) ? b : a));
+    // What can stand in the way: the terrain, and the island's trees and big props (not the
+    // grass, flowers and the like, drawn instanced).
+    const chunks: Object3D[] = [...isl.dressing.terrain.chunks];
+    for (const root of [isl.dressing.root, isl.entrance.group, ...isl.homes.map((h) => h.tree.group)]) {
+      root.traverse((o) => {
+        const m = o as Mesh;
+        // (Particles never cull and glows are see-through: neither hides anything.)
+        const solid = m.isMesh && !(m as InstancedMesh).isInstancedMesh && m.frustumCulled && !(m.material as { transparent?: boolean }).transparent;
+        if (solid) chunks.push(m);
+      });
+    }
+    const ray = new Raycaster();
+    const hidden = (y: number, k: number) => {
+      const { pos } = this.view(y, k);
+      let n = 0;
+      for (const p of [...this.ground, isl.focus]) {
+        const from = p.clone().setY(p.y + 0.5), dir = pos.clone().sub(from), len = dir.length();
+        ray.set(from, dir.normalize());
+        ray.far = len;
+        if (ray.intersectObjects(chunks, false).length) n++;
+      }
+      return n / (this.ground.length + 1);
+    };
+    // And how much of the picture something close to the camera fills (a high ledge, a tree).
+    const crowded = (y: number, k: number) => {
+      const { pos, mid } = this.view(y, k);
+      const r = new Vector3(Math.cos(y), 0, -Math.sin(y)), f = new Vector3(-Math.sin(y), 0, -Math.cos(y));
+      let n = 0, all = 0;
+      for (const a of [-4, 0, 4]) {
+        for (const b of [-2.5, 0, 2.5]) {
+          const to = mid.clone().addScaledVector(r, a).addScaledVector(f, b), dir = to.sub(pos), len = dir.length();
+          ray.set(pos, dir.normalize());
+          ray.far = len * 0.45;
+          all++;
+          if (ray.intersectObjects(chunks, false).length) n++;
+        }
+      }
+      return n / all;
+    };
+    const score = ([t, k]: number[]) => (toward(isl.demo.cam.yaw + t!) > 0.5 ? 1 : 0) + hidden(isl.demo.cam.yaw + t!, k!) * 3 + crowded(isl.demo.cam.yaw + t!, k!) * 3 + (t === 0 ? 0 : 0.25) + (k! - 1) * 1.5;
+    // (Each turn near, or a third further back if something crowds the near view.)
+    const tries = [0, Math.PI, Math.PI / 2, -Math.PI / 2, 0.6, -0.6].flatMap((t) => [[t, 1], [t, 1.35]]);
+    const scored = tries.map((v) => [score(v), ...v] as const);
+    const best = scored.reduce((a, b) => (b[0] < a[0] ? b : a));
+    this.yaw = isl.demo.cam.yaw + best[1]!;
+    this.back = best[2]!;
     this.place();
     if (!this.cloudSea) this.scene.add((this.cloudSea = makeCloudSea(center.x, center.z, isl.focus.y - 18)));
     this.cloudSea.position.set(center.x, isl.focus.y - 18, center.z);
@@ -250,16 +294,28 @@ export class DemoStage {
   private cloudSea: ReturnType<typeof makeCloudSea> | null = null;
   private ground: Vector3[] = [];
   private yaw = 0;
+  /** How much further back than the closest framing (a crowded island). */
+  private back = 1;
 
   /**
    * The camera: from the demo's yaw, a diorama's pitch (plus the demo's own), as close as it can
    * be with every path point in the frame and a little room round them.
    */
   place() {
-    const isl = this.shown;
-    if (!isl) return;
     const cam = this.rig.camera;
-    const pitch = 0.92 + isl.demo.cam.pitch, yaw = this.yaw;
+    const v = this.view(this.yaw, this.back);
+    cam.position.copy(v.pos);
+    cam.lookAt(v.mid.x, v.mid.y + 0.3, v.mid.z);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    this.rig.target.copy(v.mid);
+  }
+
+  /** Where the camera goes for a yaw, and the ground point it looks at. */
+  private view(yaw: number, back = 1): { pos: Vector3; mid: Vector3 } {
+    const isl = this.shown!;
+    const cam = this.rig.camera;
+    const pitch = 0.8 + isl.demo.cam.pitch;
     cam.fov = 30;
     const half = (cam.fov * Math.PI) / 360, halfW = Math.atan(Math.tan(half) * cam.aspect);
     // Each path point across and up the picture (as if from far away).
@@ -273,18 +329,17 @@ export class DemoStage {
       y0 = Math.min(y0, y);
       y1 = Math.max(y1, y);
     }
-    if (!this.ground.length) x0 = x1 = y0 = y1 = 0;
-    // The middle of that, back on the ground, and the distance that fits it with room to spare.
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const b = (cy - isl.focus.y * cp) / sp;
-    const mid = new Vector3(cx * rx + b * fx, isl.focus.y, cx * rz + b * fz);
-    const ex = (x1 - x0) / 2 + 1.6, ey = (y1 - y0) / 2 + 1.3;
-    const dist = Math.max(6, ex / Math.tan(halfW), ey / Math.tan(half));
-    cam.position.set(mid.x - fx * cp * dist, mid.y + sp * dist, mid.z - fz * cp * dist);
-    cam.lookAt(mid.x, mid.y + 0.3, mid.z);
-    cam.updateProjectionMatrix();
-    cam.updateMatrixWorld();
-    this.rig.target.copy(mid);
+    // Centred between the paths' middle and the demo's focus (where the thing happens), and close:
+    // the Driftlings must read in a small window, so the ends of a long path may run off.
+    const f = isl.focus;
+    const fxs = f.x * rx + f.z * rz, fys = (f.x * fx + f.z * fz) * sp + f.y * cp;
+    if (!this.ground.length) x0 = x1 = fxs, y0 = y1 = fys;
+    const cx = ((x0 + x1) / 2) * 0.4 + fxs * 0.6, cy = ((y0 + y1) / 2) * 0.4 + fys * 0.6;
+    const b = (cy - f.y * cp) / sp;
+    const mid = new Vector3(cx * rx + b * fx, f.y, cx * rz + b * fz);
+    const ex = Math.min(7.5, Math.max(5.6, (x1 - x0) / 2 + 1.2)), ey = Math.min(4.6, Math.max(3.2, (y1 - y0) / 2 + 1));
+    const dist = Math.max(6, ex / Math.tan(halfW), ey / Math.tan(half)) * back;
+    return { pos: new Vector3(mid.x - fx * cp * dist, mid.y + sp * dist, mid.z - fz * cp * dist), mid };
   }
 
   /**
@@ -298,11 +353,9 @@ export class DemoStage {
     const keep = shared();
     applyPalette(isl.theme);
     terrainLook.stoneMoss.value = isl.stoneMoss;
-    // The cutaway window opens between the demo's camera and its focus (a tree in the way melts).
-    cutaway.on.value = 1;
-    cutaway.focus.value.set(isl.focus.x, isl.focus.y + 0.45, isl.focus.z);
-    cutaway.camera.value.copy(this.rig.camera.position);
-    cutaway.radius.value = 2.6;
+    // No cutaway window: the camera keeps the home behind the paths, and the window would
+    // dissolve the very rock a demo is about.
+    cutaway.on.value = 0;
     try {
       f();
       syncLocalLights(this.scene, this.rig.camera);
@@ -347,4 +400,20 @@ function shared(): () => void {
     (lanternUniforms.spots.array as Vector4[]).forEach((v, i) => v.copy(spots[i]!));
     lanternUniforms.radius.value = reach;
   };
+}
+
+/** How high the paths are near a point (the nearest path point's height; the ground there may be a cliff). */
+function focusHeight(level: PathLevel, x: number, z: number): number {
+  const Q = 1024;
+  let best = Infinity, y = 0;
+  for (const e of level.edges) {
+    for (const p of e.pts) {
+      const d = (p[0] / Q - x) ** 2 + (p[2] / Q - z) ** 2;
+      if (d < best) {
+        best = d;
+        y = p[1] / Q;
+      }
+    }
+  }
+  return y;
 }

@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, HemisphereLight, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, type Group, type Object3D, type WebGPURenderer } from "three/webgpu";
+import { Color, DirectionalLight, MathUtils, HemisphereLight, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, type Group, type Object3D, type WebGPURenderer } from "three/webgpu";
 import { exponentialHeightFogFactor, fog, float, rangeFogFactor, uniform } from "three/tsl";
 import { makeSky } from "./sky";
 import { Post, look } from "../gfx/pipeline";
@@ -126,6 +126,7 @@ export async function buildShell(o: ShellOptions) {
     rig.camera.updateProjectionMatrix();
   });
 
+  const tmpA = new Color(), tmpB = new Color();
   const lightListeners = new Set<LightListener>();
   let day = 1;
   let tod = 0;
@@ -149,6 +150,18 @@ export async function buildShell(o: ShellOptions) {
     hemi.intensity = (0.35 + 0.45 * k) * theme.hemiK;
     hemi.color.lerpColors(new Color("#8a7ab8"), new Color(theme.hemi[0]), k);
     hemi.groundColor.set(theme.hemi[1]);
+    // Under an open sky the air and the cloud sea go to dusk with the light: violet-rose haze,
+    // peach-lit cloud tops, plum shadows (the menu mockup's sky), instead of staying daytime-pale.
+    if (!theme.night && theme.id !== "crystal") {
+      const f = 1 - MathUtils.smoothstep(k, 0.15, 0.6);
+      const dusk = (day: string, toward: string, mixK: number, dim: number) =>
+        tmpA.set(day).lerp(tmpB.set(toward), mixK * f).multiplyScalar(1 - (1 - dim) * f);
+      palette.fog.value.copy(dusk(theme.colors.fog, theme.sky.dusk.mid, 0.6, 0.72));
+      palette.cloudLit.value.copy(dusk(theme.colors.cloudLit, theme.sky.dusk.hor, 0.55, 0.85));
+      palette.cloudBright.value.copy(dusk(theme.colors.cloudBright, theme.sky.dusk.hor, 0.35, 0.92));
+      palette.cloudShade.value.copy(dusk(theme.colors.cloudShade, theme.sky.dusk.zen, 0.55, 0.7));
+      sky.below.value.copy(dusk(theme.sky.below, theme.sky.dusk.mid, 0.65, 0.62));
+    }
     for (const l of lightListeners) l(k, d);
   }
   // Daytime worlds sit in the golden hour at the latest (the logo's sunset); night stays night.

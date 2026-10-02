@@ -12,6 +12,7 @@ import { worldModels } from "./world/themeDecor";
 import { themeOf } from "./world/theme";
 import { PlayControls } from "./play/controls";
 import { PlaySession } from "./play/session";
+import { landmarksOf } from "./world/village";
 import type { AttachOptions, PlayMode } from "./play/types";
 
 /**
@@ -55,7 +56,7 @@ const overview = new Vector3(isl.cx, def.heightAt(isl.cx, isl.cz), isl.cz);
 const modelUrl = `/assets/${q.get("model") ?? "driftling"}.glb`;
 const driftlingsP = SimDriftlings.create(modelUrl);
 load.begin("world", "Planting the island");
-const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview, lanterns: (level.skills.lantern ?? 0) > 0 }, def);
+const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview, lanterns: (level.skills.lantern ?? 0) > 0, landmarks: landmarksOf(level) }, def);
 load.end("world");
 /** The pristine baked terrain (restart and rewind start from it). */
 const fieldBytes = await field;

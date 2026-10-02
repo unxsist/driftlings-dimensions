@@ -18,6 +18,8 @@ export interface WorldOptions {
   /** The level has lantern-bearers: give their lanterns real lights. (Every point light costs
    * every lit pixel, lit or not, so levels without lanterns go without.) */
   lanterns?: boolean;
+  /** The level's homes and path nodes (see DressOptions). */
+  landmarks?: DressOptions["landmarks"];
 }
 
 /**
@@ -27,7 +29,7 @@ export interface WorldOptions {
  */
 export async function buildWorld(o: WorldOptions, def: WorldDef) {
   const shell = await buildShell({ renderer: o.renderer, webgpu: o.webgpu, theme: def.theme, sun: def.sun, size: def.size, overview: o.overview, weather: def.weather });
-  const dressing = await dressIsland(shell, def, { paths: o.paths, bridge: o.bridge, grassDensity: o.grassDensity, lanterns: o.lanterns });
+  const dressing = await dressIsland(shell, def, { paths: o.paths, bridge: o.bridge, grassDensity: o.grassDensity, lanterns: o.lanterns, landmarks: o.landmarks });
   return islandWorld(shell, dressing);
 }
 

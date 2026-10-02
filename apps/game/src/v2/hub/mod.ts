@@ -65,7 +65,7 @@ function pick(t: Tab) {
 
 /** A centred note on the board (denied, offline, empty, a problem). */
 function note(title: string, text: string, actions: HTMLElement[] = []) {
-  body.replaceChildren(h("div.state", {}, h("div.card-in", {}, h("img.head", { src: "/ui/lemming_head.png", alt: "" }), h("h2", {}, title), h("p", {}, text), h("div.actions", {}, ...actions))));
+  body.replaceChildren(h("div.state", {}, h("div.card-in", {}, h("img.head", { src: "/ui/kit/head_home.webp", alt: "" }), h("h2", {}, title), h("p", {}, text), h("div.actions", {}, ...actions))));
 }
 
 async function refreshLog() {

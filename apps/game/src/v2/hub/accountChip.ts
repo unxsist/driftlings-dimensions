@@ -17,7 +17,7 @@ export function accountChip(): HTMLElement {
   const chip = button(
     "button.hb-chip.sp-pill.cream",
     { "aria-haspopup": "dialog", "aria-expanded": "false", title: "Your account", onclick: () => toggle() },
-    h("img.head", { src: "/ui/lemming_head.png", alt: "" }),
+    h("img.head", { src: "/ui/kit/head_home.webp", alt: "" }),
     name,
     art(plain('<path d="M7 10l5 5 5-5"/>', "currentColor", 2.4), "caret"),
   );

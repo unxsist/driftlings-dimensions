@@ -16,13 +16,17 @@
   --lf-wood-lo: #c08448;
   --lf-wood-edge: #8a5428;
   --lf-cream: #f9e6c8;
-  --lf-sage: #8cc860;
-  --lf-moss: #4e9a2c;
-  --lf-rose: #f27c8c;
-  --lf-sky: #58b2f2;
-  --lf-butter: #ffc93c;
-  --lf-lilac: #a57cf2;
-  --lf-peach: #ffa56c;
+  /* Felt colours as vivid as the logo's (tools/blender/ui_scenes.py PAL renders the same). */
+  --lf-sage: #86cc3e;
+  --lf-moss: #3f9a22;
+  --lf-rose: #ff5d7a;
+  --lf-sky: #3eabff;
+  --lf-butter: #ffcc22;
+  --lf-lilac: #a65cf2;
+  --lf-peach: #ff9a45;
+  --lf-pink: #ff6fc4;
+  --lf-teal: #14c9b8;
+  --lf-coral: #ff5638;
   --lf-rope: #b99c6e;
   --lf-glow: #ffc04a;
   --lf-overlay: rgba(70, 30, 90, 0.45);

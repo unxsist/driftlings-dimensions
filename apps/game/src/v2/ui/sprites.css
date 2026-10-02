@@ -73,3 +73,7 @@ img.sp-flowers { content: url(/ui/kit/bloom.webp); }
 @keyframes sp-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
 @media (prefers-reduced-motion: reduce) { .sp-lantern { animation: none; } }
 :root.lf-still .sp-lantern { animation: none; }
+
+/* Vivid felt (the logo's colours) carries cream letters outlined in brown, like the logo's own;
+   the pale felts (cream, stone, butter, peach, gold) keep the brown ink. */
+.sp-pill:is(.moss, .sage, .sky, .lilac, .pink, .rose, .coral, .teal, .slate) { color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 2px rgba(70, 32, 14, 0.85); }

@@ -1,7 +1,7 @@
 import { Group, Vector2, Vector3, Vector4, type Object3D } from "three/webgpu";
 import { fbm } from "@driftlings/field";
 import { Terrain } from "../terrain/terrain";
-import { terrainLook } from "../terrain/terrainMaterial";
+import { setPathMap, terrainLook } from "../terrain/terrainMaterial";
 import { LanternLights, MAX_LANTERNS, SpiritMotes, lanternUniforms, spiritMaterial } from "./spirit";
 import { Fireflies } from "./particles";
 import { heightOf, loadRocks, loadTree, placeTree, swayTrees, type Tree } from "./props";
@@ -50,6 +50,9 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const groundHeight = def.heightAt;
   const theme = themeOf(def.theme);
   terrainLook.stoneMoss.value = def.stoneMoss ?? theme.stoneMoss;
+  terrainLook.pathDirt.value = def.pathMap ? theme.pathDirt ?? 0 : 0;
+  terrainLook.cliffStone.value = theme.cliffStone ?? 0;
+  setPathMap(def.pathMap);
   const q = new URLSearchParams(location.search);
   const { scene, rig, center, renderer } = shell;
   const root = new Group();

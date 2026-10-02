@@ -54,6 +54,10 @@ export interface Theme {
   /** Grass tips glowing on their own (0 … 1), and how thick the grass grows (× the setting). */
   grassGlow: number;
   grassK: number;
+  /** Sandy dirt along the paths (0 … 1; 0 or unset: the paths are only bare of grass). */
+  pathDirt?: number;
+  /** Steep soil faces drawn as rock (0 … 1): the mockups' rocky cliffs, not banks of earth. */
+  cliffStone?: number;
 }
 
 const MEADOW_COLORS: Theme["colors"] = {
@@ -71,7 +75,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     sky: { dusk: { zen: "#2a2070", mid: "#b05ab0", hor: "#ff8a6a" }, day: { zen: "#b09ae0", mid: "#ffbc96", hor: "#ffe2b0" }, below: "#e0b4b4" },
     hemi: ["#ffe2c4", "#6e4a8a"], hemiK: 0.9, sunK: 1.2, sunColor: "#ffb870", night: false,
     colors: MEADOW_COLORS, stoneMoss: 0.85, trees: "oak", rockTint: "#ffffff", mushroomGlow: 0,
-    butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 0.8, grassGlow: 0, grassK: 1,
+    butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 0.8, grassGlow: 0, grassK: 1, pathDirt: 1, cliffStone: 0.85,
   },
   crystal: {
     id: "crystal", name: "Crystal Caverns", tod: 0.16,

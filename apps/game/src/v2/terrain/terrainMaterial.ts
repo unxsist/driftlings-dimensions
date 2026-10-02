@@ -1,8 +1,8 @@
 import { fade } from "../gfx/tslUtil";
 import { cutawayOpacity } from "../gfx/cutaway";
-import { DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
+import { DataTexture, DoubleSide, LinearFilter, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RGBAFormat, UnsignedByteType } from "three/webgpu";
 import { palette } from "../world/theme";
-import { Fn, If, abs, attribute, cameraPosition, color, dot, float, frontFacing, min, mix, normalize, uniform, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, normalWorld, positionWorld, sin, smoothstep, vec3 } from "three/tsl";
+import { Fn, If, abs, attribute, cameraPosition, color, dot, float, frontFacing, min, mix, normalize, texture, uniform, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, normalWorld, positionWorld, sin, smoothstep, vec2, vec3 } from "three/tsl";
 
 /**
  * Painterly terrain: lush grass on gentle tops, warm soil on banks, cool stone below with
@@ -13,7 +13,38 @@ import { Fn, If, abs, attribute, cameraPosition, color, dot, float, frontFacing,
 export const terrainLook = {
   /** How much moss covers up-facing stone: lush meadow rocks vs a bare rocky gully. */
   stoneMoss: uniform(0.85),
+  /** Sandy dirt along the paths (0 … 1) and rock on steep soil faces (0 … 1), per world. */
+  pathDirt: uniform(0),
+  cliffStone: uniform(0),
+  /** World x, z → the path map's uv. */
+  pathScale: uniform(vec2(0, 0) as never) as any,
 };
+
+/** Distance to the nearest path, ÷ 3, in red (far everywhere until a level sets its map). */
+const far = new DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1, RGBAFormat, UnsignedByteType);
+far.needsUpdate = true;
+const pathTex = texture(far);
+
+/** The level's path map (from its WorldDef): the terrain draws dirt along the paths from it. */
+export function setPathMap(m: { dist: Float32Array; nx: number; nz: number; cell: number } | undefined) {
+  if (!m) {
+    pathTex.value = far;
+    return;
+  }
+  const px = new Uint8Array(m.nx * m.nz * 4);
+  for (let k = 0; k < m.nx * m.nz; k++) {
+    const d = m.dist[k]!;
+    px[k * 4] = Number.isFinite(d) ? Math.min(255, Math.round((d / 3) * 255)) : 255;
+    px[k * 4 + 3] = 255;
+  }
+  const t = new DataTexture(px, m.nx, m.nz, RGBAFormat, UnsignedByteType);
+  t.magFilter = t.minFilter = LinearFilter;
+  t.needsUpdate = true;
+  const old = pathTex.value;
+  pathTex.value = t;
+  if (old !== far) old.dispose();
+  terrainLook.pathScale.value.set(1 / (m.nx * m.cell), 1 / (m.nz * m.cell));
+}
 
 export function terrainMaterial(): MeshStandardNodeMaterial {
   // Double-sided: where the cutaway opens a window, the inside shows as a soil cross-section.
@@ -37,9 +68,16 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
 
   // Grass on gentle slopes of soil; moss on upward-facing stone.
   const grassy = smoothstep(0.55, 0.78, up.add(n2.mul(0.08)));
-  const soilLayer = mix(soil, grass, grassy);
+  // Paths: sandy dirt worn into the grass, ragged at the edges, with darker ruts and pebbles.
+  const pathD = texture(pathTex, vec2(p.x, p.z).mul(terrainLook.pathScale)).r.mul(3);
+  const worn = float(1).sub(smoothstep(0.42, 1.05, pathD.add(n2.mul(0.22)).add(n3.mul(0.08)))).mul(terrainLook.pathDirt).mul(grassy);
+  const dirt = mix(mix(P.sandA, P.soilB, smoothstep(0.1, 0.6, n3.mul(0.5).add(0.5)).mul(0.35)), P.sandB, smoothstep(-0.2, 0.6, n1).mul(0.6))
+    .mul(float(0.92).add(smoothstep(0.3, 0.8, n3).mul(0.1)));
   const mossy = smoothstep(0.35, 0.75, up.add(n1.mul(0.3)));
   const stone = mix(stoneBase, moss, mossy.mul(terrainLook.stoneMoss));
+  // Cliffs: steep soil faces turn to rock (with moss on any ledge), so the island reads rocky.
+  const steep = fade(0.62, 0.3, up.add(n1.mul(0.12))).mul(terrainLook.cliffStone);
+  const soilLayer = mix(mix(mix(soil, stone, steep), grass, grassy), dirt, worn);
 
   const base = soilLayer.mul(w.x).add(stone.mul(w.y)).add(wood.mul(w.z)).add(sand.mul(w.w));
   // Crumble (the mesher's half stone, half sand): pale layered sandstone, crazed with dark

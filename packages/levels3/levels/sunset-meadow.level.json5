@@ -15,9 +15,16 @@
     11000,
     13500,
   ],
+  // The mockup's full shelf (the solution needs only the guide and the builder).
   skills: {
-    guide: 2,
-    builder: 1,
+    guide: 12,
+    builder: 8,
+    basher: 6,
+    digger: 5,
+    floater: 4,
+    bomber: 3,
+    climber: 7,
+    wisp: 9,
   },
   nodes: {
     start: {
@@ -216,6 +223,33 @@
       h: 0.6,
     },
   ],
+  // Dressing (look development): fences along the bridge approach, lantern posts by the way.
+  props: [
+    { kit: 'meadow', part: 'fence', at: [21.65, 22.46], rot: -45 },
+    { kit: 'meadow', part: 'fence', at: [23.07, 23.87], rot: -45 },
+    { kit: 'meadow', part: 'fence', at: [24.34, 25.05], rot: -36 },
+    { kit: 'meadow', part: 'fence', at: [25.97, 26.22], rot: -36 },
+    { kit: 'meadow', part: 'fence', at: [26.74, 26.95], rot: 0 },
+    { kit: 'meadow', part: 'fence', at: [35.7, 30.05], rot: 0 },
+    { kit: 'meadow', part: 'fence', at: [37.7, 30.05], rot: 0 },
+    { kit: 'meadow', part: 'fence', at: [40.32, 29.57], rot: 27 },
+    { kit: 'meadow', part: 'fence', at: [45.69, 26.89], rot: 27 },
+    { kit: 'meadow', part: 'fence', at: [47.5, 25.84], rot: 30 },
+    { kit: 'meadow', part: 'fence', at: [49.23, 24.83], rot: 30 },
+    { kit: 'meadow', part: 'fence', at: [35.7, 26.95], rot: 0 },
+    { kit: 'meadow', part: 'fence', at: [37.7, 26.95], rot: 0 },
+    { kit: 'meadow', part: 'fence', at: [38.93, 26.8], rot: 27 },
+    { kit: 'meadow', part: 'fence', at: [42.51, 25.01], rot: 27 },
+    { kit: 'meadow', part: 'fence', at: [44.3, 24.12], rot: 27 },
+    { kit: 'meadow', part: 'fence', at: [45.94, 23.16], rot: 30 },
+    { kit: 'meadow', part: 'fence', at: [47.67, 22.15], rot: 30 },
+    { kit: 'meadow', part: 'lantern_post', at: [28.4, 26.6], rot: 30 },
+    { kit: 'meadow', part: 'lantern_post', at: [34.6, 30.4], rot: 200 },
+    { kit: 'meadow', part: 'lantern_post', at: [49.2, 19.8], rot: 120 },
+    { kit: 'meadow', part: 'lantern_post', at: [17.6, 20.2], rot: 10 },
+  ],
+  // A brook from the east hills, under the path, pouring off the rim toward the opening camera.
+  brooks: [[[39.5, 19.5], [40.5, 24], [42.5, 29.5], [44, 34.6]]],
   // Golden hour, the sun low and to the front-left of the opening camera (yaw 0.8 ≈ 46°).
   weather: { tod: 0.3, sunAz: 343 },
   decor: {

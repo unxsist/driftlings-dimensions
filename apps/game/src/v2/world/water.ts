@@ -50,7 +50,8 @@ export function makeStream(points: Vector3[], halfWidth: (t: number, p: Vector3)
   const body = mix(deep, shallow, pow(edge, float(1.6)).add(n1.mul(0.15)));
   // On the fall the water turns white and ropy: streaks + a foamy lip + mist fading at the bottom.
   const lip = smoothstep(edgeT - 0.015, edgeT + 0.01, flow.div(along)).mul(fade(edgeT + 0.06, edgeT + 0.01, flow.div(along)));
-  const foam = smoothstep(0.78, 1.0, edge.add(n2.mul(0.2))).add(fall.mul(streaks.mul(0.7).add(0.35))).add(lip.mul(0.9)).add(smoothstep(0.55, 0.9, n2).mul(0.25));
+  // The fall itself is mostly white water (the mockups' bright, ropy cascade).
+  const foam = smoothstep(0.78, 1.0, edge.add(n2.mul(0.2))).add(fall.mul(streaks.mul(0.5).add(0.6))).add(lip.mul(0.9)).add(smoothstep(0.55, 0.9, n2).mul(0.25));
   m.colorNode = mix(body, foamCol, foam.clamp(0, 1));
   m.opacityNode = mix(float(0.82), float(0.95), foam.clamp(0, 1)).mul(fade(1.0, 0.8, flow.div(along)));
   m.normalNode = transformNormalToView(normalize(vec3(n1.mul(0.18), 1, n2.mul(0.18))));
@@ -58,7 +59,7 @@ export function makeStream(points: Vector3[], halfWidth: (t: number, p: Vector3)
   // Sun sparkles on ripple crests: push above 1 so the bloom catches them.
   const sparkle = pow(max(n2, 0), float(10)).mul(18).mul(float(1).sub(fall));
   // Stylized self-lit body so the brook always reads as bright, clear water.
-  m.emissiveNode = body.mul(0.35).add(vec3(1.0, 0.85, 0.6).mul(sparkle)).add(foamCol.mul(fall.mul(streaks).mul(0.3)));
+  m.emissiveNode = body.mul(0.35).add(vec3(1.0, 0.85, 0.6).mul(sparkle)).add(foamCol.mul(fall.mul(streaks.mul(0.35).add(0.3))));
   const mesh = new Mesh(g, m);
   mesh.renderOrder = 2;
   return { mesh, curve, length: along };

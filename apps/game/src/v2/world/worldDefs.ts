@@ -40,6 +40,8 @@ export interface WorldDef {
   steepGrass(x: number, y: number, z: number): boolean;
   /** Footprint ellipse for fireflies. */
   island: { cx: number; cz: number; rx: number; rz: number };
+  /** Each spot's distance to the nearest ground path, on a grid (the terrain draws dirt paths from it). */
+  pathMap?: { dist: Float32Array; nx: number; nz: number; cell: number };
   /** Moss on up-facing stone, 0..1 (default 0.85). */
   stoneMoss?: number;
   /** Islands you can walk under: the underside's height (the camera can look up at it). */

@@ -122,6 +122,7 @@ export function worldDefOf(gen: Generated, field: Promise<Uint8Array>): WorldDef
     grassExclude: (x, _y, z) => d.brooks.some((b) => b.some((p) => Math.hypot(p[0] - x, p[2] - z) < 1.5)),
     steepGrass: () => false,
     island: d.island,
+    pathMap: { dist: t.pathD, nx: t.nx, nz: t.nz, cell: t.size[0] / t.nx },
     extras(scene) {
       const parts: { update(dt: number, t: number): void }[] = [];
       for (const b of d.brooks) {

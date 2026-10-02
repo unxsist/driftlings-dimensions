@@ -10,7 +10,8 @@ import { PerfStats } from "../gfx/stats";
  * each world's own (`theme.haze`, times the level's `weather.haze`): 0.5625 keeps the Meadow's
  * (0.8) where it was when the slider ignored the world.
  */
-const GRADE = { saturation: 0.3, contrast: 1.1, bloom: 1, vignette: 0.85, exposure: 1.02, haze: 0.5625 };
+// tilt: the miniature blur under the player's strength (the mockups keep the island crisp).
+const GRADE = { saturation: 0.3, contrast: 1.1, bloom: 1, vignette: 0.85, exposure: 1.02, haze: 0.5625, tilt: 0.6 };
 
 const SHADOW_SIZE = { off: 0, low: 1024, medium: 2048, high: 3072, ultra: 4096 } as const;
 
@@ -36,7 +37,7 @@ export function bindSettings(o: {
     }
     o.post?.configure({ aa: g.antialias, ao: g.ao, dof: g.dof, godrays: g.godrays > 0 && g.shadows !== "off", sharpen: g.sharpen, renderScale: g.renderScale, upscaler: g.upscaler });
     look.bloomStrength.value = g.bloom * GRADE.bloom;
-    look.tilt.value = g.dof === "off" ? 0 : g.dofStrength;
+    look.tilt.value = g.dof === "off" ? 0 : g.dofStrength * (g.dof === "tilt" ? GRADE.tilt : 1);
     look.godrays.value = g.godrays;
     look.vignette.value = g.vignette * GRADE.vignette;
     look.vibrance.value = g.saturation + GRADE.saturation;

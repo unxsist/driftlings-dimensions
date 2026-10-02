@@ -1,3 +1,4 @@
+import "./account.css";
 import { LIMITS, type Provider, type ProvidersResponse } from "@driftlings/net";
 import { ICONS, plain } from "../ui/kit";
 import { account, logout, onAccount, providers, rename, startEmail, startOAuth, type AccountNotice } from "../net";
@@ -17,7 +18,7 @@ export function accountChip(): HTMLElement {
   const chip = button(
     "button.hb-chip.sp-pill.cream",
     { "aria-haspopup": "dialog", "aria-expanded": "false", title: "Your account", onclick: () => toggle() },
-    h("img.head", { src: "/ui/lemming_head.png", alt: "" }),
+    h("img.head", { src: "/ui/kit/head_home.webp", alt: "" }),
     name,
     art(plain('<path d="M7 10l5 5 5-5"/>', "currentColor", 2.4), "caret"),
   );
@@ -70,106 +71,113 @@ export function accountChip(): HTMLElement {
 
   /** The popover's contents for the account as it is now. */
   function fill() {
-    if (!pop) return;
-    const { player, identities } = account();
-
-    // Your cozy name.
-    const input = h("input.name-field", { type: "text", maxlength: LIMITS.nameMax, minlength: LIMITS.nameMin, autocomplete: "nickname", spellcheck: "false", "aria-label": "Your cozy name", placeholder: "Pick a cozy name" });
-    input.value = player?.name ?? "";
-    const msg = h("p.msg", { role: "status" });
-    const save = button("button.save.sp-pill.moss", { type: "submit" }, art(plain(ICONS.check, "#fff", 2.6)), "Save");
-    const form = h("form.rename", {}, input, save);
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const want = input.value.trim();
-      if (want.length < LIMITS.nameMin) {
-        msg.textContent = `Names are ${LIMITS.nameMin} to ${LIMITS.nameMax} letters long.`;
-        return;
-      }
-      if (want === player?.name) return;
-      save.disabled = true;
-      try {
-        await rename(want);
-        toast(`Hello, ${want}!`);
-      } catch (err) {
-        msg.textContent = failText(err, "rename");
-        save.disabled = false;
-      }
-    });
-
-    const parts: HTMLElement[] = [h("h3", {}, "Your cozy name"), form, msg];
-
-    // Linked sign-ins.
-    if (identities.length) {
-      parts.push(
-        h("h3", {}, "Linked"),
-        h("ul.linked", {}, ...identities.map((i) => h("li", {}, art(plain(ICONS.check, "currentColor", 2.6)), h("b", {}, PROVIDER_NAME[i.provider]), i.email ? h("span", {}, i.email) : null))),
-      );
-    }
-
-    // Linking (for players who haven't yet, or to add another way in).
-    const linkBox = h("div.link-box", {}, h("p.muted", {}, "Looking for which ways in this island offers…"));
-    const linkHead = h("h3", {}, art(plain(LINK, "currentColor", 2.2)), player?.linked ? "Add another way in" : "Keep it on every device");
-    parts.push(linkHead, linkBox);
-    providers()
-      .then((p) => {
-        // Nothing left to link: no section at all.
-        const left = (["email", "google", "discord"] as const).some((x) => p[x] && !identities.some((i) => i.provider === x));
-        if (!left && identities.length) {
-          linkHead.remove();
-          linkBox.remove();
-        } else linkButtons(linkBox, p, identities.map((i) => i.provider));
-      })
-      .catch(() => linkBox.replaceChildren(h("p.muted", {}, "Linking is out of reach just now.")));
-
-    if (player?.linked) parts.push(button("button.signout", { onclick: () => void logout().then(() => toast("Signed out of this device.")) }, "Sign out of this device"));
-    pop.replaceChildren(...parts);
-  }
-
-  function linkButtons(into: HTMLElement, p: ProvidersResponse, have: Provider[]) {
-    const items: HTMLElement[] = [];
-    const missing = (x: Provider) => p[x] && !have.includes(x);
-    if (!p.email && !p.google && !p.discord) {
-      into.replaceChildren(h("p.muted", {}, "Linking isn't switched on for this server yet. Your account lives on this device for now."));
-      return;
-    }
-    items.push(h("p.muted", {}, account().player?.linked ? "Sign in with another account too:" : "Link an account to keep your name, islands and scores, and play on another device."));
-    if (missing("email")) {
-      const mail = h("input.mail-field", { type: "email", autocomplete: "email", placeholder: "you@example.com", "aria-label": "Your email address", required: true });
-      const send = button("button.sp-pill.sky", { type: "submit" }, art(plain(MAIL, "currentColor", 2.2)), "Send me a link");
-      const note = h("p.msg", { role: "status" });
-      const f = h("form.email", {}, mail, send);
-      f.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        send.disabled = true;
-        try {
-          await startEmail(mail.value.trim());
-          f.replaceChildren(h("p.sent", {}, "A sign-in link is on its way. Open it on this device to link your account."));
-        } catch (err) {
-          note.textContent = failText(err, "link");
-          send.disabled = false;
-        }
-      });
-      items.push(f, note);
-    }
-    const oauth = (["google", "discord"] as const).filter(missing);
-    if (oauth.length) {
-      items.push(
-        h(
-          "div.oauth",
-          {},
-          ...oauth.map((x) =>
-            button(`button.sp-pill.${x === "google" ? "cream" : "lilac"}`, {
-              onclick: () => void startOAuth(x).catch((err) => toast(failText(err, "link"), "warn")),
-            }, `Link ${PROVIDER_NAME[x]}`),
-          ),
-        ),
-      );
-    }
-    into.replaceChildren(...items);
+    if (pop) fillAccount(pop);
   }
 
   return box;
+}
+
+/**
+ * Your account, filled into `into` (the hub chip's popover, the settings' Account tab): your cozy
+ * name, linked sign-ins, and ways to link one. Call again when the account changes (onAccount).
+ */
+export function fillAccount(into: HTMLElement) {
+  const { player, identities } = account();
+
+  // Your cozy name.
+  const input = h("input.name-field", { type: "text", maxlength: LIMITS.nameMax, minlength: LIMITS.nameMin, autocomplete: "nickname", spellcheck: "false", "aria-label": "Your cozy name", placeholder: "Pick a cozy name" });
+  input.value = player?.name ?? "";
+  const msg = h("p.msg", { role: "status" });
+  const save = button("button.save.sp-pill.moss", { type: "submit" }, art(plain(ICONS.check, "#fff", 2.6)), "Save");
+  const form = h("form.rename", {}, input, save);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const want = input.value.trim();
+    if (want.length < LIMITS.nameMin) {
+      msg.textContent = `Names are ${LIMITS.nameMin} to ${LIMITS.nameMax} letters long.`;
+      return;
+    }
+    if (want === player?.name) return;
+    save.disabled = true;
+    try {
+      await rename(want);
+      toast(`Hello, ${want}!`);
+    } catch (err) {
+      msg.textContent = failText(err, "rename");
+      save.disabled = false;
+    }
+  });
+
+  const parts: HTMLElement[] = [h("h3", {}, "Your cozy name"), form, msg];
+
+  // Linked sign-ins.
+  if (identities.length) {
+    parts.push(
+      h("h3", {}, "Linked"),
+      h("ul.linked", {}, ...identities.map((i) => h("li", {}, art(plain(ICONS.check, "currentColor", 2.6)), h("b", {}, PROVIDER_NAME[i.provider]), i.email ? h("span", {}, i.email) : null))),
+    );
+  }
+
+  // Linking (for players who haven't yet, or to add another way in).
+  const linkBox = h("div.link-box", {}, h("p.muted", {}, "Looking for which ways in this island offers…"));
+  const linkHead = h("h3", {}, art(plain(LINK, "currentColor", 2.2)), player?.linked ? "Add another way in" : "Keep it on every device");
+  parts.push(linkHead, linkBox);
+  providers()
+    .then((p) => {
+      // Nothing left to link: no section at all.
+      const left = (["email", "google", "discord"] as const).some((x) => p[x] && !identities.some((i) => i.provider === x));
+      if (!left && identities.length) {
+        linkHead.remove();
+        linkBox.remove();
+      } else linkButtons(linkBox, p, identities.map((i) => i.provider));
+    })
+    .catch(() => linkBox.replaceChildren(h("p.muted", {}, "Linking is out of reach just now.")));
+
+  if (player?.linked) parts.push(button("button.signout", { onclick: () => void logout().then(() => toast("Signed out of this device.")) }, "Sign out of this device"));
+  into.replaceChildren(...parts);
+}
+
+function linkButtons(into: HTMLElement, p: ProvidersResponse, have: Provider[]) {
+  const items: HTMLElement[] = [];
+  const missing = (x: Provider) => p[x] && !have.includes(x);
+  if (!p.email && !p.google && !p.discord) {
+    into.replaceChildren(h("p.muted", {}, "Linking isn't switched on for this server yet. Your account lives on this device for now."));
+    return;
+  }
+  items.push(h("p.muted", {}, account().player?.linked ? "Sign in with another account too:" : "Link an account to keep your name, islands and scores, and play on another device."));
+  if (missing("email")) {
+    const mail = h("input.mail-field", { type: "email", autocomplete: "email", placeholder: "you@example.com", "aria-label": "Your email address", required: true });
+    const send = button("button.sp-pill.sky", { type: "submit" }, art(plain(MAIL, "currentColor", 2.2)), "Send me a link");
+    const note = h("p.msg", { role: "status" });
+    const f = h("form.email", {}, mail, send);
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      send.disabled = true;
+      try {
+        await startEmail(mail.value.trim());
+        f.replaceChildren(h("p.sent", {}, "A sign-in link is on its way. Open it on this device to link your account."));
+      } catch (err) {
+        note.textContent = failText(err, "link");
+        send.disabled = false;
+      }
+    });
+    items.push(f, note);
+  }
+  const oauth = (["google", "discord"] as const).filter(missing);
+  if (oauth.length) {
+    items.push(
+      h(
+        "div.oauth",
+        {},
+        ...oauth.map((x) =>
+          button(`button.sp-pill.${x === "google" ? "cream" : "lilac"}`, {
+            onclick: () => void startOAuth(x).catch((err) => toast(failText(err, "link"), "warn")),
+          }, `Link ${PROVIDER_NAME[x]}`),
+        ),
+      ),
+    );
+  }
+  into.replaceChildren(...items);
 }
 
 /** What to tell the player after a sign-in came back. */

@@ -19,6 +19,10 @@ import { warmUp } from "./gfx/warmUp";
 import { preload } from "./gfx/assets";
 import { worldModels } from "./world/themeDecor";
 import { themeOf } from "./world/theme";
+import { initNet } from "./net";
+
+// A sign-in link may come back here (#auth=…): finish it, and send any queued runs.
+void initNet();
 
 /**
  * The main menu: the title island, alive — driftlings stroll from the portal over the brook to the

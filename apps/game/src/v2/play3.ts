@@ -12,11 +12,15 @@ import { worldModels } from "./world/themeDecor";
 import { themeOf } from "./world/theme";
 import { PlayControls } from "./play/controls";
 import { PlaySession } from "./play/session";
+import { landmarksOf } from "./world/village";
 import type { AttachOptions, PlayMode } from "./play/types";
+import { fillRanking } from "./play/ranking";
+import { getLevel, initNet, recordPlay } from "./net";
 
 /**
  * The play page: which level the URL asks for (`?level=` a campaign number or name, `?file=` any
- * level file), its island built and dressed, and a play session on it. `window.__v2` is the
+ * level file, `?ugc=` a community island by its code), its island built and dressed, and a play
+ * session on it. `window.__v2` is the
  * debug handle the capture scripts drive.
  */
 const q = new URLSearchParams(location.search);
@@ -30,10 +34,35 @@ const levelIndex = (() => {
   if (Number.isInteger(n) && n >= 1 && n <= names.length) return n - 1;
   return Math.max(0, names.findIndex((m) => m.includes(key.toLowerCase())));
 })();
-// ?file= plays any level file (from the level-graph page), campaign or not: as a community level.
-const fileName = q.get("file") ?? names[levelIndex]!;
-const mode: PlayMode = q.get("file") ? "community" : "campaign";
-const text = levelText(fileName);
+void initNet();
+// ?ugc= plays a community island (fetched from the server); ?file= plays any level file (from
+// the level-graph page) as a community level; otherwise a campaign level.
+const ugc = q.get("ugc")?.toUpperCase().replace(/[^A-Z0-9]/g, "") || null;
+const fileName = ugc ?? q.get("file") ?? names[levelIndex]!;
+const mode: PlayMode = ugc || q.get("file") ? "community" : "campaign";
+const text = ugc ? await communityText(ugc) : levelText(fileName);
+/** Ranked on the community board: campaign levels and community islands (not loose files). */
+const rankKey = ugc ? (`u:${ugc}` as const) : mode === "campaign" ? (`c:${fileName}` as const) : null;
+
+/** A community island's level text, or a friendly note on the loading screen if it can't come. */
+async function communityText(code: string): Promise<string> {
+  try {
+    const d = await getLevel(code);
+    return JSON.stringify(d.spec);
+  } catch (e) {
+    const msg = document.querySelector<HTMLElement>("#loading p");
+    if (msg) {
+      msg.textContent = (e as { status?: number }).status === 404 ? "That island isn't there any more." : "The community island is out of reach right now.";
+      const back = document.createElement("a");
+      back.href = "/community.html";
+      back.textContent = "Back to the community";
+      back.className = "ld-back";
+      msg.after(back);
+    }
+    document.querySelector("#loading .bar")?.remove();
+    throw e;
+  }
+}
 // Start every model downloading before anything else, then build the level while they arrive.
 const load = loading({ gpu: 1, models: 4, level: 2, world: 3, actors: 1, shaders: 2 });
 preload([...worldModels(themeOf(parseSpec(text).world)), "/assets/bridge.glb"]);
@@ -55,7 +84,7 @@ const overview = new Vector3(isl.cx, def.heightAt(isl.cx, isl.cz), isl.cz);
 const modelUrl = `/assets/${q.get("model") ?? "driftling"}.glb`;
 const driftlingsP = SimDriftlings.create(modelUrl);
 load.begin("world", "Planting the island");
-const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview, lanterns: (level.skills.lantern ?? 0) > 0 }, def);
+const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview, lanterns: (level.skills.lantern ?? 0) > 0, landmarks: landmarksOf(level) }, def);
 load.end("world");
 /** The pristine baked terrain (restart and rewind start from it). */
 const fieldBytes = await field;
@@ -71,8 +100,16 @@ rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? 0.28);
 const intro = q.has("intro") || (!navigator.webdriver && !q.has("nointro"));
 const seed = q.get("seed") ? Number(q.get("seed")) : 1;
 const toGalaxy = () => (location.href = "/galaxy.html");
+const toCommunity = () => (location.href = ugc ? `/community.html?open=${ugc}` : "/community.html");
+// A community island counts a play once per finished run; the results card shows its ranking.
+const onFinish = (r: { passed: boolean; solved?: boolean }) => {
+  if (ugc && !r.solved) void recordPlay(ugc, r.passed).catch(() => {});
+};
+const onResults: AttachOptions["onResults"] = (slot, r) => {
+  if (rankKey) fillRanking(slot, r, rankKey);
+};
 const attach = (o: Partial<Pick<AttachOptions, "mode" | "intro" | "seed" | "driftlings" | "onExit" | "onFinish">> = {}) =>
-  PlaySession.attach({ world, gen, level: fileName, fieldBytes, mode, controls, seed, intro, onExit: toGalaxy, ...o, driftlings: o.driftlings ?? SimDriftlings.create(modelUrl) });
+  PlaySession.attach({ world, gen, level: fileName, fieldBytes, mode, controls, seed, intro, onExit: ugc ? toCommunity : toGalaxy, onFinish, onResults, ...o, driftlings: o.driftlings ?? SimDriftlings.create(modelUrl) });
 let session = await attach({ driftlings: driftlingsP });
 
 // ─── Debug handle (scripts/*.mjs) ───────────────────────────────────────────

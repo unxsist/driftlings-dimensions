@@ -44,7 +44,7 @@ export function thumb(card: Pick<LevelCard, "thumb" | "world">, cls = "thumb"): 
 /** The world's felt disc with its icon. */
 export const worldBadge = (world: World) => {
   const w = WORLD_INFO[world] ?? WORLD_INFO.meadow;
-  const b = h("span.world-badge", { title: w.name, style: `background-image:url(/ui/felt_disc_${w.felt}.png)` }, art(plain(w.icon, "#fff", 2.2)));
+  const b = h("span.world-badge", { title: w.name, style: `background-image:url(/ui/kit/disc_${w.felt}.webp)` }, art(plain(w.icon, "#fff", 2.2)));
   return b;
 };
 

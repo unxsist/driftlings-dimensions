@@ -76,6 +76,12 @@ importers:
         specifier: ^0.186.1
         version: 0.186.1
     devDependencies:
+      '@cloudflare/build-output-utils':
+        specifier: 0.8.2
+        version: 0.8.2
+      '@cloudflare/config':
+        specifier: 0.20.0
+        version: 0.20.0
       '@types/three':
         specifier: ^0.186.0
         version: 0.186.0

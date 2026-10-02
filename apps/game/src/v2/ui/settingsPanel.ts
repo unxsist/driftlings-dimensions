@@ -3,13 +3,14 @@ import type { Skill } from "@driftlings/pathsim";
 import { ICONS, disc, hungLantern, kitIcon, loadFonts, plain, rig, type FeltColor, type KitIcon } from "./kit";
 import { ACTION_NAME, DEFAULTS, DEFAULT_KEYS, PRESETS, keyLabel, saveSettings, settings, type Action, type Preset, type Settings } from "./settings";
 
-type Tab = "graphics" | "audio" | "controls" | "gameplay" | "access";
+type Tab = "graphics" | "audio" | "controls" | "gameplay" | "access" | "account";
 const TABS: { id: Tab; name: string; icon: string }[] = [
   { id: "graphics", name: "Graphics", icon: ICONS.eye },
   { id: "audio", name: "Audio", icon: ICONS.sound },
   { id: "controls", name: "Controls", icon: ICONS.controller },
   { id: "gameplay", name: "Gameplay", icon: ICONS.leaf },
   { id: "access", name: "Accessibility", icon: ICONS.person },
+  { id: "account", name: "Account", icon: ICONS.driftling },
 ];
 const FILL = ["moss", "rose", "sky", "butter", "lilac", "peach"];
 const SCHEME_HELP = {
@@ -58,11 +59,14 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
   const rigging = rig(root);
 
   const preview = () => saveSettings(structuredClone(draft));
+  /** Stops the Account tab listening for account changes. */
+  let stopAccount: (() => void) | null = null;
   const close = (keep: boolean) => {
     if (!keep) saveSettings(original);
     removeEventListener("keydown", onKey, true);
     removeEventListener("resize", placePlush);
     rigging.destroy();
+    stopAccount?.();
     root.remove();
     opts.onClose?.();
   };
@@ -209,6 +213,18 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
             <div class="keys one">${PLAY_KEYS.map(keyRow).join("")}</div>
             <p class="note">No timer runs out on you here: the clock only counts up, for the stars.</p>
           </div></div>`;
+      case "account":
+        return `<div class="cols">
+          <div class="col">
+            ${head(ICONS.driftling, "You")}
+            <div class="hb-account inline acct-slot"><p class="muted">Finding your account…</p></div>
+          </div>
+          <div class="col">
+            ${head(ICONS.planet, "The community")}
+            <div class="note-card">${EMBROIDERY}
+              <p>Your cozy name goes on the leaderboards and on the islands you share.</p>
+              <p>It lives on this device. Link an email, Google or Discord account to keep it, your scores and your islands on every device.</p></div>
+          </div></div>`;
       case "access":
         return `<div class="cols">
           <div class="col">
@@ -244,7 +260,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
         </div>
         <div class="foot">
             <button class="back sp-sign" data-hang="fbot" data-eyes="22%,78%" data-eye-y="12" data-sway="0.6">${kitIcon("back", "fi")} Back</button>
-            <button class="small sp-pill stone" data-hang="fbot" data-eyes="16,-16" data-eye-y="9" data-sway="0.8" data-resettab>Defaults for this tab</button>
+            ${tab === "account" ? "" : `<button class="small sp-pill stone" data-hang="fbot" data-eyes="16,-16" data-eye-y="9" data-sway="0.8" data-resettab>Defaults for this tab</button>`}
             <button class="small peek sp-pill stone" data-hang="fbot" data-eyes="16,-16" data-eye-y="9" data-sway="0.8" title="Hold to see the game">${plain(ICONS.eye, "#4a3526", 2.2)} Hold to peek</button>
             <button class="apply sp-pill moss" data-hang="fbot" data-eyes="20%,80%" data-eye-y="12" data-sway="0.5">${kitIcon("check", "fi")} Apply Changes</button>
         </div>
@@ -253,6 +269,26 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     if (b) b.scrollTop = scroll;
     placePlush();
     bind();
+    if (tab === "account") void showAccount();
+  }
+
+  /** The Account tab: the same account pane as the community hub's chip (loaded when needed). */
+  async function showAccount() {
+    const slot = root.querySelector<HTMLElement>(".acct-slot");
+    if (!slot) return;
+    try {
+      const [{ fillAccount }, net] = await Promise.all([import("../hub/accountChip"), import("../net")]);
+      await net.ensureAccount().catch(() => {});
+      const paint = () => {
+        const s = root.querySelector<HTMLElement>(".acct-slot");
+        if (s) fillAccount(s);
+      };
+      paint();
+      stopAccount?.();
+      stopAccount = net.onAccount(paint);
+    } catch {
+      slot.innerHTML = '<p class="muted">Your account is out of reach right now.</p>';
+    }
   }
 
   /** The plush peeks over the active tab (from behind it). */
@@ -302,7 +338,8 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       preview();
       render();
     };
-    (root.querySelector("[data-resettab]") as HTMLButtonElement).onclick = () => {
+    const resetTab = root.querySelector<HTMLButtonElement>("[data-resettab]");
+    if (resetTab) resetTab.onclick = () => {
       (draft as unknown as Record<string, unknown>)[tab] = structuredClone((DEFAULTS as unknown as Record<string, unknown>)[tab]);
       preview();
       render();

@@ -85,6 +85,11 @@ tabs.addEventListener("keydown", (e) => {
 
 const search = h("input.search-field", { type: "search", placeholder: "Search islands, makers or codes", "aria-label": "Search islands", maxlength: 100, enterkeyhint: "search", spellcheck: "false" });
 search.value = st.q;
+// The full hint where it fits; a shorter one on phones.
+const narrow = matchMedia("(max-width: 700px)");
+const hint = () => (search.placeholder = narrow.matches ? "Islands, makers, codes" : "Search islands, makers or codes");
+narrow.addEventListener("change", hint);
+hint();
 const clearSearch = button("button.clear", { "aria-label": "Clear the search", hidden: !st.q, onclick: () => setQuery("", true) }, art(plain(CLEAR, "currentColor", 2.6)));
 let debounce = 0;
 search.addEventListener("input", () => {
@@ -229,7 +234,7 @@ new IntersectionObserver((seen) => {
 // ─── Board states: empty, offline, outdated, a problem ──────────────────────
 function stateCard(o: { cls: string; title: string; text: string; actions: HTMLElement[]; pic?: HTMLElement }) {
   stateBox.className = `state ${o.cls}`;
-  stateBox.replaceChildren(h("div.card-in", {}, o.pic ?? h("img.head", { src: "/ui/lemming_head.png", alt: "" }), h("h2", {}, o.title), h("p", {}, o.text), h("div.actions", {}, ...o.actions)));
+  stateBox.replaceChildren(h("div.card-in", {}, o.pic ?? h("img.head", { src: "/ui/kit/head_home.webp", alt: "" }), h("h2", {}, o.title), h("p", {}, o.text), h("div.actions", {}, ...o.actions)));
   stateBox.hidden = false;
 }
 
@@ -241,7 +246,7 @@ function showEmpty() {
   const actions = searching
     ? [button("button.sp-pill.cream", { onclick: () => { st.world = null; paintControls(); setQuery("", true); if (!st.q) void loadPage(true); syncUrl(); } }, "Show every island")]
     : [];
-  stateCard({ cls: "empty", title: searching ? "Nothing here" : "A quiet corner", text, actions, pic: h("img.plush", { src: "/ui/flowers.png", alt: "" }) });
+  stateCard({ cls: "empty", title: searching ? "Nothing here" : "A quiet corner", text, actions, pic: h("img.plush", { src: "/ui/kit/bloom.webp", alt: "" }) });
 }
 
 function showProblem(text: string) {
@@ -271,7 +276,7 @@ function showOffline() {
     title: "The community island is out of reach right now",
     text: `It drifts in and out of the clouds. Every campaign island is still here to play${waiting ? `, and your ${waiting} finished ${waiting === 1 ? "run is" : "runs are"} kept safe to send along when it's back` : ", and runs you finish are kept safe and sent along when it's back"}.`,
     actions: [retry, button("button.sp-pbtn.camp", { onclick: () => (location.href = "/galaxy.html") }, "Play the campaign")],
-    pic: h("div.drift", { "aria-hidden": "true" }, h("img.isle", { src: "/ui/lantern.png", alt: "" }), h("img.head", { src: "/ui/lemming_head.png", alt: "" }), h("span.zz", {}, "z", h("i", {}, "z"), h("b", {}, "z"))),
+    pic: h("div.drift", { "aria-hidden": "true" }, h("img.isle", { src: "/ui/kit/lantern.webp", alt: "" }), h("img.head", { src: "/ui/kit/head_home.webp", alt: "" }), h("span.zz", {}, "z", h("i", {}, "z"), h("b", {}, "z"))),
   });
 }
 

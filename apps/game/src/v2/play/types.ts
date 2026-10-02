@@ -28,6 +28,8 @@ export interface RunResult {
   fingerprint?: string;
   /** The run as a replay string (pathsim `encodeReplay`, at `SIM_VERSION`). */
   replay?: string;
+  /** The level's own solution played it (`solve()`): never ranked or recorded. */
+  solved?: boolean;
 }
 
 export interface AttachOptions {
@@ -51,6 +53,8 @@ export interface AttachOptions {
   onFinish?(result: RunResult): void;
   /** The player leaves: the galaxy (campaign, community) or back to editing (test). */
   onExit(): void;
+  /** The results card is up: `slot` is an empty place on it for the run's ranking. */
+  onResults?(slot: HTMLElement, result: RunResult): void;
 }
 
 /** A level being played on a world; `detach()` leaves the world as it was found. */

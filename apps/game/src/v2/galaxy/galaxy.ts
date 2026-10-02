@@ -135,6 +135,9 @@ load.begin("world", "Charting the galaxy");
 const kitList = ["meadow", "crystal", "cloud", "mushroom"] as const;
 (await Promise.all(kitList.map((id) => loadKit(id)))).forEach((k, i) => worldKits.set(kitList[i]!, k));
 
+/** The galaxy camera's resting angle (islands are laid out so none overlap from here). */
+const SLANT = { yaw: 0.25, pitch: 0.42 };
+
 function buildWorld(id: string, name: string, centre: Vector3, seed: number): World {
   const p = PALETTE[id]!, r = rng(seed);
   const group = new Group();
@@ -151,6 +154,34 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
     const a = (k / count) * Math.PI * 2 + r() * 0.4;
     const d = k === 0 ? 0 : 10.5 + r() * 5 + (count > 8 ? (k % 2) * 2.5 : 0);
     spots.push(new Vector3(Math.cos(a) * d, (r() - 0.5) * 4 + (k === 0 ? 0 : 1), Math.sin(a) * d * 0.8));
+  }
+  // Nudge islands apart until none overlap on screen. The galaxy camera looks down at a slant from
+  // one side (SLANT), so islands overlap when they're close across the screen (u)
+  // and up it (v: height, plus depth foreshortened). Gaps are measured there, and each push goes
+  // back into the world sideways or in depth. The home island needs more room.
+  const cy = Math.cos(SLANT.yaw), sy = Math.sin(SLANT.yaw), cp = Math.cos(SLANT.pitch), sp = Math.sin(SLANT.pitch);
+  const onScreen = (s: Vector3) => ({ u: s.x * cy - s.z * sy, v: s.y * cp - (s.x * sy + s.z * cy) * sp });
+  const shift = (s: Vector3, du: number, dv: number) => {
+    const deep = -dv / sp; // a move in depth that shifts the island dv up the screen
+    s.x += du * cy + deep * sy;
+    s.z += -du * sy + deep * cy;
+  };
+  for (let pass = 0; pass < 40; pass++) {
+    for (let i = 0; i < count; i++) {
+      for (let j = i + 1; j < count; j++) {
+        const gap = i === 0 ? 8.5 : 6;
+        const a = onScreen(spots[i]!), b = onScreen(spots[j]!);
+        const du = b.u - a.u, dv = (b.v - a.v) / 0.7; // islands (and their roots) are taller than wide
+        const dist = Math.hypot(du, dv);
+        if (dist >= gap) continue;
+        const push = (gap - dist) / 2 / Math.max(dist, 0.01);
+        if (i === 0) shift(spots[j]!, du * push * 2, dv * 0.7 * push * 2);
+        else {
+          shift(spots[i]!, -du * push, -dv * 0.7 * push);
+          shift(spots[j]!, du * push, dv * 0.7 * push);
+        }
+      }
+    }
   }
   const dust: { s: Vector3; size: number }[] = [];
   const w: World = { id, name, centre, group, shrines: [], open: own.length > 0, isles: [] };
@@ -423,7 +454,7 @@ scene.add(mystery);
 }
 
 // ─── Camera: orbit round a focus; click a world to fly there ────────────────
-const view = { yaw: 0.25, pitch: 0.42, dist: 95, focus: new Vector3(0, 4, -12) };
+const view = { yaw: SLANT.yaw, pitch: SLANT.pitch, dist: 95, focus: new Vector3(0, 4, -12) };
 const goal = { yaw: view.yaw, pitch: view.pitch, dist: view.dist, focus: view.focus.clone() };
 const HOME = { ...goal, focus: goal.focus.clone() };
 function flyTo(w: World | null) {

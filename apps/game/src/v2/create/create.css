@@ -31,7 +31,8 @@
 .ce .ce-status .heads .sp-head.ghost { filter: none; opacity: 0.85; }
 .ce .ce-status .t { font-size: 15px; font-weight: 700; color: var(--lf-ink-3); }
 .ce .ce-status .t b { font-family: var(--lf-title); font-weight: 600; font-size: 18px; color: var(--lf-ink-strong); }
-.ce .ce-status .t small { font-size: 12px; font-weight: 800; color: var(--lf-ink-2); margin-left: 4px; }
+.ce .ce-status .t { white-space: nowrap; }
+.ce .ce-status .t small { display: block; margin-top: -2px; font-size: 12px; font-weight: 800; color: var(--lf-ink-2); }
 .ce .ce-status .t.warn { color: #b8442e; }
 .ce .ce-status .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; min-height: 4px; }
 .ce .ce-status .chip { font-size: 12.5px; font-weight: 800; padding: 2px 10px; border-radius: 10px; background: rgba(255, 246, 225, 0.75); box-shadow: inset 0 0 0 1.5px rgba(138, 84, 40, 0.35); }

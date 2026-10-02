@@ -68,7 +68,7 @@ export interface Theme {
 const MEADOW_COLORS: Theme["colors"] = {
   // Golden hour (docs/art/ref/ui-hud-lantern-felt.png): warm olive-to-spring grass, honey soil,
   // mauve-grey stone, a peach-and-rose cloud sea under golden haze.
-  grassA: "#6a9c34", grassB: "#a6bc48", grassC: "#3f6a26", soilA: "#7a5238", soilB: "#a07450", stoneA: "#857a80", stoneB: "#b0a39a",
+  grassA: "#6a9c34", grassB: "#a6bc48", grassC: "#3f6a26", soilA: "#7a5238", soilB: "#a07450", stoneA: "#4f4a4c", stoneB: "#7e746e",
   mossA: "#5c8636", mossB: "#9cb04c", sandA: "#d2ac78", sandB: "#e8cc9a",
   bladeRootA: "#1f4218", bladeRootB: "#2c5a20", bladeTipA: "#6aa83a", bladeTipB: "#b4c850", bladeDry: "#e4cc70", bladeGlow: "#ffb45a",
   waterDeep: "#2a7898", waterShallow: "#7ad8d0", cloudLit: "#ffc4a0", cloudBright: "#fff0d8", cloudShade: "#c49ab8", fog: "#f8caa4",
@@ -80,7 +80,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     sky: { dusk: { zen: "#2a2070", mid: "#b05ab0", hor: "#ff8a6a" }, day: { zen: "#b09ae0", mid: "#ffbc96", hor: "#ffe2b0" }, below: "#e0b4b4" },
     hemi: ["#ffe2c4", "#6e4a8a"], hemiK: 0.9, sunK: 1.2, sunColor: "#ffb870", night: false,
     colors: MEADOW_COLORS, stoneMoss: 0.85, trees: "oak", rockTint: "#ffffff", mushroomGlow: 0,
-    butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 0.8, grassGlow: 0, grassK: 1, pathDirt: 1, cliffStone: 0.85, flowerK: 2.2, flowerSize: 1.7, flowerTint: { bell_blue: "#f08cb4" },
+    butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 0.8, grassGlow: 0, grassK: 1, pathDirt: 1, cliffStone: 1, flowerK: 2.2, flowerSize: 1.7, flowerTint: { bell_blue: "#f08cb4" },
   },
   crystal: {
     id: "crystal", name: "Crystal Caverns", tod: 0.16,

@@ -91,7 +91,7 @@ PAL = {
     "cattail": ('#7b4f2d', 0.95),
     "sail": ('#efe3c8', 0.95),
     "plaster": ('#f7e4ba', 0.92),
-    "thatch": ('#d4b05a', 0.95),
+    "thatch": ('#d8bc6a', 0.95),  # reads golden under the game's warm light (not salmon)
     "clay": ('#c4744a', 0.9),
     "window_glow": ('#ffc04a', 0.4, 0.0, '#ffcf7c'),
     "pine": ('#437a4f', 0.95),

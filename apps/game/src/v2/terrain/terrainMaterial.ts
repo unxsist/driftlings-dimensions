@@ -74,9 +74,11 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
   const dirt = mix(mix(P.sandA, P.soilB, smoothstep(0.1, 0.6, n3.mul(0.5).add(0.5)).mul(0.35)), P.sandB, smoothstep(-0.2, 0.6, n1).mul(0.6))
     .mul(float(0.92).add(smoothstep(0.3, 0.8, n3).mul(0.1)));
   const mossy = smoothstep(0.35, 0.75, up.add(n1.mul(0.3)));
-  const stone = mix(stoneBase, moss, mossy.mul(terrainLook.stoneMoss));
+  // Moss in patches on the cliff faces too (where the world has rocky cliffs), not only on top.
+  const patches = smoothstep(0.15, 0.55, n1.add(n2.mul(0.35))).mul(0.6).mul(terrainLook.cliffStone);
+  const stone = mix(stoneBase, moss, mossy.max(patches).mul(terrainLook.stoneMoss));
   // Cliffs: steep soil faces turn to rock (with moss on any ledge), so the island reads rocky.
-  const steep = fade(0.62, 0.3, up.add(n1.mul(0.12))).mul(terrainLook.cliffStone);
+  const steep = fade(0.7, 0.35, up.add(n1.mul(0.15))).mul(terrainLook.cliffStone);
   const soilLayer = mix(mix(mix(soil, stone, steep), grass, grassy), dirt, worn);
 
   const base = soilLayer.mul(w.x).add(stone.mul(w.y)).add(wood.mul(w.z)).add(sand.mul(w.w));

@@ -109,9 +109,17 @@ export function accountChip(): HTMLElement {
 
     // Linking (for players who haven't yet, or to add another way in).
     const linkBox = h("div.link-box", {}, h("p.muted", {}, "Looking for which ways in this island offers…"));
-    parts.push(h("h3", {}, art(plain(LINK, "currentColor", 2.2)), player?.linked ? "Add another way in" : "Keep it on every device"), linkBox);
+    const linkHead = h("h3", {}, art(plain(LINK, "currentColor", 2.2)), player?.linked ? "Add another way in" : "Keep it on every device");
+    parts.push(linkHead, linkBox);
     providers()
-      .then((p) => linkButtons(linkBox, p, identities.map((i) => i.provider)))
+      .then((p) => {
+        // Nothing left to link: no section at all.
+        const left = (["email", "google", "discord"] as const).some((x) => p[x] && !identities.some((i) => i.provider === x));
+        if (!left && identities.length) {
+          linkHead.remove();
+          linkBox.remove();
+        } else linkButtons(linkBox, p, identities.map((i) => i.provider));
+      })
       .catch(() => linkBox.replaceChildren(h("p.muted", {}, "Linking is out of reach just now.")));
 
     if (player?.linked) parts.push(button("button.signout", { onclick: () => void logout().then(() => toast("Signed out of this device.")) }, "Sign out of this device"));

@@ -93,12 +93,16 @@ const firstUnstarred = campaign.find((n) => !(bestOf(n)?.stars)) ?? campaign[0]!
 const last = lastPlayed();
 const playLevel = (name: string) => (location.href = `/play.html?level=${campaign.indexOf(name) + 1}`);
 
+/** The Community tag's picture: two felt islands, each with a little flag. */
+const COMMUNITY_ART = `<svg viewBox="0 0 64 64" aria-hidden="true"><g filter="url(#lf-felt)" stroke="#4a3526" stroke-width="1.8" stroke-linejoin="round"><path d="M6 34h24l-5 9-7 6-6-6z" fill="#c08448"/><path d="M5 34c0-5 5-8 12-8s13 3 13 8z" fill="#8cc860"/><path d="M34 26h24l-5 9-7 6-6-6z" fill="#c08448"/><path d="M33 26c0-5 5-8 12-8s13 3 13 8z" fill="#a57cf2"/><path d="M18 26V12M46 18V6" fill="none"/><path d="M18 12l8 3-8 3z" fill="#f27c8c"/><path d="M46 6l8 3-8 3z" fill="#ffc93c"/></g></svg>`;
+
 const ui = document.createElement("div");
 ui.className = "mm lf";
 const TAGS: { id: string; label: string; icon: string; color: string; disabled?: boolean }[] = [
   { id: "play", label: "Play", icon: MENU_ART.play!, color: "cream" },
   { id: "continue", label: "Continue", icon: `<img src="/ui/lemming_head.png" alt="">`, color: "peach", disabled: !last || !campaign.includes(last) },
   { id: "galaxy", label: "Galaxy", icon: MENU_ART.galaxy!, color: "pink" },
+  { id: "community", label: "Community", icon: COMMUNITY_ART, color: "sky" },
   { id: "settings", label: "Settings", icon: MENU_ART.settings!, color: "cream" },
   { id: "credits", label: "Credits", icon: MENU_ART.credits!, color: "slate" },
 ];
@@ -120,6 +124,7 @@ ui.innerHTML = `
   <div class="foot">Driftlings: Dimensions · preview${last && campaign.includes(last) ? ` · last played: ${last.replace(/-/g, " ")}` : ""}</div>`;
 document.body.appendChild(ui);
 const tags = [...ui.querySelectorAll<HTMLButtonElement>(".tag")];
+const tagFor = (id: string) => tags.find((t) => t.dataset.id === id);
 for (const t of tags) {
   t.onmouseenter = () => audio.sfx("uiHover");
   t.onclick = () => {
@@ -128,7 +133,8 @@ for (const t of tags) {
     if (id === "play") playLevel(firstUnstarred);
     else if (id === "continue" && last) playLevel(last);
     else if (id === "galaxy") location.href = "/galaxy.html";
-    else if (id === "settings") openSettings({ onClose: () => tags[3]!.focus() });
+    else if (id === "community") location.href = "/community.html";
+    else if (id === "settings") openSettings({ onClose: () => tagFor("settings")?.focus() });
     else if (id === "credits") credits();
   };
 }
@@ -164,7 +170,7 @@ function credits() {
   ui.appendChild(w);
   const close = () => {
     w.remove();
-    tags[4]!.focus();
+    tagFor("credits")?.focus();
   };
   (w.querySelector("button") as HTMLButtonElement).onclick = close;
   w.onclick = (e) => e.target === w && close();

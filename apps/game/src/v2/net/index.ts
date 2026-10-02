@@ -21,6 +21,8 @@ let started: Promise<AccountNotice | null> | null = null;
 export function initNet(): Promise<AccountNotice | null> {
   started ??= handleAuthRedirect().then((notice) => {
     watchQueue();
+    // A sign-in can also land on a page that's already open (same page, new hash).
+    if (typeof window !== "undefined") window.addEventListener("hashchange", () => void handleAuthRedirect());
     return notice;
   });
   return started;

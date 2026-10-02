@@ -262,6 +262,13 @@
     ],
     tod: 0.44,
   },
+  // The mockup's thatched cottage by the start, and a cluster of pines near home.
+  props: [
+    { kit: 'meadow', part: 'cottage', at: [12.2, 15.4], rot: 15 },
+    { kit: 'meadow', part: 'pine_b', at: [45.5, 13], rot: 20, scale: 1.3 },
+    { kit: 'meadow', part: 'pine_a', at: [47.6, 15.2], rot: 75, scale: 1.2 },
+    { kit: 'meadow', part: 'pine_a', at: [43.4, 12.2], rot: 140, scale: 0.95 },
+  ],
   solution: [
     {
       driftling: 0,

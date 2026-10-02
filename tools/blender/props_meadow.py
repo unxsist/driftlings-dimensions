@@ -19,6 +19,12 @@ Built part by part (docs/art/ref/props-attributes.png, world-meadow-brooks.png, 
   stepping_stones  five flat stones in a gentle arc along X (~2.5 long)
   reeds            a clump of reeds and cattails with a couple of flowers (~1.2 tall)
   sheep            a fluffy round sheep (~0.9 tall), facing -Y
+  cottage          thatched, timber-framed cottage (~3.4 x 2.5, ~3.5 tall to the chimney pot): stone plinth, cream
+                   plaster, shaggy straw thatch with a fringed eave, round-topped door facing -Y, a lantern by it
+  cottage_window   the cottage's glowing glass (windows and the lantern; materials window_glow, glow), its own part
+                   with the same pivot: place both at the same transform (the game's assemblePart() does)
+  cottage_hub      empty at the top of the chimney pot (where smoke would rise); COTTAGE_HUB in Blender coords
+  pine_a / pine_b  soft felt pines of stacked scalloped tiers (~3.1 / ~4.3 tall); pine_b a touch bluer
 Every part is one object with its pivot at the base centre on the ground (z = 0) unless noted above.
 Units: 1 = one lemming height. Blender Z-up, parts face -Y (the exporter converts to glTF Y-up / +Z).
 COLOR_0: rgb = baked ambient occlusion (times a little hand-made variation), a = 1.
@@ -84,8 +90,15 @@ PAL = {
     "reed": ('#86a44b', 0.85),
     "cattail": ('#7b4f2d', 0.95),
     "sail": ('#efe3c8', 0.95),
+    "plaster": ('#f7e4ba', 0.92),
+    "thatch": ('#d4b05a', 0.95),
+    "clay": ('#c4744a', 0.9),
+    "window_glow": ('#ffc04a', 0.4, 0.0, '#ffcf7c'),
+    "pine": ('#437a4f', 0.95),
+    "pine_blue": ('#3a7261', 0.95),
+    "bark": ('#83573a', 0.95),
 }
-GLOW = ("glow", "gold_glow")
+GLOW = ("glow", "gold_glow", "window_glow")
 
 
 def mat(name):
@@ -1635,6 +1648,434 @@ def build_sheep():
     return assemble("sheep", parts, dist=0.3, strength=0.55)
 
 
+# ---------------------------------------------------------------- 13. cottage (thatched, timber-framed)
+CW, CD = 2.5, 1.6                  # wall length (X) and depth (Y)
+C_PL, C_WT = 0.42, 1.65            # stone plinth top, wall top (the eaves line)
+C_PITCH = math.radians(47)
+C_T = 0.36                         # thatch thickness (vertical)
+C_OV = (0.3, 0.28)                 # eave overhang (Y), verge overhang past the gables (X)
+C_ZR = C_WT - 0.02 + C_T + (CD / 2) * math.tan(C_PITCH)   # the thatch's outer ridge height
+C_DOOR = (0.3, 0.52, 1.02)         # door centre x, width, height (to the top of its arch)
+CHIMNEY = (0.74, 0.22)             # the chimney stack's x, y (on the back slope)
+COTTAGE_HUB = Vector((CHIMNEY[0], CHIMNEY[1], 3.52))   # top of the chimney pot (smoke rises from here)
+
+
+def soft_prism_x(name, outline_yz, x0, x1, mat_, bevel=0.04, seg=2):
+    """Extrude a YZ outline along X (x0 .. x1), edges softly bevelled."""
+    ob = prism(name, outline_yz, x1 - x0, mat_, y=(x0 + x1) / 2)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    for v in bm.verts:
+        v.co = Vector((v.co.y, v.co.x, v.co.z))
+    if bevel:
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=seg, affect='EDGES', profile=0.5, clamp_overlap=True)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
+
+def beam(name, p0, p1, w, m="wood_dark", seed=0):
+    """A hand-hewn timber between two points (rounded square section, a little wobbly)."""
+    b = sweep(name, [p0, p1], w, mat(m), sides=8, p=3.4, seg=1, caps=('flat', 'flat'), wob=0.07, wob_f=3.0, seed=seed)
+    return tint(b, lambda co: 0.86 + 0.1 * noise.noise(co * 6 + Vector((seed, 0, 0))))
+
+
+def cottage_window(name, w, h, M, glows, box=False, rnd=None):
+    """A square-paned window facing -Y (centre at the origin, wall face at y = 0), moved by M:
+    wooden frame, cross mullions and sill on the house; the glowing glass goes into `glows`."""
+    wood, dark = mat("wood"), mat("wood_dark")
+    parts = []
+    glass = rbox(name + "_g", (w, 0.03, h), (0, -0.012, 0), mat("window_glow"), 0.01, seg=1)
+    fw = 0.065
+    for sx in (-1, 1):
+        parts.append(rbox(name + "_fs", (fw, 0.07, h + 2 * fw), (sx * (w / 2 + fw / 2 - 0.01), -0.03, 0), wood, 0.018, seg=1,
+                          jitter=0.004, seed=3))
+    parts.append(rbox(name + "_ft", (w + 2 * fw + 0.04, 0.08, fw + 0.01), (0, -0.035, h / 2 + fw / 2 - 0.01), wood, 0.02, seg=1,
+                      jitter=0.004, seed=4))
+    parts.append(rbox(name + "_m1", (w, 0.035, 0.03), (0, -0.03, 0), dark, 0.0))
+    parts.append(rbox(name + "_m2", (0.03, 0.035, h), (0, -0.03, 0), dark, 0.0))
+    parts.append(tint(rbox(name + "_sill", (w + 0.2, 0.15, 0.055), (0, -0.06, -h / 2 - 0.04), wood, 0.02, seg=1, jitter=0.004, seed=5), 0.95))
+    if box:   # a window box of flowers under the sill
+        bz = -h / 2 - 0.15
+        parts.append(tint(rbox(name + "_box", (w + 0.12, 0.16, 0.14), (0, -0.12, bz), mat("honey_wood"), 0.022, seg=1, jitter=0.005, seed=6),
+                          lambda co: 0.88 + 0.1 * noise.noise(Vector((co.x * 2, co.y * 2, co.z * 30)))))
+        n = 6
+        for k in range(n):
+            x = -w / 2 + (k + 0.5) * w / n + rnd.uniform(-0.02, 0.02)
+            top = Vector((x, -0.12 + rnd.uniform(-0.03, 0.03), bz + 0.1 + rnd.uniform(0.0, 0.05)))
+            pm = ("petal_pink", "petal_white", "petal_lilac", "petal_pink", "petal_yellow", "petal_white")[k]
+            R = rnd.uniform(0.045, 0.06)
+            up = Vector((rnd.uniform(-0.3, 0.3), -0.5, 1.0)).normalized()
+            parts.append(tint(blossom(name + "_bl", top, up, R, mat(pm), seg=12), rnd.uniform(0.94, 1.05)))
+            parts.append(uvsphere(name + "_ht", R * 0.34, (5, 3), tuple(top + up * R * 0.14), mat=mat("petal_yellow")))
+            for s in (-1, 1):
+                d = Vector((s * 0.7, -0.6, 0.3))
+                parts.append(tint(leaf(name + "_lf", top - Vector((0, 0, 0.05)), d, Vector((0, 0, 1)), 0.11, 0.055, mat("leaf")),
+                                  rnd.uniform(0.85, 1.0)))
+    for o in parts + [glass]:
+        xform(o, M)
+    glows.append(glass)
+    return parts
+
+
+def thatch_roof(rnd):
+    """The thick, shaggy thatch: a soft slab over the ridge with layered courses and a drooping eave."""
+    t = math.tan(C_PITCH)
+    Ye, Xe = CD / 2 + C_OV[0], CW / 2 + C_OV[1]
+    zr = C_ZR
+    ze = zr - Ye * t
+    out = [(-Ye, ze), (0.0, zr), (Ye, ze), (Ye - 0.05, ze - C_T - 0.08), (0.0, zr - C_T), (-Ye + 0.05, ze - C_T - 0.08)]
+    roof = soft_prism_x("thatch", out, -Xe, Xe, mat("thatch"), bevel=0)
+    for v in roof.data.vertices:   # half-hipped: the gable ends lean in toward the ridge
+        k = smoothstep(ze - C_T, zr, v.co.z)
+        v.co.x *= 1 - 0.11 * k
+    soften(roof, voxel=0.035, smooth_iters=4, smooth_factor=0.5)
+    off = Vector((rnd.uniform(0, 30), rnd.uniform(0, 30), 0))
+    me = roof.data
+    course, bw = 0.22, 0.26   # course height, bundle width
+
+    def lay(c):
+        """(course fraction 0 at its top .. 1 at its tufted lower edge, bundle bulge 0..1) at a point on the thatch."""
+        z = c.z + 0.035 * math.sin(c.x * 11 + c.y * 2)   # wavy course edges
+        ph = (zr + 0.06 - z) / course
+        row = math.floor(ph)
+        u = c.x / bw + 0.5 * (row % 2) + 0.15 * noise.noise(Vector((row * 1.7, 0.3, 0)) + off)
+        bun = math.sin(math.pi * (u - math.floor(u))) ** 0.6
+        return ph - row, bun
+
+    def straw(c):   # streaks running down the slope (fine along X, long along the fall line)
+        return noise.noise(Vector((c.x * 6.5, c.y * 1.2, c.z * 1.2)) + off)
+    for v in me.vertices:
+        n = v.normal.copy()
+        c = v.co.copy()
+        outer = smoothstep(-0.1, 0.4, n.z)
+        f, bun = lay(c)
+        push = (0.04 * f ** 1.4 + 0.03 * bun * f ** 0.6) * outer
+        shag = 0.02 * noise.noise(c * 6 + off) + 0.012 * noise.noise(c * 19 + off) + 0.014 * straw(c) * outer
+        v.co = c + n * (push + shag)
+        if c.z < ze + 0.08:   # the eave droops in soft lobes
+            v.co.z -= 0.05 * (0.5 + 0.5 * math.sin(c.x * 8.5 + c.y * 3)) * smoothstep(ze + 0.08, ze - 0.2, c.z)
+    soften(roof, voxel=0, smooth_iters=1, smooth_factor=0.25, target_faces=3200)
+
+    def tone(co, n):
+        f, bun = lay(co)
+        k = (0.74 + 0.26 * f ** 0.7) * (0.9 + 0.1 * bun) * (0.92 + 0.08 * noise.noise(co * 5 + off)) * (0.93 + 0.09 * straw(co))
+        return k * (1.0 if n.z > -0.2 else 0.62)   # the underside of the overhang is in deep straw shade
+    tint_n(roof, tone)
+    return roof, ze
+
+
+def straw_fringe(spots, rnd, L=(0.13, 0.21), w=0.05, per=2, name="fringe"):
+    """A row of straw tufts on the thatch: from each (point, direction, outward) spot, a few flat blades
+    fanning along the direction and bowing outward."""
+    parts = []
+    for p, dd, od in spots:
+        p, dd, od = Vector(p), Vector(dd).normalized(), Vector(od).normalized()
+        side = dd.cross(od).normalized()
+        for j in range(per):
+            l = rnd.uniform(*L)
+            d = (dd + side * rnd.uniform(-0.3, 0.3) + od * rnd.uniform(0.05, 0.25)).normalized()
+            q = p + side * ((j - (per - 1) / 2) * 0.045 + rnd.uniform(-0.015, 0.015))
+            b = sweep(name, [q - d * 0.05, q + d * l * 0.45 + od * 0.025, q + d * l], [w, w * 0.8, 0.0], mat("thatch"), sides=3, seg=1,
+                      flat=0.4, caps=(None, None), up=tuple(od))
+            tint(b, lambda co, q=q, l=l: 0.62 + 0.3 * smoothstep(q.z - l, q.z, co.z) + 0.05 * noise.noise(co * 30))
+            parts.append(b)
+    return parts
+
+
+def build_cottage():
+    rnd = random.Random(131)
+    parts, glows = [], []
+    yf = -CD / 2
+    dx, DW, DH = C_DOOR
+    # walls: warm plaster, a house-shaped block (gables at the ends) on a stone plinth
+    apex = C_ZR - C_T - 0.05
+    walls = soft_prism_x("walls", [(-CD / 2, C_PL - 0.08), (CD / 2, C_PL - 0.08), (CD / 2, C_WT), (0.0, apex), (-CD / 2, C_WT)],
+                         -CW / 2, CW / 2, mat("plaster"), bevel=0.035)
+    off = Vector((4.0, 1.0, 0))
+    tint(walls, lambda co: (1.0 + 0.05 * noise.noise(co * 2.5 + off) + 0.03 * noise.noise(co * 9 + off)) *
+         (0.9 + 0.12 * smoothstep(C_PL, C_PL + 0.5, co.z)))
+    parts.append(walls)
+    # plinth: a core of rubble, faced with chunky pillowy stones (a gap for the door)
+    core_h = C_PL
+    for (x0, x1) in ((-CW / 2 - 0.05, dx - DW / 2 - 0.1), (dx + DW / 2 + 0.1, CW / 2 + 0.05)):
+        parts.append(tint(rbox("pcore", (x1 - x0, 0.2, core_h), ((x0 + x1) / 2, yf + 0.04, core_h / 2), mat("rock"), 0.03, seg=1), 0.75))
+    parts.append(tint(rbox("pcore", (CW + 0.1, 0.2, core_h), (0, -yf - 0.04, core_h / 2), mat("rock"), 0.03, seg=1), 0.75))
+    for sx in (-1, 1):
+        parts.append(tint(rbox("pcore", (0.2, CD + 0.1, core_h), (sx * (CW / 2 - 0.04), 0, core_h / 2), mat("rock"), 0.03, seg=1), 0.75))
+
+    def stones(p0, p1, normal, skip=None, seed=0):
+        p0, p1, normal = Vector(p0), Vector(p1), Vector(normal)
+        L = (p1 - p0).length
+        d = (p1 - p0).normalized()
+        u = 0.0
+        k = 0
+        while u < L - 0.05:
+            w = min(rnd.uniform(0.3, 0.46), L - u)
+            c = p0 + d * (u + w / 2)
+            u += w + 0.015
+            k += 1
+            if skip and skip[0] < c.x < skip[1]:
+                continue
+            h = C_PL * rnd.uniform(0.88, 1.06)
+            st = rbox("pstone", (w - 0.02, 0.2, h), (0, 0, 0), mat("rock"), 0.075, seg=1, jitter=0.018, seed=seed * 31 + k)
+            yaw = math.atan2(d.y, d.x)
+            xform(st, Matrix.Translation(c + normal * 0.06 + Vector((0, 0, h / 2 - 0.03))) @ Matrix.Rotation(yaw + rnd.uniform(-0.05, 0.05), 4, 'Z')
+                  @ Matrix.Rotation(rnd.uniform(-0.04, 0.04), 4, 'X'))
+            o = Vector((seed * 5.0 + k, 3.0, 0))
+            tt = rnd.uniform(0.82, 1.04)
+            st["tint"] = [tt * stone_tint(v.co, o) for v in st.data.vertices]
+            parts.append(st)
+    hx, hy = CW / 2, CD / 2
+    stones((-hx - 0.02, yf, 0), (hx + 0.02, yf, 0), (0, -1, 0), skip=(dx - DW / 2 - 0.05, dx + DW / 2 + 0.05), seed=1)
+    stones((hx + 0.02, hy, 0), (-hx - 0.02, hy, 0), (0, 1, 0), seed=2)
+    stones((-hx, hy + 0.02, 0), (-hx, -hy - 0.02, 0), (-1, 0, 0), seed=3)
+    stones((hx, -hy - 0.02, 0), (hx, hy + 0.02, 0), (1, 0, 0), seed=4)
+    # the timber frame: corner posts, sill beams and top plates, posts by the door, braces on the ends
+    TW = 0.13
+    zs, zt = C_PL + 0.05, C_WT - 0.05
+    s = 0
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            s += 1
+            parts.append(beam("post", (sx * hx, sy * hy, C_PL - 0.04), (sx * hx, sy * hy, C_WT + 0.02), TW * 0.6, seed=s))
+    for sy in (-1, 1):
+        for z, k in ((zs, 0), (zt, 1)):
+            if sy < 0 and k == 0:   # the front sill beam stops at the door
+                parts.append(beam("sill", (-hx - 0.04, sy * hy, z), (dx - DW / 2 - 0.08, sy * hy, z), TW * 0.5, seed=10))
+                parts.append(beam("sill", (dx + DW / 2 + 0.08, sy * hy, z), (hx + 0.04, sy * hy, z), TW * 0.5, seed=11))
+            else:
+                parts.append(beam("plate", (-hx - 0.06, sy * hy, z), (hx + 0.06, sy * hy, z), TW * 0.5, seed=12 + k + sy))
+    for sx in (-1, 1):
+        for z, k in ((zs, 0), (zt, 1)):
+            parts.append(beam("plate", (sx * hx, -hy - 0.04, z), (sx * hx, hy + 0.04, z), TW * 0.5, seed=20 + k + sx))
+        # a middle post and two braces on each end wall, a king post up the gable
+        parts.append(beam("mid", (sx * hx, 0, zs), (sx * hx, 0, zt), TW * 0.45, seed=30 + sx))
+        for sy in (-1, 1):
+            parts.append(beam("brace", (sx * hx, sy * (hy - 0.06), zs + 0.05), (sx * hx, sy * 0.09, zt - 0.06), TW * 0.4, seed=33 + sy + sx))
+        if sx > 0:
+            parts.append(beam("king", (sx * hx, 0, zt), (sx * hx, 0, apex - 0.12), TW * 0.45, seed=36))
+            for sy in (-1, 1):
+                parts.append(beam("strut", (sx * hx, sy * 0.55, zt), (sx * hx, 0.0, zt + 0.5), TW * 0.36, seed=37 + sy))
+    # front: posts flanking the door, a rail under the windows
+    for x in (dx - DW / 2 - 0.08, dx + DW / 2 + 0.08):
+        parts.append(beam("dpost", (x, yf, 0.02), (x, yf, zt), TW * 0.5, seed=40 + int(x * 10)))
+    parts.append(beam("rail", (-hx, yf, 0.8), (dx - DW / 2 - 0.08, yf, 0.8), TW * 0.4, seed=43))
+    parts.append(beam("rail", (dx + DW / 2 + 0.08, yf, 0.8), (hx, yf, 0.8), TW * 0.4, seed=44))
+    parts.append(beam("rail", (-hx, -yf, 0.8), (hx, -yf, 0.8), TW * 0.4, seed=45))
+    # windows: a wide one with a flower box and a narrow one on the front, one on the back, one up a gable, one on an end
+    wz = 1.1
+    parts += cottage_window("wa", 0.5, 0.44, Matrix.Translation((-0.66, yf - 0.035, wz)), glows, box=True, rnd=rnd)
+    parts += cottage_window("wb", 0.26, 0.4, Matrix.Translation((0.98, yf - 0.035, wz)), glows)
+    parts += cottage_window("wc", 0.46, 0.4, Matrix.Translation((-0.45, -yf + 0.035, wz)) @ Matrix.Rotation(math.pi, 4, 'Z'), glows)
+    parts += cottage_window("wd", 0.3, 0.3, Matrix.Translation((-hx - 0.035, 0, 2.02)) @ Matrix.Rotation(-math.pi / 2, 4, 'Z'), glows)
+    parts += cottage_window("we", 0.24, 0.26, Matrix.Translation((hx + 0.035, -0.3, 1.12)) @ Matrix.Rotation(math.pi / 2, 4, 'Z'), glows)
+    # the round-topped door: planks, iron straps, a ring pull, a timber frame and a stone step
+    ydoor = yf - 0.02
+    outline = [(-DW / 2, 0.0), (DW / 2, 0.0)] + [(DW / 2 * math.cos(math.pi * i / 10), DH - DW / 2 + DW / 2 * math.sin(math.pi * i / 10))
+                                                   for i in range(11)]
+    for k in range(3):
+        x0 = -DW / 2 + k * DW / 3 + 0.006
+        x1 = x0 + DW / 3 - 0.012
+        pl = prism("plank", [(dx + max(x0, min(x1, px)), pz) for px, pz in outline], 0.06, mat("honey_wood"), y=ydoor)
+        tint(pl, lambda co, k=k: (0.86 + 0.07 * k) * (0.92 + 0.08 * noise.noise(Vector((co.x * 20, 0, co.z * 2)))))
+        parts.append(pl)
+    for z in (0.26, 0.72):
+        parts.append(rbox("strap", (DW * 0.86, 0.02, 0.045), (dx, ydoor - 0.035, z), mat("iron"), 0.01, seg=1))
+    parts.append(H.torus("pull", 0.04, 0.009, (dx + 0.15, ydoor - 0.05, 0.5), mat("iron"), seg=(8, 3)))
+    arch = [Vector((dx + DW / 2 + 0.06, ydoor - 0.01, 0.0))]
+    for i in range(13):
+        a = math.pi * i / 12
+        arch.append(Vector((dx + math.cos(a) * (DW / 2 + 0.06), ydoor - 0.02, DH - DW / 2 + math.sin(a) * (DW / 2 + 0.06))))
+    arch.append(Vector((dx - DW / 2 - 0.06, ydoor - 0.01, 0.0)))
+    parts.append(tint(sweep("doorframe", arch, 0.06, mat("wood_dark"), sides=5, p=3.0, seg=1, caps=('flat', 'flat'), wob=0.08,
+                            wob_f=5, seed=9), 0.9))
+    step = rbox("step", (DW + 0.34, 0.34, 0.1), (dx, yf - 0.21, 0.035), mat("rock"), 0.04, seg=1, jitter=0.012, seed=5)
+    step["tint"] = [0.95 * stone_tint(v.co, Vector((2, 2, 0))) for v in step.data.vertices]
+    parts.append(step)
+    # a lantern on an iron bracket beside the door (its glass glows with the windows)
+    bx = dx - DW / 2 - 0.27
+    bz = 1.5
+    parts.append(sweep("bracket", [(bx, yf + 0.01, bz), (bx, yf - 0.33, bz + 0.02)], 0.018, mat("iron"), sides=6, seg=1))
+    parts.append(sweep("bracket2", [(bx, yf + 0.01, bz - 0.2), (bx, yf - 0.2, bz + 0.01)], 0.012, mat("iron"), sides=5, seg=1))
+    ls = 0.55
+    lz = bz + 0.02 - 0.045 * ls - 0.575 * ls
+    for o in lantern_parts(Matrix.Translation((bx, yf - 0.3, lz)) @ Matrix.Scale(ls, 4), hanging=True):
+        (glows if o.data.materials[0].name == "glow" else parts).append(o)
+    # the thatch, a rolled ridge pinned with hazel spars, moss creeping over it
+    roof, ze = thatch_roof(rnd)
+    parts.append(roof)
+    Xe = (CW / 2 + C_OV[1]) * 0.89
+    ridge = sweep("ridge", [(-Xe, 0, C_ZR + 0.0), (-Xe * 0.4, 0.01, C_ZR + 0.03), (Xe * 0.3, -0.01, C_ZR + 0.025), (Xe, 0, C_ZR)],
+                  0.15, mat("thatch"), sides=10, p=2.0, seg=3, flat=0.75, wob=0.12, wob_f=5.0, seed=13, caps=('round', 'round'))
+    tint(ridge, lambda co: 0.7 + 0.1 * noise.noise(co * 7))
+    parts.append(ridge)
+    # thick rolled eaves, front and back
+    t = math.tan(C_PITCH)
+    Ye = CD / 2 + C_OV[0]
+    for sy in (-1, 1):
+        y = sy * (Ye - 0.1)
+        z = C_ZR - (Ye - 0.1) * t - C_T * 0.55
+        xs = [-Xe * 1.04, -Xe * 0.5, 0.0, Xe * 0.5, Xe * 1.04]
+        roll = sweep("eave", [(x, y + sy * 0.015 * (k % 2), z - 0.012 * (k % 2)) for k, x in enumerate(xs)], 0.15, mat("thatch"),
+                     sides=10, seg=2, flat=0.85, wob=0.14, wob_f=5.0, seed=14 + sy, caps=('round', 'round'))
+        tint(roll, lambda co: (0.86 + 0.1 * noise.noise(Vector((co.x * 5.5, co.y, co.z)) * 1.0 + Vector((sy, 0, 0)))) *
+             (0.72 + 0.28 * smoothstep(z - 0.12, z + 0.1, co.z)))
+        parts.append(roll)
+        # a fringe of straw hanging off the eave, and two rows of tufts on the slope above it
+        down = Vector((0, sy * math.cos(C_PITCH), -math.sin(C_PITCH)))
+        n_out = Vector((0, sy * math.sin(C_PITCH), math.cos(C_PITCH)))
+        nx = 34
+        spots = [((-Xe + 2 * Xe * (i + 0.5) / nx, y + sy * 0.11, z - 0.07), (0, sy * 0.35, -1), (0, sy, 0)) for i in range(nx)]
+        parts += straw_fringe(spots, rnd, L=(0.14, 0.22), w=0.05)
+        for zr_ in (ze + 0.42, ze + 0.86):
+            ys = (C_ZR - zr_) / t
+            spots = []
+            nr = 22
+            for i in range(nr):
+                x = (-Xe + 2 * Xe * (i + 0.5) / nr) * 0.94 + rnd.uniform(-0.03, 0.03)
+                hit, loc, nrm, _ = roof.ray_cast(Vector((x, sy * ys, 6.0)), Vector((0, 0, -1)))
+                if hit and nrm.z > 0.3:
+                    spots.append((loc - n_out * 0.02, down, n_out))
+            parts += straw_fringe(spots, rnd, L=(0.12, 0.18), w=0.05, per=1)
+        # the ridge roll's skirt
+        spots = [((-Xe * 0.95 + 1.9 * Xe * (i + 0.5) / 18, sy * 0.1, C_ZR - 0.06), down, n_out) for i in range(18)]
+        parts += straw_fringe(spots, rnd, L=(0.13, 0.19), w=0.05, per=1)
+    # shaggy verges down the gable ends
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            spots = []
+            for i in range(7):
+                yy = sy * (0.15 + (Ye - 0.25) * (i + 0.5) / 7)
+                zz = C_ZR - abs(yy) * t - C_T * 0.75
+                hit, loc, nrm, _ = roof.ray_cast(Vector((sx * 5.0, yy, zz)), Vector((-sx, 0, 0)))
+                if hit:
+                    spots.append((loc - Vector((sx * 0.03, 0, 0)), (sx * 0.3, sy * 0.3, -1), (sx, 0, 0)))
+            parts += straw_fringe(spots, rnd, L=(0.12, 0.18), w=0.05, per=2)
+    mo, _ = moss_cushions(roof, rnd, 16, r=(0.07, 0.12), zmin=ze + 0.1, nz=0.45, flat=0.5, target=300, min_d=0.07,
+                          patches=3, patch_r=0.28, pred=lambda c, n: c.y < -0.35 and abs(c.x) > 0.3)
+    if mo:
+        parts.append(mo)
+    # the chimney: a stack of chunky stones with a cap slab and a clay pot, rising from the back slope
+    cx, cy = CHIMNEY
+    z = C_ZR - cy * t - 0.2
+    for k in range(4):
+        h = 0.23
+        st = rbox("chim", (0.5 - k * 0.012, 0.46 - k * 0.01, h), (0, 0, 0), mat("rock"), 0.07, seg=1, jitter=0.02, seed=50 + k)
+        xform(st, Matrix.Translation((cx + rnd.uniform(-0.015, 0.015), cy, z + h / 2)) @ Matrix.Rotation(rnd.uniform(-0.06, 0.06), 4, 'Z'))
+        o = Vector((k * 3.0, 9.0, 0))
+        st["tint"] = [rnd.uniform(0.9, 1.0) * stone_tint(v.co - Vector((0, 0, z)), o) for v in st.data.vertices]
+        parts.append(st)
+        z += h - 0.01
+    parts.append(tint(rbox("chimcap", (0.6, 0.56, 0.08), (cx, cy, z + 0.03), mat("rock"), 0.03, seg=1, jitter=0.01, seed=60), 0.8))
+    z += 0.07
+    pot = lathe("pot", [(0.0, z), (0.12, z), (0.105, z + 0.07), (0.095, z + 0.1), (0.115, z + 0.12), (0.115, COTTAGE_HUB.z - 0.01),
+                        (0.08, COTTAGE_HUB.z - 0.01), (0.07, COTTAGE_HUB.z - 0.05), (0.0, COTTAGE_HUB.z - 0.05)], seg=12, mat=mat("clay"))
+    xform(pot, Matrix.Translation((cx, cy, 0)))
+    tint(pot, lambda co: 0.9 if co.z < COTTAGE_HUB.z - 0.04 else 0.45)
+    parts.append(pot)
+    # round felt shrubs at the front corners, flowers, lupins and grass along the foot
+    for (x, y, r, sd) in ((-hx - 0.12, yf - 0.1, 0.32, 1), (hx + 0.1, yf + 0.1, 0.26, 2)):
+        els = [H.ell((x, y, r * 0.7), r, r * 0.9, r * 0.8)]
+        for k in range(5):
+            a = TAU * k / 5 + sd
+            els.append(H.ell((x + math.cos(a) * r * 0.6, y + math.sin(a) * r * 0.5, r * rnd.uniform(0.6, 1.0)), r * 0.55, r * 0.55, r * 0.5))
+        sh = mesh_object("shrub", metaball_mesh("shrub", els, resolution=0.03))
+        sh = soften(sh, voxel=0.03, smooth_iters=2, target_faces=200)
+        for v in sh.data.vertices:
+            v.co.z = max(v.co.z, -0.02)
+        sh.data.materials.append(mat("leaf"))
+        so = Vector((sd * 7.0, 0, 0))
+        tint(sh, lambda co, so=so: (0.82 + 0.25 * smoothstep(0, 0.6, co.z)) * (0.9 + 0.15 * noise.noise(co * 9 + so)))
+        parts.append(sh)
+        for k in range(3):
+            a = rnd.uniform(-2.6, -0.5)
+            c = Vector((x + math.cos(a) * r * 0.75, y + math.sin(a) * r * 0.7, r * rnd.uniform(0.75, 1.1)))
+            R = rnd.uniform(0.045, 0.06)
+            up = Vector((math.cos(a), math.sin(a), 1.2)).normalized()
+            parts.append(blossom("sbl", c, up, R, mat("petal_white" if k % 2 else "petal_pink"), seg=10))
+            parts.append(uvsphere("sht", R * 0.34, (5, 3), tuple(c + up * R * 0.14), mat=mat("petal_yellow")))
+    parts += lupin((dx - DW / 2 - 0.2, yf - 0.2, 0), 0.5, rnd, petal="petal_lilac")
+    parts += flower((-hx + 0.25, yf - 0.24, 0), 0.24, "petal_pink", rnd, R=0.055)
+    for (x, pm) in ((dx + DW / 2 + 0.2, "petal_white"), (dx + DW / 2 + 0.42, "petal_pink"), (-0.95, "petal_yellow"),
+                    (-0.35, "petal_white"), (0.72, "petal_lilac")):
+        parts += flower((x + rnd.uniform(-0.04, 0.04), yf - 0.17 - rnd.uniform(0, 0.12), 0), rnd.uniform(0.16, 0.26), pm, rnd, R=0.05)
+    for (x, y) in ((-0.5, yf - 0.16), (0.95, yf - 0.15), (-hx - 0.14, 0.3), (hx + 0.14, -0.2), (0.4, -yf + 0.16), (-0.9, -yf + 0.15)):
+        parts += tuft((x, y, 0), rnd, n=rnd.randint(6, 8), h=rnd.uniform(0.2, 0.3))
+    house = assemble("cottage", parts, rays=14, dist=0.5, strength=0.6)
+    win = join(glows, "cottage_window")
+    set_point_colors(win, lambda i, co, n: (1.0, 1.0, 1.0, 1.0))
+    return house, win
+
+
+# ---------------------------------------------------------------- 14. pines
+def pine(name, Ht, R0, tiers, seed, seg=18, lean=(0.0, 0.0), m="pine"):
+    """A soft felt pine: stacked scalloped tiers on a short warm trunk, roots and grass at its foot."""
+    rnd = random.Random(seed)
+    parts = []
+    rt = 0.09 + 0.02 * Ht
+    lo = Ht * 0.16                     # the lowest tier's hem
+    trunk = sweep("trunk", [(0, 0, -0.06), (0.01, 0, lo * 0.7), (0.0, 0.01, Ht * 0.5)], [rt, rt * 0.82, rt * 0.6], mat("bark"),
+                  sides=9, seg=2, caps=('flat', 'round'), wob=0.08, wob_f=4.0, seed=seed)
+    tint(trunk, lambda co: 0.8 + 0.18 * smoothstep(-0.05, lo, co.z) + 0.06 * noise.noise(Vector((co.x * 20, co.y * 20, co.z * 2))))
+    parts.append(trunk)
+    for k in range(4):
+        a = TAU * k / 4 + rnd.uniform(-0.4, 0.4)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        root = sweep("root", [Vector((0, 0, lo * 0.45)) + d * rt * 0.3, d * (rt + 0.1) + Vector((0, 0, 0.06)), d * (rt + 0.24) + Vector((0, 0, -0.03))],
+                     [rt * 0.45, rt * 0.3, 0.012], mat("bark"), sides=6, seg=2, caps=(None, None))
+        parts.append(tint(root, 0.78))
+    for k in range(tiers):
+        f = k / (tiers - 1)
+        z0 = lo + (Ht * 0.83 - lo) * f ** 0.95
+        R = R0 * (1 - 0.7 * f)
+        h = (Ht - z0) if k == tiers - 1 else min(Ht - z0, (Ht - lo) / tiers * 1.95)
+        L = 6 if k == tiers - 1 else rnd.choice((7, 8, 9))
+        ph = rnd.uniform(0, TAU)
+        off = Vector((seed * 3.1 + k * 2.3, k * 1.7, 0.0))
+        # a puffy cone with a thick rolled hem (felt, not paper)
+        prof = [(0.0, h), (0.14 * R, 0.86 * h), (0.46 * R, 0.62 * h), (0.76 * R, 0.36 * h), (0.94 * R, 0.14 * h), (1.01 * R, 0.065 * h),
+                (1.03 * R, 0.0), (1.0 * R, -0.065 * h), (0.88 * R, -0.1 * h), (0.5 * R, -0.06 * h), (0.0, 0.1 * h)]
+
+        def rf(rr, zz, phi, R=R, h=h, L=L, ph=ph, off=off):
+            w = clamp(rr / R)
+            lob = 0.5 + 0.5 * math.cos(L * phi + ph)
+            nn = noise.noise(Vector((math.cos(phi) * 1.6, math.sin(phi) * 1.6, zz * 2.0)) + off)
+            r2 = rr * (1 + (0.12 * lob - 0.05) * w ** 2 + 0.06 * nn * w)
+            z2 = zz - 0.08 * h * lob * w ** 3 + 0.03 * h * nn * w
+            return (r2, z2)
+        tier = lathe("tier", prof, seg=seg, mat=mat(m), radial_fn=rf)
+        xform(tier, Matrix.Translation((lean[0] * f + rnd.uniform(-0.02, 0.02), lean[1] * f + rnd.uniform(-0.02, 0.02), z0)) @
+              Matrix.Rotation(rnd.uniform(-0.05, 0.05), 4, 'X') @ Matrix.Rotation(rnd.uniform(-0.05, 0.05), 4, 'Y'))
+        tint(tier, lambda co, z0=z0, h=h, f=f, off=off: (0.8 + 0.28 * smoothstep(z0 - 0.08 * h, z0 + 0.8 * h, co.z)) *
+             (0.92 + 0.12 * f) * (0.93 + 0.1 * noise.noise(co * 7 + off)))
+        parts.append(tier)
+    # grass, a pebble and a couple of fallen cones at the foot
+    for k in range(3):
+        a = TAU * k / 3 + rnd.uniform(-0.5, 0.5)
+        r = rt + rnd.uniform(0.25, 0.4)
+        parts += tuft((math.cos(a) * r, math.sin(a) * r, 0), rnd, n=rnd.randint(5, 7), h=rnd.uniform(0.18, 0.28))
+    a = rnd.uniform(0, TAU)
+    parts.append(pebble((math.cos(a) * (rt + 0.35), math.sin(a) * (rt + 0.35), 0), 0.08, rnd))
+    for k in range(2):
+        a = rnd.uniform(0, TAU)
+        r = rt + rnd.uniform(0.2, 0.5)
+        cone = uvsphere("cone", 1.0, (7, 4), (0, 0, 0), scale=(0.045, 0.045, 0.075), mat=mat("bark"))
+        xform(cone, Matrix.Translation((math.cos(a) * r, math.sin(a) * r, 0.04)) @ Matrix.Rotation(rnd.uniform(0, TAU), 4, 'Z') @
+              Matrix.Rotation(1.4, 4, 'X'))
+        parts.append(tint(cone, 0.85))
+    return assemble(name, parts, rays=14, dist=0.45, strength=0.6)
+
+
+def build_pine_a():
+    return pine("pine_a", 3.0, 0.78, 4, 141, seg=20, lean=(0.04, 0.02))
+
+
+def build_pine_b():
+    return pine("pine_b", 4.2, 0.98, 5, 142, seg=18, lean=(-0.05, 0.03), m="pine_blue")
+
+
 # ---------------------------------------------------------------- main
 BUILDERS = [
     ("signpost_post", build_signpost_post),
@@ -1652,6 +2093,9 @@ BUILDERS = [
     ("crumble_wall", build_crumble_wall),
     ("reeds", build_reeds),
     ("sheep", build_sheep),
+    ("cottage", build_cottage),
+    ("pine_a", build_pine_a),
+    ("pine_b", build_pine_b),
 ]
 
 
@@ -1690,23 +2134,31 @@ def main():
     for o in objs:
         d = o.dimensions
         n = tri_count([o])
-        cap = 5000 if o.name == "windmill_body" else 3000
+        cap = {"windmill_body": 5000, "cottage": 16000, "pine_a": 2500, "pine_b": 2500}.get(o.name, 3000)
         print("TRIS", o.name, n, "dims %.2f x %.2f x %.2f" % (d.x, d.y, d.z), "" if n <= cap else "OVER BUDGET %d" % cap)
     print("HUB z=%.3f  (windmill_blades pivot; Blender xyz = %.2f, %.2f, %.2f; glTF xyz = %.2f, %.2f, %.2f)" %
           (HUB.z, HUB.x, HUB.y, HUB.z, HUB.x, HUB.z, -HUB.y))
     hub = bpy.data.objects.new("windmill_hub", None)   # marker: where the game mounts windmill_blades
     hub.location = HUB
     link(hub)
+    chub = bpy.data.objects.new("cottage_hub", None)   # marker: the top of the cottage's chimney pot
+    chub.location = COTTAGE_HUB
+    link(chub)
     if not ONLY:
-        export_glb(os.path.join(ASSETS, "meadow.glb"), objs + [hub])
+        export_glb(os.path.join(ASSETS, "meadow.glb"), objs + [hub, chub])
     if "--previews" in ARGS:
         mask_preview_materials(sheen=0.0)
         preview_scene(scale=3.0, floor_color=(0.2, 0.28, 0.1))
         bpy.context.scene.view_settings.exposure = -1.0
         byname = {o.name: o for o in objs}
         for o in objs:
+            if o.name.endswith("_window"):   # shown with its house
+                continue
             d, lift = PREVIEW_VIEW.get(o.name, ((0.9, -1.7, 0.75), 0.0))
-            render_single(objs, [o], o.name, direction=d, lift=lift)
+            show = [o] + ([byname[o.name + "_window"]] if o.name + "_window" in byname else [])
+            render_single(objs, show, o.name, direction=d, lift=lift)
+        if all(n in byname for n in ("cottage", "cottage_window", "pine_a", "pine_b")):
+            cottage_scene(objs, byname)
         if "windmill_body" in byname and "windmill_blades" in byname:
             bl = byname["windmill_blades"]
             bl.location = HUB
@@ -1716,6 +2168,20 @@ def main():
             bl.rotation_euler = (0, 0, 0)
         if not ONLY:
             lineup(objs, byname)
+
+
+def cottage_scene(objs, byname):
+    """The cottage with the two pines beside it, as in the HUD mockup."""
+    place = {"cottage": ((0, 0, 0), 0.0), "cottage_window": ((0, 0, 0), 0.0), "pine_b": ((3.0, 1.4, 0), 0.4),
+             "pine_a": ((3.9, -0.3, 0), 1.3)}
+    saved = {n: (byname[n].location.copy(), byname[n].rotation_euler.copy()) for n in place}
+    for n, (loc, rz) in place.items():
+        byname[n].location = loc
+        byname[n].rotation_euler = (0, 0, rz)
+    render_single(objs, [byname[n] for n in place], "cottage_pines", direction=(0.6, -1.8, 0.8), margin=1.05, res=900)
+    for n, (loc, rot) in saved.items():
+        byname[n].location = loc
+        byname[n].rotation_euler = rot
 
 
 def lineup(objs, byname):
@@ -1733,7 +2199,9 @@ def lineup(objs, byname):
     bl.parent = byname["windmill_body"]
     bl.location = HUB
     bl.rotation_euler = (0, math.radians(12), 0)
-    back = ["crumble_wall", "lantern_post", "windmill_body", "signpost_post", "boulder_b"]
+    back = ["crumble_wall", "lantern_post", "windmill_body", "cottage", "signpost_post", "pine_b", "pine_a", "boulder_b"]
+    win = byname["cottage_window"]
+    win.parent = byname["cottage"]
     front = ["fence", "beehive_skep", "guide_arrow", "sheep", "boulder_a", "beehive_box", "reeds", "stepping_stones"]
     saved = {o.name: o.location.copy() for o in objs}
     for o in objs:
@@ -1768,6 +2236,7 @@ def lineup(objs, byname):
     for a in extra:
         bpy.data.objects.remove(a)
     bl.parent = None
+    win.parent = None
     for o in objs:
         o.location = saved[o.name]
     bl.rotation_euler = (0, 0, 0)

@@ -38,6 +38,9 @@ function instance(proto: Object3D, mats: Matrix4[], shadows: boolean): Group {
   return g;
 }
 
+/** Petal colours per world, by the flower kit's material names (e.g. the Meadow's pink bells). */
+export const flowerTint: Record<string, string> = {};
+
 export async function makeFlowers(spots: { p: Vector3; s: number; kind: number }[]): Promise<Group> {
   const s = await load("/assets/flowers.glb");
   const kinds = ["flower_a", "flower_b", "flower_c"].map((n) => s.getObjectByName(n)!);
@@ -51,8 +54,10 @@ export async function makeFlowers(spots: { p: Vector3; s: number; kind: number }
   g.traverse((o) => {
     const m = (o as Mesh).material as MeshStandardMaterial | undefined;
     if (m && m.name !== "stem" && "emissive" in m) {
-      m.emissive = m.color.clone();
-      m.emissiveIntensity = 0.12;
+      if (flowerTint[m.name]) (o as Mesh).material = Object.assign(m.clone(), { color: m.color.clone().set(flowerTint[m.name]!) });
+      const mm = (o as Mesh).material as MeshStandardMaterial;
+      mm.emissive = mm.color.clone();
+      mm.emissiveIntensity = 0.12;
     }
   });
   return g;
@@ -182,6 +187,7 @@ export class BloomFlowers {
         const mesh = o as Mesh;
         if (!mesh.isMesh || !mine.length) return;
         const mat = (mesh.material as MeshStandardMaterial).clone();
+        if (flowerTint[mat.name]) mat.color.set(flowerTint[mat.name]!);
         if (mat.name !== "stem" && "emissive" in mat) {
           mat.emissive = mat.color.clone();
           mat.emissiveIntensity = 0.18;

@@ -207,3 +207,9 @@
   .lh .perch { right: 34px; width: 300px; top: 96px; }
   .lh .perch .kd { width: 72px; height: 72px; }
 }
+
+/* The sign, compact like the mockup's: the name, the heads, and the count in one line under them. */
+.lh .sign .world { font-size: 11px; }
+.lh .sign .count { margin-top: 2px; font-size: 15px; }
+.lh .sign .count b { font-size: 19px; }
+.lh .sign { padding-bottom: 8px; }

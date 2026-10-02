@@ -5,7 +5,7 @@ import { setPathMap, terrainLook } from "../terrain/terrainMaterial";
 import { LanternLights, MAX_LANTERNS, SpiritMotes, lanternUniforms, spiritMaterial } from "./spirit";
 import { Fireflies } from "./particles";
 import { heightOf, loadRocks, loadTree, placeTree, swayTrees, type Tree } from "./props";
-import { BloomFlowers, Butterflies, loadBridge, makeFlowers, makeMushrooms } from "./decor";
+import { BloomFlowers, Butterflies, flowerTint, loadBridge, makeFlowers, makeMushrooms } from "./decor";
 import { Grass, scatterGrass } from "./grass";
 import type { WorldDef } from "./worldDefs";
 import { themeOf } from "./theme";
@@ -154,20 +154,27 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   root.add(grass.mesh);
 
   const flowerSpots: { p: Vector3; s: number; kind: number }[] = [];
+  // Mostly white daisies and buttercups, a few blue bells (the mockups' meadow: pale and warm).
+  const flowerKind = (drift: number) => {
+    const u = (drift * 97) % 1;
+    return u < 0.5 ? 0 : u < 0.82 ? 1 : 2;
+  };
   for (let i = 0; i < scattered.blades.length; i += 4 * 7) {
     const x = scattered.blades[i]!, y = scattered.blades[i + 1]!, z = scattered.blades[i + 2]!;
     const drift = fbm(x * 0.13, 0, z * 0.13, 3);
     const nearPath = pathDist(x, z);
-    const chance = (drift > 0.56 ? (drift - 0.56) * 5 : 0) + (nearPath > 0.7 && nearPath < 1.8 ? 0.35 : 0);
-    if (((x * 928.37 + z * 311.9) % 1 + 1) % 1 < chance) flowerSpots.push({ p: new Vector3(x, y, z), s: 1.1 + ((x * 17.3) % 1 + 1) % 1 * 0.9, kind: Math.floor((drift * 97) % 3) });
+    const chance = ((drift > 0.56 ? (drift - 0.56) * 5 : 0) + (nearPath > 0.7 && nearPath < 1.8 ? 0.35 : 0)) * (theme.flowerK ?? 1);
+    if (((x * 928.37 + z * 311.9) % 1 + 1) % 1 < chance) flowerSpots.push({ p: new Vector3(x, y, z), s: (1.1 + ((x * 17.3) % 1 + 1) % 1 * 0.9) * (theme.flowerSize ?? 1), kind: flowerKind(drift) });
   }
   // Along the driftlings' way some flowers wait as buds and open as driftlings pass.
   const budSpots: typeof flowerSpots = [];
   for (let i = 0; i < scattered.blades.length && budSpots.length < 140; i += 4 * 3) {
     const x = scattered.blades[i]!, y = scattered.blades[i + 1]!, z = scattered.blades[i + 2]!;
     const d = pathDist(x, z);
-    if (d > 0.55 && d < 1.5 && ((x * 517.3 + z * 91.7) % 1 + 1) % 1 < 0.22) budSpots.push({ p: new Vector3(x, y, z), s: 1.2 + ((x * 7.7) % 1 + 1) % 1 * 0.7, kind: Math.floor(((x * 3.1 + z * 5.3) % 3 + 3) % 3) });
+    if (d > 0.55 && d < 1.5 && ((x * 517.3 + z * 91.7) % 1 + 1) % 1 < 0.22) budSpots.push({ p: new Vector3(x, y, z), s: 1.2 + ((x * 7.7) % 1 + 1) % 1 * 0.7, kind: flowerKind(((x * 3.1 + z * 5.3) % 1 + 1) % 1 / 97 + 0.5 / 97) });
   }
+  for (const k of Object.keys(flowerTint)) delete flowerTint[k];
+  Object.assign(flowerTint, theme.flowerTint ?? {});
   const buds = await BloomFlowers.create(budSpots);
   root.add(buds.group);
   const flowers = await makeFlowers(flowerSpots);

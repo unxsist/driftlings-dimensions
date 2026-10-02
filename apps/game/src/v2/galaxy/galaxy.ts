@@ -31,7 +31,7 @@ import { TwoFinger } from "../gfx/twoFinger";
  */
 loadFonts();
 const load = loading({ gpu: 1, models: 4, world: 2, shaders: 2 });
-preload(["/assets/galaxy.glb", "/assets/meadow.glb", "/assets/crystal.glb", "/assets/cloud.glb", "/assets/mushroom.glb", "/assets/driftling.glb"]);
+preload(["/assets/galaxy.glb", "/assets/meadow.glb", "/assets/crystal.glb", "/assets/cloud.glb", "/assets/mushroom.glb", "/assets/driftling.glb", "/assets/outfits.glb"]);
 const stopModels = load.models("models");
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 load.begin("gpu");
@@ -350,6 +350,7 @@ try {
     parade.group.position.copy(w.centre).negate();
     parade.stride = 0.21 * 0.55;
     parade.speedScale = 0.45;
+    await parade.wear(w.id);
     for (const c of parade.group.children) c.scale.setScalar(0.55);
     w.isles[0]!.g.add(parade.group);
     parades.push(parade);

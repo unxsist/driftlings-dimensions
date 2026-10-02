@@ -8,6 +8,12 @@ import { LState, edgeLen, edgePoint, type PathLevel, type PathSim } from "@drift
 import { loadKit, partNow } from "../world/kits";
 import { GlowParticles } from "../world/particles";
 import { aurora } from "../world/portals";
+import { settings } from "../ui/settings";
+import { Glimmer } from "./glimmer";
+import { LightProps } from "./lightProps";
+import { Runes } from "./runes";
+import { Updrafts } from "./updrafts";
+import type { Ground } from "./spots";
 
 const Q = 1024;
 type UNum = import("three/webgpu").UniformNode<"float", number>;
@@ -28,11 +34,19 @@ const wv = (p: [number, number, number]) => new Vector3(p[0] / Q, p[1] / Q, p[2]
  *   crumbling paths: a rickety plank bridge with a felt knot on its post for each crossing left;
  *     planks loosen as it's used and tumble into the gap when it falls away
  *   gates: a wooden garden gate that swings open while its switch stone (glowing) is held
+ *   powered lifts: the column is faint until its light point is lit, then strong
+ * and, in their own modules, light and crystal doors (lightProps), teleport runes (runes) and
+ * updrafts (updrafts), with the sparkles they share (glimmer).
  */
 export class LinkProps {
   readonly group = new Group();
   private motes: GlowParticles;
-  private columns: { a: Vector3; b: Vector3; strong: boolean }[] = [];
+  private columns: { a: Vector3; b: Vector3; strong: boolean; e: number; power: UNum | null }[] = [];
+  /** Sparkles and the clock the mechanics' shimmer runs on. */
+  readonly glimmer = new Glimmer();
+  readonly light: LightProps;
+  readonly runes: Runes;
+  readonly updrafts: Updrafts;
   private life: Float32Array;
   private treasures: { m: Object3D; k: number; base: Vector3 }[] = [];
   private spirits: { e: number; lit: UNum }[] = [];
@@ -42,7 +56,11 @@ export class LinkProps {
   private crumbles: { e: number; planks: { m: Mesh; y: number; tilt: number }[]; knots: Mesh[]; fall: number; ropes: Mesh[] }[] = [];
   private gateProps: { e: number; leaf: Group; base: number; swing: number; glow: UNum }[] = [];
 
-  constructor(private level: PathLevel) {
+  constructor(private level: PathLevel, ground: Ground = () => NaN) {
+    this.light = new LightProps(level, this.glimmer, ground);
+    this.runes = new Runes(level, this.glimmer, ground);
+    this.updrafts = new Updrafts(level, this.glimmer, ground);
+    this.group.add(this.light.group, this.runes.group, this.updrafts.group, this.glimmer.fx.mesh);
     const stone = new MeshStandardNodeMaterial({ roughness: 0.85 });
     stone.colorNode = color("#9a978f");
     const rune = new MeshStandardNodeMaterial({ roughness: 0.8 });
@@ -60,9 +78,11 @@ export class LinkProps {
       const a = wv(E.pts[0]!), b = wv(E.pts[E.pts.length - 1]!);
       switch (E.kind) {
         case "lift": {
-          const col = this.column(a, b, !!E.stone);
+          // A lift with a light point is strong while that's lit (and faint, for wisps, while not).
+          const power = E.power !== undefined ? uniform(0) : null;
+          const col = this.column(a, b, !!E.stone, power);
           this.group.add(col);
-          this.columns.push({ a, b, strong: !!E.stone });
+          this.columns.push({ a, b, strong: !!E.stone, e: this.level.edges.indexOf(E), power });
           if (E.stone) {
             const r = new Mesh(new DodecahedronGeometry(0.4, 0), rune);
             r.scale.set(0.8, 1.9, 0.7);
@@ -323,6 +343,7 @@ export class LinkProps {
   private floaters: { o: Object3D; y: number; k: number }[] = [];
   /** Swap in the Blender kits' parts when they've loaded. */
   async loadKits() {
+    await Promise.all([this.light.loadKits(), this.runes.loadKits(), this.updrafts.loadKits()]);
     this.crystalKit = await loadKit("crystal");
     for (const s of this.swaps) {
       const kit = await loadKit(s.kit);
@@ -342,14 +363,14 @@ export class LinkProps {
     }
   }
 
-  private column(a: Vector3, b: Vector3, strong: boolean) {
+  private column(a: Vector3, b: Vector3, strong: boolean, power: UNum | null = null) {
     const h = b.y - a.y + 1.2;
     const g = new CylinderGeometry(0.75, 0.9, h, 24, 1, true);
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
     const v = uv().y;
     const flow = sin(v.mul(18).sub(time.mul(2.2))).mul(0.5).add(0.5);
     m.colorNode = mix(color("#a88cff"), color("#7fe6d8"), v);
-    m.opacityNode = float(strong ? 0.22 : 0.08).mul(float(1).sub(v).mul(0.6).add(0.4)).mul(flow.mul(0.6).add(0.4));
+    m.opacityNode = (power ? mix(float(0.08), float(0.24), power) : float(strong ? 0.22 : 0.08)).mul(float(1).sub(v).mul(0.6).add(0.4)).mul(flow.mul(0.6).add(0.4));
     const mesh = new Mesh(g, m);
     mesh.position.copy(a.clone().lerp(b, 0.5)).setY(a.y + h / 2 - 0.3);
     return mesh;
@@ -433,6 +454,18 @@ export class LinkProps {
   }
 
   update(dt: number, t: number, sim: PathSim, posOf?: (i: number) => Vector3 | null) {
+    const still = settings().access.reduceMotion;
+    this.glimmer.still = still;
+    this.glimmer.update(dt);
+    this.light.update(dt, sim, still);
+    this.runes.update(dt, sim, still, (p) => this.light.endOf(p));
+    this.updrafts.update(dt, still);
+    for (const c of this.columns) {
+      if (!c.power) continue;
+      const want = sim.powered(sim.level.edges[c.e]!.power) ? 1 : 0;
+      c.power.value += (want - (c.power.value as number)) * Math.min(1, dt * 2.5);
+      c.strong = (c.power.value as number) > 0.5;
+    }
     for (const f of this.floaters) {
       f.o.position.y = f.y + Math.sin(t * 1.3 + f.k) * 0.15;
       f.o.rotation.y += dt * 0.5;

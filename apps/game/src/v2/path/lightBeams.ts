@@ -58,7 +58,7 @@ export class LightBeams {
     this.lanes.forEach(([a, b], l) => {
       const d = b.clone().sub(a), len = Math.max(0.01, d.length());
       q.setFromUnitVectors(UP, d.normalize());
-      for (const [k, r] of [[l, 0.075], [l + n, 0.34]] as const) {
+      for (const [k, r] of [[l, 0.1], [l + n, 0.3]] as const) {
         m.compose(a, q, s.set(r, len, r));
         this.mesh.setMatrixAt(k, m);
         this.beam[k * 4 + 3] = len;
@@ -81,7 +81,7 @@ export class LightBeams {
     const t: N = dir.lessThan(0).select(float(1).sub(along), along);
     // The edge-on fade of a tube: bright where we look through its middle, nothing at its rim.
     const facing: N = normalView.dot(positionViewDirection).abs();
-    const core: N = mix(facing.pow(2.6), facing.pow(1.4).mul(0.16), isHalo);
+    const core: N = mix(facing.pow(2.2), facing.pow(2.4).mul(0.22), isHalo);
     // Only the stretch the light has reached so far, with a bright head while it runs.
     const reached: N = float(1).sub(smoothstep(run, run.add(0.05), t));
     const head: N = max(float(0), float(1).sub(t.sub(run).abs().mul(len).mul(1.8))).mul(float(1).sub(run).mul(12).clamp(0, 1)).mul(isHalo.oneMinus());
@@ -89,8 +89,8 @@ export class LightBeams {
     const ph: N = t.mul(len);
     const bands: N = sin(ph.mul(2.1).sub(this.flow.mul(3.2))).mul(0.18).add(0.82);
     const glitter: N = sin(ph.mul(9.0).sub(this.flow.mul(6.0)).add(sin(ph.mul(2.3)).mul(2.0))).mul(0.5).add(0.5).pow(14).mul(0.5);
-    const warm = mix(color("#c79bff"), color("#ffc978"), facing.pow(0.7));
-    m.colorNode = mix(warm, color("#fff4dc"), facing.pow(5).mul(isHalo.oneMinus())).mul(3.2);
+    const warm = mix(color("#b98cff"), color("#ffb85c"), facing.pow(0.8));
+    m.colorNode = mix(warm, color("#ffe2b0"), facing.pow(6).mul(isHalo.oneMinus())).mul(2.6);
     m.opacityNode = core.mul(bands.add(glitter)).mul(reached).add(head).mul(glow);
     return m;
   }

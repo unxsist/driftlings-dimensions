@@ -61,7 +61,8 @@ export class Cards {
       fresh.push({ skill: s, name: SKILL_NAME[s][0]!.toUpperCase() + SKILL_NAME[s].slice(1), text: WHAT[s] + "." });
       keys.push(`skill:${s}`);
     }
-    const kinds = new Set(level.edges.map((e) => (e.kind === "lift" && e.stone ? "stone" : e.kind)));
+    const kinds = new Set<string>(level.light ? ["light"] : []);
+    for (const e of level.edges) kinds.add(e.kind === "lift" && e.stone ? "stone" : e.kind);
     for (const k of kinds) {
       const m = MECH[k];
       if (!m || hasSeen(`mech:${k}`)) continue;

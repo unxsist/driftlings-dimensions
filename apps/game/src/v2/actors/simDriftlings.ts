@@ -8,6 +8,7 @@ import { ACTOR_BUBBLE as FLAG_BUBBLE, ACTOR_CLIMBER as FLAG_CLIMBER, ACTOR_FLOAT
 import { bubbleMaterial } from "../world/portals";
 import { DriftlingParade } from "./driftlings";
 import { OutfitCrowd, worldOf } from "./outfits";
+import { Gear, type GearSet } from "./gear";
 import { settings } from "../ui/settings";
 
 interface Actor {
@@ -21,6 +22,8 @@ interface Actor {
   /** Kit that shows a driftling's skills at a glance. */
   kit: { umbrellaBack: Object3D; rope: Object3D; planks: Object3D[]; sign: Object3D; spark: Mesh; lantern: Object3D };
   bubble: Mesh;
+  /** Kite, carried prism (actors/gear.ts). */
+  gear: GearSet;
   /** This actor's own materials (so it can go ghostly on its own). */
   mats: { transparent: boolean; opacity: number; depthWrite: boolean }[];
   ghosted: boolean;
@@ -70,10 +73,12 @@ export class SimDriftlings {
   private handLantern: Object3D | null = null;
   /** The world's outfit on every actor (actors/outfits.ts); lamps light on the first four. */
   private outfits: OutfitCrowd | null = null;
+  private gear!: Gear;
 
   static async create(modelUrl: string): Promise<SimDriftlings> {
     const s = new SimDriftlings();
     s.model = await DriftlingParade.load(modelUrl);
+    s.gear = await Gear.load();
     s.outfits = await OutfitCrowd.create(settings().graphics.preset === "low" ? 0 : 4);
     s.stride = STRIDE_BY_MODEL[modelUrl.split("/").pop()!.replace(".glb", "")] ?? 0.1;
     const tools = await loadModel("/assets/tools.glb");
@@ -162,13 +167,14 @@ export class SimDriftlings {
       prop.add(kit.sign);
       root.visible = false;
       this.outfits?.dress(root, worldOf(this.group));
+      const gear = this.gear.dress(root);
       this.group.add(root);
       const bubble = new Mesh(new SphereGeometry(0.62, 24, 16), this.bubbleMat);
       bubble.visible = false;
       bubble.renderOrder = 6;
       this.group.add(bubble);
       actions.walk!.play();
-      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, mats, ghosted: false, exitFrom: null, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0, pickedUntil: 0, fear: 0 });
+      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, gear, mats, ghosted: false, exitFrom: null, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0, pickedUntil: 0, fear: 0 });
     }
     return this.actors[i]!;
   }
@@ -377,6 +383,7 @@ export class SimDriftlings {
         case LState.DIG: clip = "dig"; break;
         case LState.SHRUG: clip = "shrug"; break;
         case LState.EXITING: clip = "cheer"; break;
+        case LState.SOAR: clip = "float"; break;
       }
       if (clip === "walk" && now < a.landUntil) clip = "land";
       if (clip === "walk" && now < a.pickedUntil) clip = "wave";
@@ -389,10 +396,10 @@ export class SimDriftlings {
 
       a.shovel.visible = s === LState.DIG;
       a.mallet.visible = s === LState.BASH;
-      a.umbrella.visible = clip === "float";
+      a.umbrella.visible = clip === "float" && s !== LState.SOAR;
       // Skill kit: what this driftling is carrying says what it can do.
       const k = a.kit;
-      k.umbrellaBack.visible = floater && clip !== "float";
+      k.umbrellaBack.visible = floater && !a.umbrella.visible;
       k.rope.visible = (L.flags[i]! & FLAG_CLIMBER) !== 0;
       k.lantern.visible = (L.flags[i]! & FLAG_LANTERN) !== 0;
       if (k.lantern.visible) k.lantern.children[1]!.scale.setScalar(1 + Math.sin(now * 7 + i) * 0.06);
@@ -415,7 +422,7 @@ export class SimDriftlings {
         a.bubble.scale.set(wob, 2 - wob, wob);
       }
       // Home: whisked up in a spiral into the whirligig's hub, shrinking as it goes.
-      let target2 = 1;
+      let target2 = this.gear.show(a.gear, a.root, s, L.flags[i]!, L.timer[i]!, now, i, this.still);
       if (s === LState.EXITING && this.exitHub) {
         if (!a.exitFrom) a.exitFrom = a.pos.clone();
         const p = 1 - Math.max(0, L.timer[i]! / 30);
@@ -431,6 +438,7 @@ export class SimDriftlings {
       const swell = fuse >= 0 && fuse < 60 ? 1 + 0.07 * Math.abs(Math.sin(now * 28)) : 1;
       a.root.scale.setScalar(Math.max(0.001, a.scale * swell));
       a.mixer.update(dt);
+      this.gear.pose(a.gear, s);
     }
     const hp = this.hovered >= 0 ? this.positionOf(this.hovered) : null;
     this.ring.visible = !!hp;

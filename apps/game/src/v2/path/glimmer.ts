@@ -2,7 +2,7 @@ import type { Vector3 } from "three/webgpu";
 import { uniform } from "three/tsl";
 import { GlowParticles } from "../world/particles";
 
-const N = 420;
+const N = 640;
 
 /**
  * Glimmer: the little lights of the mechanics. Sparkles that burst and rise (a prism set down, a
@@ -55,12 +55,23 @@ export class Glimmer {
       this.centre.set([at.x, at.y, at.z, a], i * 4);
       // vel holds: radius, height, radial speed.
       this.vel.set([r, y, dir], i * 3);
-      this.fx.pos.set([at.x + Math.cos(a) * r, at.y + y, at.z + Math.sin(a) * r, 0.06 + Math.random() * 0.07], i * 4);
+      this.fx.pos.set([at.x + Math.cos(a) * r, at.y + y, at.z + Math.sin(a) * r, 0.1 + Math.random() * 0.08], i * 4);
       this.fx.col.set([rgb[0], rgb[1], rgb[2], 1], i * 4);
       this.life[i] = 0;
       this.span[i] = 0.6 + Math.random() * 0.4;
       this.mode[i] = 1;
     }
+  }
+
+  /** One sparkle that hangs where it's made and fades (a trail, laid a dot a frame). */
+  dot(at: Vector3, rgb: [number, number, number], size = 0.12, secs = 0.45) {
+    const i = this.next();
+    this.fx.pos.set([at.x, at.y, at.z, size], i * 4);
+    this.vel.set([0, 0.15, 0], i * 3);
+    this.fx.col.set([rgb[0], rgb[1], rgb[2], 1], i * 4);
+    this.life[i] = 0;
+    this.span[i] = secs;
+    this.mode[i] = 0;
   }
 
   /** Sparkles streaming from `from` to `to` (power reaching what it powers), spread over `secs`. */

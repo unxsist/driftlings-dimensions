@@ -4,6 +4,7 @@ import {
 import { loadModel } from "../gfx/assets";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { feltMaterial } from "./felt";
+import { Wardrobe } from "./outfits";
 
 interface Walker {
   root: Group;
@@ -127,6 +128,12 @@ export class DriftlingParade {
       w.mixer.update(dt);
       void up;
     }
+  }
+
+  /** Dress the strollers in a world's outfit (actors/outfits.ts; no lamps' lights). */
+  async wear(world: string) {
+    const w = await Wardrobe.load();
+    if (w) for (const k of this.walkers) w.dress(k.root, world, false);
   }
 
   /** The ground-snapped loop, for mowing a footpath through the grass. */

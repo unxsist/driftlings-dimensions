@@ -1,0 +1,43 @@
+// Demo: the prism. A beam from a high crystal falls on a glowing prism spot and stops there.
+// The first Driftling carries a prism to the spot and sets it down: the beam splits every way,
+// lighting two lamps, and the lit lamp by the crystal door opens it for everyone.
+{
+  format: 2,
+  id: 'demo-prism',
+  name: 'Prism',
+  world: 'crystal',
+  driftlings: 4,
+  quota: 4,
+  release: 1.2,
+  time: 60,
+  par: 15,
+  stars: [4000, 5000],
+  skills: { prism: 1 },
+  nodes: {
+    start: { at: [5.5, 10], h: 0, entrance: true },
+    spot: { at: [9, 10], h: 0, facet: true },
+    doorA: { at: [12.5, 10], h: 0 },
+    doorB: { at: [14.5, 10], h: 0 },
+    home: { at: [18, 10.5], h: 0.2, exit: true },
+  },
+  beacons: {
+    crystal: { at: [9, 5], h: 6 },
+    lamp: { at: [13.5, 6.5], h: 3.5 },
+    glow: { at: [6.5, 14], h: 3 },
+  },
+  light: { sources: ['crystal'], lanes: [['crystal', 'spot'], ['spot', 'lamp'], ['spot', 'glow']] },
+  edges: [
+    { from: 'start', to: 'spot', margin: 3 },
+    { from: 'spot', to: 'doorA', margin: 3 },
+    { name: 'door', from: 'doorA', to: 'doorB', kind: 'door', power: 'lamp', margin: 3 },
+    { from: 'doorB', to: 'home', margin: 3 },
+  ],
+  decor: { auto: 'light', tod: 0.2 },
+  solution: [{ driftling: 0, skill: 'prism' }],
+  demo: {
+    caption: 'A prism set on the glowing spot splits the light every way, and the lit lamp opens the door.',
+    cam: { yaw: 0.2, pitch: 0.14, zoom: 0.5, focus: [11, 9] },
+    loop: true,
+    poster: 260,
+  },
+}

@@ -50,6 +50,8 @@ export async function buildShell(o: ShellOptions) {
   applyPalette(theme);
   const q = new URLSearchParams(location.search);
   const scene = new Scene();
+  /** Which world this is (the Driftlings dress for it: actors/outfits.ts). */
+  scene.userData.world = theme.id;
   installLocalLights(renderer, scene);
   /** The level's weather, as the level gives it (`setWeather` changes it). */
   const weather: Weather = { ...o.weather };
@@ -156,6 +158,7 @@ export async function buildShell(o: ShellOptions) {
   /** Another world's look on the same shell (the editor's world choice): sky, light, palette, air. */
   function setTheme(id: string) {
     theme = themeOf(id);
+    scene.userData.world = theme.id;
     applyPalette(theme);
     sky.below.value.set(theme.sky.below);
     dayCols = { zen: new Color(theme.sky.day.zen), mid: new Color(theme.sky.day.mid), hor: new Color(theme.sky.day.hor) };

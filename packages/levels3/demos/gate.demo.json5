@@ -1,0 +1,45 @@
+// Demo: the garden gate. The gate stays shut until someone stands on its switch stone. The
+// first Driftling, finding it shut, goes to the switch and stands guide there; the gate swings
+// open and the rest walk home. Once they're through, the guide is let go and hops down the
+// bank behind the switch to follow them.
+{
+  format: 2,
+  id: 'demo-gate',
+  name: 'Garden Gate',
+  world: 'meadow',
+  driftlings: 4,
+  quota: 4,
+  release: 2,
+  time: 60,
+  par: 18,
+  stars: [4000, 5000],
+  skills: { guide: 1 },
+  nodes: {
+    start: { at: [5.5, 8], h: 2, entrance: true },
+    yard: { at: [9, 8], h: 2 },
+    pad: { at: [9.6, 9.9], h: 2, switch: true },
+    bank: { at: [11.2, 11.6], h: 0 },
+    lane: { at: [12.5, 7.5], h: 2 },
+    home: { at: [15.8, 10.4], h: 0.2, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'yard', margin: 3 },
+    { from: 'yard', to: 'pad', margin: 2.5 },
+    { name: 'gate', from: 'yard', to: 'lane', kind: 'gate', pad: 'pad', margin: 3 },
+    { from: 'lane', to: 'home', via: [[14.5, 8.3, 1.2]], margin: 3 },
+    { name: 'hop', from: 'pad', to: 'bank', kind: 'drop' },
+    { from: 'bank', to: 'home', via: [[14, 12]], margin: 2.5 },
+  ],
+  defaults: [{ node: 'yard', from: 'start', to: 'gate' }],
+  decor: { auto: 'light', tod: 0.3 },
+  solution: [
+    { driftling: 0, guide: 'pad', point: 'bank' },
+    { driftling: 0, release: true, after: { tick: 680 } },
+  ],
+  demo: {
+    caption: 'A gate opens only while a guide stands on its switch stone.',
+    cam: { yaw: 0.25, pitch: 0.12, zoom: 0.5, focus: [11.5, 10] },
+    loop: true,
+    poster: 420,
+  },
+}

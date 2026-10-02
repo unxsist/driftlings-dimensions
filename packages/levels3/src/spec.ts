@@ -65,6 +65,28 @@ export interface LevelSpec {
   light?: { sources: string[]; lanes: [string, string][] };
   /** A reference way to play it (tests, demos): see PlanStep. */
   solution?: PlanStep[];
+  /**
+   * Format 2: this is a teaching demo (`demos/*.demo.json5`), a tiny island showing one skill
+   * or mechanic, played by its `solution` and looped in the intro cards and "How it works".
+   */
+  demo?: DemoSpec;
+}
+
+/** How a teaching demo is shown. */
+export interface DemoSpec {
+  /** One plain sentence saying what happens, e.g. "A builder lays planks across a gap." */
+  caption: string;
+  /**
+   * The camera, in the game's camera rig terms: `yaw` (radians: 0 looks north from the south,
+   * as `CameraRig.yaw`), `pitch` (radians added to the zoom's own pitch, as
+   * `CameraRig.pitchBias`), `zoom` (0 overview … 1 down among the Driftlings) and the `focus`
+   * point [x, z] it looks at (default: the island's middle).
+   */
+  cam: { yaw: number; pitch: number; zoom: number; focus?: [number, number] };
+  /** Start again from the beginning once everyone is home (replaying the same inputs). */
+  loop: boolean;
+  /** The tick to hold as a still frame when motion is reduced (default: the middle). */
+  poster?: number;
 }
 
 export type World = "meadow" | "crystal" | "cloud" | "mushroom";

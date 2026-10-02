@@ -1,12 +1,15 @@
 import type { Skill } from "@driftlings/pathsim";
-import { BUTTON_ART, SKILL_ART } from "../ui/icons";
-import { disc, spLantern, tapWord, touchScreen, type FeltColor } from "../ui/kit";
-import { SKILL_NAME } from "./lanternHud";
+import { disc, kitIcon, tapWord, touchScreen, type FeltColor } from "../ui/kit";
+import { SKILL_NAME, hudCard, skillFelt, skillIcon } from "./lanternHud";
 
 /**
  * The felt cards that sit over a level: the intro card before the Driftlings set out (the goal,
  * the hint, and anything new the player hasn't met yet), and the pause menu. Both hang from the
- * HUD (`.lh`) and use its card style.
+ * HUD's log beam on two ropes (`hudCard` in lanternHud.ts, tied on by ui/hang.ts).
+ *
+ * The intro card has an empty `.demo-slot` (a felt-framed 16:9 window, hidden while empty) above
+ * "New here": the teaching track mounts its live demo there (`wrap.querySelector(".demo-slot")`,
+ * via `introCard`'s `onSlot`), and the slot shows as soon as it has a child.
  */
 
 /** Something the player meets for the first time in this level. */
@@ -16,21 +19,6 @@ export interface NewThing {
   color?: FeltColor;
   name: string;
   text: string;
-}
-
-const icon = (art: string) => art.replace("<svg ", '<svg width="22" height="22" ');
-
-function card(cls: string, title: string, body: string): HTMLDivElement {
-  const wrap = document.createElement("div");
-  wrap.className = `card-wrap ${cls}`;
-  wrap.innerHTML = `
-    <div class="card" role="dialog" aria-modal="true" aria-label="${title}">
-      ${spLantern({ left: "-26px", top: -10, drop: 30, cls: "l" })}${spLantern({ right: "-26px", top: -10, drop: 52, size: 40, delay: -3, cls: "r" })}
-      <div class="title sp-plank">${title}</div>
-      <div class="board sp-panel">${body}</div>
-    </div>`;
-  (document.querySelector(".lh") ?? document.body).appendChild(wrap);
-  return wrap;
 }
 
 /** Closes on its buttons and on the keys given; returns a function that closes it from outside. */
@@ -64,16 +52,16 @@ function wire(wrap: HTMLDivElement, buttons: Record<string, () => void>, keys: R
 
 /**
  * The level's intro: where it is, what to do, and what's new. The Driftlings wait until it's
- * closed (`onGo`).
+ * closed (`onGo`). `onSlot` (optional) gets the empty demo slot, to mount a live demo in.
  */
 export function introCard(o: {
   world: string; n: number; name: string; total: number; quota: number; par: string; hint?: string;
-  story?: string; fresh: NewThing[]; onGo(): void;
+  story?: string; fresh: NewThing[]; onGo(): void; onSlot?(slot: HTMLElement): void;
 }): () => void {
   const fresh = o.fresh.map((f) => {
     const badge = f.skill
-      ? `<span class="nb" style="background-image:${disc("cream")}">${SKILL_ART[f.skill]}</span>`
-      : `<span class="nb dot" style="background-image:${disc(f.color ?? "sky")}"></span>`;
+      ? `<span class="nb sp-disc" style="--disc:${disc(skillFelt(f.skill))}">${skillIcon(f.skill)}</span>`
+      : `<span class="nb dot sp-disc" style="--disc:${disc(f.color ?? "sky")}"></span>`;
     return `<div class="nt">${badge}<div><b>${f.name}</b> ${f.text}</div></div>`;
   }).join("");
   const body = `
@@ -81,10 +69,12 @@ export function introCard(o: {
     ${o.story ? `<p class="story">${o.story}</p>` : ""}
     <div class="goal">Bring <b>${o.quota}</b> of ${o.total} Driftlings home <span class="par">· par ${o.par}</span></div>
     ${o.hint ? `<p class="lhint">“${o.hint}”</p>` : ""}
+    <div class="demo-slot"></div>
     ${fresh ? `<div class="new"><div class="nh">New here</div>${fresh}</div>` : ""}
-    <div class="actions"><button class="sp-pill gold glow c-go">Let's go ${icon(BUTTON_ART.play!)}</button></div>
+    <div class="actions"><button class="sp-pill gold glow c-go">Let's go ${kitIcon("play", "bi")}</button></div>
     ${touchScreen() ? "" : `<div class="tiny">${tapWord(true)} “Let's go” or press Enter</div>`}`;
-  const wrap = card("intro", o.name, body);
+  const wrap = hudCard("intro", o.name, body);
+  o.onSlot?.(wrap.querySelector(".demo-slot") as HTMLElement);
   (wrap.querySelector(".c-go") as HTMLButtonElement).focus({ focusVisible: false } as FocusOptions);
   return wire(wrap, { ".c-go": o.onGo }, { enter: o.onGo, " ": o.onGo, escape: o.onGo });
 }
@@ -94,12 +84,12 @@ export function pauseCard(a: { resume(): void; restart(): void; settings(): void
   const body = `
     <div class="sub">The Driftlings are waiting for you</div>
     <div class="actions col">
-      <button class="sp-pill gold glow c-resume">${icon(BUTTON_ART.play!)} Carry on</button>
-      <button class="sp-pill sky c-restart">${icon(BUTTON_ART.restart!)} Start again</button>
-      <button class="sp-pill butter c-settings">${icon(BUTTON_ART.gear!)} Settings</button>
-      <button class="sp-pill sage c-galaxy">${icon(BUTTON_ART.map!)} Back to the galaxy</button>
+      <button class="sp-pill gold glow c-resume">${kitIcon("play", "bi")} Carry on</button>
+      <button class="sp-pill sky c-restart">${kitIcon("restart", "bi")} Start again</button>
+      <button class="sp-pill cream c-settings">${kitIcon("gear", "bi")} Settings</button>
+      <button class="sp-pill sage c-galaxy">${kitIcon("map", "bi")} Back to the galaxy</button>
     </div>`;
-  const wrap = card("pause", "Paused", body);
+  const wrap = hudCard("pause", "Paused", body);
   (wrap.querySelector(".c-resume") as HTMLButtonElement).focus({ focusVisible: false } as FocusOptions);
   return wire(wrap, { ".c-resume": a.resume, ".c-restart": a.restart, ".c-settings": a.settings, ".c-galaxy": a.galaxy }, { escape: a.resume });
 }

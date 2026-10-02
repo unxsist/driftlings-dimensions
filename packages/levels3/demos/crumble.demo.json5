@@ -1,0 +1,35 @@
+// Demo: the crumbling path. An old bridge over a gap holds three crossings (its three knots):
+// three Driftlings cross, and it falls away behind the last of them.
+{
+  format: 2,
+  id: 'demo-crumble',
+  name: 'Crumbling Path',
+  world: 'meadow',
+  driftlings: 3,
+  quota: 3,
+  release: 1.2,
+  time: 60,
+  par: 15,
+  stars: [3000, 4000],
+  skills: {},
+  nodes: {
+    start: { at: [6, 9], h: 0.5, entrance: true },
+    bank: { at: [9.5, 9], h: 0.5 },
+    far: { at: [13.5, 9], h: 0.5 },
+    home: { at: [17, 9.5], h: 0.8, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'bank', margin: 3 },
+    { name: 'old-bridge', from: 'bank', to: 'far', kind: 'crumble', crossings: 3, margin: 3 },
+    { from: 'far', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [8, 13], r: 2.5, h: 0.6 }],
+  decor: { auto: 'light', tod: 0.33 },
+  solution: [],
+  demo: {
+    caption: 'An old bridge holds only so many crossings, then falls away.',
+    cam: { yaw: 0.3, pitch: 0.1, zoom: 0.52, focus: [11.5, 9] },
+    loop: true,
+    poster: 560,
+  },
+}

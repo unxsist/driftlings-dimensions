@@ -66,6 +66,9 @@ importers:
       '@driftlings/levels3':
         specifier: workspace:*
         version: link:../../packages/levels3
+      '@driftlings/net':
+        specifier: workspace:*
+        version: link:../../packages/net
       '@driftlings/pathsim':
         specifier: workspace:*
         version: link:../../packages/pathsim

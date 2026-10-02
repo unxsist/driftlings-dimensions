@@ -1,0 +1,37 @@
+// Demo: the digger. The path ends on a cracked floor over a cave; the first Driftling digs
+// straight down through it, and everyone drops into the cave and walks out below.
+{
+  format: 2,
+  id: 'demo-digger',
+  name: 'Digger',
+  world: 'meadow',
+  driftlings: 4,
+  quota: 4,
+  release: 2.3,
+  time: 60,
+  par: 18,
+  stars: [4000, 5000],
+  skills: { digger: 1 },
+  nodes: {
+    start: { at: [6.5, 9], h: 2.5, entrance: true },
+    crack: { at: [10, 9], h: 2.5 },
+    under: { at: [10.5, 9], h: 0 },
+    out: { at: [14, 10], h: 0 },
+    home: { at: [17.5, 10], h: 0.2, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'crack', margin: 3 },
+    { name: 'floor', from: 'crack', to: 'under', kind: 'dig' },
+    { name: 'cave', from: 'under', to: 'out', cave: true, margin: 2 },
+    { from: 'out', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [8, 13], r: 2.5, h: 2.5 }],
+  decor: { auto: 'light', tod: 0.4 },
+  solution: [{ driftling: 0, skill: 'digger' }],
+  demo: {
+    caption: 'A digger digs straight down through a cracked floor.',
+    cam: { yaw: 0.3, pitch: 0.12, zoom: 0.52, focus: [11.5, 9.5] },
+    loop: true,
+    poster: 300,
+  },
+}

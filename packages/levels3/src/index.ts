@@ -11,6 +11,7 @@ export * from "./compile";
 export * from "./decor";
 export * from "./validate";
 export * from "./terrain";
+export * from "./teach";
 
 /** Everything a written level becomes: the graph to play, the island to bake, the scenery. */
 export interface Generated {
@@ -41,8 +42,8 @@ export * from "./plan";
 /** The campaign, world by world, in play order (file names under levels/). */
 export const CAMPAIGN3 = [
   "first-steps", "mind-the-gap", "up-and-over", "brookside-stroll", "three-hollows",
-  "crumbling-crossing", "garden-gate", "lantern-terraces",
-  "glimmer-mine", "geode-deeps",
-  "updraft-steps", "temple-of-winds",
-  "lantern-glade", "moonlit-spires",
+  "crumbling-crossing", "garden-gate", "wisp-lights", "knock-and-dig", "lantern-terraces",
+  "glimmer-mine", "prism-hall", "rune-hollow", "geode-deeps",
+  "updraft-steps", "kite-hill", "temple-of-winds", "windward-spire",
+  "lantern-glade", "moonlit-spires", "glowcap-village", "hollow-lanterns",
 ] as const;

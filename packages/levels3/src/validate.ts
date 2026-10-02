@@ -329,6 +329,17 @@ export function validate(spec: LevelSpec): Problem[] {
       if (d.tod !== undefined && (!isNum(d.tod) || d.tod < 0 || d.tod > 1)) err("decor", "Time of day runs from 0 to 1.");
     }
   }
+  if (s.demo !== undefined) {
+    const d = s.demo;
+    if (!isObj(d)) err("demo", "The demo settings aren't readable.");
+    else {
+      if (typeof d.caption !== "string" || !d.caption.trim() || d.caption.length > CAPS.hint) err("demo", `Give the demo a caption of up to ${CAPS.hint} letters.`);
+      const c = d.cam;
+      if (!isObj(c) || !isNum(c.yaw) || !isNum(c.pitch) || !isNum(c.zoom) || c.zoom < 0 || c.zoom > 1 || (c.focus !== undefined && !isXZ(c.focus))) err("demo", "The demo's camera needs a yaw, a pitch and a zoom from 0 to 1 (and an optional focus).");
+      if (typeof d.loop !== "boolean") err("demo", "Say whether the demo loops.");
+      if (d.poster !== undefined && (!isInt(d.poster) || d.poster < 0)) err("demo", "The demo's poster frame is a tick: a whole number from 0.");
+    }
+  }
   const rank = { error: 0, warn: 1, info: 2 };
   return out.map((p, k) => [p, k] as const).sort((a, b) => rank[a[0].level] - rank[b[0].level] || a[1] - b[1]).map(([p]) => p);
 }

@@ -1,0 +1,43 @@
+// Demo: crystal doors and light. A crystal door stays shut while its lamp is dark: the first
+// Driftling walks up to it and turns back. The third carries a prism onto the spot under the
+// beam; the light turns there along to the lamp, and the door opens for everyone.
+{
+  format: 2,
+  id: 'demo-door',
+  name: 'Crystal Door',
+  world: 'crystal',
+  driftlings: 4,
+  quota: 4,
+  release: 1.4,
+  time: 60,
+  par: 15,
+  stars: [4000, 5000],
+  skills: { prism: 1 },
+  nodes: {
+    start: { at: [7, 10], h: 0, entrance: true },
+    spot: { at: [8.5, 10], h: 0, facet: true },
+    doorA: { at: [10.5, 10], h: 0 },
+    doorB: { at: [12.5, 10], h: 0 },
+    home: { at: [16, 10.5], h: 0.2, exit: true },
+  },
+  beacons: {
+    crystal: { at: [8.5, 5.5], h: 5.5 },
+    lamp: { at: [11.5, 6], h: 4 },
+  },
+  light: { sources: ['crystal'], lanes: [['crystal', 'spot'], ['spot', 'lamp']] },
+  edges: [
+    { from: 'start', to: 'spot', margin: 3 },
+    { from: 'spot', to: 'doorA', margin: 3 },
+    { name: 'door', from: 'doorA', to: 'doorB', kind: 'door', power: 'lamp', margin: 3 },
+    { from: 'doorB', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [7, 14], r: 2.5, h: 0.2 }],
+  decor: { auto: 'light', tod: 0.2 },
+  solution: [{ driftling: 2, skill: 'prism' }],
+  demo: {
+    caption: 'A crystal door stays shut until light reaches its lamp.',
+    cam: { yaw: 0.2, pitch: 0.12, zoom: 0.52, focus: [10.5, 9] },
+    loop: true,
+    poster: 380,
+  },
+}

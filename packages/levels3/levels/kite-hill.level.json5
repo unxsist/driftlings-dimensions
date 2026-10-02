@@ -1,0 +1,61 @@
+// Kite Hill: ruins on a windy hill in the clouds. A rune stone at the foot lifts everyone to
+// the hilltop, but they step off the lift already walking, along the path that runs off the
+// north ledge, too late for anyone to stand guide there. Beside the lift an updraft rises:
+// only a Driftling with a kite rides it, up to the old perch, and from there walks over to the
+// top of the lift ahead of everyone else, to stand guide and point the way home. On the way
+// home a second updraft carries kite-bearers up the cliff to a treasure.
+{
+  id: 'v3-kite-hill',
+  name: 'Kite Hill',
+  world: 'cloud',
+  hint: 'An updraft only lifts a Driftling with a kite, and a kite catches every updraft it meets.',
+  driftlings: 12,
+  quota: 8,
+  release: 1.5,
+  time: 300,
+  par: 80,
+  stars: [12400, 14700],
+  skills: { kite: 2, guide: 1 },
+  nodes: {
+    start: { at: [8, 34], h: 0, entrance: true },
+    foot: { at: [18, 34], h: 0 },
+    // The rune lift, up to the hilltop.
+    liftTop: { at: [21.5, 29.5], h: 6 },
+    ledge: { at: [23, 21], h: 6 },
+    sky: { at: [24, 17], h: -8, void: true },
+    // The updraft beside it, up to the perch.
+    perch: { at: [16, 30.5], h: 6 },
+    // The way home, past the second updraft and the cliff.
+    j2: { at: [30, 30], h: 6 },
+    cliff: { at: [33, 25.5], h: 10 },
+    home: { at: [43, 28], h: 6.5, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'foot', via: [[13, 35]] },
+    { name: 'rune-lift', from: 'foot', to: 'liftTop', kind: 'lift', stone: true },
+    { name: 'updraft', from: 'foot', to: 'perch', kind: 'updraft', route: 'hard' },
+    { name: 'perch-path', from: 'perch', to: 'liftTop', via: [[18.5, 29]], margin: 3 },
+    { from: 'liftTop', to: 'ledge', via: [[22, 25]], margin: 3 },
+    { from: 'ledge', to: 'sky', kind: 'drop' },
+    { from: 'liftTop', to: 'j2', via: [[26, 30.5]] },
+    { from: 'j2', to: 'home', via: [[35, 31], [39.5, 30]] },
+    { name: 'cliff-draft', from: 'j2', to: 'cliff', kind: 'updraft', route: 'hard' },
+    { name: 'cliff-path', from: 'cliff', to: 'home', via: [[37.5, 24, 9], [41, 25, 7.5]], route: 'hard', margin: 3 },
+  ],
+  defaults: [
+    { node: 'foot', from: 'start', to: 'rune-lift' },
+    { node: 'liftTop', from: 'rune-lift', to: 'ledge' },
+    { node: 'liftTop', from: 'perch-path', to: 'ledge' },
+    { node: 'liftTop', from: 'liftTop-j2', to: 'ledge' },
+  ],
+  collectibles: [{ edge: 'cliff-path', at: 0.4 }],
+  lands: [{ at: [10, 26], r: 4.5, h: 6.5 }, { at: [12, 42], r: 4, h: 0 }, { at: [38, 35], r: 4.5, h: 6 }],
+  decor: { bigTrees: [[38, 35, 7], [11, 42, 6]], tod: 0.44 },
+  solution: [
+    // The first gets a kite, rides the updraft to the perch, and stands guide at the lift's top.
+    { driftling: 0, skill: 'kite' },
+    { driftling: 0, guide: 'liftTop', point: 'j2' },
+    // Once everyone is up, the guide follows them, and its kite catches the cliff updraft.
+    { driftling: 0, release: true, after: { saved: 1 } },
+  ],
+}

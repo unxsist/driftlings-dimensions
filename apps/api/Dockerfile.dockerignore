@@ -1,0 +1,17 @@
+# An allowlist: only what the API needs goes into the build context.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/api
+!packages/pathsim
+!packages/levels3/package.json
+!packages/levels3/src
+!packages/levels3/levels
+!packages/field
+!packages/net
+**/node_modules
+**/.env
+apps/api/data
+**/test
+**/*.test.ts

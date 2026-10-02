@@ -16,8 +16,13 @@ export interface Config {
   origins: string[];
   /** Mixed into address hashes so stored hashes can't be reversed by guessing addresses. */
   ipSalt: string;
-  /** Read the client address from X-Forwarded-For (only behind a proxy you trust). */
-  trustProxy: boolean;
+  /**
+   * Read the client address from a proxy's header (only behind a proxy you trust): `true` tries
+   * CF-Connecting-IP, then X-Forwarded-For, then X-Real-IP; a header name reads only that header
+   * (e.g. `x-real-ip` behind the proxy, which overwrites it, where a client could still send its own
+   * CF-Connecting-IP).
+   */
+  trustProxy: boolean | string;
   google: OAuthClient | null;
   discord: OAuthClient | null;
 }
@@ -47,8 +52,16 @@ export function loadConfig(env: Env): Config {
     appUrl,
     origins,
     ipSalt: env.IP_SALT?.trim() || "driftlings-dev-salt",
-    trustProxy: env.TRUST_PROXY === "1" || env.TRUST_PROXY === "true",
+    trustProxy: trustProxyOf(env.TRUST_PROXY),
     google: client(env, "GOOGLE"),
     discord: client(env, "DISCORD"),
   };
+}
+
+/** `TRUST_PROXY`: off, on (the usual headers), or the one header to read. */
+function trustProxyOf(v: string | undefined): boolean | string {
+  const t = v?.trim().toLowerCase() ?? "";
+  if (!t || t === "0" || t === "false") return false;
+  if (t === "1" || t === "true") return true;
+  return /^[a-z0-9-]+$/.test(t) ? t : false;
 }

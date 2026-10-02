@@ -54,8 +54,11 @@ export function needAdmin(c: C): PlayerRow {
 /** The client's address, as far as we can trust it. */
 export function clientIp(c: C): string {
   const ctx = c.get("ctx");
-  if (ctx.config.trustProxy) {
-    const fwd = c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for")?.split(",")[0] ?? c.req.header("x-real-ip");
+  const trust = ctx.config.trustProxy;
+  if (trust) {
+    const fwd = typeof trust === "string"
+      ? c.req.header(trust)?.split(",")[0]
+      : c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for")?.split(",")[0] ?? c.req.header("x-real-ip");
     if (fwd?.trim()) return fwd.trim();
   }
   return ctx.clientIp?.(c) ?? "unknown";

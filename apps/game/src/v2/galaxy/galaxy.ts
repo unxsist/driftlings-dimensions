@@ -126,7 +126,7 @@ const DRESS: Record<string, { names: string[]; scale: number }> = {
   meadow: { names: ["windmill_body", "boulder_b", "beehive_skep", "sheep", "lantern_post"], scale: 0.75 },
   crystal: { names: ["crystal_giant", "crystal_cluster_b", "crystal_cluster_a", "stalagmite_b", "geode"], scale: 0.8 },
   cloud: { names: ["arch", "pillar", "sail", "pillar_broken_a", "banner"], scale: 0.62 },
-  mushroom: { names: ["giant_mushroom_a", "mushroom_house", "giant_mushroom_b", "shelf_fungi", "lantern_string"], scale: 0.6 },
+  mushroom: { names: ["giant_mushroom_a", "mushroom_house_a", "giant_mushroom_b", "mushroom_house_c", "lantern_string", "mushroom_house_b"], scale: 0.6 },
 };
 const worldKits = new Map<string, Map<string, Object3D>>();
 const spinners: Object3D[] = [];
@@ -197,6 +197,14 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
           }
         }
         isle.add(fromKit);
+        // A mushroom house's windows glow (a part of their own, placed with the house).
+        const win = kitName.startsWith("mushroom_house_") ? partNow(worldKits.get(id), kitName + "_window") : null;
+        if (win) {
+          win.position.copy(fromKit.position);
+          win.rotation.copy(fromKit.rotation);
+          win.scale.copy(fromKit.scale);
+          isle.add(win);
+        }
         continue;
       }
       if (id === "meadow") isle.add(place(part("puff_tree"), flat("#8fbf5a"), at, 0.8 + r() * 0.5, r() * 6, { bark: flat("#7a5436") }));
@@ -208,6 +216,18 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
         isle.add(stem);
       }
       if (id === "cloud" && j === 0) isle.add(place(part(k === 0 ? "temple" : "spire"), flat("#f3eee6"), at, k === 0 ? 1.3 : 0.5 + r() * 0.3, r() * 6));
+    }
+    // Crystal shards hover over the Crystal islands (as round the caverns in play).
+    if (id === "crystal") {
+      for (let j = 0; j < (k === 0 ? 2 : 1); j++) {
+        const shard = partNow(worldKits.get(id), j % 2 ? "floating_shard_b" : "floating_shard_a");
+        if (!shard) break;
+        const a = r() * Math.PI * 2, d = (1.1 + r() * 0.6) * size;
+        shard.position.copy(top).add(new Vector3(Math.cos(a) * d, 2.2 + r() * 1.6, Math.sin(a) * d));
+        shard.rotation.y = r() * 6;
+        shard.scale.setScalar(0.45 + r() * 0.2);
+        isle.add(shard);
+      }
     }
     if (k === 0 && id === "cloud") {
       // The star spire, crowned with a halo.

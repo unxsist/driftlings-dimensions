@@ -1,62 +1,104 @@
-/* The main menu (docs/art/ref/ui-main-menu-lantern-felt.png): a leafy birch branch on the right
-   with a plush Driftling sitting on it, the logo on a felt banner hung from it, the menu's felt
-   tags chained below on ropes (ui/hang.ts), and lanterns and flowers blurred in the foreground. */
+/* The main menu: the logo standing free over the sky, and the menu as a wayfinder — a signpost on
+   a little floating islet of its own (tools/blender/ui_scenes.py `wayfinder`), its arrow planks the
+   ways you can go. Nothing hangs from nothing: the planks are nailed to the post, the lantern hangs
+   from the post's arm, the plush sits on the islet's grass.
+   The signpost sprite is 760 × 1950 px at 195 px a unit, shown at half size (97.5 px a unit): the
+   top 420 px (cap, arm, lantern) and the bottom 965 px (the lower post and the islet) stay as they
+   are, the plain post between them stretches to fit the planks (see WAY in ui_scenes.py). */
 .mm { position: fixed; inset: 0; pointer-events: none; font-family: var(--lf-title); color: var(--lf-ink); }
 .mm > * { pointer-events: auto; }
-.mm .col { position: absolute; right: clamp(8px, 4vw, 80px); top: 0; width: 480px; display: flex; flex-direction: column; align-items: center; pointer-events: none; zoom: calc(var(--lf-ui-scale) * var(--fit, 1)); }
-.mm .col > * { pointer-events: auto; }
-.mm .col .hang-lantern { pointer-events: none; top: 0; }
 
-/* The branch, and who sits on it. */
-.mm .col > .branch { position: relative; width: 600px; margin: 46px -60px 0 -40px; pointer-events: none; z-index: 2; --knot: 44; }
-.mm .sitter { position: absolute; top: 6px; right: 110px; width: 70px; z-index: 3; rotate: 3deg; }
+/* The logo: free over the sky, a warm glow behind it, drifting a little. */
+.mm .title { position: absolute; top: clamp(8px, 3vh, 40px); left: clamp(12px, 3vw, 64px); width: min(34vw, 540px); margin: 0; pointer-events: none; }
+.mm .title::before { content: ""; position: absolute; inset: -14% -10%; background: radial-gradient(closest-side, rgba(255, 228, 176, 0.55), rgba(255, 200, 150, 0.18) 60%, transparent); filter: blur(6px); z-index: -1; }
+.mm .title .logo { display: block; width: 100%; filter: drop-shadow(0 10px 18px rgba(70, 30, 70, 0.35)) drop-shadow(0 2px 3px rgba(60, 30, 40, 0.3)); animation: mm-float 7s ease-in-out infinite alternate; }
+@keyframes mm-float { from { translate: 0 0; rotate: -0.6deg; } to { translate: 0 -8px; rotate: 0.5deg; } }
 
-/* The banner and the logo on it. */
-.mm .banner { position: relative; width: 440px; aspect-ratio: 7.8 / 5.2; margin-top: 18px; display: grid; place-items: center; pointer-events: none; z-index: 1; }
-.mm .banner .logo { width: 90%; margin-top: 2%; filter: drop-shadow(0 6px 8px rgba(80, 40, 60, 0.28)); }
-.mm .banner .bl { left: -34px; bottom: -22px; width: 112px; z-index: 2; }
-.mm .banner .br { right: -26px; top: 18px; width: 70px; rotate: 64deg; z-index: 2; }
+/* The wayfinder: the post sprite behind, the planks in a column over its shaft. */
+.mm .way { position: absolute; right: clamp(8px, 3vw, 64px); bottom: clamp(4px, 2vh, 28px); width: 380px; box-sizing: border-box; padding: 107px 0 327px; zoom: calc(var(--lf-ui-scale) * var(--fit, 1)); pointer-events: none; }
+.mm .way > * { pointer-events: auto; }
+.mm .way .post { position: absolute; inset: 0; border-style: solid; border-color: transparent; border-width: 210px 0 482.5px; border-image: url(/ui/kit/wayfinder.webp) 420 0 965 0 fill / 210px 0 482.5px stretch; filter: drop-shadow(0 18px 22px rgba(60, 30, 60, 0.32)); pointer-events: none; animation: mm-bob 9s ease-in-out infinite alternate; }
+@keyframes mm-bob { from { translate: 0 0; } to { translate: 0 -5px; } }
+.mm .way .sitter { position: absolute; left: 30px; bottom: 236px; width: 62px; z-index: 3; rotate: -4deg; pointer-events: none; animation: mm-bob 9s ease-in-out infinite alternate; }
 
-/* The tags, each hung from the one above. */
-.mm .menu { position: relative; display: flex; flex-direction: column; align-items: center; gap: 13px; margin-top: 14px; }
-.mm .menu .tag { position: relative; display: flex; align-items: center; gap: 12px; width: 300px; min-height: 58px; padding: 4px 24px 4px 10px; font-weight: 600; font-size: 26px; color: var(--lf-ink-strong); cursor: pointer; transition: filter 0.25s; }
-.mm .menu .tag .ic { width: 50px; height: 50px; margin: -6px -4px; flex: none; object-fit: contain; filter: drop-shadow(0 2px 1.5px rgba(40, 25, 10, 0.35)); }
-.mm .menu .tag .ic.sp-head { width: 44px; height: 44px; margin: -2px -1px; }
+/* The planks. Each is its own button: the sprite on ::before (mirrored for the ones pointing
+   left, so the label stays the right way round), two nails where it meets the post. */
+.mm .menu { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; animation: mm-bob 9s ease-in-out infinite alternate; }
+.mm .menu .tag { --dx: 0px; --tilt: 0deg; position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: 300px; height: 62px; padding: 0 22px 2px 22px; border: 0; background: none; font-family: var(--lf-title); font-weight: 600; font-size: 26px; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 238, 205, 0.75), 0 -1px 0 rgba(90, 50, 20, 0.25); cursor: pointer; translate: var(--dx) 0; rotate: var(--tilt); transition: rotate 0.3s cubic-bezier(0.3, 1.6, 0.5, 1), translate 0.3s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.25s; }
+.mm .menu .tag::before { content: ""; position: absolute; inset: 0; z-index: -1; border-style: solid; border-color: transparent; border-width: 0 55px 0 35px; border-image: url(/ui/kit/wayplank.webp) 0 110 0 70 fill / 0 55px 0 35px stretch; filter: drop-shadow(0 4px 4px rgba(60, 35, 20, 0.35)); }
+/* Each plank painted in its item's colour (the logo's), worn to the wood at the edges; cream
+   letters with a brown outline, like the logo's. */
+.mm .menu .tag { color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.55), 0 0 2px rgba(70, 32, 14, 0.9), 0 0 7px rgba(70, 32, 14, 0.35); }
+.mm .menu .tag[data-felt="moss"]::before { border-image-source: url(/ui/kit/wayplank_moss.webp); }
+.mm .menu .tag[data-felt="sky"]::before { border-image-source: url(/ui/kit/wayplank_sky.webp); }
+.mm .menu .tag[data-felt="lilac"]::before { border-image-source: url(/ui/kit/wayplank_lilac.webp); }
+.mm .menu .tag[data-felt="butter"]::before { border-image-source: url(/ui/kit/wayplank_butter.webp); }
+.mm .menu .tag[data-felt="pink"]::before { border-image-source: url(/ui/kit/wayplank_pink.webp); }
+.mm .menu .tag[data-felt="teal"]::before { border-image-source: url(/ui/kit/wayplank_teal.webp); }
+.mm .menu .tag[data-felt="coral"]::before { border-image-source: url(/ui/kit/wayplank_coral.webp); }
+.mm .menu .tag[data-felt="cream"]::before { border-image-source: url(/ui/kit/wayplank_cream.webp); }
+.mm .menu .tag[data-felt="stone"]::before { border-image-source: url(/ui/kit/wayplank_stone.webp); }
+.mm .menu .tag[data-felt="cream"], .mm .menu .tag[data-felt="stone"] { color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 238, 205, 0.75); }
+.mm .menu .tag.l::before { transform: scaleX(-1); }
+.mm .menu .tag.r { padding-right: 52px; --dx: 6px; --tilt: 0.8deg; }
+.mm .menu .tag.l { padding-left: 52px; --dx: -6px; --tilt: -1deg; }
+.mm .menu .tag:nth-child(4n + 3) { --tilt: 1.6deg; }
+.mm .menu .tag:nth-child(4n) { --tilt: -1.8deg; }
+/* Two nails where the plank crosses the post (the post is the plank's centre). */
+.mm .menu .tag .lash { position: absolute; left: calc(50% - var(--dx) - 4px); top: 7px; bottom: 9px; width: 8px; pointer-events: none;
+  background: radial-gradient(circle at 45% 40%, #a08f86 0 1.5px, #4a3b33 2px 3.6px, transparent 4px) top / 8px 8px no-repeat, radial-gradient(circle at 45% 40%, #a08f86 0 1.5px, #4a3b33 2px 3.6px, transparent 4px) bottom / 8px 8px no-repeat; }
+.mm .menu .tag .ic { width: 42px; height: 42px; flex: none; object-fit: contain; filter: drop-shadow(0 1.5px 1px rgba(40, 25, 10, 0.4)); }
+.mm .menu .tag .ic.sp-head { width: 38px; height: 38px; }
 .mm .menu .tag .ic.heads { position: relative; display: block; }
-.mm .menu .tag .ic.heads .sp-head { position: absolute; width: 28px; }
-.mm .menu .tag .ic.heads .sp-head:nth-child(1) { left: -2px; top: 12px; }
+.mm .menu .tag .ic.heads .sp-head { position: absolute; width: 25px; }
+.mm .menu .tag .ic.heads .sp-head:nth-child(1) { left: -1px; top: 12px; }
 .mm .menu .tag .ic.heads .sp-head:nth-child(2) { left: 16px; top: 12px; }
-.mm .menu .tag .ic.heads .sp-head:nth-child(3) { left: 7px; top: -1px; }
-.mm .menu .tag .lb { flex: 1; text-align: left; padding-left: 6px; }
-.mm .menu .tag:hover, .mm .menu .tag:focus-visible, .mm .menu .tag.glow { outline: none; filter: drop-shadow(0 0 5px #fff3c0) drop-shadow(0 0 16px rgba(255, 200, 100, 0.9)); }
+.mm .menu .tag .ic.heads .sp-head:nth-child(3) { left: 7px; top: 0; }
+.mm .menu .tag .lb { white-space: nowrap; }
+/* Hover and focus: the plank swings a little toward where it points and glows. */
+.mm .menu .tag:hover, .mm .menu .tag:focus-visible { outline: none; filter: drop-shadow(0 0 5px #fff1c0) drop-shadow(0 0 14px rgba(255, 196, 96, 0.9)); }
+.mm .menu .tag.r:hover, .mm .menu .tag.r:focus-visible { translate: calc(var(--dx) + 6px) 0; rotate: -2deg; }
+.mm .menu .tag.l:hover, .mm .menu .tag.l:focus-visible { translate: calc(var(--dx) - 6px) 0; rotate: 2deg; }
 .mm .menu .tag:hover .ic, .mm .menu .tag:focus-visible .ic { rotate: -8deg; transition: rotate 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
-.mm .menu .tag[disabled] { cursor: default; filter: none; }
-.mm .menu .tag[disabled] .lb, .mm .menu .tag[disabled] .ic { opacity: 0.55; }
-.mm .menu .tag.soon .ic { filter: saturate(0.4); }
-.mm .menu .tag .soon-tag { position: absolute; right: -14px; top: -12px; font-size: 14px; padding: 1px 6px; color: var(--lf-ink-3); rotate: 8deg; z-index: 4; }
+.mm .menu .tag.glow { filter: drop-shadow(0 0 4px #fff3c0) drop-shadow(0 0 12px rgba(255, 200, 100, 0.85)); animation: mm-glow 2.6s ease-in-out infinite alternate; }
+@keyframes mm-glow { from { filter: drop-shadow(0 0 3px #fff3c0) drop-shadow(0 0 8px rgba(255, 200, 100, 0.6)); } to { filter: drop-shadow(0 0 6px #fff3c0) drop-shadow(0 0 18px rgba(255, 200, 100, 0.95)); } }
+.mm .menu .tag[disabled] { cursor: default; filter: saturate(0.55) brightness(0.96); animation: none; }
+.mm .menu .tag[disabled] .lb, .mm .menu .tag[disabled] .ic { opacity: 0.5; }
+.mm .menu .tag .soon-tag { position: absolute; right: 8px; top: -10px; font-size: 13px; padding: 1px 6px; color: var(--lf-ink-3); rotate: 8deg; z-index: 4; }
+
+/* Fireflies round the lantern and the islet. */
+.mm .flies { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.mm .flies i { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #fff4c8; box-shadow: 0 0 6px 2px rgba(255, 214, 120, 0.9), 0 0 16px 4px rgba(255, 190, 90, 0.45); opacity: 0; animation: mm-fly 7s ease-in-out infinite; }
+.mm .flies i:nth-child(1) { left: 86%; top: 12%; animation-delay: 0s; }
+.mm .flies i:nth-child(2) { left: 74%; top: 22%; animation-delay: 1.4s; }
+.mm .flies i:nth-child(3) { left: 12%; top: 76%; animation-delay: 2.1s; }
+.mm .flies i:nth-child(4) { left: 88%; top: 70%; animation-delay: 3.3s; }
+.mm .flies i:nth-child(5) { left: 30%; top: 84%; animation-delay: 4.2s; }
+.mm .flies i:nth-child(6) { left: 66%; top: 80%; animation-delay: 5.1s; }
+.mm .flies i:nth-child(7) { left: 8%; top: 40%; animation-delay: 6s; }
+@keyframes mm-fly { 0% { opacity: 0; translate: 0 0; } 20% { opacity: 1; } 50% { translate: 14px -22px; } 80% { opacity: 0.9; } 100% { opacity: 0; translate: -6px -40px; } }
+
 .mm .foot { position: absolute; left: 18px; bottom: 12px; font-family: var(--lf-body); font-size: 13px; font-weight: 700; color: rgba(255, 250, 240, 0.85); text-shadow: 0 1px 3px rgba(60, 35, 60, 0.6); pointer-events: none; }
 
-/* Foreground: an out-of-focus branch at the top left with big soft lanterns, flowers below. */
-.mm .fg { position: absolute; inset: 0; pointer-events: none; }
-.mm .fg .fbranch { left: -80px; top: -46px; width: 48vw; min-width: 420px; filter: blur(3px) brightness(0.9); rotate: 4deg; }
-.mm .fg .bokeh img { filter: blur(3px) drop-shadow(0 0 22px rgba(255, 190, 90, 0.95)); }
-.mm .fg .bokeh.far img { filter: blur(1.5px) drop-shadow(0 0 14px rgba(255, 190, 90, 0.9)); }
-.mm .fg .hang-lantern.bokeh .hang-part { filter: blur(2.5px); }
-.mm .fg .bokeh-fl { width: 300px; filter: blur(5px) brightness(0.95); opacity: 0.9; }
-.mm .fg .bokeh-fl.l { left: -70px; bottom: -80px; rotate: 12deg; }
-.mm .fg .bokeh-fl.r { right: 40vw; bottom: -100px; width: 230px; scale: -1 1; rotate: -8deg; opacity: 0.7; }
-
-/* Credits: a felt board hung from a branch piece of its own. */
-.mm .card-wrap { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; background: var(--lf-overlay); padding: 16px; }
-.mm .card-wrap .cbranch { position: relative; width: min(600px, 100%); }
-.mm .card { width: min(520px, 100%); margin-top: 20px; }
+/* Credits: a felt board of its own. */
+.mm .card-wrap { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; background: var(--lf-overlay); padding: 16px; z-index: 10; }
+.mm .card { width: min(520px, 100%); }
 .mm .card .board { padding: 22px 28px; font-family: var(--lf-body); font-size: 16px; font-weight: 700; line-height: 1.45; color: var(--lf-ink-strong); }
 .mm .card h2 { margin: 0 0 8px; font-family: var(--lf-title); font-weight: 600; font-size: 30px; text-align: center; }
 .mm .card .actions { text-align: center; margin-top: 12px; }
 .mm .card .actions button { display: inline-flex; align-items: center; gap: 8px; font-family: var(--lf-title); font-weight: 600; font-size: 20px; color: #fff; cursor: pointer; padding: 6px 22px; text-shadow: 0 1px 2px rgba(30, 60, 20, 0.5); }
 .mm .card .actions .bi { width: 30px; height: 30px; margin: -6px 0; }
 
+/* Narrow screens: the logo across the top, the signpost under it in the middle. */
 @media (max-width: 900px) {
-  .mm .col { right: 50%; translate: 50% 0; }
-  .mm .fg .bokeh-fl.r { display: none; }
+  .mm .title { left: 50%; right: auto; translate: -50% 0; width: min(86vw, 460px); top: max(8px, env(safe-area-inset-top)); }
+  .mm .way { right: 50%; translate: 50% 0; }
 }
+
+/* Still: nothing drifts, bobs, glows on its own or flies. */
+@media (prefers-reduced-motion: reduce) {
+  .mm .title .logo, .mm .way .post, .mm .way .sitter, .mm .menu, .mm .menu .tag.glow { animation: none; }
+  .mm .flies { display: none; }
+}
+:root.lf-still .mm .title .logo, :root.lf-still .mm .way .post, :root.lf-still .mm .way .sitter, :root.lf-still .mm .menu, :root.lf-still .mm .menu .tag.glow { animation: none; }
+:root.lf-still .mm .flies { display: none; }

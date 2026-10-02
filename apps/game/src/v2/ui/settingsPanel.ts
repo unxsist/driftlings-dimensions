@@ -4,13 +4,14 @@ import { ICONS, disc, hungLantern, kitIcon, loadFonts, plain, rig, type FeltColo
 import { ACTION_NAME, DEFAULTS, DEFAULT_KEYS, PRESETS, keyLabel, saveSettings, settings, type Action, type Preset, type Settings } from "./settings";
 
 type Tab = "graphics" | "audio" | "controls" | "gameplay" | "access" | "account";
-const TABS: { id: Tab; name: string; icon: string }[] = [
-  { id: "graphics", name: "Graphics", icon: ICONS.eye },
-  { id: "audio", name: "Audio", icon: ICONS.sound },
-  { id: "controls", name: "Controls", icon: ICONS.controller },
-  { id: "gameplay", name: "Gameplay", icon: ICONS.leaf },
-  { id: "access", name: "Accessibility", icon: ICONS.person },
-  { id: "account", name: "Account", icon: ICONS.driftling },
+/** The tabs, each in its own felt (the logo's colours): its tab and the plaques on its board. */
+const TABS: { id: Tab; name: string; icon: string; felt: FeltColor }[] = [
+  { id: "graphics", name: "Graphics", icon: ICONS.eye, felt: "sky" },
+  { id: "audio", name: "Audio", icon: ICONS.sound, felt: "pink" },
+  { id: "controls", name: "Controls", icon: ICONS.controller, felt: "lilac" },
+  { id: "gameplay", name: "Gameplay", icon: ICONS.leaf, felt: "moss" },
+  { id: "access", name: "Accessibility", icon: ICONS.person, felt: "butter" },
+  { id: "account", name: "Account", icon: ICONS.driftling, felt: "teal" },
 ];
 const FILL = ["moss", "rose", "sky", "butter", "lilac", "peach"];
 const SCHEME_HELP = {
@@ -114,7 +115,11 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
   const grow = (icon: string, label: string, control: string, sub = "") =>
     `<div class="row wide"><span class="ic">${plain(icon)}</span>${lbl(label, sub)}${control}</div>`;
   /** A sewn header plaque: a felt label with a leaf sprig. */
-  const head = (icon: string, title: string) => `<h3 class="plq sp-pill"><span class="ic">${plain(icon)}</span>${title}<i class="sp-sprig"></i></h3>`;
+  // The open tab's felt, read when the board is drawn (the tab changes while settings is open).
+  const head = (icon: string, title: string) => {
+    const felt = TABS.find((t) => t.id === tab)?.felt ?? "cream";
+    return `<h3 class="plq sp-pill ${felt}" data-felt="${felt}"><span class="ic">${plain(icon, "currentColor", 2.4)}</span>${title}<i class="sp-sprig"></i></h3>`;
+  };
   const keyRow = (k: Action) => `<div class="krow"><span>${ACTION_NAME[k]}</span><button class="kc sp-key ${listening === k ? "listening" : ""}" data-key="${k}">${listening === k ? "press a key…" : draft.controls.keys[k] ? keyLabel(draft.controls.keys[k]) : "—"}</button></div>`;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const times = (v: number) => `${v.toFixed(1)}×`;
@@ -253,7 +258,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     const scroll = root.querySelector(".board")?.scrollTop ?? 0;
     root.innerHTML = `
       <div class="frame">
-        <div class="tabs" role="tablist">${TABS.map((t) => `<button class="tab sp-tab ${t.id === tab ? "on" : ""}" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}">${plain(t.icon, t.id === tab ? "#fff" : "#5a3d26", 2.7)}<span>${t.name}</span>${t.id === tab ? '<i class="sp-bloom tb"></i>' : ""}</button>`).join("")}<i class="sp-plush peek" aria-hidden="true"></i></div>
+        <div class="tabs" role="tablist">${TABS.map((t) => `<button class="tab sp-tab ${t.id === tab ? "on" : ""}" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}" data-felt="${t.felt}">${plain(t.icon, "#fffaf0", 2.7)}<span>${t.name}</span>${t.id === tab ? '<i class="sp-bloom tb"></i>' : ""}</button>`).join("")}<i class="sp-plush peek" aria-hidden="true"></i></div>
         <div class="box">
           <div class="board sp-panel">${body()}</div>
           <div class="logs sp-frame hollow"></div>

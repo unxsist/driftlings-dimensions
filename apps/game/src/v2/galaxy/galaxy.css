@@ -35,3 +35,6 @@
 .gx .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 16px; font-weight: 600; color: var(--lf-ink-strong); pointer-events: none; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; padding: 6px 16px; }
 
 @media (max-width: 960px) { .gx .perch { right: 30px; width: 280px; } .gx .kd { width: 64px; height: 64px; } .gx .sign { left: 40px; } }
+/* World labels in vivid felt: cream letters outlined in brown (the .gx rule sets ink, so match it). */
+.gx .wl.sp-pill:is(.moss, .lilac, .sky, .pink, .teal, .coral) { color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 2px rgba(70, 32, 14, 0.85); }
+.gx .wl.sp-pill:is(.moss, .lilac, .sky, .pink, .teal, .coral) small { color: rgba(255, 250, 240, 0.92); }

@@ -1,6 +1,6 @@
 // Kite Hill: ruins on a windy hill in the clouds. A rune stone at the foot lifts everyone to
 // the hilltop, but they step off the lift already walking, along the path that runs off the
-// north ledge, too late for anyone to stand guide there. Beside the lift an updraft rises:
+// north ledge, too late for anyone to stand guide there. Just before the lift an updraft rises:
 // only a Driftling with a kite rides it, up to the old perch, and from there walks over to the
 // top of the lift ahead of everyone else, to stand guide and point the way home. On the way
 // home a second updraft carries kite-bearers up the cliff to a treasure.
@@ -18,7 +18,9 @@
   skills: { kite: 2, guide: 1 },
   nodes: {
     start: { at: [8, 34], h: 0, entrance: true },
-    foot: { at: [18, 34], h: 0 },
+    // The updraft's foot, a few steps before the lift's (so the two don't share a column).
+    draftFoot: { at: [14, 34.5], h: 0 },
+    foot: { at: [18.5, 34], h: 0 },
     // The rune lift, up to the hilltop.
     liftTop: { at: [21.5, 29.5], h: 6 },
     ledge: { at: [23, 21], h: 6 },
@@ -31,9 +33,10 @@
     home: { at: [43, 28], h: 6.5, exit: true },
   },
   edges: [
-    { from: 'start', to: 'foot', via: [[13, 35]] },
+    { from: 'start', to: 'draftFoot', via: [[11, 35]] },
+    { from: 'draftFoot', to: 'foot' },
     { name: 'rune-lift', from: 'foot', to: 'liftTop', kind: 'lift', stone: true },
-    { name: 'updraft', from: 'foot', to: 'perch', kind: 'updraft', route: 'hard' },
+    { name: 'updraft', from: 'draftFoot', to: 'perch', kind: 'updraft', route: 'hard' },
     { name: 'perch-path', from: 'perch', to: 'liftTop', via: [[18.5, 29]], margin: 3 },
     { from: 'liftTop', to: 'ledge', via: [[22, 25]], margin: 3 },
     { from: 'ledge', to: 'sky', kind: 'drop' },
@@ -43,7 +46,8 @@
     { name: 'cliff-path', from: 'cliff', to: 'home', via: [[37.5, 24, 9], [41, 25, 7.5]], route: 'hard', margin: 3 },
   ],
   defaults: [
-    { node: 'foot', from: 'start', to: 'rune-lift' },
+    { node: 'draftFoot', from: 'start-draftFoot', to: 'draftFoot-foot' },
+    { node: 'foot', from: 'draftFoot-foot', to: 'rune-lift' },
     { node: 'liftTop', from: 'rune-lift', to: 'ledge' },
     { node: 'liftTop', from: 'perch-path', to: 'ledge' },
     { node: 'liftTop', from: 'liftTop-j2', to: 'ledge' },

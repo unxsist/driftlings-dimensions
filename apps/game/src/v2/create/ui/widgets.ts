@@ -149,7 +149,8 @@ export function field(o: { label: string; value: string; max: number; lines?: nu
     if (!problem && v !== o.value) o.onChange(v);
   };
   input.addEventListener("change", commit);
-  input.addEventListener("keydown", (e) => {
+  input.addEventListener("keydown", (ev) => {
+    const e = ev as KeyboardEvent;
     // Typing never reaches the game's keys (WASD pans the camera, digits pick tools…).
     e.stopPropagation();
     if (e.key === "Enter" && !o.lines) input.blur();

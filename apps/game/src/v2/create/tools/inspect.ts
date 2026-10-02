@@ -54,7 +54,14 @@ export function nodeInspector(ed: Editor, box: HTMLElement, name: string) {
           m.void = true;
           delete m.entrance;
           delete m.exit;
-        } else delete m.void;
+          // Open sky lies well below the island (a fall off it).
+          const nb = sp.edges.flatMap((e) => (e.from === name ? [e.to] : e.to === name ? [e.from] : [])).map((x) => sp.nodes[x]?.h ?? 0);
+          m.h = Math.min(m.h, Math.min(0, ...nb) - 9);
+        } else {
+          delete m.void;
+          const nb = sp.edges.flatMap((e) => (e.from === name ? [e.to] : e.to === name ? [e.from] : [])).map((x) => sp.nodes[x]?.h ?? 0);
+          if (nb.length) m.h = Math.max(m.h, Math.min(...nb));
+        }
       }) }),
       toggle({ label: "Switch stone", sub: "A guide standing here holds gates open", on: !!n.switch, onChange: (on) => ed.doc.edit((sp) => {
         if (on) sp.nodes[name]!.switch = true;

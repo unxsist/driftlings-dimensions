@@ -186,6 +186,8 @@ export class Handles {
   readonly solid: InstancedMesh;
   readonly xray: InstancedMesh;
   private n = 0;
+  /** Screen-size keeping: every instance is this much bigger (set per rebuild from the camera's distance). */
+  k = 1;
 
   constructor(parent: Object3D, geo: BufferGeometry, cap: number, o: { opacity?: number; xray?: boolean; order?: number } = {}) {
     this.solid = new InstancedMesh(geo, handleMaterial(o.opacity ?? 1, false), cap);
@@ -214,8 +216,8 @@ export class Handles {
     if (this.n >= this.solid.instanceMatrix.count) return;
     if (Array.isArray(p)) tmpP.set(p[0], p[1], p[2]);
     else tmpP.copy(p);
-    if (typeof scale === "number") tmpS.setScalar(scale);
-    else tmpS.set(scale[0], scale[1], scale[2]);
+    if (typeof scale === "number") tmpS.setScalar(scale * this.k);
+    else tmpS.set(scale[0] * this.k, scale[1], scale[2] * this.k);
     if (dir) tmpQ.setFromUnitVectors(up, dir);
     else tmpQ.setFromAxisAngle(up, yaw);
     tmpM.compose(tmpP, tmpQ, tmpS);

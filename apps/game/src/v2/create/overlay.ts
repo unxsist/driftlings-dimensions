@@ -69,10 +69,12 @@ export interface OverlayHost {
   waysAt(node: string): Map<number, { to: number; own: boolean }>;
   /** Props' sizes on the ground (for the ring gizmo). */
   propRadius(i: number): number;
+  /** How much bigger handles must be to keep their size on screen (1 close up, more far out). */
+  viewScale(): number;
 }
 
 const COL = {
-  ok: "#8cc860", steep: "#ffc93c", bad: "#f27c8c", ink: "#4a2818",
+  ok: "#3f8f3a", steep: "#ffb21e", bad: "#f0506e", ink: "#4a2818",
   entrance: "#a57cf2", exit: "#ffbf2a", junction: "#ffc93c", point: "#f9e6c8", void: "#ff8cc0", sw: "#3ecfc6", facet: "#58b2f2",
   sel: "#ffd27a", hot: "#fff4d8", water: "#58b2f2", land: "#8cc860", lit: "#ffd27a", dark: "#8c7cf0", gold: "#ffbf2a",
 };
@@ -88,6 +90,8 @@ const COL = {
 export class Overlay {
   readonly group = new Group();
   readonly handles: Handle[] = [];
+  /** Handles' size factor in the last rebuild (knobs stand this much higher too). */
+  s = 1;
   private paths: Ribbons;
   private extras: Ribbons;
   private pucks: Handles;
@@ -127,10 +131,33 @@ export class Overlay {
     this.group.visible = on;
   }
 
+  /**
+   * Draw one of every handle in the next frame (behind the loading screen), so switching tools
+   * never compiles a shader mid-edit. Returns a function that puts the counts back.
+   */
+  prime(): () => void {
+    const all = [this.pucks, this.rings, this.stalks, this.knobs, this.knobsFaint, this.beads, this.beadsFaint, this.tiers, this.feet, this.gems, this.arrows, this.acorns];
+    const was = all.map((h) => [h.solid.count, h.solid.visible] as const);
+    for (const h of all) {
+      h.solid.count = h.xray.count = Math.max(1, h.solid.count);
+      h.visible = true;
+    }
+    return () => all.forEach((h, k) => {
+      h.solid.count = h.xray.count = was[k]![0];
+      h.solid.visible = was[k]![1];
+    });
+  }
+
   /** Rebuild everything from the spec and the editor's state. */
   rebuild() {
     const h = this.host, s = h.spec, show = h.show, sel = h.sel, hover = h.hover;
     this.handles.length = 0;
+    const S = (this.s = h.viewScale());
+    const W = Math.max(1, S * 0.75);
+    for (const x of [this.pucks, this.rings, this.stalks, this.knobs, this.knobsFaint, this.beads, this.beadsFaint, this.gems, this.arrows, this.acorns]) x.k = S;
+    this.feet.k = Math.max(1, S * 0.8);
+    this.rings.k = Math.max(1, S * 0.75);
+    this.pucks.k = Math.max(1, S * 0.85);
     const handle = (hit: Hit, at: V3 | Vector3, rank: number) => this.handles.push({ hit, at: Array.isArray(at) ? new Vector3(at[0], at[1], at[2]) : at.clone(), rank });
     const selNode = sel?.kind === "node" ? sel.name : null;
     const hoverNode = hover && (hover.kind === "node" || hover.kind === "knob") ? hover.name : null;
@@ -145,7 +172,7 @@ export class Overlay {
       const on = (sel?.kind === "edge" && sel.index === k) || (sel?.kind === "via" && sel.edge === k);
       const hot = hover?.kind === "edge" && hover.index === k;
       const a = show.paths;
-      if (on || hot) strips.push({ pts, width: 1.05, color: rgba(on ? COL.sel : COL.hot, on ? 0.9 : 0.6), plain: true, lift: 0.05 });
+      if (on || hot) strips.push({ pts, width: (on ? 1.5 : 1.2) * W, color: rgba(on ? COL.sel : COL.hot, on ? 1 : 0.7), plain: true, lift: 0.05 });
       if (kind === "walk" || GROUND_KINDS.includes(kind)) {
         const sl = slopes(pts), c = new Float32Array(pts.length * 4);
         const base = kind === "walk" ? null : rgba(KIND[kind].color, a);
@@ -155,9 +182,9 @@ export class Overlay {
           const col = v > TOO_STEEP ? bad : v > STEEP ? st : (base ?? ok);
           c.set(col, i * 4);
         }
-        strips.push({ pts, width: kind === "walk" ? 0.62 : 0.7, color: c, dashed: !!KIND[kind].closed });
+        strips.push({ pts, width: (kind === "walk" ? 0.78 : 0.86) * W, color: c, dashed: !!KIND[kind].closed });
       } else {
-        strips.push({ pts, width: 0.7, color: rgba(KIND[kind].color, legal.has(kind) ? a : a * 0.6), dashed: !!KIND[kind].closed });
+        strips.push({ pts, width: 0.86 * W, color: rgba(KIND[kind].color, legal.has(kind) ? a : a * 0.6), dashed: !!KIND[kind].closed });
       }
       if (show.pucks || show.knobs || show.arrows) {
         // The path itself can be picked anywhere along it (pick.ts measures to its line on screen).
@@ -187,8 +214,8 @@ export class Overlay {
       }
       if (name === selNode || h.multi.has(name)) this.rings.add([p[0], p[1] + 0.1, p[2]], k * 1.15, COL.sel);
       if (show.knobs && !n.void) {
-        const top: V3 = [p[0], p[1] + 1.5, p[2]];
-        this.stalks.add(p, [1, 1.5, 1], COL.ink);
+        const top: V3 = [p[0], p[1] + 1.5 * S, p[2]];
+        this.stalks.add(p, [1, 1.5 * S, 1], COL.ink);
         this.knobs.add(top, name === selNode || h.multi.has(name) ? 1.3 : name === hoverNode ? 1.18 : 1, col);
         handle({ kind: "knob", name }, top, 3);
         if (!show.pucks) handle({ kind: "node", name }, p, 1);
@@ -208,8 +235,8 @@ export class Overlay {
             handle({ kind: "via", edge: k, k: i }, p, 2);
           }
           if (show.knobs) {
-            const top: V3 = [p[0], p[1] + 1.1, p[2]];
-            this.stalks.add(p, [0.8, 1.1, 0.8], COL.ink);
+            const top: V3 = [p[0], p[1] + 1.1 * S, p[2]];
+            this.stalks.add(p, [0.8, 1.1 * S, 0.8], COL.ink);
             (own ? this.knobs : this.knobsFaint).add(top, sc * 0.8, on ? COL.sel : own ? "#fff6e3" : "#f9e6c8");
             handle({ kind: "viaKnob", edge: k, k: i }, top, 3);
           }
@@ -239,7 +266,7 @@ export class Overlay {
           const t = (a / 48) * Math.PI * 2;
           ring.push([l.at[0] + Math.cos(t) * l.r, y, l.at[1] + Math.sin(t) * l.r]);
         }
-        extras.push({ pts: ring, width: on ? 0.42 : 0.3, color: rgba(on ? COL.sel : COL.land, 0.95), dashed: !on, lift: 0.15 });
+        extras.push({ pts: ring, width: (on ? 0.42 : 0.3) * W, color: rgba(on ? COL.sel : COL.land, 0.95), dashed: !on, lift: 0.15 });
         const c: V3 = [l.at[0], y, l.at[1]];
         this.pucks.add(c, on ? 1 : 0.8, COL.land);
         handle({ kind: "land", index: i }, c, 2);
@@ -247,8 +274,8 @@ export class Overlay {
         this.beads.add(rim, 1.6, on ? COL.sel : COL.land);
         handle({ kind: "landRim", index: i }, rim, 3);
         if (on) {
-          const top: V3 = [c[0], y + 1.5, c[2]];
-          this.stalks.add(c, [1, 1.5, 1], COL.ink);
+          const top: V3 = [c[0], y + 1.5 * S, c[2]];
+          this.stalks.add(c, [1, 1.5 * S, 1], COL.ink);
           this.knobs.add(top, 1.15, COL.land);
           handle({ kind: "landKnob", index: i }, top, 4);
         }
@@ -258,7 +285,7 @@ export class Overlay {
       (s.brooks ?? []).forEach((b, i) => {
         const pts: V3[] = b.map(([x, z]) => [x, h.groundAt(x, z) + 0.1, z]);
         const on = sel?.kind === "brook" && sel.index === i;
-        if (show.brooks || on) extras.push({ pts, width: on ? 0.9 : 0.7, color: rgba(on ? COL.sel : COL.water, show.brooks ? 0.95 : 0.4), lift: 0.12 });
+        if (show.brooks || on) extras.push({ pts, width: (on ? 0.9 : 0.7) * W, color: rgba(on ? COL.sel : COL.water, show.brooks ? 0.95 : 0.4), lift: 0.12 });
         if (show.brooks) {
           pts.forEach((p, k) => {
             this.beads.add(p, on && sel.k === k ? 1.5 : 1.2, COL.water);
@@ -285,7 +312,7 @@ export class Overlay {
         this.stalks.add([p[0], gy, p[2]], [0.8, Math.max(0.01, p[1] - gy), 0.8], COL.ink);
         if (show.light) handle({ kind: "beacon", name }, p, 3);
         if (show.light && on) {
-          const top: V3 = [p[0], p[1] + 1.2, p[2]];
+          const top: V3 = [p[0], p[1] + 1.2 * S, p[2]];
           this.knobs.add(top, 1, COL.lit);
           handle({ kind: "beaconKnob", name }, top, 4);
         }
@@ -301,7 +328,7 @@ export class Overlay {
           })());
         void l;
         const lift = 0.9;
-        extras.push({ pts: [pa, pb], width: on ? 0.32 : 0.2, color: rgba(on ? COL.lit : COL.dark, show.light ? (on ? 0.95 : 0.6) : 0.35), plain: true, lift });
+        extras.push({ pts: [pa, pb], width: (on ? 0.32 : 0.2) * W, color: rgba(on ? COL.lit : COL.dark, show.light ? (on ? 0.95 : 0.6) : 0.35), plain: true, lift });
       });
     }
     this.gems.end();
@@ -321,7 +348,7 @@ export class Overlay {
           if (pts.length < 2) return;
           const along = e.from === name ? pointAlong(pts, Math.min(0.5, 1.6 / Math.max(1, pathLen(pts)))) : pointAlong(pts, Math.max(0.5, 1 - 1.6 / Math.max(1, pathLen(pts))));
           const dir = new Vector3(along[0] - p[0], 0, along[2] - p[2]).normalize();
-          const at: V3 = [p[0] + dir.x * 1.5, p[1] + 0.45, p[2] + dir.z * 1.5];
+          const at: V3 = [p[0] + dir.x * 1.5 * S, p[1] + 0.45 * S, p[2] + dir.z * 1.5 * S];
           const is = chosen.has(k), own = chosen.get(k);
           const hot = hover?.kind === "arrow" && hover.node === name && hover.edge === k;
           this.arrows.add(at, hot ? 1.35 : is ? 1.15 : 0.9, own ? COL.gold : is ? "#ffe6a8" : "#c9b8a8", 0, dir.clone().setY(0.18).normalize().applyAxisAngle(new Vector3(0, 1, 0), 0));
@@ -339,7 +366,7 @@ export class Overlay {
         const e = s.edges[k];
         if (!e) return;
         const p = pointAlong(edgePoints(s, e), c.at);
-        const at: V3 = [p[0], p[1] + 0.7, p[2]];
+        const at: V3 = [p[0], p[1] + 0.7 * S, p[2]];
         const on = sel?.kind === "treasure" && sel.index === i;
         this.acorns.add(at, on ? 1.4 : 1, COL.gold);
         if (show.treasures) handle({ kind: "treasure", index: i }, at, 3);
@@ -357,7 +384,7 @@ export class Overlay {
         const t = (a / 48) * Math.PI * 2;
         ring.push([pr.at[0] + Math.cos(t) * r, y, pr.at[1] + Math.sin(t) * r]);
       }
-      extras.push({ pts: ring, width: 0.18, color: rgba(COL.sel, 0.95), lift: 0 });
+      extras.push({ pts: ring, width: 0.18 * W, color: rgba(COL.sel, 0.95), lift: 0 });
       const rot = ((pr.rot ?? 0) * Math.PI) / 180;
       const knob: V3 = [pr.at[0] + Math.cos(-rot) * r, y + 0.1, pr.at[1] + Math.sin(-rot) * r];
       this.knobs.add(knob, 1, COL.sel);
@@ -366,7 +393,7 @@ export class Overlay {
 
     // ─── The line being drawn ──────────────────────────────────────────────
     if (h.draft && h.draft.pts.length >= 2) {
-      extras.push({ pts: h.draft.pts, width: 0.5, color: rgba(h.draft.color, 0.95), dashed: true, lift: 0.12 });
+      extras.push({ pts: h.draft.pts, width: 0.5 * W, color: rgba(h.draft.color, 0.95), dashed: true, lift: 0.12 });
       for (const p of h.draft.pts.slice(0, -1)) this.beads.add([p[0], p[1] + 0.15, p[2]], 1.1, h.draft.color);
     }
 

@@ -62,7 +62,7 @@ export class LightTool implements Tool {
     if (!h) return false;
     if (h.kind === "beaconKnob") {
       const b = ed.spec.beacons![h.name]!;
-      this.lifting = { name: h.name, base: new Vector3(b.at[0], BASE_Y + b.h + 1.2, b.at[1]) };
+      this.lifting = { name: h.name, base: new Vector3(b.at[0], BASE_Y + b.h + 1.2 * ed.overlay.s, b.at[1]) };
     } else if (h.kind === "beacon" && this.mode === "beacon") {
       this.moving = h.name;
       ed.doc.select({ kind: "beacon", name: h.name });
@@ -77,7 +77,7 @@ export class LightTool implements Tool {
       const L = this.lifting;
       const g = ed.pick.upright(p.x, p.y, L.base);
       if (!g) return;
-      const h = Math.max(-20, Math.min(40, snapH(g.y - 1.2 - BASE_Y)));
+      const h = Math.max(-20, Math.min(40, snapH(g.y - 1.2 * ed.overlay.s - BASE_Y)));
       ed.doc.live((s) => (s.beacons![L.name]!.h = h));
       ed.bubbles = [{ key: "lift", at: new Vector3(L.base.x, BASE_Y + h, L.base.z), html: `<span class="in bubble">beacon h ${fmtH(h)}</span>`, cls: "", dy: 80 }];
     } else if (this.moving) {

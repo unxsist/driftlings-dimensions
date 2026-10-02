@@ -67,7 +67,7 @@ export class ShapeTool implements Tool {
   drag(p: Ptr) {
     const ed = this.ed, L = this.lifting;
     if (!L) return;
-    const off = L.hit.kind === "knob" ? KNOB : VIA_KNOB;
+    const off = (L.hit.kind === "knob" ? KNOB : VIA_KNOB) * ed.overlay.s;
     const hit = ed.pick.upright(p.x, p.y, L.base.clone().setY(L.base.y + off));
     if (!hit) return;
     const h = Math.max(-20, Math.min(40, snapH(hit.y - off - BASE_Y)));

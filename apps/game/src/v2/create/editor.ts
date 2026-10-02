@@ -65,6 +65,8 @@ export class Editor implements OverlayHost {
   readonly root: HTMLElement;
   record: Island;
   tools = {} as Record<ToolId, Tool>;
+  /** The screen around the island (ui/shell.ts). */
+  ui: { test(): Promise<void> } | null = null;
   tool!: Tool;
   mode: "edit" | "test" = "edit";
 
@@ -263,7 +265,7 @@ export class Editor implements OverlayHost {
       const at = new Vector3(p[0], p[1], p[2]);
       const isSel = sel?.kind === "node" && sel.name === name;
       const isHot = hover && (hover.kind === "node" || hover.kind === "knob") && hover.name === name;
-      if (n.entrance) out.push({ key: `n:${name}:role`, at, html: `<span class="in role ent">Way in</span>`, cls: "", dy: show.knobs ? 74 : 26 });
+      if (n.entrance) out.push({ key: `n:${name}:role`, at, html: `<span class="in role ent">Way in</span>`, cls: "", dy: show.knobs ? 84 : 26 });
       else if (n.exit) out.push({ key: `n:${name}:role`, at, html: `<span class="in role home">Home</span>`, cls: "", dy: show.knobs ? 74 : 26 });
       else if ((show.pucks || show.knobs) && (close || isSel || isHot || degree(s, name) >= 3)) {
         out.push({ key: `n:${name}`, at, html: `<span class="in name">${name}</span>`, cls: isSel ? "sel" : "", dy: show.knobs ? 74 : 24 });
@@ -330,6 +332,10 @@ export class Editor implements OverlayHost {
   groundAt(x: number, z: number) {
     return this.island.groundAt(x, z);
   }
+  viewScale() {
+    const rig = this.world.rig;
+    return MathUtils.clamp(rig.camera.position.distanceTo(rig.target) / 24, 1, 3.2);
+  }
   propRadius(i: number) {
     return this.props.radius(i, this.spec.props);
   }
@@ -379,15 +385,39 @@ export class Editor implements OverlayHost {
   }
 
   // ─── Camera ───────────────────────────────────────────────────────────────
-  /** Look at the whole island. */
+  /**
+   * Look at the whole island, in the part of the screen the rail and the panel leave free (the
+   * island's middle in the middle of that, all of it in view).
+   */
   frameIsland(instant = false) {
-    const b = bounds(this.spec, 6);
+    const b = bounds(this.spec, 5);
+    // The island as grown reaches past its paths: frame all of it.
+    const isl = this.island.current?.gen.decor.island;
+    if (isl) {
+      b.x0 = Math.min(b.x0, isl.cx - isl.rx);
+      b.x1 = Math.max(b.x1, isl.cx + isl.rx);
+      b.z0 = Math.min(b.z0, isl.cz - isl.rz);
+      b.z1 = Math.max(b.z1, isl.cz + isl.rz);
+    }
     const rig = this.world.rig;
-    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
-    const span = Math.max(b.x1 - b.x0, (b.z1 - b.z0) * 1.3);
-    // dist = lerp(78, 4.2, zoom^0.7): pick the zoom whose distance shows the whole span.
-    const want = MathUtils.clamp(span * 1.25, 18, 78);
-    const z = Math.pow(MathUtils.clamp((78 - want) / (78 - 4.2), 0, 1), 1 / 0.7);
+    const free = this.freeArea();
+    const span = Math.max(b.x1 - b.x0, b.z1 - b.z0);
+    // Solve for the zoom whose distance shows the span across the free width (dist and fov follow the rig).
+    let z = 0;
+    for (let k = 0; k <= 40; k++) {
+      const zz = k / 40;
+      const dist = MathUtils.lerp(78, 4.2, Math.pow(zz, 0.7)), fov = MathUtils.lerp(30, 42, zz);
+      const visH = 2 * dist * Math.tan(MathUtils.degToRad(fov) / 2);
+      const visW = visH * (innerWidth / innerHeight) * (free.w / innerWidth);
+      if (Math.min(visW, (visH * free.h) / innerHeight * 1.5) >= span * 1.12) z = zz;
+    }
+    const dist = MathUtils.lerp(78, 4.2, Math.pow(z, 0.7)), fov = MathUtils.lerp(30, 42, z);
+    const perPx = (2 * dist * Math.tan(MathUtils.degToRad(fov) / 2)) / innerHeight;
+    // Shift so the island sits in the middle of the free area, not the screen.
+    const offX = (innerWidth / 2 - free.cx) * perPx, offY = (innerHeight / 2 - free.cy) * perPx;
+    const yaw = rig.yaw;
+    const cx = (b.x0 + b.x1) / 2 + Math.cos(yaw) * offX + Math.sin(yaw) * offY * 1.4;
+    const cz = (b.z0 + b.z1) / 2 - Math.sin(yaw) * offX + Math.cos(yaw) * offY * 1.4;
     rig.goal.set(cx, b.y, cz);
     rig.zoomGoal = z;
     if (instant) {
@@ -395,6 +425,19 @@ export class Editor implements OverlayHost {
       rig.zoom = z;
     }
   }
+
+  /** The part of the screen not covered by the editor's boards (px). */
+  freeArea(): { cx: number; cy: number; w: number; h: number } {
+    const r = (sel: string) => this.root.querySelector(sel)?.getBoundingClientRect();
+    const rail = r(".ce-rail"), panel = r(".ce-panel"), top = r(".ce-sign");
+    const portrait = innerWidth < innerHeight;
+    const x0 = !portrait && rail?.width ? rail.right : 0;
+    const x1 = !portrait && panel?.width ? panel.left : innerWidth;
+    const y0 = top?.height ? top.bottom : 0;
+    const y1 = portrait && panel?.height ? panel.top : innerHeight;
+    return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: Math.max(200, x1 - x0), h: Math.max(200, y1 - y0) };
+  }
+
   /** Bring a spot to the middle of the view (a little closer if far out). */
   flyTo(at: V3, zoom?: number) {
     const rig = this.world.rig;
@@ -454,16 +497,16 @@ export class Editor implements OverlayHost {
       this.gesture = null;
     };
     c.addEventListener("pointerdown", (e) => this.down(e));
-    addEventListener("pointermove", (e) => this.move(e));
-    addEventListener("pointerup", (e) => this.up(e));
-    addEventListener("pointercancel", (e) => this.up(e, true));
+    window.addEventListener("pointermove", (e) => this.move(e));
+    window.addEventListener("pointerup", (e) => this.up(e));
+    window.addEventListener("pointercancel", (e) => this.up(e, true));
     c.addEventListener("pointerleave", () => {
       if (this.mode !== "edit" || this.gesture) return;
       this.setHover(null);
       this.props.hideGhost();
     });
-    addEventListener("keydown", (e) => this.key(e));
-    addEventListener("keyup", (e) => {
+    window.addEventListener("keydown", (e) => this.key(e));
+    window.addEventListener("keyup", (e) => {
       if (e.key === " ") this.spaceDown = false;
     });
     addEventListener("blur", () => (this.spaceDown = false));
@@ -536,15 +579,17 @@ export class Editor implements OverlayHost {
     window.clearTimeout(this.longPress);
     this.gesture = null;
     const p = this.ptr(e);
+    const slop = g.touch ? 12 : 5;
     if (g.kind === "tool") {
       this.tool.release?.(p);
       this.doc.end();
+      // A handle pressed and let go without moving: that's a tap on it.
+      if (!cancelled && g.moved <= slop) this.tool.tap?.(p);
       this.overlay.rebuild();
       this.relabel();
       return;
     }
     if (cancelled) return;
-    const slop = g.touch ? 12 : 5;
     if (g.kind === "pending" && g.moved <= slop) this.tool.tap?.(p);
     else if (g.kind === "orbit" && g.button === 2 && g.moved <= slop) this.context(p);
   }
@@ -668,6 +713,12 @@ export class Editor implements OverlayHost {
   frame(t: number, dt: number) {
     const world = this.world;
     this.controls.cam.update(dt);
+    // Handles keep their size on screen: redraw when the camera has moved in or out enough.
+    const vs = this.viewScale();
+    if (Math.abs(vs - this.overlay.s) / this.overlay.s > 0.08) {
+      this.overlay.rebuild();
+      this.relabel();
+    }
     world.update(t, dt, [], new Vector2(-9, -9));
     if (this.stage) {
       this.stage.entrance.update(t, dt, world.rig.camera.position);

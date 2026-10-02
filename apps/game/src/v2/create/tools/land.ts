@@ -65,23 +65,16 @@ export class LandTool implements Tool {
       if (h && (h.kind === "landKnob" || h.kind === "landRim" || h.kind === "land")) {
         ed.doc.select({ kind: "land", index: h.index });
         const l = ed.spec.lands![h.index]!;
-        this.grabbed = { hit: h, base: new Vector3(l.at[0], BASE_Y + l.h + 1.5, l.at[1]) };
+        this.grabbed = { hit: h, base: new Vector3(l.at[0], BASE_Y + l.h + 1.5 * ed.overlay.s, l.at[1]) };
         ed.doc.begin();
         return true;
       }
       // Drag on open ground: a new meadow, as big as the drag.
       const g = ed.groundUnder(p, BASE_Y);
       if (!g || !g.onIsland) return false;
-      const at: [number, number] = [round(g.p.x), round(g.p.z)];
-      const h0 = snapH(g.p.y - BASE_Y);
+      // The meadow is made once the drag moves (a tap on the ground makes nothing).
+      this.grabbed = { hit: { kind: "new", index: -1, at: [round(g.p.x), round(g.p.z)] }, base: g.p.clone() };
       ed.doc.begin();
-      let index = 0;
-      ed.doc.live((s) => {
-        (s.lands ??= []).push({ at, r: 2, h: h0 });
-        index = s.lands.length - 1;
-      });
-      ed.doc.select({ kind: "land", index });
-      this.grabbed = { hit: { kind: "new", index, at } };
       return true;
     }
     const h = ed.handleAt(p, ["brookPt"]);
@@ -98,6 +91,14 @@ export class LandTool implements Tool {
     const ed = this.ed, G = this.grabbed;
     if (!G) return;
     const hit = G.hit;
+    if (hit.kind === "new" && hit.index < 0) {
+      const h0 = snapH(G.base!.y - BASE_Y);
+      ed.doc.live((s) => {
+        (s.lands ??= []).push({ at: hit.at, r: 1.5, h: h0 });
+        hit.index = s.lands.length - 1;
+      });
+      ed.doc.select({ kind: "land", index: hit.index });
+    }
     if (hit.kind === "new" || hit.kind === "landRim") {
       const l = ed.spec.lands![hit.index]!;
       const g = ed.pick.plane(p.x, p.y, BASE_Y + l.h);
@@ -109,7 +110,7 @@ export class LandTool implements Tool {
     } else if (hit.kind === "landKnob" && G.base) {
       const g = ed.pick.upright(p.x, p.y, G.base);
       if (g) {
-        const h = Math.max(-20, Math.min(40, snapH(g.y - 1.5 - BASE_Y)));
+        const h = Math.max(-20, Math.min(40, snapH(g.y - 1.5 * ed.overlay.s - BASE_Y)));
         ed.doc.live((s) => (s.lands![hit.index]!.h = h));
         const l = ed.spec.lands![hit.index]!;
         ed.tierAt = [l.at[0], BASE_Y + h, l.at[1]];

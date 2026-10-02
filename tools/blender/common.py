@@ -644,3 +644,19 @@ def tube(name, pts, radius, mat=None, res=8, taper=None, bevel_res=2):
     ob = mesh_object(name, me)
     shade_smooth(ob)
     return ob
+
+
+def save_jpg(src, dst, quality=88):
+    """Write a PNG (e.g. a contact sheet) out as a JPEG, for review pages."""
+    im = bpy.data.images.load(src)
+    sc = bpy.context.scene
+    s = sc.render.image_settings
+    old = (s.file_format, s.quality, s.color_mode)
+    s.file_format = 'JPEG'
+    s.quality = quality
+    s.color_mode = 'RGB'
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    im.save_render(dst, scene=sc)
+    s.file_format, s.quality, s.color_mode = old
+    bpy.data.images.remove(im)
+    print("JPG", dst)

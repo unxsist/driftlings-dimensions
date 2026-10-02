@@ -1,0 +1,264 @@
+import { Group, Vector2, Vector3, Vector4, type Object3D } from "three/webgpu";
+import { fbm } from "@driftlings/field";
+import { Terrain } from "../terrain/terrain";
+import { terrainLook } from "../terrain/terrainMaterial";
+import { LanternLights, MAX_LANTERNS, SpiritMotes, lanternUniforms, spiritMaterial } from "./spirit";
+import { Fireflies } from "./particles";
+import { heightOf, loadRocks, loadTree, placeTree, swayTrees, type Tree } from "./props";
+import { BloomFlowers, Butterflies, loadBridge, makeFlowers, makeMushrooms } from "./decor";
+import { Grass, scatterGrass } from "./grass";
+import type { WorldDef } from "./worldDefs";
+import { themeOf } from "./theme";
+import { scatterTheme, themedBigs, tintRock } from "./themeDecor";
+import { mergeStatic } from "../gfx/mergeStatic";
+import { placeProps } from "./placedProps";
+import { disposeObject } from "./dispose";
+import type { Shell } from "./shell";
+
+export interface DressOptions {
+  /** Footpaths to mow through the grass (lines of points in world units). */
+  paths: Vector3[][];
+  /** Include the decorative footbridge (the beauty scene) or leave the brook open (the level). */
+  bridge?: boolean;
+  grassDensity?: number;
+  /** The level has lantern-bearers: give their lanterns real lights. (Every point light costs
+   * every lit pixel, lit or not, so levels without lanterns go without.) */
+  lanterns?: boolean;
+  /**
+   * The island's terrain, already on show (the editor re-dressing after a re-bake): this dressing
+   * takes it over, and dresses its latest bake. Without it, the dressing bakes `def.field` itself.
+   */
+  terrain?: Terrain;
+}
+
+/** Grass is scattered at the densest setting; the density setting draws a share of it. */
+const GRASS_MAX = 1.5;
+
+/**
+ * Dress an island in the shell: its terrain, the big props and rocks (merged), grass, flowers and
+ * buds, mushrooms, the world's scatter, the level's brooks, lantern posts and props, fireflies and
+ * butterflies. Everything goes under one group; `dispose()` takes it out and frees it all (the
+ * terrain too, unless a later dressing has taken it over), so the island can be re-dressed.
+ */
+export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) {
+  const groundHeight = def.heightAt;
+  const theme = themeOf(def.theme);
+  terrainLook.stoneMoss.value = def.stoneMoss ?? theme.stoneMoss;
+  const q = new URLSearchParams(location.search);
+  const { scene, rig, center, renderer } = shell;
+  const root = new Group();
+  root.name = "island";
+  scene.add(root);
+
+  // Start parsing the models while the terrain is baked and meshed (they're downloading already).
+  const treeP = loadTree(), bigsP = themedBigs(theme), rockP = loadRocks();
+  const propsP = def.props?.length ? placeProps(def.props, groundHeight) : null;
+  const terrain = o.terrain ?? new Terrain((await def.field).slice());
+  const spiritBytes = def.spiritFieldUrl ? new Uint8Array(await (await fetch(def.spiritFieldUrl)).arrayBuffer()) : null;
+  root.add(terrain.group);
+  // Spirit levels: the spirit structures, meshed like terrain and drawn as aurora glass.
+  const spiritTerrain = spiritBytes ? new Terrain(spiritBytes.slice()) : null;
+  let spiritMotes: SpiritMotes | null = null;
+  const lanternLights = new LanternLights(o.lanterns ? 4 : 0);
+  root.add(lanternLights.group);
+  if (spiritTerrain) {
+    spiritTerrain.setGhost(true, spiritMaterial());
+    root.add(spiritTerrain.group);
+    await spiritTerrain.ready;
+    const seeds: Vector3[] = [];
+    for (const m of spiritTerrain.initial) for (let v = 0; v < m.positions.length; v += 3 * 7) if (m.normals[v + 1]! > 0.5) seeds.push(new Vector3(m.positions[v]!, m.positions[v + 1]!, m.positions[v + 2]!));
+    spiritMotes = new SpiritMotes(seeds);
+    root.add(spiritMotes.fx.mesh);
+  }
+  /** Lantern positions (world units) this frame: they light spirit structures and the scene. */
+  let lanterns: Vector3[] = [];
+  let spiritAwake = new Set<number>();
+  function setLanterns(spots: Vector3[]) {
+    lanterns = spots;
+    for (let k = 0; k < MAX_LANTERNS; k++) {
+      const s = spots[k], u = lanternUniforms.spots.array[k] as Vector4;
+      if (s) u.set(s.x, s.y, s.z, 1);
+      else u.set(0, -999, 0, 0);
+    }
+  }
+  terrain.onUpdate = () => (rig.occluders = terrain.chunks);
+  rig.occluders = terrain.chunks;
+  await terrain.ready;
+  const unsetGround = shell.setGround(() => terrain.chunks);
+
+  const walkables: Object3D[] = [...terrain.chunks];
+  if (o.bridge) {
+    const { bridge } = await loadBridge();
+    bridge.position.set(29, groundHeight(29, 24.6) - 0.12, 24.6);
+    bridge.rotation.y = -1.21;
+    bridge.scale.setScalar(1.15);
+    root.add(bridge);
+    walkables.push(bridge);
+  }
+
+  const treeSrc = await treeP;
+  const treeH = heightOf(treeSrc);
+  const trees: Tree[] = [];
+  // The worlds' "trees": oaks in the Meadow; giant crystals, ruins and giant mushrooms elsewhere
+  // (from the Blender kits; oaks if a kit isn't there).
+  const bigs = await bigsP;
+  // Props that never move (the world's big props, rocks): merged into a few meshes below.
+  const statics = new Group();
+  statics.name = "statics";
+  root.add(statics);
+  for (const [x, z, h, rot, seed] of def.trees) {
+    const big = bigs?.(seed, h);
+    if (big) {
+      big.position.set(x, groundHeight(x, z) - 0.1, z);
+      big.rotation.y = rot;
+      statics.add(big);
+      continue;
+    }
+    const tr = placeTree(treeSrc, new Vector3(x, groundHeight(x, z) - 0.15, z), h / treeH, rot, seed);
+    trees.push(tr);
+    root.add(tr.group);
+  }
+  const rockSrc = await rockP;
+  let rs = 7;
+  const rr = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
+  const pathPts = o.paths.flat();
+  const pathDist = (x: number, z: number) => {
+    let d = Infinity;
+    for (const p of pathPts) d = Math.min(d, (p.x - x) ** 2 + (p.z - z) ** 2);
+    return Math.sqrt(d);
+  };
+  if (theme.rockTint !== "#ffffff") for (const r of rockSrc) tintRock(r, theme.rockTint);
+  for (const [x, z, sc] of def.rocks(rr, pathDist)) {
+    const r = rockSrc[Math.floor(rr() * rockSrc.length)]!.clone();
+    r.position.set(x, groundHeight(x, z) - 0.08, z);
+    r.scale.setScalar(sc);
+    r.rotation.y = rr() * 6.28;
+    statics.add(r);
+  }
+  mergeStatic(statics);
+
+  // Grass is scattered at the densest setting; the density setting draws a share of it.
+  const scattered = scatterGrass(terrain.latest, Math.round((o.grassDensity ?? Number(q.get("grass") ?? 150)) * GRASS_MAX), def.grassExclude, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)), def.steepGrass);
+  const grass = new Grass(scattered.blades, scattered.shapes, shell.webgpu);
+  grass.setDensity(theme.grassK / GRASS_MAX);
+  grass.sunDir.value.copy(shell.sunDir);
+  root.add(grass.mesh);
+
+  const flowerSpots: { p: Vector3; s: number; kind: number }[] = [];
+  for (let i = 0; i < scattered.blades.length; i += 4 * 7) {
+    const x = scattered.blades[i]!, y = scattered.blades[i + 1]!, z = scattered.blades[i + 2]!;
+    const drift = fbm(x * 0.13, 0, z * 0.13, 3);
+    const nearPath = pathDist(x, z);
+    const chance = (drift > 0.56 ? (drift - 0.56) * 5 : 0) + (nearPath > 0.7 && nearPath < 1.8 ? 0.35 : 0);
+    if (((x * 928.37 + z * 311.9) % 1 + 1) % 1 < chance) flowerSpots.push({ p: new Vector3(x, y, z), s: 1.1 + ((x * 17.3) % 1 + 1) % 1 * 0.9, kind: Math.floor((drift * 97) % 3) });
+  }
+  // Along the driftlings' way some flowers wait as buds and open as driftlings pass.
+  const budSpots: typeof flowerSpots = [];
+  for (let i = 0; i < scattered.blades.length && budSpots.length < 140; i += 4 * 3) {
+    const x = scattered.blades[i]!, y = scattered.blades[i + 1]!, z = scattered.blades[i + 2]!;
+    const d = pathDist(x, z);
+    if (d > 0.55 && d < 1.5 && ((x * 517.3 + z * 91.7) % 1 + 1) % 1 < 0.22) budSpots.push({ p: new Vector3(x, y, z), s: 1.2 + ((x * 7.7) % 1 + 1) % 1 * 0.7, kind: Math.floor(((x * 3.1 + z * 5.3) % 3 + 3) % 3) });
+  }
+  const buds = await BloomFlowers.create(budSpots);
+  root.add(buds.group);
+  const flowers = await makeFlowers(flowerSpots);
+  root.add(flowers);
+
+  const mushSpots: { p: Vector3; s: number; kind: number; rot: number }[] = [];
+  for (const [cx, cz, n] of def.mushrooms) {
+    for (let k = 0; k < n; k++) {
+      const a = k * 2.4 + cx, r = 0.4 + (k % 3) * 0.35;
+      const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      mushSpots.push({ p: new Vector3(x, groundHeight(x, z) - 0.03, z), s: 1.4 + (k % 4) * 0.35, kind: k % 3, rot: a });
+    }
+  }
+  const mushrooms = await makeMushrooms(mushSpots);
+  root.add(mushrooms.group);
+
+  const themeUpdate = await scatterTheme(root as never, theme, def, pathDist);
+  const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
+    const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
+    return sp.clone().setY(sp.y + 1.1);
+  }));
+  root.add(butterflies.group);
+
+  const extras = def.extras?.(root);
+
+  const onIsland = () => {
+    for (;;) {
+      const { cx, cz, rx, rz } = def.island;
+      const x = cx + (Math.random() - 0.5) * 2 * rx, z = cz + (Math.random() - 0.5) * 2 * rz;
+      if (Math.hypot((x - cx) / rx, (z - cz) / rz) < 1) return new Vector3(x, groundHeight(x, z) + 0.6 + Math.random() * 2.5, z);
+    }
+  };
+  // Room for twice the world's fireflies (a level may want more); the weather says how many are out.
+  const fireflies = new Fireflies(theme.fireflies[0] * 2, onIsland);
+  root.add(fireflies.fx.mesh);
+
+  const placed = await propsP;
+  if (placed) root.add(placed);
+
+  // The time of day: fireflies come out and mushrooms glow as it gets dark; the grass's backlight.
+  // (And the weather: how many fireflies.)
+  const stopLight = shell.onLight((k, d) => {
+    fireflies.shown = Math.min(fireflies.fx.count, Math.round(theme.fireflies[0] * shell.fireflyShare));
+    fireflies.fx.intensity.value = (0.3 + (1 - k) * 2.5) * theme.fireflies[1];
+    mushrooms.setGlow(Math.max((1 - k) * 1.6, theme.mushroomGlow));
+    grass.sunDir.value.copy(d);
+  });
+
+  let fireflyTick = 0;
+  const dressing = {
+    def, root, theme, terrain, spiritTerrain, spiritBytes, grass, buds, flowers, mushrooms, fireflies, butterflies, walkables, setLanterns,
+    /** Called when a lantern first wakes a spirit structure (with a point on it). */
+    onSpiritWake: undefined as ((at: Vector3) => void) | undefined,
+    /** Grass density as a share of the default (0.2 … 1.5). */
+    setGrass: (k: number) => grass.setDensity((k * theme.grassK) / GRASS_MAX),
+    /** The island's part of a frame: its life, the grass bending round the Driftlings. */
+    update(t: number, dt: number, driftlings: Vector3[], cursor: Vector2) {
+      fireflies.update(t, dt);
+      extras?.update(dt);
+      spiritMotes?.update(dt, lanterns, lanternUniforms.radius.value);
+      // A lantern coming within reach of a spirit structure wakes it: tell whoever listens (once per approach).
+      if (spiritMotes) {
+        const awake = new Set<number>();
+        lanterns.forEach((l, k) => {
+          const s = spiritMotes!.nearest(l, lanternUniforms.radius.value * 0.8);
+          if (!s) return;
+          awake.add(k);
+          if (!spiritAwake.has(k)) dressing.onSpiritWake?.(s);
+        });
+        spiritAwake = awake;
+      }
+      lanternLights.update(lanterns, t);
+      swayTrees(trees, t, grass.wind.value);
+      grass.setTramplers(driftlings);
+      grass.compute(renderer);
+      themeUpdate(dt);
+      butterflies.update(t, dt, driftlings);
+      if (++fireflyTick % 3 === 0) fireflies.attract = shell.pickGround(cursor);
+    },
+    /**
+     * Take the island out of the scene and free all it holds: its terrain too, unless a later
+     * dressing has taken it over (`DressOptions.terrain`).
+     */
+    dispose() {
+      stopLight();
+      setLanterns([]);
+      unsetGround();
+      // Still ours (no later dressing took it over): the terrain goes too.
+      if (terrain.group.parent === root) {
+        const chunks = new Set<Object3D>(terrain.chunks);
+        if (rig.occluders.every((c) => chunks.has(c))) rig.occluders = [];
+        terrain.dispose();
+      }
+      spiritTerrain?.dispose();
+      extras?.dispose?.();
+      grass.dispose();
+      disposeObject(root);
+    },
+  };
+  return dressing;
+}
+
+export type Dressing = Awaited<ReturnType<typeof dressIsland>>;

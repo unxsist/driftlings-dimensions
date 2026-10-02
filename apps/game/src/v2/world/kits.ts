@@ -10,14 +10,23 @@ export type KitName = "meadow" | "crystal" | "cloud" | "mushroom" | "items" | "g
 
 const cache = new Map<KitName, Promise<Map<string, Object3D>>>();
 
+/**
+ * The kits' geometries, materials and textures: every clone of a part shares them, so they
+ * outlive any one island or level (world/dispose.ts leaves them alone).
+ */
+export const kitShared = new WeakSet<object>();
+
 function prepare(root: Object3D) {
   root.traverse((o) => {
     const m = o as Mesh;
     if (!m.isMesh) return;
     m.castShadow = true;
     m.receiveShadow = true;
+    kitShared.add(m.geometry);
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     for (const mat of mats as MeshStandardMaterial[]) {
+      kitShared.add(mat);
+      for (const v of Object.values(mat)) if (v && (v as { isTexture?: boolean }).isTexture) kitShared.add(v as object);
       // The kits bake ambient occlusion into COLOR_0: multiply it in.
       if (m.geometry.getAttribute("color")) mat.vertexColors = true;
       // Glowing bits: let them bloom a little.

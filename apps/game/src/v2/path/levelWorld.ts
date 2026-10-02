@@ -7,6 +7,7 @@ import { makeStream } from "../world/water";
 import { Mist } from "../world/particles";
 import { themeOf } from "../world/theme";
 import { Signposts } from "./signposts";
+import { disposeObject } from "../world/dispose";
 
 /** Every written level, by file name (the dev server reloads when one changes). */
 const FILES = import.meta.glob("../../../../../packages/levels3/levels/*.level.json5", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -26,8 +27,15 @@ export const allLevelFiles = (): string[] => Object.keys(FILES).map((f) => f.spl
  * its island's terrain (`field`, the slow part) — or it comes from the cache of an earlier visit.
  */
 export function loadLevel(name: string): { gen: Generated; field: Promise<Uint8Array>; def: WorldDef } {
-  const text = levelText(name);
-  const field = bakedField(name, text);
+  return loadLevelFromText(name, levelText(name));
+}
+
+/**
+ * A level from its text (a community level, the editor's draft), the same way: `key` names it
+ * (the baked-terrain cache keeps one island per key).
+ */
+export function loadLevelFromText(key: string, text: string): { gen: Generated; field: Promise<Uint8Array>; def: WorldDef } {
+  const field = bakedField(key, text);
   const gen = generate(parseSpec(text));
   return { gen, field, def: worldDefOf(gen, field) };
 }
@@ -100,6 +108,8 @@ export function worldDefOf(gen: Generated, field: Promise<Uint8Array>): WorldDef
   };
   return {
     field,
+    props: gen.spec.props,
+    weather: gen.spec.weather,
     size: t.size,
     heightAt,
     sun: { az: 0.3, el: 0.42, tod: gen.spec.decor?.tod ?? themeOf(gen.spec.world).tod },
@@ -136,13 +146,19 @@ export function worldDefOf(gen: Generated, field: Promise<Uint8Array>): WorldDef
       scene.add(posts.group);
       parts.push(posts);
       const signs = new Signposts(gen, themeOf(gen.spec.world));
+      let gone = false;
       void signs.load().then((ok) => {
+        // The island was taken down while the kit loaded: the signposts go too.
+        if (gone) return disposeObject(signs.group);
         if (!ok) return;
         scene.add(signs.group);
         posts.group.visible = false;
         parts.push(signs);
       });
-      return { update: (dt: number) => parts.forEach((p) => p.update(dt, performance.now() / 1000)) };
+      return {
+        update: (dt: number) => parts.forEach((p) => p.update(dt, performance.now() / 1000)),
+        dispose: () => (gone = true),
+      };
     },
   };
 }

@@ -1,0 +1,258 @@
+import { Color, DirectionalLight, HemisphereLight, PMREMGenerator, Raycaster, Scene, Vector2, Vector3, type Group, type Object3D, type WebGPURenderer } from "three/webgpu";
+import { exponentialHeightFogFactor, fog, float, rangeFogFactor, uniform } from "three/tsl";
+import { makeSky } from "./sky";
+import { Post, look } from "../gfx/pipeline";
+import { CameraRig } from "../gfx/cameraRig";
+import { cutaway } from "../gfx/cutaway";
+import { makeCloudSea } from "./cloudSea";
+import { Motes } from "./particles";
+import { Birds } from "./birds";
+import { Dirt } from "./dirt";
+import { applyPalette, themeOf, palette, type Theme } from "./theme";
+import { nightSky } from "./themeDecor";
+import { installLocalLights, syncLocalLights } from "../gfx/localLights";
+import type { Weather } from "./worldDefs";
+import { disposeObject } from "./dispose";
+
+export interface ShellOptions {
+  renderer: WebGPURenderer;
+  webgpu: boolean;
+  /** Which world's look (meadow, crystal, cloud, mushroom). */
+  theme?: string;
+  /** Sun azimuth/elevation (radians) and the default time of day (0 dusk … 1 noon). */
+  sun: { az: number; el: number; tod: number };
+  /** The level's size (world units): the sun's shadows, the motes and the birds centre on it. */
+  size: [number, number, number];
+  /** Where the camera looks at first. */
+  overview: Vector3;
+  /** The level's own sky and air, if it has any. */
+  weather?: Weather;
+}
+
+/** The time of day's light, as the island's dressing needs it: how much day (0 … 1) and the sun. */
+export type LightListener = (day: number, sunDir: Vector3) => void;
+
+/** The world's own motes. */
+const MOTES = 420;
+const radians = (deg: number) => (deg * Math.PI) / 180;
+/** A weather amount (0 … 1, unset = ½) as a share of the world's own: ½ is 1, 1 is twice. */
+export const share = (v: number | undefined) => (v === undefined ? 1 : v * 2);
+
+/**
+ * What stays when the island changes: the scene, the sky and its stars, sun and sky light, fog,
+ * the camera rig, the post chain, and the air (the cloud sea, motes, birds, the dirt bursts).
+ * `dressIsland()` (world/dressing.ts) puts an island in it, and can be undone and redone.
+ */
+export async function buildShell(o: ShellOptions) {
+  const { renderer } = o;
+  const SIZE = o.size;
+  let theme: Theme = themeOf(o.theme);
+  applyPalette(theme);
+  const q = new URLSearchParams(location.search);
+  const scene = new Scene();
+  installLocalLights(renderer, scene);
+  /** The level's weather, as the level gives it (`setWeather` changes it). */
+  const weather: Weather = { ...o.weather };
+  /** The sun's direction (radians; `?sunAz=` in radians too). */
+  let sunAz = Number(q.get("sunAz") ?? (weather.sunAz !== undefined ? radians(weather.sunAz) : o.sun.az));
+  const sunEl = Number(q.get("sunEl") ?? o.sun.el);
+  const sunDir = new Vector3(Math.sin(sunAz) * Math.cos(sunEl), Math.sin(sunEl), Math.cos(sunAz) * Math.cos(sunEl)).normalize();
+
+  const sky = makeSky(sunDir);
+  sky.below.value.set(theme.sky.below);
+  scene.add(sky.mesh);
+  /** Stars and the moon, in the night worlds. */
+  let night: Group | null = null;
+  if (theme.night) scene.add((night = nightSky(sunDir)));
+  {
+    const envScene = new Scene();
+    envScene.add(makeSky(sunDir).mesh);
+    scene.environment = new PMREMGenerator(renderer).fromScene(envScene, 0.02).texture;
+    scene.environmentIntensity = 0.55;
+  }
+  const hemi = new HemisphereLight("#ffe2c2", "#7a5f8a", 0.75);
+  scene.add(hemi);
+  const sun = new DirectionalLight("#ffc07a", 5.5);
+  const center = new Vector3(SIZE[0] / 2, 12, SIZE[2] / 2);
+  sun.position.copy(center).addScaledVector(sunDir, 60);
+  sun.target.position.copy(center);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const sc = sun.shadow.camera;
+  sc.left = sc.bottom = -40;
+  sc.right = sc.top = 40;
+  sc.near = 1;
+  sc.far = 160;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.04;
+  scene.add(sun, sun.target);
+
+  // The haze: the world's own, as much as the level asks for, times the player's setting.
+  const hazeAmt = uniform(0.85 * theme.haze * share(weather.haze));
+  /** The player's haze setting (× the grade): 1 until the settings say otherwise. */
+  let hazeSetting = 1;
+  const applyHaze = () => (hazeAmt.value = 0.85 * theme.haze * share(weather.haze) * hazeSetting);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  scene.fogNode = fog(palette.fog, (rangeFogFactor(float(140), float(520)) as any).mul(hazeAmt).max((exponentialHeightFogFactor(float(0.0035), float(3)) as any).mul(hazeAmt)));
+
+  const rig = new CameraRig();
+  rig.setOverview(o.overview);
+
+  scene.add(makeCloudSea(center.x, center.z, -18));
+  // Room for twice the world's motes (a level may want more); as many as the weather says are out.
+  const motes = new Motes(MOTES * 2, center.clone().setY(14), new Vector3(SIZE[0], 10, SIZE[2]));
+  motes.tint = theme.motes;
+  const applyMotes = () => (motes.shown = Math.min(MOTES * 2, Math.round(MOTES * share(weather.motes))));
+  applyMotes();
+  scene.add(motes.fx.mesh);
+  const dirt = new Dirt();
+  scene.add(dirt.fx.mesh);
+  const birds = new Birds(center);
+  scene.add(birds.group);
+
+  rig.update(0.016);
+  renderer.render(scene, rig.camera);
+  const pipeline = new Post(renderer, scene, rig.camera, sun, o.webgpu);
+
+  addEventListener("resize", () => {
+    renderer.setSize(innerWidth, innerHeight, false);
+    rig.camera.aspect = innerWidth / innerHeight;
+    rig.camera.updateProjectionMatrix();
+  });
+
+  const lightListeners = new Set<LightListener>();
+  let day = 1;
+  let tod = 0;
+  let dayCols = { zen: new Color(theme.sky.day.zen), mid: new Color(theme.sky.day.mid), hor: new Color(theme.sky.day.hor) };
+  let duskCols = { zen: new Color(theme.sky.dusk.zen), mid: new Color(theme.sky.dusk.mid), hor: new Color(theme.sky.dusk.hor) };
+  function setTimeOfDay(t: number) {
+    tod = t;
+    const el = -0.06 + t * 0.9;
+    const d = new Vector3(Math.sin(sunAz) * Math.cos(el), Math.sin(el), Math.cos(sunAz) * Math.cos(el)).normalize();
+    sunDir.copy(d);
+    sky.sun.value.copy(d);
+    sun.position.copy(center).addScaledVector(d, 60);
+    const k = Math.min(1, Math.max(0, (t - 0.05) / 0.5));
+    day = k;
+    sky.zenith.value.lerpColors(duskCols.zen, dayCols.zen, k);
+    sky.mid.value.lerpColors(duskCols.mid, dayCols.mid, k);
+    sky.horizon.value.lerpColors(duskCols.hor, dayCols.hor, k);
+    sun.intensity = (0.4 + 5.1 * k) * theme.sunK;
+    sun.color.setHSL(0.07 + 0.03 * k, 0.9 - 0.3 * Math.max(0, t - 0.5), 0.6 + 0.15 * k);
+    if (theme.sunColor) sun.color.set(theme.sunColor);
+    hemi.intensity = (0.35 + 0.45 * k) * theme.hemiK;
+    hemi.color.lerpColors(new Color("#8a7ab8"), new Color(theme.hemi[0]), k);
+    hemi.groundColor.set(theme.hemi[1]);
+    for (const l of lightListeners) l(k, d);
+  }
+  // Daytime worlds sit in the golden hour at the latest (the logo's sunset); night stays night.
+  // A level's own time of day is kept as it is.
+  const defaultTod = (levelTod: number) => {
+    if (weather.tod !== undefined) return weather.tod;
+    return !theme.night && levelTod > 0.3 ? Math.min(levelTod, 0.5) : levelTod;
+  };
+  setTimeOfDay(Number(q.get("tod") ?? defaultTod(o.sun.tod ?? theme.tod)));
+
+  /** Another world's look on the same shell (the editor's world choice): sky, light, palette, air. */
+  function setTheme(id: string) {
+    theme = themeOf(id);
+    applyPalette(theme);
+    sky.below.value.set(theme.sky.below);
+    dayCols = { zen: new Color(theme.sky.day.zen), mid: new Color(theme.sky.day.mid), hor: new Color(theme.sky.day.hor) };
+    duskCols = { zen: new Color(theme.sky.dusk.zen), mid: new Color(theme.sky.dusk.mid), hor: new Color(theme.sky.dusk.hor) };
+    if (theme.night && !night) scene.add((night = nightSky(sunDir)));
+    if (!theme.night && night) {
+      disposeObject(night);
+      night = null;
+    }
+    motes.tint = theme.motes;
+    applyHaze();
+    setTimeOfDay(defaultTod(theme.tod));
+  }
+
+  const ray = new Raycaster();
+  /** What the ground is made of (the dressing's terrain chunks), for picking. */
+  let ground: () => Object3D[] = () => [];
+  /** Terrain point under a screen position (NDC). */
+  function pickGround(ndc: Vector2): Vector3 | null {
+    ray.setFromCamera(ndc, rig.camera);
+    return ray.intersectObjects(ground(), false)[0]?.point ?? null;
+  }
+
+  return {
+    renderer, webgpu: o.webgpu, scene, rig, sun, hemi, sky, look, pipeline, sunDir, center, size: SIZE, motes, dirt, birds,
+    /** The world whose look this is (`setTheme` changes it). */
+    get theme() {
+      return theme;
+    },
+    setTheme,
+    /** The level's weather as it stands (`setWeather` changes it). */
+    weather,
+    /** The time of day now (0 dusk … 1 noon), and how much day that is (0 … 1). */
+    get tod() {
+      return tod;
+    },
+    get day() {
+      return day;
+    },
+    setTimeOfDay,
+    /**
+     * Change the level's weather live (the editor's sky tool): time of day, sun direction
+     * (degrees), fireflies, haze and motes (0 … 1, ½ the world's own). Unset parts stay as they are.
+     */
+    setWeather(w: Weather) {
+      Object.assign(weather, Object.fromEntries(Object.entries(w).filter(([, v]) => v !== undefined)));
+      if (w.sunAz !== undefined) sunAz = radians(w.sunAz);
+      applyHaze();
+      applyMotes();
+      setTimeOfDay(w.tod ?? tod);
+    },
+    /** The share of the world's own fireflies the weather wants (1 = as the world has them). */
+    get fireflyShare() {
+      return share(weather.fireflies);
+    },
+    /**
+     * Hear of every change of light or weather (and now, with the light as it is). Returns a way
+     * to stop.
+     */
+    onLight(l: LightListener): () => void {
+      lightListeners.add(l);
+      l(day, sunDir);
+      return () => lightListeners.delete(l);
+    },
+    /** What `pickGround` hits (the island's dressing sets it). Returns a way to unset it again. */
+    setGround(f: () => Object3D[]): () => void {
+      ground = f;
+      return () => {
+        if (ground === f) ground = () => [];
+      };
+    },
+    pickGround,
+    lowHaze: () => (hazeAmt.value = 0.35),
+    /** The player's haze setting (0 … 1.5 × the default): it scales the world's and level's own. */
+    setHaze: (k: number) => {
+      hazeSetting = k;
+      applyHaze();
+    },
+    /** The shell's part of a frame: the camera, the post's focus, the air. */
+    update(t: number, dt: number) {
+      rig.update(dt);
+      look.focusDistance.value = rig.camera.position.distanceTo(rig.target);
+      // The cutaway window follows what the camera looks at; wider when zoomed out.
+      cutaway.focus.value.set(rig.target.x, rig.target.y + 0.45, rig.target.z);
+      cutaway.camera.value.copy(rig.camera.position);
+      cutaway.radius.value = 3 - 1.4 * rig.zoom;
+      const zc = Math.min(1, Math.max(0, (rig.zoom - 0.6) / 0.35));
+      look.close.value = zc * zc * (3 - 2 * zc);
+      motes.update(t);
+      dirt.update(dt);
+      birds.update(t, dt);
+    },
+    render: () => {
+      syncLocalLights(scene, rig.camera);
+      pipeline.render();
+    },
+  };
+}
+
+export type Shell = Awaited<ReturnType<typeof buildShell>>;

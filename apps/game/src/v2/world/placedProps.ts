@@ -1,0 +1,39 @@
+import { Group } from "three/webgpu";
+import { loadKit, partNow, type KitName } from "./kits";
+import { mergeStatic } from "../gfx/mergeStatic";
+import type { PropPlacement } from "./worldDefs";
+
+const KITS: KitName[] = ["meadow", "crystal", "cloud", "mushroom", "items"];
+
+/** The kit a prop names: "props_meadow" (the Blender script's name) or "meadow". */
+export function kitOf(name: string): KitName | null {
+  const k = name.replace(/^props_/, "") as KitName;
+  return KITS.includes(k) ? k : null;
+}
+
+/**
+ * The decor props a level places (LevelSpec v2 `props`): kit parts standing on the ground (raised
+ * by `y`), turned by `rot` degrees and scaled, merged into a few meshes (they never move). Parts
+ * that don't exist are skipped with a warning, so a level still loads when a kit changes.
+ */
+export async function placeProps(props: PropPlacement[], heightAt: (x: number, z: number) => number): Promise<Group> {
+  const group = new Group();
+  group.name = "props";
+  const kits = [...new Set(props.map((p) => kitOf(p.kit)).filter((k): k is KitName => !!k))];
+  const parts = new Map(await Promise.all(kits.map(async (k) => [k, await loadKit(k)] as const)));
+  for (const p of props) {
+    const kit = kitOf(p.kit);
+    const o = kit ? partNow(parts.get(kit), p.part) : null;
+    if (!o) {
+      console.warn(`[props] no part "${p.part}" in kit "${p.kit}"`);
+      continue;
+    }
+    const [x, z] = p.at;
+    o.position.set(x, heightAt(x, z) + (p.y ?? 0), z);
+    o.rotation.y = ((p.rot ?? 0) * Math.PI) / 180;
+    o.scale.setScalar(p.scale ?? 1);
+    group.add(o);
+  }
+  if (group.children.length) mergeStatic(group);
+  return group;
+}

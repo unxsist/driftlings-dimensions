@@ -1,4 +1,18 @@
 import type { Object3D } from "three/webgpu";
+import type { PropSpec, WeatherSpec } from "@driftlings/levels3";
+
+/**
+ * A decor prop the level places (LevelSpec v2 `props`): a kit part ("props_meadow" or "meadow")
+ * standing on the ground at `at` (x, z), raised by `y`, turned by `rot` degrees, scaled.
+ */
+export type PropPlacement = PropSpec;
+
+/**
+ * The level's sky and air (LevelSpec v2 `weather`): time of day (0 dusk … 1 noon), the sun's
+ * direction (degrees), and fireflies, haze and motes from 0 (none) to 1, where ½ is the world's
+ * own amount (1 is twice it).
+ */
+export type Weather = WeatherSpec;
 
 /** Everything level-specific about how a world looks; the builder does the rest. */
 export interface WorldDef {
@@ -32,6 +46,13 @@ export interface WorldDef {
   underAt?(x: number, z: number): number;
   /** The exit hangs upside down under the island. */
   hangingExit?: boolean;
-  /** Level-specific extras (the brook and its waterfall mist). */
-  extras?(scene: { add(o: Object3D): void }): { update(dt: number): void };
+  /**
+   * Level-specific extras (the brook and its waterfall mist, lantern posts, signposts), added to
+   * `scene`; `dispose` says the island is going (what was added goes with it).
+   */
+  extras?(scene: { add(o: Object3D): void }): { update(dt: number): void; dispose?(): void };
+  /** Decor props the level places. */
+  props?: PropPlacement[];
+  /** The level's sky and air (unset: the world's own). */
+  weather?: Weather;
 }

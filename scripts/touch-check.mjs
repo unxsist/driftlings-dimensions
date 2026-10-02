@@ -1,6 +1,7 @@
 // Touch check: real touch events (Chrome DevTools protocol) on a tablet-sized play page.
 // node scripts/touch-check.mjs [level] [out.png] — taps a Driftling with a skill in hand, then
-// pinches and twists, and reports what each gesture did.
+// pinches and twists, and reports what each gesture did. BASE=http://localhost:5174 for another
+// dev server (default :5173).
 import { chromium } from "playwright-core";
 const [level = "1", out = "/tmp/touch.png"] = process.argv.slice(2);
 const browser = await chromium.launch({
@@ -15,7 +16,7 @@ const cdp = await page.context().newCDPSession(page);
 const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
 const sleep = (ms) => page.waitForTimeout(ms);
 
-await page.goto(`http://localhost:5173/play.html?level=${level}`, { waitUntil: "load" });
+await page.goto(`${process.env.BASE ?? "http://localhost:5173"}/play.html?level=${level}`, { waitUntil: "load" });
 await page.waitForFunction(() => window.__v2?.sim, null, { timeout: 30000 });
 await sleep(3000);
 const report = {};

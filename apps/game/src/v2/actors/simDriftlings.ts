@@ -7,6 +7,8 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { ACTOR_BUBBLE as FLAG_BUBBLE, ACTOR_CLIMBER as FLAG_CLIMBER, ACTOR_FLOATER as FLAG_FLOATER, ACTOR_LANTERN as FLAG_LANTERN, ActorState as LState, SIGNPOST, type ActorView } from "./actorView";
 import { bubbleMaterial } from "../world/portals";
 import { DriftlingParade } from "./driftlings";
+import { OutfitCrowd, worldOf } from "./outfits";
+import { settings } from "../ui/settings";
 
 interface Actor {
   root: Group;
@@ -66,10 +68,13 @@ export class SimDriftlings {
   private stride = 0.1;
   private ropeCoil: Object3D | null = null;
   private handLantern: Object3D | null = null;
+  /** The world's outfit on every actor (actors/outfits.ts); lamps light on the first four. */
+  private outfits: OutfitCrowd | null = null;
 
   static async create(modelUrl: string): Promise<SimDriftlings> {
     const s = new SimDriftlings();
     s.model = await DriftlingParade.load(modelUrl);
+    s.outfits = await OutfitCrowd.create(settings().graphics.preset === "low" ? 0 : 4);
     s.stride = STRIDE_BY_MODEL[modelUrl.split("/").pop()!.replace(".glb", "")] ?? 0.1;
     const tools = await loadModel("/assets/tools.glb");
     const umb = await loadModel("/assets/umbrella.glb");
@@ -156,6 +161,7 @@ export class SimDriftlings {
       root.add(kit.umbrellaBack, kit.rope, kit.spark, kit.lantern, ...kit.planks);
       prop.add(kit.sign);
       root.visible = false;
+      this.outfits?.dress(root, worldOf(this.group));
       this.group.add(root);
       const bubble = new Mesh(new SphereGeometry(0.62, 24, 16), this.bubbleMat);
       bubble.visible = false;
@@ -332,6 +338,7 @@ export class SimDriftlings {
   update(sim: ActorView, alpha: number, now: number, dt: number, speedMul: number) {
     const L = sim.lem;
     const q = new Quaternion();
+    this.outfits?.update(worldOf(this.group), now, this.still);
     for (let i = 0; i < sim.stats.spawned; i++) {
       const a = this.actor(i);
       const s = L.state[i]! as LState;

@@ -1,14 +1,14 @@
 import "./settingsPanel.css";
-import { ICONS, loadFonts, plain, spFlowers, spLantern } from "./kit";
-import { BUTTON_ART } from "./icons";
+import type { Skill } from "@driftlings/pathsim";
+import { ICONS, disc, hungLantern, kitIcon, loadFonts, plain, rig, type FeltColor, type KitIcon } from "./kit";
 import { ACTION_NAME, DEFAULTS, DEFAULT_KEYS, PRESETS, keyLabel, saveSettings, settings, type Action, type Preset, type Settings } from "./settings";
 
 type Tab = "graphics" | "audio" | "controls" | "gameplay" | "access";
 const TABS: { id: Tab; name: string; icon: string }[] = [
   { id: "graphics", name: "Graphics", icon: ICONS.eye },
-  { id: "audio", name: "Audio", icon: ICONS.music },
+  { id: "audio", name: "Audio", icon: ICONS.sound },
   { id: "controls", name: "Controls", icon: ICONS.controller },
-  { id: "gameplay", name: "Gameplay", icon: ICONS.driftling },
+  { id: "gameplay", name: "Gameplay", icon: ICONS.leaf },
   { id: "access", name: "Accessibility", icon: ICONS.person },
 ];
 const FILL = ["moss", "rose", "sky", "butter", "lilac", "peach"];
@@ -17,13 +17,31 @@ const SCHEME_HELP = {
   strategy: "Right-drag to turn · scroll or pinch to zoom · Space-drag or the screen edges to pan.",
   glade: "Drag the ground to move it · right-drag to turn · scroll or pinch to zoom.",
 };
+/** The keys that matter while playing (Gameplay tab); Controls lists them all. */
+const PLAY_KEYS: Action[] = ["pause", "speed", "rewind", "restart", "nuke", "rateDown", "rateUp", "menu"];
+/** The skill discs in the accessibility preview (their felt colours, both palettes). */
+const PREVIEW: [Skill, FeltColor, FeltColor][] = [["guide", "cream", "butter"], ["builder", "sage", "peach"], ["basher", "rose", "pink"], ["digger", "sky", "sky"], ["floater", "sage", "teal"], ["bomber", "pink", "coral"]];
+
+/** A little embroidered picture (running-stitch lines): a cottage, trees and clouds. */
+const EMBROIDERY = `<svg class="emb" viewBox="0 0 240 130" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" stroke-dasharray="5 3.5">
+  <path d="M8 118c40-6 80-8 120-6s70 4 104 0" stroke="#7fa84c"/>
+  <path d="M86 112V76h56v36" stroke="#c9845a"/><path d="M78 80l36-28 36 28" stroke="#c4433a"/><path d="M106 112V92h14v20" stroke="#8a5a33"/>
+  <path d="M128 86h8v8h-8z" stroke="#e8b64a"/><path d="M134 58V44h8v20" stroke="#8a5a33"/>
+  <path d="M40 112V86" stroke="#8a5a33"/><path d="M40 86c-16 0-20-22-4-26 2-12 20-12 22 0 14 4 10 26-6 26z" stroke="#6f9a40"/>
+  <path d="M196 112V90" stroke="#8a5a33"/><path d="M196 90c-12 0-15-16-3-19 2-9 15-9 16 0 11 3 8 19-5 19z" stroke="#6f9a40"/>
+  <path d="M30 30c0-8 12-10 15-4 3-6 14-4 13 3 7 0 7 9 0 9H33c-6 0-7-8-3-8z" stroke="#8fb6d8"/>
+  <path d="M170 22c0-7 10-8 13-3 3-5 12-3 11 3 6 0 6 8 0 8h-21c-5 0-6-7-3-8z" stroke="#8fb6d8"/>
+  <g stroke="#f3a6c0" stroke-dasharray="0"><circle cx="62" cy="114" r="3"/><circle cx="160" cy="114" r="3"/><circle cx="214" cy="116" r="3"/></g>
+</svg>`;
 
 let lastTab: Tab = "graphics";
 
 /**
- * The settings board: felt tabs on a birch frame, stitched sliders with wooden leaf knobs,
- * felt toggles, wooden keycaps. Changes show at once (so you see and hear them); Apply keeps
- * them, Back (or Esc) puts things as they were.
+ * The settings board (docs/art/ref/ui-settings-lantern-felt.png): felt folder tabs on a frame of
+ * lashed logs, a cream felt board in two columns with sewn header plaques, stitched sliders with
+ * wooden leaf knobs, felt On/Off toggles, wooden keycaps; Back and Apply hang from the frame's
+ * bottom log, lanterns from the top log's ends. Changes show at once (so you see and hear them);
+ * Apply keeps them, Back (or Esc) puts things as they were.
  */
 export function openSettings(opts: { onClose?(): void } = {}): () => void {
   loadFonts();
@@ -37,11 +55,14 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-label", "Settings");
   document.body.appendChild(root);
+  const rigging = rig(root);
 
   const preview = () => saveSettings(structuredClone(draft));
   const close = (keep: boolean) => {
     if (!keep) saveSettings(original);
     removeEventListener("keydown", onKey, true);
+    removeEventListener("resize", placePlush);
+    rigging.destroy();
     root.remove();
     opts.onClose?.();
   };
@@ -63,6 +84,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     if (e.key === "Escape") close(false);
   };
   addEventListener("keydown", onKey, true);
+  addEventListener("resize", placePlush);
   // Keep the game from seeing clicks and wheels on the board.
   for (const ev of ["pointerdown", "pointerup", "wheel", "dblclick", "contextmenu"]) root.addEventListener(ev, (e) => e.stopPropagation());
   root.addEventListener("pointerdown", (e) => {
@@ -72,19 +94,23 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
   // Felt sliders with a stitched coloured ribbon and a wooden leaf knob; felt toggles; felt pills.
   const slider = (key: string, v: number, min: number, max: number, color: string) =>
     `<div class="ss" tabindex="0" role="slider" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${v}" data-k="${key}" data-min="${min}" data-max="${max}">
-      <div class="track sp-pill stone"></div><div class="fill sp-pill ${color}" style="width:calc(${((v - min) / (max - min)) * 100}% + 14px)"></div>
-      <img class="knob" src="/ui/knob.png" alt="" style="left:${((v - min) / (max - min)) * 100}%"></div>`;
+      <div class="track sp-pill stone"></div><div class="fill sp-pill ${color}" style="width:calc(${((v - min) / (max - min)) * 100}% + 16px)"></div>
+      <img class="knob" src="/ui/kit/knob.webp" alt="" style="left:${((v - min) / (max - min)) * 100}%"></div>`;
   const toggle = (key: string, on: boolean) =>
-    `<button class="tg sp-pill ${on ? "moss on" : "stone"}" role="switch" aria-checked="${on}" data-t="${key}"><span class="lbl">${on ? "On" : "Off"}</span><img class="knob" src="/ui/knob.png" alt=""></button>`;
+    `<button class="tg sp-pill ${on ? "moss on" : "rose"}" role="switch" aria-checked="${on}" data-t="${key}"><span class="lbl">${on ? "On" : "Off"}</span><img class="knob" src="/ui/kit/knob.webp" alt=""></button>`;
   const seg = (key: string, options: [string, string][], v: string) =>
     `<div class="sg" data-seg="${key}">${options.map(([id, name]) => `<button data-v="${id}" class="sp-pill ${id === v ? "moss on" : "stone"}">${name}</button>`).join("")}</div>`;
   let fi = 0;
+  const lbl = (label: string, sub: string) => `<span class="lbl">${label}${sub ? `<small>${sub}</small>` : ""}</span>`;
   const srow = (icon: string, label: string, key: string, v: number, min: number, max: number, fmt: (v: number) => string, sub = "") =>
-    `<div class="row sp-pill"><span class="ic">${plain(icon)}</span><span class="lbl">${label}${sub ? `<small>${sub}</small>` : ""}</span>${slider(key, v, min, max, FILL[fi++ % FILL.length]!)}<span class="val" data-val="${key}">${fmt(v)}</span></div>`;
+    `<div class="row"><span class="ic">${plain(icon)}</span>${lbl(label, sub)}${slider(key, v, min, max, FILL[fi++ % FILL.length]!)}<span class="val" data-val="${key}">${fmt(v)}</span></div>`;
   const trow = (icon: string, label: string, key: string, on: boolean, sub = "") =>
-    `<div class="row wide sp-pill"><span class="ic">${plain(icon)}</span><span class="lbl">${label}${sub ? `<small>${sub}</small>` : ""}</span>${toggle(key, on)}</div>`;
+    `<div class="row wide"><span class="ic">${plain(icon)}</span>${lbl(label, sub)}${toggle(key, on)}</div>`;
   const grow = (icon: string, label: string, control: string, sub = "") =>
-    `<div class="row wide sp-pill"><span class="ic">${plain(icon)}</span><span class="lbl">${label}${sub ? `<small>${sub}</small>` : ""}</span>${control}</div>`;
+    `<div class="row wide"><span class="ic">${plain(icon)}</span>${lbl(label, sub)}${control}</div>`;
+  /** A sewn header plaque: a felt label with a leaf sprig. */
+  const head = (icon: string, title: string) => `<h3 class="plq sp-pill"><span class="ic">${plain(icon)}</span>${title}<i class="sp-sprig"></i></h3>`;
+  const keyRow = (k: Action) => `<div class="krow"><span>${ACTION_NAME[k]}</span><button class="kc sp-key ${listening === k ? "listening" : ""}" data-key="${k}">${listening === k ? "press a key…" : draft.controls.keys[k] ? keyLabel(draft.controls.keys[k]) : "—"}</button></div>`;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const times = (v: number) => `${v.toFixed(1)}×`;
   const signed = (v: number) => `${v >= 0 ? "+" : ""}${Math.round(v * 100)}`;
@@ -101,8 +127,8 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     switch (tab) {
       case "graphics":
         return `<div class="cols">
-          <div>
-            <h3>${plain(ICONS.spark)} Quality</h3>
+          <div class="col">
+            ${head(ICONS.spark, "Quality")}
             ${grow(ICONS.star, "Preset", seg("graphics.preset", [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"], ["custom", "Custom"]], g.preset))}
             ${srow(ICONS.eye, "Render scale", "graphics.renderScale", g.renderScale, 0.5, 1, pct, "of your screen's resolution")}
             ${grow(ICONS.plus, "Upscaling", seg("graphics.upscaler", [["bilinear", "Smooth"], ["fsr", "FSR (sharp)"]], g.upscaler), "when rendering below 100%")}
@@ -112,13 +138,13 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
             ${trow(ICONS.eye, "Ambient occlusion", "graphics.ao", g.ao, "soft shading in creases and under things")}
             ${grow(ICONS.ff, "Frame rate cap", seg("graphics.fpsCap", [["0", "Off"], ["30", "30"], ["60", "60"], ["120", "120"]], String(g.fpsCap)))}
             ${grow(ICONS.ff, "Performance stats", seg("graphics.stats", [["off", "Off"], ["fps", "FPS"], ["full", "Full"]], g.stats), "or press F3")}
-            <h3>${plain(ICONS.leaf)} World</h3>
+            ${head(ICONS.leaf, "World")}
             ${srow(ICONS.leaf, "Grass", "graphics.grass", g.grass, 0.2, 1.5, pct, "density")}
             ${srow(ICONS.wind, "Wind", "graphics.wind", g.wind, 0, 2, pct, "in the grass")}
             ${srow(ICONS.planet, "Haze", "graphics.haze", g.haze, 0, 1.6, pct, "distance fog")}
           </div>
-          <div>
-            <h3>${plain(ICONS.spark)} Look</h3>
+          <div class="col">
+            ${head(ICONS.spark, "Look")}
             ${grow(ICONS.eye, "Depth of field", seg("graphics.dof", [["tilt", "Tilt-shift"], ["lens", "Lens"], ["off", "Off"]], g.dof), "the miniature blur, or a real lens")}
             ${srow(ICONS.eye, "Blur strength", "graphics.dofStrength", g.dofStrength, 0, 2, pct)}
             ${srow(ICONS.spark, "Bloom", "graphics.bloom", g.bloom, 0, 1.5, pct, "soft glow round lights")}
@@ -126,26 +152,34 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
             ${srow(ICONS.eye, "Vignette", "graphics.vignette", g.vignette, 0, 1, pct)}
             ${srow(ICONS.plus, "Sharpen", "graphics.sharpen", g.sharpen, 0, 1, pct)}
             ${srow(ICONS.spark, "Film grain", "graphics.grain", g.grain, 0, 0.3, pct)}
-            <h3>${plain(ICONS.sun)} Colour</h3>
+            ${head(ICONS.sun, "Colour")}
             ${srow(ICONS.sun, "Brightness", "graphics.exposure", g.exposure, 0.6, 1.6, pct)}
             ${srow(ICONS.spark, "Saturation", "graphics.saturation", g.saturation, -0.5, 0.8, signed)}
             ${srow(ICONS.eye, "Contrast", "graphics.contrast", g.contrast, 0.7, 1.4, pct)}
             ${srow(ICONS.sun, "Warmth", "graphics.warmth", g.warmth, -0.2, 0.3, signed)}
           </div></div>`;
       case "audio":
-        return `<div class="cols one">
-          <h3>${plain(ICONS.music)} Volume</h3>
-          ${srow(ICONS.sound, "Master", "audio.master", a.master, 0, 1, pct)}
-          ${srow(ICONS.music, "Music", "audio.music", a.music, 0, 1, pct)}
-          ${srow(ICONS.spark, "Sound effects", "audio.sfx", a.sfx, 0, 1, pct)}
-          ${srow(ICONS.voice, "Driftling voices", "audio.voices", a.voices, 0, 1, pct)}
-          ${trow(ICONS.mute, "Quiet in the background", "audio.muteInBackground", a.muteInBackground, "when you switch to another window")}
-        </div>`;
+        return `<div class="cols">
+          <div class="col">
+            ${head(ICONS.sound, "Audio Settings")}
+            ${srow(ICONS.sound, "Master", "audio.master", a.master, 0, 1, pct)}
+            ${srow(ICONS.music, "Music", "audio.music", a.music, 0, 1, pct)}
+            ${srow(ICONS.spark, "Effects", "audio.sfx", a.sfx, 0, 1, pct)}
+            ${srow(ICONS.voice, "Voices", "audio.voices", a.voices, 0, 1, pct, "the Driftlings' chatter")}
+            <div class="divider"><i></i></div>
+            ${trow(ICONS.mute, "Quiet in the background", "audio.muteInBackground", a.muteInBackground, "Mutes all sound when you switch to another window.")}
+          </div>
+          <div class="col">
+            ${head(ICONS.music, "Every world sings")}
+            <div class="note-card">${EMBROIDERY}
+              <p>Each world has its own tune, and the islands hum along: brooks, wind in the grass, a crackling campfire.</p>
+              <p>Turn the music down and you'll hear the Driftlings chatter on their way home.</p></div>
+          </div></div>`;
       case "controls": {
         const acts = Object.keys(DEFAULT_KEYS) as Action[];
         return `<div class="cols">
-          <div>
-            <h3>${plain(ICONS.eye)} Camera</h3>
+          <div class="col">
+            ${head(ICONS.eye, "Camera")}
             ${grow(ICONS.planet, "Style", seg("controls.camera.scheme", [["orbit", "Orbit"], ["strategy", "Strategy"], ["glade", "Glade"]], c.camera.scheme))}
             <p class="scheme-help">${SCHEME_HELP[c.camera.scheme]}</p>
             ${srow(ICONS.restart, "Turn speed", "controls.camera.rotate", c.camera.rotate, 0.3, 2.5, times)}
@@ -154,30 +188,44 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
             ${trow(ICONS.eye, "Invert tilt", "controls.camera.invertY", c.camera.invertY)}
             ${trow(ICONS.map, "Pan at screen edges", "controls.camera.edgePan", c.camera.edgePan, "strategy style")}
           </div>
-          <div>
-            <h3>${plain(ICONS.keys)} Keys</h3>
-            <div class="keys">${acts.map((k) => `<span>${ACTION_NAME[k]}</span><button class="kc ${listening === k ? "listening" : ""}" data-key="${k}">${listening === k ? "press a key…" : draft.controls.keys[k] ? keyLabel(draft.controls.keys[k]) : "—"}</button>`).join("")}</div>
+          <div class="col">
+            ${head(ICONS.keys, "Keybindings")}
+            <div class="keys">${acts.map(keyRow).join("")}</div>
             <p class="note">Click a key to change it. Space pauses too; arrow keys always pan. <button class="reset" data-resetkeys>Reset keys</button></p>
           </div></div>`;
       }
       case "gameplay":
-        return `<div class="cols one">
-          <h3>${plain(ICONS.driftling)} Play</h3>
-          ${trow(ICONS.eye, "Slow time while aiming", "gameplay.aimSlowmo", p.aimSlowmo, "time eases a little while a skill hovers over a driftling")}
-          ${trow(ICONS.map, "Show junction defaults", "gameplay.showDefaults", p.showDefaults, "the faint golden chevrons")}
-          ${trow(ICONS.book, "Tips", "gameplay.hints", p.hints, "how-to-play notes on the first levels")}
-          ${trow(ICONS.pause, "Pause when away", "gameplay.autoPause", p.autoPause, "when the window loses focus")}
-          ${trow(ICONS.ff, "Start at double speed", "gameplay.fastStart", p.fastStart)}
-        </div>`;
+        return `<div class="cols">
+          <div class="col">
+            ${head(ICONS.leaf, "Play")}
+            ${trow(ICONS.eye, "Slow time while aiming", "gameplay.aimSlowmo", p.aimSlowmo, "Time eases a little while a skill hovers over a Driftling.")}
+            ${trow(ICONS.map, "Show junction defaults", "gameplay.showDefaults", p.showDefaults, "The faint golden chevrons.")}
+            ${trow(ICONS.book, "Tips", "gameplay.hints", p.hints, "How-to-play notes on the first levels.")}
+            ${trow(ICONS.pause, "Pause when away", "gameplay.autoPause", p.autoPause, "When the window loses focus.")}
+            ${trow(ICONS.ff, "Start at double speed", "gameplay.fastStart", p.fastStart)}
+          </div>
+          <div class="col">
+            ${head(ICONS.keys, "Keybindings (Play)")}
+            <div class="keys one">${PLAY_KEYS.map(keyRow).join("")}</div>
+            <p class="note">No timer runs out on you here: the clock only counts up, for the stars.</p>
+          </div></div>`;
       case "access":
-        return `<div class="cols one">
-          <h3>${plain(ICONS.person)} Comfort</h3>
-          ${srow(ICONS.plus, "Interface size", "access.uiScale", x.uiScale, 0.8, 1.4, pct)}
-          ${trow(ICONS.wind, "Reduce motion", "access.reduceMotion", x.reduceMotion, "still lanterns, gentler camera")}
-          ${trow(ICONS.nuke, "Screen shake", "access.screenShake", x.screenShake)}
-          ${trow(ICONS.eye, "High contrast", "access.highContrast", x.highContrast, "bolder rings round driftlings and targets")}
-          ${trow(ICONS.star, "Colour-safe skills", "access.colorSafe", x.colorSafe, "skill colours that stay distinct for colour-blind players")}
-        </div>`;
+        return `<div class="cols">
+          <div class="col">
+            ${head(ICONS.person, "Comfort")}
+            ${srow(ICONS.plus, "Interface size", "access.uiScale", x.uiScale, 0.8, 1.4, pct)}
+            ${trow(ICONS.wind, "Reduce motion", "access.reduceMotion", x.reduceMotion, "Still lanterns and signs, a gentler camera.")}
+            ${trow(ICONS.nuke, "Screen shake", "access.screenShake", x.screenShake)}
+            ${trow(ICONS.eye, "High contrast", "access.highContrast", x.highContrast, "Bolder rings round Driftlings and targets.")}
+            ${trow(ICONS.star, "Colour-safe skills", "access.colorSafe", x.colorSafe, "Skill colours that stay distinct for colour-blind players.")}
+          </div>
+          <div class="col">
+            ${head(ICONS.eye, "Preview")}
+            <div class="note-card preview">
+              <div class="pv-discs">${PREVIEW.map(([s, a, b]) => `<span class="sp-disc" style="--disc:${disc(x.colorSafe ? b : a)}">${kitIcon(s as KitIcon)}</span>`).join("")}</div>
+              <p>The skill shelf in your colours. Text and buttons grow with the interface size.</p>
+            </div>
+          </div></div>`;
     }
   }
 
@@ -185,22 +233,33 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     const scroll = root.querySelector(".board")?.scrollTop ?? 0;
     root.innerHTML = `
       <div class="frame">
-        ${spLantern({ left: "-18px", top: -30, drop: 60, delay: -1.3 })}${spLantern({ right: "-18px", top: -30, drop: 100, size: 42, delay: -3.1 })}
-        <div class="tabs" role="tablist">${TABS.map((t) => `<button class="tab ${t.id === tab ? "on" : ""}" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}">${plain(t.icon, t.id === tab ? "#fff" : "#6b4b2e", 2.2)}${t.name}</button>`).join("")}
-          <img class="peeker" src="/ui/lemming_head.png" alt=""></div>
-        <div class="logs"></div>
-        <div class="board sp-panel">${body()}</div>
-        ${spFlowers("fl")}${spFlowers("fr")}
+        <div class="tabs" role="tablist">${TABS.map((t) => `<button class="tab sp-tab ${t.id === tab ? "on" : ""}" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}">${plain(t.icon, t.id === tab ? "#fff" : "#6b4b2e", 2.2)}<span>${t.name}</span>${t.id === tab ? '<i class="sp-bloom tb"></i>' : ""}</button>`).join("")}<i class="sp-plush peek" aria-hidden="true"></i></div>
+        <div class="box">
+          <div class="board sp-panel">${body()}</div>
+          <div class="logs sp-frame hollow"></div>
+          <div class="ftop" data-anchor="ftop"></div>
+          <div class="fbot" data-anchor="fbot"></div>
+          ${hungLantern({ anchor: "ftop", left: "-10px", drop: 34, size: 46, cls: "fl" })}${hungLantern({ anchor: "ftop", right: "-10px", drop: 70, size: 42, cls: "fr" })}
+          <i class="sp-bloom d1" aria-hidden="true"></i><i class="sp-books d2" aria-hidden="true"></i><i class="sp-plush d3" aria-hidden="true"></i>
+        </div>
         <div class="foot">
-          <button class="sp-pbtn back">${BUTTON_ART.back!.replace("<svg ", '<svg width="24" height="24" ')} Back</button>
-          <button class="reset" data-resettab>Defaults for this tab</button>
-          <button class="peek sp-pill stone" title="Hold to see the game">${plain(ICONS.eye, "#4a3526", 2.2)} hold to peek</button>
-          <button class="sp-pill moss apply">${BUTTON_ART.check!.replace("<svg ", '<svg width="24" height="24" ')} Apply Changes</button>
+            <button class="back sp-sign" data-hang="fbot" data-eyes="22%,78%" data-eye-y="12" data-sway="0.6">${kitIcon("back", "fi")} Back</button>
+            <button class="small sp-pill stone" data-hang="fbot" data-eyes="16,-16" data-eye-y="9" data-sway="0.8" data-resettab>Defaults for this tab</button>
+            <button class="small peek sp-pill stone" data-hang="fbot" data-eyes="16,-16" data-eye-y="9" data-sway="0.8" title="Hold to see the game">${plain(ICONS.eye, "#4a3526", 2.2)} Hold to peek</button>
+            <button class="apply sp-pill moss" data-hang="fbot" data-eyes="20%,80%" data-eye-y="12" data-sway="0.5">${kitIcon("check", "fi")} Apply Changes</button>
         </div>
       </div>`;
     const b = root.querySelector(".board");
     if (b) b.scrollTop = scroll;
+    placePlush();
     bind();
+  }
+
+  /** The plush peeks over the active tab (from behind it). */
+  function placePlush() {
+    const on = root.querySelector<HTMLElement>(".tab.on");
+    const plush = root.querySelector<HTMLElement>(".tabs > .peek");
+    if (on && plush) plush.style.left = `${on.offsetLeft + on.offsetWidth * 0.32}px`;
   }
 
   function get(path: string): unknown {
@@ -244,8 +303,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       render();
     };
     (root.querySelector("[data-resettab]") as HTMLButtonElement).onclick = () => {
-      const t = tab === "access" ? "access" : tab;
-      (draft as unknown as Record<string, unknown>)[t] = structuredClone((DEFAULTS as unknown as Record<string, unknown>)[t]);
+      (draft as unknown as Record<string, unknown>)[tab] = structuredClone((DEFAULTS as unknown as Record<string, unknown>)[tab]);
       preview();
       render();
     };
@@ -259,7 +317,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       const step = (max - min) / 20;
       const show = (v: number) => {
         const f = ((v - min) / (max - min)) * 100;
-        (el.querySelector(".fill") as HTMLElement).style.width = `calc(${f}% + 14px)`;
+        (el.querySelector(".fill") as HTMLElement).style.width = `calc(${f}% + 16px)`;
         (el.querySelector(".knob") as HTMLElement).style.left = `${f}%`;
         el.setAttribute("aria-valuenow", String(v));
         const val = root.querySelector(`[data-val="${k}"]`);

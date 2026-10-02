@@ -2,7 +2,8 @@ import { loadTimes } from "../gfx/stats";
 import { onModelProgress } from "../gfx/assets";
 
 /**
- * The loading screen: the logo, a felt bar on a honey-wood plank and what's happening now.
+ * The loading screen: the logo on a felt banner hung from a branch, a felt ribbon filling below
+ * it, and what's happening now (markup in each page's HTML, styles in public/ui/loading.css).
  * Its markup is in each page's HTML (so it shows before any script has run); this fills the
  * bar from weighted stages, and fades it out once the first real frame is on screen.
  *
@@ -22,7 +23,7 @@ export function loading<K extends string>(weights: Record<K, number>) {
     for (const k in weights) done += weights[k] * Math.min(1, frac[k]);
     // Never go backwards (a stage that learns it's bigger than it thought).
     shown = Math.max(shown, done / sum);
-    if (bar) bar.style.transform = `scaleX(${shown.toFixed(3)})`;
+    if (bar) bar.style.setProperty("--p", shown.toFixed(3));
   };
   const api = {
     /** A stage starts (and says what's happening). */

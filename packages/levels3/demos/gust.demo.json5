@@ -1,0 +1,34 @@
+// Demo: the gust. A steady wind blows across a gap between two ruins. Driftlings won't step
+// into it on foot, but each one here holds an umbrella, so they glide across to the far side.
+{
+  format: 2,
+  id: 'demo-gust',
+  name: 'Gust',
+  world: 'cloud',
+  driftlings: 3,
+  quota: 3,
+  release: 0.6,
+  time: 60,
+  par: 18,
+  stars: [3000, 4000],
+  skills: { floater: 3 },
+  nodes: {
+    start: { at: [5.5, 9], h: 1, entrance: true },
+    lip: { at: [9, 9], h: 1 },
+    far: { at: [14, 9], h: 1 },
+    home: { at: [17.5, 9.5], h: 1.2, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'lip', margin: 2.5 },
+    { name: 'gust', from: 'lip', to: 'far', kind: 'gust', margin: 2.5 },
+    { from: 'far', to: 'home', margin: 2.5 },
+  ],
+  decor: { auto: 'light', tod: 0.45 },
+  solution: [{ driftling: 0, skill: 'floater' }, { driftling: 1, skill: 'floater' }, { driftling: 2, skill: 'floater' }],
+  demo: {
+    caption: 'Holding an umbrella, a Driftling glides across the gust to the far side.',
+    cam: { yaw: 0.25, pitch: 0.1, zoom: 0.52, focus: [11.5, 9] },
+    loop: true,
+    poster: 400,
+  },
+}

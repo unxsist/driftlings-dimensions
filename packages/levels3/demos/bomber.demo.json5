@@ -1,0 +1,36 @@
+// Demo: the bomber. A crumbly wall blocks the path. The first Driftling is given a bomb as it
+// lands: its five-second fuse runs out right by the wall, the bang knocks the wall down, and
+// the others walk on home.
+{
+  format: 2,
+  id: 'demo-bomber',
+  name: 'Bomber',
+  world: 'meadow',
+  driftlings: 4,
+  quota: 3,
+  release: 1.2,
+  time: 60,
+  par: 18,
+  stars: [3000, 4000],
+  skills: { bomber: 1 },
+  nodes: {
+    start: { at: [5.5, 9], h: 0, entrance: true },
+    wallA: { at: [11, 9], h: 0 },
+    wallB: { at: [13.5, 9], h: 0 },
+    home: { at: [17, 9.5], h: 0.3, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'wallA', margin: 3 },
+    { name: 'wall', from: 'wallA', to: 'wallB', kind: 'blast', margin: 3 },
+    { from: 'wallB', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [8, 13], r: 2.5, h: 0.2 }],
+  decor: { auto: 'light', tod: 0.4 },
+  solution: [{ driftling: 0, skill: 'bomber' }],
+  demo: {
+    caption: 'A bomber’s fuse burns for five seconds, and the bang knocks down a crumbly wall.',
+    cam: { yaw: 0.3, pitch: 0.1, zoom: 0.52, focus: [11, 9] },
+    loop: true,
+    poster: 380,
+  },
+}

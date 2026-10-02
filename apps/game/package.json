@@ -13,6 +13,7 @@
     "@driftlings/audio": "workspace:*",
     "@driftlings/field": "workspace:*",
     "@driftlings/levels3": "workspace:*",
+    "@driftlings/net": "workspace:*",
     "@driftlings/pathsim": "workspace:*",
     "three": "^0.186.1"
   },

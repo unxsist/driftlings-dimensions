@@ -11,7 +11,8 @@
     "test:api": "vitest run apps/api",
     "typecheck": "tsc -b",
     "typecheck:api": "pnpm --filter @driftlings/api typecheck",
-    "smoke:api": "pnpm --filter @driftlings/api smoke"
+    "smoke:api": "pnpm --filter @driftlings/api smoke",
+    "seed:community": "pnpm --filter @driftlings/api exec tsx ../../scripts/seed-community.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",

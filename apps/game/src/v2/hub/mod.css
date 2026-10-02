@@ -1,0 +1,52 @@
+/* The moderation page (mod.html): the hub's shell with stitched felt rows for each island in
+   the queue, its reports, and wooden-and-felt action pills. */
+.hb.mod .tabs { padding: 0 60px; }
+.hb .mod-body { padding: 6px 2px 10px; }
+.hb .mod-wait, .hb .mod-intro { margin: 4px 4px 14px; font-size: 15px; font-weight: 800; color: var(--lf-ink-2); }
+.hb .mod-row { display: grid; grid-template-columns: minmax(180px, 280px) minmax(0, 1fr); gap: 18px; margin: 0 0 16px; padding: 14px; border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.86), rgba(247, 236, 214, 0.78));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 2px 0 rgba(140, 100, 60, 0.16), 0 8px 16px rgba(90, 60, 30, 0.14);
+  outline: 1.6px dashed rgba(160, 120, 80, 0.4); outline-offset: -5px; }
+.hb .mod-main { min-width: 0; }
+.hb .mod-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.hb .mod-tags .sp-pill { height: 32px; padding: 0 2px; border-width: 10px 12px; border-image-width: 12px 14px; font-family: var(--lf-title); font-weight: 600; font-size: 13.5px; line-height: 10px; color: var(--lf-ink-strong); }
+.hb .mod-tags .code { margin-left: 4px; font-family: var(--lf-title); font-weight: 600; font-size: 15px; letter-spacing: 0.06em; color: var(--lf-ink-3); user-select: all; -webkit-user-select: all; }
+.hb .mod-main h3 { margin: 6px 0 0; font-family: var(--lf-title); font-weight: 600; font-size: 24px; color: var(--lf-ink-strong); overflow-wrap: anywhere; }
+.hb .mod-main .by { margin: 2px 0 0; font-size: 14.5px; font-weight: 700; color: var(--lf-ink-2); }
+.hb .mod-main .by b { color: var(--lf-ink-3); }
+.hb .mod-main .about { margin: 8px 0 0; font-size: 15px; font-weight: 700; line-height: 1.45; color: var(--lf-ink-strong); white-space: pre-line; overflow-wrap: anywhere; }
+.hb .reports { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.hb .reports li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 7px 12px; border-radius: 14px; background: rgba(255, 238, 222, 0.85); box-shadow: inset 3px 0 0 #e07a5f; font-size: 14.5px; font-weight: 700; color: var(--lf-ink-strong); overflow-wrap: anywhere; }
+.hb .reports li:not(.open) { opacity: 0.6; box-shadow: inset 3px 0 0 rgba(160, 120, 80, 0.5); background: rgba(255, 250, 240, 0.6); }
+.hb .reports .note { font-style: italic; }
+.hb .reports .who { margin-left: auto; font-size: 13px; color: var(--lf-ink-2); }
+.hb .mod-count { margin: 6px 0 0; font-size: 13.5px; font-weight: 800; color: var(--lf-ink-2); }
+.hb .mod-note { display: block; width: 100%; height: 44px; margin-top: 10px; padding: 0 12px; border: 0; border-radius: 14px; background: #fffaf0; font: 700 15px var(--lf-body); color: var(--lf-ink-strong); outline: 1.5px dashed rgba(160, 120, 80, 0.5); outline-offset: -4px; }
+.hb .mod-note:focus { outline: 2.5px dashed var(--lf-glow); }
+.hb .mod-acts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 10px; }
+.hb .mod-acts button, .hb .mod-feat button { display: inline-flex; align-items: center; gap: 6px; height: 48px; padding: 0 4px; border-width: 15px 18px; font-family: var(--lf-title); font-weight: 600; font-size: 15.5px; color: var(--lf-ink-strong); white-space: nowrap; transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; }
+.hb .mod-acts .moss { color: #fff; text-shadow: 0 1px 2px rgba(40, 60, 20, 0.5); }
+.hb .mod-acts button:hover, .hb .mod-acts button:focus-visible, .hb .mod-feat button:hover, .hb .mod-feat button:focus-visible { outline: none; transform: translateY(-2px); filter: drop-shadow(0 0 5px #fff1c0) drop-shadow(0 0 12px rgba(255, 190, 90, 0.7)); }
+.hb .mod-acts button[data-armed="1"] { animation: hb-wiggle 0.45s ease-in-out; }
+.hb .mod-acts .ban { margin-left: auto; }
+.hb .mod-feat-list { display: grid; gap: 8px; }
+.hb .mod-feat { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 8px 14px 8px 8px; border-radius: 20px; background: linear-gradient(180deg, rgba(255, 252, 244, 0.7), rgba(245, 234, 214, 0.55)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(120, 85, 50, 0.14); }
+.hb .mod-feat .thumb { border-radius: 11px; }
+.hb .mod-feat .world-badge { width: 28px; height: 28px; left: 4px; top: 4px; }
+.hb .mod-feat .world-badge .ic { width: 14px; height: 14px; }
+.hb .mod-feat-txt { display: grid; min-width: 0; }
+.hb .mod-feat-txt b { font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: var(--lf-ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hb .mod-feat-txt span { font-size: 14px; font-weight: 700; color: var(--lf-ink-2); }
+.hb .mod-feat .ic { width: 18px; height: 18px; }
+.hb .mod-log { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: 14.5px; font-weight: 700; color: var(--lf-ink-strong); }
+.hb .mod-log th { padding: 4px 12px; text-align: left; font-family: var(--lf-title); font-weight: 600; font-size: 15px; color: var(--lf-ink-2); }
+.hb .mod-log td { padding: 9px 12px; background: rgba(255, 252, 244, 0.6); overflow-wrap: anywhere; }
+.hb .mod-log td:first-child { border-radius: 14px 0 0 14px; white-space: nowrap; color: var(--lf-ink-2); }
+.hb .mod-log td:last-child { border-radius: 0 14px 14px 0; color: var(--lf-ink-2); font-style: italic; }
+.hb .mod-log .target { font-family: var(--lf-title); font-weight: 600; letter-spacing: 0.04em; color: var(--lf-ink-3); }
+@media (max-width: 1000px) {
+  .hb .mod-row { grid-template-columns: minmax(0, 1fr); }
+  .hb .mod-row .mod-pic { max-width: 360px; }
+  .hb .mod-acts .ban { margin-left: 0; }
+  .hb .mod-log .note { display: none; }
+}

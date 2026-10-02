@@ -38,7 +38,7 @@ export class Gear {
     const prism = partNow(crystal, "prism");
     if (prism) {
       const h = new Box3().setFromObject(prism).getSize(new Vector3()).y;
-      prism.scale.setScalar(0.24 / Math.max(0.01, h));
+      prism.scale.setScalar(0.3 / Math.max(0.01, h));
       prism.traverse((o) => ((o as Mesh).isMesh ? ((o as Mesh).castShadow = false) : null));
     }
     return new Gear(partNow(items, "kite"), partNow(items, "kite_back"), prism);
@@ -59,7 +59,7 @@ export class Gear {
       // On the back: the kit's convention is the chest bone, 0.1 behind it (outfits.py, slot_back).
       kiteBack: add(this.kiteBack, chest, [0, -0.005, -0.1]),
       kiteHand: add(this.kite, prop),
-      prism: add(this.prism, root, [0, 1.32, 0]),
+      prism: add(this.prism, root, [0, 1.24, 0]),
       arms: [root.getObjectByName("upperarm_L") ?? null, root.getObjectByName("upperarm_R") ?? null],
     };
   }
@@ -75,7 +75,7 @@ export class Gear {
     if (g.prism) {
       g.prism.visible = (flags & ACTOR_PRISM) !== 0;
       if (g.prism.visible) {
-        g.prism.position.y = 1.32 + (still ? 0 : Math.sin(now * 2.6 + i) * 0.04);
+        g.prism.position.y = 1.24 + (still ? 0 : Math.sin(now * 2.6 + i) * 0.04);
         g.prism.rotation.y = still ? 0.4 : now * 1.4 + i;
       }
     }

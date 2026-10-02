@@ -64,7 +64,7 @@ export class Runes {
     const ticks: N = sin(a.mul(22).add(spin)).mul(0.5).add(0.5).pow(10).mul(float(1).sub(r.sub(0.86).abs().mul(12)).clamp(0, 1));
     const rim: N = float(1).sub(r.sub(0.95).abs().mul(18)).clamp(0, 1);
     m.colorNode = mix(color("#a18cff"), color("#8ff0ff"), spiral).mul(2.2);
-    m.opacityNode = spiral.mul(0.55).add(ticks.mul(0.8)).add(rim.mul(0.6)).mul(awake.mul(0.85).add(0.15));
+    m.opacityNode = spiral.mul(0.55).add(ticks.mul(0.8)).add(rim.mul(0.6)).mul(awake.mul(0.94).add(0.06));
     return m;
   }
 
@@ -134,8 +134,8 @@ export class Runes {
       pr.on = on;
       pr.glow = still ? on : pr.glow + (on - pr.glow) * Math.min(1, dt * 2.5);
       pr.awake.value = pr.glow;
-      for (const m of pr.mats) m.emissiveIntensity = 0.15 + pr.glow * 2.6;
-      for (const l of pr.lights) l.intensity = 0.3 + pr.glow * 1.5;
+      for (const m of pr.mats) m.emissiveIntensity = 0.04 + pr.glow * 2.7;
+      for (const l of pr.lights) l.intensity = 0.1 + pr.glow * 1.7;
     }
     const L = sim.lem;
     for (let i = 0; i < sim.stats.spawned && i < this.was.length; i++) {

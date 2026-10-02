@@ -85,6 +85,11 @@ tabs.addEventListener("keydown", (e) => {
 
 const search = h("input.search-field", { type: "search", placeholder: "Search islands, makers or codes", "aria-label": "Search islands", maxlength: 100, enterkeyhint: "search", spellcheck: "false" });
 search.value = st.q;
+// The full hint where it fits; a shorter one on phones.
+const narrow = matchMedia("(max-width: 700px)");
+const hint = () => (search.placeholder = narrow.matches ? "Islands, makers, codes" : "Search islands, makers or codes");
+narrow.addEventListener("change", hint);
+hint();
 const clearSearch = button("button.clear", { "aria-label": "Clear the search", hidden: !st.q, onclick: () => setQuery("", true) }, art(plain(CLEAR, "currentColor", 2.6)));
 let debounce = 0;
 search.addEventListener("input", () => {

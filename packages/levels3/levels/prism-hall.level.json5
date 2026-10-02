@@ -1,0 +1,64 @@
+// Prism Hall: a long crystal gallery. A beam from a high crystal in the west falls on the first
+// glowing spot and runs straight on along the hall to the second, where it stops: the lamp by
+// the far door is round the corner. A prism set on the second spot turns the light to the lamp,
+// and the door opens (left shut, the hall leads to a ledge). But the first spot is a trap: a
+// prism there splits the light into the lamp of the pit door too, and the hall's junction leads
+// everyone into the pit. Prisms are set down at the next spot their carrier reaches.
+{
+  format: 2,
+  id: 'v3-prism-hall',
+  name: 'Prism Hall',
+  world: 'crystal',
+  hint: 'Light runs straight on through a glowing spot. A prism there splits it every way.',
+  driftlings: 14,
+  quota: 10,
+  release: 1.6,
+  time: 300,
+  par: 75,
+  stars: [17600, 20900],
+  skills: { prism: 2, guide: 1 },
+  nodes: {
+    start: { at: [8, 26], h: 3, entrance: true },
+    spot1: { at: [15, 26], h: 3, facet: true },
+    jp: { at: [20, 26.5], h: 3 },
+    pitLip: { at: [23.5, 32], h: 3 },
+    pit: { at: [25, 37], h: -8, void: true },
+    spot2: { at: [26, 25], h: 3, facet: true },
+    fork: { at: [32, 25], h: 3 },
+    ledge: { at: [33.5, 32], h: 3 },
+    abyss: { at: [34.5, 37], h: -8, void: true },
+    hall: { at: [37, 24.5], h: 3 },
+    home: { at: [45, 27], h: 3.5, exit: true },
+  },
+  beacons: {
+    crystal: { at: [6, 22], h: 8 },
+    pitLamp: { at: [19, 31], h: 6 },
+    doorLamp: { at: [28, 19], h: 7 },
+  },
+  light: {
+    sources: ['crystal'],
+    lanes: [['crystal', 'spot1'], ['spot1', 'spot2'], ['spot1', 'pitLamp'], ['spot2', 'doorLamp']],
+  },
+  edges: [
+    { from: 'start', to: 'spot1', via: [[11.5, 25.5]] },
+    { from: 'spot1', to: 'jp', via: [[17.5, 26.5]], margin: 4 },
+    { name: 'pit-door', from: 'jp', to: 'pitLip', kind: 'door', power: 'pitLamp', via: [[21.5, 29]], margin: 2.5 },
+    { from: 'pitLip', to: 'pit', kind: 'drop' },
+    { from: 'jp', to: 'spot2', via: [[23, 26]], margin: 4 },
+    { from: 'spot2', to: 'fork', via: [[29, 24.5]], margin: 4 },
+    { name: 'hall-door', from: 'fork', to: 'hall', kind: 'door', power: 'doorLamp' },
+    { from: 'hall', to: 'home', via: [[41, 24.5]] },
+    { from: 'fork', to: 'ledge', via: [[33, 28.5]], margin: 2.5 },
+    { from: 'ledge', to: 'abyss', kind: 'drop' },
+  ],
+  defaults: [
+    { node: 'jp', from: 'spot1-jp', to: 'pit-door' },
+    { node: 'fork', from: 'spot2-fork', to: 'hall-door' },
+  ],
+  lands: [{ at: [10, 18], r: 4.5, h: 3 }, { at: [30, 17], r: 4, h: 3.2 }, { at: [44, 19], r: 4, h: 3.5 }],
+  decor: { bigTrees: [[11, 18, 7], [44, 19, 7]], tod: 0.2 },
+  solution: [
+    // One prism, handed over once its carrier is past the first spot: it goes down on the second.
+    { driftling: 0, skill: 'prism', near: 'jp', within: 3 },
+  ],
+}

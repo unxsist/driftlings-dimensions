@@ -1,0 +1,113 @@
+// Hollow Lanterns: the Mushroom Forest's last night, and the end of the journey. Home is the
+// lantern crown on top of the great mushroom. From the fork under the portal:
+//   east:  spirit glass across the creek, then an old boardwalk that holds twelve crossings,
+//          and a bounce cap up to the gallery
+//   north: a crumbly wall closes the hollow stem of a fallen mushroom (with a treasure inside);
+//          through it, a second cap bounces up to the gallery's far end
+//   south: the brink, where they go if nobody guides them
+// On the gallery, a second span of spirit glass leads on toward the crown (or, unlit, they walk
+// off the old ledge). One lantern lights every glass it walks onto. Thirty Driftlings; the
+// boardwalk takes twelve, so the rest must come round through the stem.
+{
+  id: 'v3-hollow-lanterns',
+  name: 'Hollow Lanterns',
+  world: 'mushroom',
+  hint: 'One lantern lights every glass it crosses. The boardwalk holds twelve.',
+  driftlings: 30,
+  quota: 20,
+  perfect: 29,
+  release: 1.2,
+  time: 480,
+  par: 160,
+  stars: [43500, 51700],
+  skills: { guide: 2, lantern: 1, bomber: 1, floater: 2 },
+  nodes: {
+    start: { at: [8, 42], h: 4, entrance: true },
+    x: { at: [18, 42], h: 4 },
+    brink: { at: [20, 50], h: 4 },
+    sky: { at: [21, 54], h: -8, void: true },
+    // East: the glass, the boardwalk, the first cap.
+    glassW: { at: [23.5, 40.5], h: 4 },
+    glassE: { at: [30.5, 40], h: 4 },
+    walkW: { at: [34, 41], h: 4 },
+    walkE: { at: [40, 41], h: 4 },
+    cap1: { at: [43.5, 38.5], h: 4 },
+    g1: { at: [45.5, 33.5], h: 9 },
+    // North: the crumbly wall, the hollow stem, the second cap.
+    wall: { at: [17, 35], h: 4 },
+    stem: { at: [17.5, 29], h: 4 },
+    cap2: { at: [24, 26], h: 4 },
+    g2: { at: [28.5, 22], h: 9 },
+    rootW: { at: [32.5, 20.5], h: 9 },
+    rootE: { at: [36.5, 21], h: 9 },
+    // The gallery, the second glass, the old ledge.
+    g: { at: [41, 25], h: 9 },
+    glass2W: { at: [46, 23], h: 9 },
+    glass2E: { at: [53, 22.5], h: 9 },
+    oldLedge: { at: [41, 17], h: 9 },
+    sky2: { at: [41, 12.5], h: -8, void: true },
+    // The crown.
+    cap3: { at: [57, 25.5], h: 9 },
+    crown: { at: [60, 30.5], h: 13 },
+    home: { at: [66, 33], h: 13.5, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'x', via: [[13, 41.5]] },
+    { from: 'x', to: 'brink', via: [[19.5, 46]], margin: 3 },
+    { from: 'brink', to: 'sky', kind: 'drop' },
+    // East.
+    { from: 'x', to: 'glassW', via: [[21, 41.5]] },
+    { name: 'creek-glass', from: 'glassW', to: 'glassE', kind: 'spirit', route: 'hard' },
+    { from: 'glassE', to: 'walkW', via: [[32.5, 40.5]] },
+    { name: 'boardwalk', from: 'walkW', to: 'walkE', kind: 'crumble', crossings: 12 },
+    { from: 'walkE', to: 'cap1', via: [[42, 40.5]] },
+    { name: 'cap-1', from: 'cap1', to: 'g1', kind: 'bounce' },
+    { from: 'g1', to: 'g', via: [[43.5, 29]], margin: 4 },
+    // North.
+    { from: 'x', to: 'wall', via: [[17, 38.5]] },
+    { name: 'crumbly-wall', from: 'wall', to: 'stem', kind: 'blast', route: 'secret' },
+    { name: 'hollow-stem', from: 'stem', to: 'cap2', via: [[19.5, 26.5]], route: 'secret' },
+    { name: 'cap-2', from: 'cap2', to: 'g2', kind: 'bounce', route: 'secret' },
+    { from: 'g2', to: 'rootW', via: [[30.5, 21]], margin: 4 },
+    { name: 'root-bridge', from: 'rootW', to: 'rootE', kind: 'crumble', crossings: 18 },
+    { name: 'gallery', from: 'rootE', to: 'g', via: [[39, 23]], margin: 4 },
+    // The gallery's glass, the old ledge, the crown.
+    { from: 'g', to: 'glass2W', via: [[43.5, 24]] },
+    { name: 'crown-glass', from: 'glass2W', to: 'glass2E', kind: 'spirit', route: 'hard' },
+    { from: 'glass2E', to: 'cap3', via: [[55.5, 23.5]] },
+    { name: 'cap-3', from: 'cap3', to: 'crown', kind: 'bounce' },
+    { from: 'crown', to: 'home', via: [[63, 31]] },
+    { from: 'g', to: 'oldLedge', via: [[41.5, 21]], margin: 3 },
+    { from: 'oldLedge', to: 'sky2', kind: 'drop' },
+  ],
+  defaults: [
+    { node: 'x', from: 'start-x', to: 'x-brink' },
+    { node: 'x', from: 'x-glassW', to: 'x-brink' },
+    { node: 'x', from: 'x-wall', to: 'x-brink' },
+    { node: 'g', from: 'g1-g', to: 'g-glass2W' },
+    { node: 'g', from: 'gallery', to: 'g-glass2W' },
+    { node: 'g', from: 'g-glass2W', to: 'g-oldLedge' },
+  ],
+  collectibles: [{ edge: 'hollow-stem', at: 0.5 }],
+  lands: [
+    { at: [9, 33], r: 5, h: 4.2 },
+    { at: [33, 48], r: 4.5, h: 4 },
+    { at: [33, 30], r: 5, h: 9 },
+    { at: [52, 30], r: 4.5, h: 9 },
+    { at: [64, 40], r: 4.5, h: 13.2 },
+  ],
+  brooks: [[[27, 30], [27, 36], [27, 44], [27.5, 50]]],
+  decor: { bigTrees: [[9, 33, 10], [33, 30, 9], [64, 40, 9], [33, 48, 8]], mushrooms: 18 },
+  solution: [
+    // A guide at the fork sends them east; the lantern-bearer goes first, waking both spans of
+    // glass on its way to the crown.
+    { driftling: 0, guide: 'x', point: 'glassW' },
+    { driftling: 1, skill: 'lantern' },
+    // Once twelve have gone east (all the boardwalk will hold), the guide turns the rest north,
+    // and the first of them carries a bomb, lit five seconds out from the stem's wall.
+    { driftling: 0, guide: 'x', point: 'wall', after: { tick: 1500 } },
+    { driftling: 13, skill: 'bomber', near: 'wall', within: 5.6 },
+    // When the last has gone by, the guide follows them through the stem.
+    { driftling: 0, release: true, after: { tick: 2800 } },
+  ],
+}

@@ -1,0 +1,35 @@
+// Demo: the bounce cap. A springy mushroom at the foot of a ledge throws everyone who steps on
+// it up onto the ledge, where home is.
+{
+  format: 2,
+  id: 'demo-bounce',
+  name: 'Bounce Cap',
+  world: 'mushroom',
+  driftlings: 4,
+  quota: 4,
+  release: 1,
+  time: 60,
+  par: 15,
+  stars: [4000, 5000],
+  skills: {},
+  nodes: {
+    start: { at: [6, 9], h: 0, entrance: true },
+    cap: { at: [10, 9], h: 0 },
+    ledge: { at: [12.5, 9], h: 4 },
+    home: { at: [16, 9.5], h: 4.2, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'cap', margin: 3 },
+    { name: 'cap', from: 'cap', to: 'ledge', kind: 'bounce' },
+    { from: 'ledge', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [6.5, 13], r: 2.5, h: 0.2 }, { at: [16, 13.5], r: 2.5, h: 4.2 }],
+  decor: { auto: 'light' },
+  solution: [],
+  demo: {
+    caption: 'A bounce cap throws every Driftling up to the ledge above.',
+    cam: { yaw: 0.4, pitch: 0.1, zoom: 0.52, focus: [11, 9.5] },
+    loop: true,
+    poster: 330,
+  },
+}

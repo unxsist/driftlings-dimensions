@@ -1,0 +1,35 @@
+// Demo: the float-stone lift. A float stone at the foot of a cliff lifts anyone who steps on
+// it, no skill needed: everyone rides up to the home on the ledge.
+{
+  format: 2,
+  id: 'demo-stone-lift',
+  name: 'Float Stone',
+  world: 'meadow',
+  driftlings: 3,
+  quota: 3,
+  release: 0.8,
+  time: 60,
+  par: 18,
+  stars: [3000, 4000],
+  skills: {},
+  nodes: {
+    start: { at: [6.5, 9], h: 0, entrance: true },
+    foot: { at: [10, 9], h: 0 },
+    top: { at: [12, 9], h: 3.5 },
+    home: { at: [15.5, 9.5], h: 3.7, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'foot', margin: 3 },
+    { name: 'stone', from: 'foot', to: 'top', kind: 'lift', stone: true },
+    { from: 'top', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [6, 13], r: 2.5, h: 0.2 }, { at: [15.5, 13.5], r: 2.5, h: 3.7 }],
+  decor: { auto: 'light', tod: 0.42 },
+  solution: [],
+  demo: {
+    caption: 'A float stone lifts everyone who steps on it up to the ledge.',
+    cam: { yaw: 0.4, pitch: 0.1, zoom: 0.55, focus: [11, 9] },
+    loop: true,
+    poster: 450,
+  },
+}

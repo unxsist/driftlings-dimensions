@@ -1,0 +1,36 @@
+// Demo: the lantern. Night in the mushroom forest: a bridge of faint spirit glass spans the gap.
+// The first Driftling carries a lantern onto it, the glass wakes and turns solid, and the rest
+// cross behind it.
+{
+  format: 2,
+  id: 'demo-lantern',
+  name: 'Lantern',
+  world: 'mushroom',
+  driftlings: 4,
+  quota: 4,
+  release: 1.2,
+  time: 60,
+  par: 15,
+  stars: [4000, 5000],
+  skills: { lantern: 1 },
+  nodes: {
+    start: { at: [6, 9], h: 0, entrance: true },
+    glassA: { at: [9.5, 9], h: 0 },
+    glassB: { at: [13.5, 9], h: 0 },
+    home: { at: [17, 9.5], h: 0.3, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'glassA', margin: 3 },
+    { name: 'glass', from: 'glassA', to: 'glassB', kind: 'spirit', margin: 3 },
+    { from: 'glassB', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [7.5, 13], r: 2.5, h: 0.2 }],
+  decor: { auto: 'light' },
+  solution: [{ driftling: 0, skill: 'lantern' }],
+  demo: {
+    caption: 'A lantern wakes the spirit glass, and then it holds everyone.',
+    cam: { yaw: 0.3, pitch: 0.1, zoom: 0.52, focus: [11.5, 9] },
+    loop: true,
+    poster: 300,
+  },
+}

@@ -1,0 +1,62 @@
+// Wisp Lights: two columns of light rise side by side from the meadow. One has a float stone
+// and lifts everyone up to the terrace, where a garden gate bars the way home; the other is
+// bare, and lifts only a Driftling carrying a wisp, up onto the tall rock where the gate's
+// switch stone stands. The wisp is slow: the first up the float stone reach the gate before
+// anyone can hold it open, turn back, and wander off the terrace's end. Hold them at the top.
+{
+  id: 'v3-wisp-lights',
+  name: 'Wisp Lights',
+  world: 'meadow',
+  hint: 'A float stone lifts everyone. A wisp lifts only the one who carries it.',
+  driftlings: 14,
+  quota: 10,
+  perfect: 13,
+  release: 1.5,
+  time: 300,
+  par: 90,
+  stars: [15300, 18200],
+  skills: { wisp: 2, guide: 2 },
+  nodes: {
+    start: { at: [8, 32], h: 0, entrance: true },
+    foot: { at: [19, 32], h: 0 },
+    // The float stone, up to the terrace.
+    liftTop: { at: [19, 27], h: 5 },
+    gf: { at: [23, 23.5], h: 5 },
+    yard: { at: [29, 22], h: 5 },
+    home: { at: [40, 24.5], h: 5.5, exit: true },
+    brink: { at: [13, 24], h: 5 },
+    sky: { at: [11, 21], h: -8, void: true },
+    // The wisp column, up the tall rock to the switch.
+    rockTop: { at: [21, 36], h: 7 },
+    pad: { at: [28.5, 37], h: 7, switch: true },
+  },
+  edges: [
+    { from: 'start', to: 'foot', via: [[13.5, 33]] },
+    { name: 'float-stone', from: 'foot', to: 'liftTop', kind: 'lift', stone: true },
+    { name: 'wisp-column', from: 'foot', to: 'rockTop', kind: 'lift', route: 'hard' },
+    { name: 'rock-path', from: 'rockTop', to: 'pad', via: [[23.5, 38.5], [26.5, 39]], margin: 2, route: 'hard' },
+    { from: 'liftTop', to: 'gf', via: [[20.5, 25]], margin: 4 },
+    { name: 'gate', from: 'gf', to: 'yard', kind: 'gate', pad: 'pad', margin: 4 },
+    { from: 'yard', to: 'home', via: [[34, 21.5], [37.5, 22.5]], margin: 4 },
+    { from: 'liftTop', to: 'brink', via: [[16, 26]], margin: 3.5 },
+    { from: 'brink', to: 'sky', kind: 'drop' },
+  ],
+  defaults: [
+    { node: 'foot', from: 'start', to: 'float-stone' },
+    { node: 'liftTop', from: 'float-stone', to: 'gf' },
+    { node: 'liftTop', from: 'gf', to: 'brink' },
+  ],
+  collectibles: [{ edge: 'rock-path', at: 0.55 }],
+  lands: [{ at: [9, 24], r: 4, h: 0.3 }, { at: [33, 30], r: 4, h: 0.4 }, { at: [11, 40], r: 4, h: 0.2 }],
+  brooks: [[[30, 36], [33, 40], [35, 44.5]]],
+  decor: { bigTrees: [[33, 30, 9], [10, 40, 8], [34, 15, 8]], tod: 0.36 },
+  solution: [
+    // The first gets a wisp, floats up the bare column to the switch, and stands guide there.
+    { driftling: 0, skill: 'wisp' },
+    { driftling: 0, guide: 'pad', point: 'rockTop' },
+    // The next, turned back from the shut gate, holds the others at the top of the float stone…
+    { driftling: 1, guide: 'liftTop', point: 'gf' },
+    // …until the gate opens; then it leads them home.
+    { driftling: 1, release: true, after: { saved: 1 } },
+  ],
+}

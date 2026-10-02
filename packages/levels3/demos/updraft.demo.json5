@@ -1,0 +1,37 @@
+// Demo: the updraft. At the foot of the terrace a column of wind rises: the two Driftlings with
+// kites ride it straight up, while the two without walk on past it and up the long stair.
+{
+  format: 2,
+  id: 'demo-updraft',
+  name: 'Updraft',
+  world: 'cloud',
+  driftlings: 4,
+  quota: 4,
+  release: 0.8,
+  time: 60,
+  par: 18,
+  stars: [4000, 5000],
+  skills: { kite: 2 },
+  nodes: {
+    start: { at: [5.5, 9], h: 0, entrance: true },
+    foot: { at: [9, 9], h: 0 },
+    ledge: { at: [11, 9], h: 3.5 },
+    home: { at: [15, 9], h: 3.7, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'foot', margin: 3 },
+    { name: 'updraft', from: 'foot', to: 'ledge', kind: 'updraft' },
+    { from: 'ledge', to: 'home', margin: 2.5 },
+    { name: 'stair', from: 'foot', to: 'home', via: [[11, 12.5, 0.6], [14, 13, 2.2]], margin: 2.5 },
+  ],
+  defaults: [{ node: 'foot', from: 'start', to: 'stair' }],
+  lands: [{ at: [5.5, 13], r: 2.5, h: 0.2 }],
+  decor: { auto: 'light', tod: 0.45 },
+  solution: [{ driftling: 0, skill: 'kite' }, { driftling: 1, skill: 'kite' }],
+  demo: {
+    caption: 'An updraft lifts only Driftlings carrying a kite; the rest take the stairs.',
+    cam: { yaw: 0.35, pitch: 0.12, zoom: 0.52, focus: [10.5, 10] },
+    loop: true,
+    poster: 380,
+  },
+}

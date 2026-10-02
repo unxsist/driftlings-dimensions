@@ -1,46 +1,62 @@
-/* The main menu (docs/art/ref/ui-main-menu-lantern-felt.png): the felt banner hangs from a
-   birch branch on the right, the menu's felt tags hang below it on two ropes, lanterns and
-   flowers blur in the foreground. */
-.mm { position: fixed; inset: 0; pointer-events: none; font-family: var(--lf-body); color: var(--lf-ink); }
+/* The main menu (docs/art/ref/ui-main-menu-lantern-felt.png): a leafy birch branch on the right
+   with a plush Driftling sitting on it, the logo on a felt banner hung from it, the menu's felt
+   tags chained below on ropes (ui/hang.ts), and lanterns and flowers blurred in the foreground. */
+.mm { position: fixed; inset: 0; pointer-events: none; font-family: var(--lf-title); color: var(--lf-ink); }
 .mm > * { pointer-events: auto; }
-.mm .col { position: absolute; right: clamp(8px, 3vw, 60px); top: 0; width: min(600px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: center; pointer-events: none; zoom: var(--lf-ui-scale); }
+.mm .col { position: absolute; right: clamp(8px, 4vw, 80px); top: 0; width: 480px; display: flex; flex-direction: column; align-items: center; pointer-events: none; zoom: calc(var(--lf-ui-scale) * var(--fit, 1)); }
 .mm .col > * { pointer-events: auto; }
-/* The logo floats (it's a floating island of its own): a slow bob and a soft violet glow. */
-.mm .hang { position: relative; width: min(100%, 64vh); margin: 6px auto 0; animation: mm-float 6s ease-in-out infinite; pointer-events: none; }
-@keyframes mm-float { 0%, 100% { transform: translateY(0) rotate(-0.4deg); } 50% { transform: translateY(-8px) rotate(0.4deg); } }
-.mm .hang .sp-branch { position: relative; left: -30px; width: calc(100% + 80px); }
-.mm .hang .sitter { position: absolute; right: 40px; top: -8px; width: 60px; transform: rotate(10deg); filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.4)); }
-.mm .hang .sp-rope { z-index: 0; }
-.mm .hang .logo { position: relative; display: block; width: 100%; filter: drop-shadow(0 14px 18px rgba(60, 30, 80, 0.35)) drop-shadow(0 0 26px rgba(190, 150, 255, 0.35)); z-index: 1; }
-.mm .menu { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: -14px; padding: 16px 0 0; width: 300px; }
-.mm .menu .tag { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; width: 270px; height: 66px; padding: 0 6px; font-family: var(--lf-title); font-weight: 600; font-size: 25px; color: var(--lf-ink-strong); cursor: pointer; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.25s; }
-.mm .menu .tag:nth-of-type(odd) { transform: rotate(-1deg); }
-.mm .menu .tag:nth-of-type(even) { transform: rotate(0.8deg); }
-.mm .menu .tag .ic { width: 38px; height: 38px; flex-shrink: 0; display: grid; place-items: center; }
-.mm .menu .tag .ic svg, .mm .menu .tag .ic img { width: 38px; height: 38px; }
-.mm .menu .tag .lb { flex: 1; text-align: center; margin-right: 38px; }
-.mm .menu .tag::before, .mm .menu .tag::after { content: ""; position: absolute; top: 50%; width: 16px; height: 10px; margin-top: -5px; border-radius: 6px; background: url(/ui/rope_v.png) center / 7px auto repeat-y; transform: rotate(90deg); }
-.mm .menu .tag::before { left: -10px; }
-.mm .menu .tag::after { right: -10px; }
+.mm .col .hang-lantern { pointer-events: none; top: 0; }
+
+/* The branch, and who sits on it. */
+.mm .col > .branch { position: relative; width: 600px; margin: 46px -60px 0 -40px; pointer-events: none; z-index: 2; --knot: 44; }
+.mm .sitter { position: absolute; top: 6px; right: 110px; width: 70px; z-index: 3; rotate: 3deg; }
+
+/* The banner and the logo on it. */
+.mm .banner { position: relative; width: 440px; aspect-ratio: 7.8 / 5.2; margin-top: 18px; display: grid; place-items: center; pointer-events: none; z-index: 1; }
+.mm .banner .logo { width: 90%; margin-top: 2%; filter: drop-shadow(0 6px 8px rgba(80, 40, 60, 0.28)); }
+.mm .banner .bl { left: -34px; bottom: -22px; width: 112px; z-index: 2; }
+.mm .banner .br { right: -26px; top: 18px; width: 70px; rotate: 64deg; z-index: 2; }
+
+/* The tags, each hung from the one above. */
+.mm .menu { position: relative; display: flex; flex-direction: column; align-items: center; gap: 13px; margin-top: 14px; }
+.mm .menu .tag { position: relative; display: flex; align-items: center; gap: 12px; width: 300px; min-height: 58px; padding: 4px 24px 4px 10px; font-weight: 600; font-size: 26px; color: var(--lf-ink-strong); cursor: pointer; transition: filter 0.25s; }
+.mm .menu .tag .ic { width: 50px; height: 50px; margin: -6px -4px; flex: none; object-fit: contain; filter: drop-shadow(0 2px 1.5px rgba(40, 25, 10, 0.35)); }
+.mm .menu .tag .ic.sp-head { width: 44px; height: 44px; margin: -2px -1px; }
+.mm .menu .tag .ic.heads { position: relative; display: block; }
+.mm .menu .tag .ic.heads .sp-head { position: absolute; width: 28px; }
+.mm .menu .tag .ic.heads .sp-head:nth-child(1) { left: -2px; top: 12px; }
+.mm .menu .tag .ic.heads .sp-head:nth-child(2) { left: 16px; top: 12px; }
+.mm .menu .tag .ic.heads .sp-head:nth-child(3) { left: 7px; top: -1px; }
+.mm .menu .tag .lb { flex: 1; text-align: center; margin-right: 30px; }
 .mm .menu .tag:hover, .mm .menu .tag:focus-visible, .mm .menu .tag.glow { outline: none; filter: drop-shadow(0 0 5px #fff3c0) drop-shadow(0 0 16px rgba(255, 200, 100, 0.9)); }
-.mm .menu .tag:hover, .mm .menu .tag:focus-visible { transform: translateX(-6px) rotate(-0.5deg) scale(1.03); }
-.mm .menu .tag[disabled] { opacity: 0.6; cursor: default; filter: saturate(0.6); }
-.mm .menu .tag[disabled]:hover { transform: none; }
-.mm .foot { position: absolute; left: 18px; bottom: 12px; font-size: 13px; font-weight: 700; color: rgba(255, 250, 240, 0.85); text-shadow: 0 1px 3px rgba(60, 35, 60, 0.6); pointer-events: none; }
-/* Foreground: big soft lanterns and flowers, out of focus. */
+.mm .menu .tag:hover .ic, .mm .menu .tag:focus-visible .ic { rotate: -8deg; transition: rotate 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.mm .menu .tag[disabled] { cursor: default; filter: none; }
+.mm .menu .tag[disabled] .lb, .mm .menu .tag[disabled] .ic { opacity: 0.55; }
+.mm .menu .tag.soon .ic { filter: saturate(0.4); }
+.mm .menu .tag .soon-tag { position: absolute; right: -14px; top: -12px; font-size: 14px; padding: 1px 6px; color: var(--lf-ink-3); rotate: 8deg; z-index: 4; }
+.mm .foot { position: absolute; left: 18px; bottom: 12px; font-family: var(--lf-body); font-size: 13px; font-weight: 700; color: rgba(255, 250, 240, 0.85); text-shadow: 0 1px 3px rgba(60, 35, 60, 0.6); pointer-events: none; }
+
+/* Foreground: an out-of-focus branch at the top left with big soft lanterns, flowers below. */
 .mm .fg { position: absolute; inset: 0; pointer-events: none; }
-.mm .fg .bokeh { filter: blur(3px); opacity: 0.95; }
-.mm .fg .bokeh.far { filter: blur(1.5px); }
-.mm .fg .bokeh img { filter: drop-shadow(0 0 22px rgba(255, 190, 90, 0.95)); }
-.mm .fg .bokeh-fl { position: absolute; width: 280px; filter: blur(5px) brightness(0.95); opacity: 0.9; }
-.mm .fg .bokeh-fl.l { left: -60px; bottom: -70px; transform: rotate(12deg); }
-.mm .fg .bokeh-fl.r { right: 38vw; bottom: -90px; width: 220px; transform: scaleX(-1) rotate(-8deg); opacity: 0.7; }
-.mm .card-wrap { position: absolute; inset: 0; display: grid; place-items: center; background: var(--lf-overlay); padding: 16px; }
-.mm .card { width: min(520px, 100%); }
-.mm .card .board { padding: 20px 26px; font-size: 16px; font-weight: 700; line-height: 1.45; color: var(--lf-ink-strong); }
+.mm .fg .fbranch { left: -80px; top: -46px; width: 48vw; min-width: 420px; filter: blur(3px) brightness(0.9); rotate: 4deg; }
+.mm .fg .bokeh img { filter: blur(3px) drop-shadow(0 0 22px rgba(255, 190, 90, 0.95)); }
+.mm .fg .bokeh.far img { filter: blur(1.5px) drop-shadow(0 0 14px rgba(255, 190, 90, 0.9)); }
+.mm .fg .hang-lantern.bokeh .hang-part { filter: blur(2.5px); }
+.mm .fg .bokeh-fl { width: 300px; filter: blur(5px) brightness(0.95); opacity: 0.9; }
+.mm .fg .bokeh-fl.l { left: -70px; bottom: -80px; rotate: 12deg; }
+.mm .fg .bokeh-fl.r { right: 40vw; bottom: -100px; width: 230px; scale: -1 1; rotate: -8deg; opacity: 0.7; }
+
+/* Credits: a felt board hung from a branch piece of its own. */
+.mm .card-wrap { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; background: var(--lf-overlay); padding: 16px; }
+.mm .card-wrap .cbranch { position: relative; width: min(600px, 100%); }
+.mm .card { width: min(520px, 100%); margin-top: 20px; }
+.mm .card .board { padding: 22px 28px; font-family: var(--lf-body); font-size: 16px; font-weight: 700; line-height: 1.45; color: var(--lf-ink-strong); }
 .mm .card h2 { margin: 0 0 8px; font-family: var(--lf-title); font-weight: 600; font-size: 30px; text-align: center; }
 .mm .card .actions { text-align: center; margin-top: 12px; }
-.mm .card .actions button { display: inline-flex; align-items: center; gap: 8px; font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: #fff; cursor: pointer; padding: 0 6px; }
-@media (max-width: 800px) { .mm .col { width: min(360px, calc(100vw - 32px)); } .mm .menu .tag { width: 230px; height: 56px; font-size: 21px; } }
-@media (prefers-reduced-motion: reduce) { .mm .hang { animation: none; } }
-:root.lf-still .mm .hang { animation: none; }
+.mm .card .actions button { display: inline-flex; align-items: center; gap: 8px; font-family: var(--lf-title); font-weight: 600; font-size: 20px; color: #fff; cursor: pointer; padding: 6px 22px; text-shadow: 0 1px 2px rgba(30, 60, 20, 0.5); }
+.mm .card .actions .bi { width: 30px; height: 30px; margin: -6px 0; }
+
+@media (max-width: 900px) {
+  .mm .col { right: 50%; translate: 50% 0; }
+  .mm .fg .bokeh-fl.r { display: none; }
+}

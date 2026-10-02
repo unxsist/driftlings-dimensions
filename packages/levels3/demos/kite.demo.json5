@@ -1,0 +1,35 @@
+// Demo: the kite. A column of rising wind stands at the foot of a ruined terrace; every
+// Driftling here carries a kite, and each one rides the updraft up to the home on top.
+{
+  format: 2,
+  id: 'demo-kite',
+  name: 'Kite',
+  world: 'cloud',
+  driftlings: 3,
+  quota: 3,
+  release: 0.6,
+  time: 60,
+  par: 18,
+  stars: [3000, 4000],
+  skills: { kite: 3 },
+  nodes: {
+    start: { at: [6.5, 9], h: 0, entrance: true },
+    foot: { at: [10, 9], h: 0 },
+    ledge: { at: [12, 9], h: 4 },
+    home: { at: [15.5, 9.5], h: 4.2, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'foot', margin: 3 },
+    { name: 'updraft', from: 'foot', to: 'ledge', kind: 'updraft' },
+    { from: 'ledge', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [6, 13], r: 2.5, h: 0.2 }, { at: [15.5, 13.5], r: 2.5, h: 4.2 }],
+  decor: { auto: 'light', tod: 0.45 },
+  solution: [{ driftling: 0, skill: 'kite' }, { driftling: 1, skill: 'kite' }, { driftling: 2, skill: 'kite' }],
+  demo: {
+    caption: 'A kite carries its Driftling up on the rising wind.',
+    cam: { yaw: 0.4, pitch: 0.1, zoom: 0.55, focus: [11, 9.5] },
+    loop: true,
+    poster: 420,
+  },
+}

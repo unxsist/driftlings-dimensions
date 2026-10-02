@@ -1,0 +1,39 @@
+// Demo: drops. The path steps down two short terraces; the Driftlings simply hop down each one
+// (only a fall taller than about five of them is fatal: see the floater demo).
+{
+  format: 2,
+  id: 'demo-drop',
+  name: 'Drop',
+  world: 'meadow',
+  driftlings: 4,
+  quota: 4,
+  release: 1,
+  time: 60,
+  par: 15,
+  stars: [4000, 5000],
+  skills: {},
+  nodes: {
+    start: { at: [5.5, 9], h: 5, entrance: true },
+    lip1: { at: [8.5, 9], h: 5 },
+    mid: { at: [9.8, 9.3], h: 2.5 },
+    lip2: { at: [12, 9.8], h: 2.5 },
+    low: { at: [13.3, 10.1], h: 0 },
+    home: { at: [16.8, 10.4], h: 0.2, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'lip1', margin: 3 },
+    { name: 'hop1', from: 'lip1', to: 'mid', kind: 'drop' },
+    { from: 'mid', to: 'lip2', margin: 2.5 },
+    { name: 'hop2', from: 'lip2', to: 'low', kind: 'drop' },
+    { from: 'low', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [6, 13], r: 2.5, h: 5 }],
+  decor: { auto: 'light', tod: 0.42 },
+  solution: [],
+  demo: {
+    caption: 'Driftlings hop down short drops unhurt; only a long fall is dangerous.',
+    cam: { yaw: 0.4, pitch: 0.12, zoom: 0.52, focus: [11, 9.5] },
+    loop: true,
+    poster: 330,
+  },
+}

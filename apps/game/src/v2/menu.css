@@ -9,7 +9,7 @@
 
 /* The branch, and who sits on it. */
 .mm .col > .branch { position: relative; width: 600px; margin: 46px -60px 0 -40px; pointer-events: none; z-index: 2; --knot: 44; }
-.mm .sitter { position: absolute; top: -18px; right: 110px; width: 70px; z-index: 3; rotate: 3deg; }
+.mm .sitter { position: absolute; top: 6px; right: 110px; width: 70px; z-index: 3; rotate: 3deg; }
 
 /* The banner and the logo on it. */
 .mm .banner { position: relative; width: 440px; aspect-ratio: 7.8 / 5.2; margin-top: 18px; display: grid; place-items: center; pointer-events: none; z-index: 1; }

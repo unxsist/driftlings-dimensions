@@ -114,7 +114,7 @@ export class LanternHud {
         <div class="count"></div>
         <i class="sp-bloom sb" aria-hidden="true"></i><i class="sp-sprig sr" aria-hidden="true"></i>
       </div>
-      <div class="perch sp-perch" data-hang="beam" data-eyes="10%,90%" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
+      <div class="perch sp-perch" data-hang="beam" data-eyes="6.5%,93.5%" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
         <div class="discs">
           ${discButton({ cls: "b-settings", color: "cream", icon: "gear", title: "Settings (Esc)" })}
           ${discButton({ cls: "b-map", color: "sage", icon: "map", title: "Galaxy map" })}

@@ -173,3 +173,6 @@
 @media (max-width: 720px) {
   .lh .perch { top: auto; }
 }
+
+/* Touch screens have no number keys: hide the key pips. */
+@media (pointer: coarse) and (not (any-pointer: fine)) { .lh .skill .key { display: none; } }

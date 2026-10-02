@@ -1,6 +1,6 @@
-import { RenderPipeline, type DirectionalLight, type PerspectiveCamera, type Scene, type WebGPURenderer } from "three/webgpu";
+import { HalfFloatType, RenderPipeline, RenderTarget, Vector2, Vector4, type DirectionalLight, type PerspectiveCamera, type Scene, type WebGPURenderer } from "three/webgpu";
 import {
-  abs, colorToDirection, convertToTexture, directionToColor, float, length, luminance, mix, mrt, normalView, output, pass, renderOutput, sample, screenUV, smoothstep, uniform, vec2, vec3, vec4, velocity,
+  abs, clamp, colorToDirection, convertToTexture, directionToColor, dot, float, length, luminance, max, min, mix, mrt, normalView, output, pass, renderOutput, sample, screenUV, smoothstep, texture, uniform, vec2, vec3, vec4, velocity,
 } from "three/tsl";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { gaussianBlur } from "three/addons/tsl/display/GaussianBlurNode.js";
@@ -47,7 +47,32 @@ for (const [k, v] of new URLSearchParams(location.search)) {
   if (u) u.value = Number(v);
 }
 
-export type AAMode = "off" | "fxaa" | "smaa" | "msaa" | "taa";
+/**
+ * A window onto another little scene, set into the game's picture (the teaching demos in the
+ * cards, teach/demoStage.ts): whatever is drawn into `target` shows inside a rounded rectangle
+ * on screen. It's mixed in after bloom and depth of field (so nothing smears or blurs into it)
+ * and before the grade and tone mapping (so it's coloured exactly like the game). The window may
+ * be moved, scaled and turned a little (a card swaying on its ropes): its top-left corner and the
+ * inverse of its two edges, in screen UV, give `origin` and `axes`. All of it is uniforms:
+ * showing, hiding and moving it never recompiles anything.
+ */
+export const inset = {
+  /** What the window shows: linear HDR colour, as the scene pass makes it. */
+  target: new RenderTarget(720, 440, { type: HalfFloatType, samples: 4 }),
+  /** The window's top-left corner, in screen UV. */
+  origin: uniform(new Vector2()),
+  /** Screen UV (from `origin`) → the window's own 0 … 1: the inverse of its edges, by rows. */
+  axes: uniform(new Vector4(1, 0, 0, 1)),
+  /** The window's size in CSS pixels, and its corners' radius. */
+  size: uniform(new Vector2(1, 1)),
+  radius: uniform(14),
+  /** 1 while the window shows. */
+  on: uniform(0),
+  /** 0 … 1: dips the window to the felt's dark between two plays of a demo. */
+  fade: uniform(1),
+};
+
+export type AAMode ="off" | "fxaa" | "smaa" | "msaa" | "taa";
 export interface PostConfig {
   aa: AAMode;
   ao: boolean;
@@ -165,6 +190,17 @@ export class Post {
       focused = mix(mix(withBloom, soft, m1), heavy, m2);
     } else if (c.dof === "lens") {
       focused = keep(dof(withBloom, scenePass.getViewZNode(), look.focusDistance, look.focalLength, look.bokeh.mul(look.tilt)));
+    }
+
+    // The inset window (the teaching demos), set in before the grade.
+    {
+      const d = screenUV.sub(inset.origin);
+      const luv = vec2(dot(d, inset.axes.xy), dot(d, inset.axes.zw));
+      const q = abs(luv.sub(0.5).mul(inset.size)).sub(inset.size.mul(0.5)).add(inset.radius);
+      const edge = length(max(q, vec2(0))).add(min(max(q.x, q.y), 0)).sub(inset.radius);
+      const inside = clamp(float(0.5).sub(edge), 0, 1).mul(inset.on);
+      const shown = mix(vec3(0.026, 0.016, 0.04), texture(inset.target.texture, luv).rgb, inset.fade);
+      focused = vec4(mix(focused.rgb, shown, inside), 1);
     }
 
     // Grade: vibrance, contrast and warmth, then a soft vignette.

@@ -42,6 +42,8 @@ export interface HudCallbacks {
   onRate(delta: number): void;
   onSettings(): void;
   onMap(): void;
+  /** "How it works" for a skill: a long press or a right click on its badge. */
+  onSkillInfo?(s: Skill): void;
 }
 
 export interface HudState {
@@ -160,7 +162,26 @@ export class LanternHud {
       const sparks = [[-4, 14], [88, 22], [72, -4], [8, 82], [92, 72]].map(([x, y], k) => `<span class="spark" style="left:${x}%;top:${y}%;animation-delay:${k * 0.3}s"></span>`).join("");
       el.innerHTML = `<button class="patch sp-disc" aria-label="${SKILL_NAME[s]}"><i class="sp-ring"></i>${skillIcon(s)}</button>${sparks}
         <span class="tag sp-tag">0</span><span class="key">${i + 1}</span><span class="nm sp-pill">${SKILL_NAME[s]}</span>`;
-      (el.querySelector(".patch") as HTMLButtonElement).onclick = () => this.cb.onSkill(s);
+      const patch = el.querySelector(".patch") as HTMLButtonElement;
+      // A long press (half a second) or a right click: how the skill works. The press then
+      // doesn't pick it too.
+      let held = 0, longPressed = false;
+      patch.onclick = () => (longPressed ? (longPressed = false) : this.cb.onSkill(s));
+      patch.oncontextmenu = (e) => {
+        e.preventDefault();
+        clearTimeout(held);
+        if (!longPressed) this.cb.onSkillInfo?.(s);
+      };
+      patch.onpointerdown = (e) => {
+        if (e.button !== 0) return;
+        longPressed = false;
+        clearTimeout(held);
+        held = window.setTimeout(() => {
+          longPressed = true;
+          this.cb.onSkillInfo?.(s);
+        }, 500);
+      };
+      patch.onpointerup = patch.onpointerleave = patch.onpointercancel = () => clearTimeout(held);
       shelf.appendChild(el);
       this.skillEls.set(s, el);
     });

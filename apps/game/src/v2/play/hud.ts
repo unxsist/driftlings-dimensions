@@ -20,6 +20,7 @@ export function mountHud(to: HudCallbacks): LanternHud {
       onRate: (d) => s.to?.onRate(d),
       onSettings: () => s.to?.onSettings(),
       onMap: () => s.to?.onMap(),
+      onSkillInfo: (k) => s.to?.onSkillInfo?.(k),
     });
     shared = s as { hud: LanternHud; to: HudCallbacks | null };
     return shared.hud;

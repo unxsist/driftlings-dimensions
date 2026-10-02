@@ -17,6 +17,8 @@ export interface NewThing {
   /** A skill (its felt badge is shown) or a mechanic of the path (a felt dot in a colour). */
   skill?: Skill;
   color?: FeltColor;
+  /** The mechanic's line icon (SVG markup), drawn on its dot. */
+  icon?: string;
   name: string;
   text: string;
 }
@@ -33,7 +35,8 @@ function wire(wrap: HTMLDivElement, buttons: Record<string, () => void>, keys: R
   };
   const onKey = (e: KeyboardEvent) => {
     const f = keys[e.key.toLowerCase()];
-    if (!f) return;
+    // Another card is open over this one ("How it works"): the keys are its.
+    if (!f || wrap.parentElement?.lastElementChild?.matches(".card-wrap:not(.closing)") && wrap.parentElement.lastElementChild !== wrap) return;
     e.preventDefault();
     e.stopPropagation();
     close();
@@ -57,11 +60,13 @@ function wire(wrap: HTMLDivElement, buttons: Record<string, () => void>, keys: R
 export function introCard(o: {
   world: string; n: number; name: string; total: number; quota: number; par: string; hint?: string;
   story?: string; fresh: NewThing[]; onGo(): void; onSlot?(slot: HTMLElement): void;
+  /** "How it works" (the "?" by "New here"). */
+  onHow?(): void;
 }): () => void {
   const fresh = o.fresh.map((f) => {
     const badge = f.skill
       ? `<span class="nb sp-disc" style="--disc:${disc(skillFelt(f.skill))}">${skillIcon(f.skill)}</span>`
-      : `<span class="nb dot sp-disc" style="--disc:${disc(f.color ?? "sky")}"></span>`;
+      : `<span class="nb dot sp-disc${f.icon ? " has-ic" : ""}" style="--disc:${disc(f.color ?? "sky")}">${f.icon ?? ""}</span>`;
     return `<div class="nt">${badge}<div><b>${f.name}</b> ${f.text}</div></div>`;
   }).join("");
   const body = `
@@ -70,28 +75,31 @@ export function introCard(o: {
     <div class="goal">Bring <b>${o.quota}</b> of ${o.total} Driftlings home <span class="par">· par ${o.par}</span></div>
     ${o.hint ? `<p class="lhint">“${o.hint}”</p>` : ""}
     <div class="demo-slot"></div>
-    ${fresh ? `<div class="new"><div class="nh">New here</div>${fresh}</div>` : ""}
+    ${fresh || o.onHow ? `<div class="new"><div class="nh">${fresh ? "New here" : "How it works"}${o.onHow ? `<button class="c-how sp-disc" style="--disc:${disc("butter")}" title="How it works" aria-label="How it works">?</button>` : ""}</div>${fresh}</div>` : ""}
     <div class="actions"><button class="sp-pill gold glow c-go">Let's go ${kitIcon("play", "bi")}</button></div>
     ${touchScreen() ? "" : `<div class="tiny">${tapWord(true)} “Let's go” or press Enter</div>`}`;
   const wrap = hudCard("intro", o.name, body);
+  const how = wrap.querySelector<HTMLButtonElement>(".c-how");
+  if (how && o.onHow) how.onclick = () => o.onHow!();
   o.onSlot?.(wrap.querySelector(".demo-slot") as HTMLElement);
   (wrap.querySelector(".c-go") as HTMLButtonElement).focus({ focusVisible: false } as FocusOptions);
   return wire(wrap, { ".c-go": o.onGo }, { enter: o.onGo, " ": o.onGo, escape: o.onGo });
 }
 
 /** The pause menu (Escape): carry on, start again, settings, or back to the galaxy. */
-export function pauseCard(a: { resume(): void; restart(): void; settings(): void; galaxy(): void }): () => void {
+export function pauseCard(a: { resume(): void; restart(): void; settings(): void; galaxy(): void; how?(): void }): () => void {
   const body = `
     <div class="sub">The Driftlings are waiting for you</div>
     <div class="actions col">
       <button class="sp-pill gold glow c-resume">${kitIcon("play", "bi")} Carry on</button>
       <button class="sp-pill sky c-restart">${kitIcon("restart", "bi")} Start again</button>
+      ${a.how ? `<button class="sp-pill butter c-how-p">${kitIcon("book", "bi")} How it works</button>` : ""}
       <button class="sp-pill cream c-settings">${kitIcon("gear", "bi")} Settings</button>
       <button class="sp-pill sage c-galaxy">${kitIcon("map", "bi")} Back to the galaxy</button>
     </div>`;
   const wrap = hudCard("pause", "Paused", body);
   (wrap.querySelector(".c-resume") as HTMLButtonElement).focus({ focusVisible: false } as FocusOptions);
-  return wire(wrap, { ".c-resume": a.resume, ".c-restart": a.restart, ".c-settings": a.settings, ".c-galaxy": a.galaxy }, { escape: a.resume });
+  return wire(wrap, { ".c-resume": a.resume, ".c-restart": a.restart, ".c-settings": a.settings, ".c-galaxy": a.galaxy, ...(a.how ? { ".c-how-p": a.how } : {}) }, { escape: a.resume });
 }
 
 /** Skill names for the "new here" lines. */

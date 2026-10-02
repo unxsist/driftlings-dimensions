@@ -50,6 +50,20 @@
       "saved": 13,
       "ticks": 3520
     },
+    "wisp-lights": {
+      "fingerprint": "f7c5de1a26fc5ff9",
+      "hash": 2447216438,
+      "score": 19145,
+      "saved": 13,
+      "ticks": 4451
+    },
+    "knock-and-dig": {
+      "fingerprint": "662e4db3e3e3f9d6",
+      "hash": 787008288,
+      "score": 31097,
+      "saved": 15,
+      "ticks": 3852
+    },
     "lantern-terraces": {
       "fingerprint": "da54c8a14be3d2e2",
       "hash": 3814148403,
@@ -63,6 +77,20 @@
       "score": 16819,
       "saved": 13,
       "ticks": 3998
+    },
+    "prism-hall": {
+      "fingerprint": "79ef6e5dae52b260",
+      "hash": 3983049611,
+      "score": 22026,
+      "saved": 14,
+      "ticks": 3240
+    },
+    "rune-hollow": {
+      "fingerprint": "3d856e2f8523df2e",
+      "hash": 2288986631,
+      "score": 33362,
+      "saved": 16,
+      "ticks": 3760
     },
     "geode-deeps": {
       "fingerprint": "130ce8bee10a64f9",
@@ -78,12 +106,26 @@
       "saved": 17,
       "ticks": 5794
     },
+    "kite-hill": {
+      "fingerprint": "5cf19c9c7a74e1f3",
+      "hash": 1095365504,
+      "score": 15499,
+      "saved": 12,
+      "ticks": 4710
+    },
     "temple-of-winds": {
       "fingerprint": "6ec39fcd2c29710a",
       "hash": 752306336,
       "score": 45507,
       "saved": 28,
       "ticks": 6635
+    },
+    "windward-spire": {
+      "fingerprint": "3c9a7ad68505d2c7",
+      "hash": 2407155742,
+      "score": 27600,
+      "saved": 19,
+      "ticks": 5592
     },
     "lantern-glade": {
       "fingerprint": "b793cc5be2da4f12",
@@ -98,6 +140,20 @@
       "score": 34903,
       "saved": 27,
       "ticks": 6770
+    },
+    "glowcap-village": {
+      "fingerprint": "7253a8e59de161b2",
+      "hash": 3472151903,
+      "score": 31453,
+      "saved": 18,
+      "ticks": 4519
+    },
+    "hollow-lanterns": {
+      "fingerprint": "ddd26b8488230a71",
+      "hash": 2709304557,
+      "score": 54419,
+      "saved": 29,
+      "ticks": 6379
     }
   }
 }

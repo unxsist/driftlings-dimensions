@@ -1,0 +1,67 @@
+// Knock and Dig: a high plateau whose only way off is behind a crumbly wall. Left alone the
+// Driftlings take the fork south and walk off the brink. Send them east, and a bomber whose
+// five-second fuse runs out by the wall knocks it down: beyond, the yard runs on down a long
+// ramp to home. Or turn them at the yard to the cracked floor: a digger opens it onto a hidden
+// cave (with a treasure) that comes out by the home: the secret way.
+{
+  id: 'v3-knock-and-dig',
+  name: 'Knock and Dig',
+  world: 'meadow',
+  hint: 'A bomber’s fuse burns for five seconds. A digger goes straight down.',
+  driftlings: 16,
+  quota: 11,
+  perfect: 15,
+  release: 1.5,
+  time: 300,
+  par: 100,
+  stars: [24900, 29500],
+  skills: { guide: 2, bomber: 1, digger: 1 },
+  nodes: {
+    start: { at: [8, 32], h: 6, entrance: true },
+    fork: { at: [16.5, 32], h: 6 },
+    brink: { at: [18.5, 40.5], h: 6 },
+    sky: { at: [19.5, 45], h: -8, void: true },
+    wall: { at: [22.5, 27.5], h: 6 },
+    yard: { at: [27, 24], h: 6 },
+    crack: { at: [30.5, 28.5], h: 6 },
+    under: { at: [31, 28.7], h: 1 },
+    out: { at: [38, 31], h: 0.5 },
+    home: { at: [45, 26], h: 0.5, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'fork', via: [[12, 31]], margin: 4.5 },
+    { from: 'fork', to: 'brink', via: [[17.5, 36.5]], margin: 2.5 },
+    { from: 'brink', to: 'sky', kind: 'drop' },
+    { from: 'fork', to: 'wall', via: [[19.5, 29]] },
+    { name: 'crumbly-wall', from: 'wall', to: 'yard', kind: 'blast' },
+    // The ramp: round the plateau's north side and down to the meadow.
+    { name: 'ramp', from: 'yard', to: 'home', via: [[31, 20, 5], [36, 18.5, 3], [41, 20, 1.2]] },
+    // The secret: the cracked floor, the cave beneath, out by the home.
+    { from: 'yard', to: 'crack', via: [[29.5, 26]] },
+    { name: 'floor', from: 'crack', to: 'under', kind: 'dig', route: 'secret' },
+    { name: 'cave', from: 'under', to: 'out', via: [[34, 30.5]], cave: true, route: 'secret' },
+    { from: 'out', to: 'home', via: [[42, 29.5]], route: 'secret' },
+  ],
+  defaults: [
+    { node: 'fork', from: 'start', to: 'brink' },
+    { node: 'fork', from: 'wall', to: 'brink' },
+    { node: 'yard', from: 'crumbly-wall', to: 'ramp' },
+    { node: 'yard', from: 'crack', to: 'ramp' },
+  ],
+  collectibles: [{ edge: 'cave', at: 0.5 }],
+  lands: [{ at: [10, 24], r: 4.5, h: 6.3 }, { at: [44, 34], r: 4.5, h: 0.6 }],
+  brooks: [[[47, 31], [50, 35], [52.5, 38]]],
+  decor: { bigTrees: [[10, 24, 9], [44, 34, 8]], tod: 0.28 },
+  solution: [
+    // A guide at the fork sends everyone east to the wall (they pace until it falls).
+    { driftling: 0, guide: 'fork', point: 'wall' },
+    // A bomber lit about five seconds' walk from the wall goes off right by it.
+    { driftling: 1, skill: 'bomber', near: 'wall', within: 5.6 },
+    // The next through digs the cracked floor; a guide at the yard turns everyone to it.
+    { driftling: 2, skill: 'digger' },
+    { driftling: 3, guide: 'yard', point: 'crack' },
+    // Once the last are by, the guides follow.
+    { driftling: 0, release: true, after: { tick: 1950 } },
+    { driftling: 3, release: true, after: { tick: 2500 } },
+  ],
+}

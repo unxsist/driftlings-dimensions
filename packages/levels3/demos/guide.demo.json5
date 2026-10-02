@@ -1,0 +1,41 @@
+// Demo: the guide. The path forks; left alone it leads off a cliff. The first Driftling stands
+// at the fork as a guide and points the others home, then is let go to follow them.
+{
+  format: 2,
+  id: 'demo-guide',
+  name: 'Guide',
+  world: 'meadow',
+  driftlings: 4,
+  quota: 4,
+  release: 1.6,
+  time: 60,
+  par: 18,
+  stars: [4000, 5000],
+  skills: { guide: 1 },
+  nodes: {
+    start: { at: [6, 10], h: 0, entrance: true },
+    fork: { at: [10.5, 10], h: 0 },
+    lip: { at: [13.5, 6.5], h: 0 },
+    sky: { at: [15, 4.5], h: -8, void: true },
+    home: { at: [15.5, 12], h: 0.3, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'fork', margin: 3 },
+    { from: 'fork', to: 'lip', via: [[12, 8]], margin: 2.5 },
+    { from: 'lip', to: 'sky', kind: 'drop' },
+    { from: 'fork', to: 'home', via: [[13, 11.5]], margin: 3 },
+  ],
+  defaults: [{ node: 'fork', from: 'start', to: 'lip' }],
+  lands: [{ at: [8, 14], r: 2.5, h: 0.2 }],
+  decor: { auto: 'light', tod: 0.42 },
+  solution: [
+    { driftling: 0, guide: 'fork', point: 'home' },
+    { driftling: 0, release: true, after: { tick: 640 } },
+  ],
+  demo: {
+    caption: 'A guide stands at a fork and points everyone the safe way.',
+    cam: { yaw: 0.3, pitch: 0.1, zoom: 0.52, focus: [11, 9.5] },
+    loop: true,
+    poster: 420,
+  },
+}

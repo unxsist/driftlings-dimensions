@@ -1,0 +1,36 @@
+// Demo: spirit glass. The faint glass bridge can't be walked: the first Driftling turns back
+// from its edge. The second carries a lantern; the glass wakes under it and stays solid, and
+// everyone crosses.
+{
+  format: 2,
+  id: 'demo-spirit',
+  name: 'Spirit Glass',
+  world: 'mushroom',
+  driftlings: 3,
+  quota: 3,
+  release: 1.6,
+  time: 60,
+  par: 15,
+  stars: [3000, 4000],
+  skills: { lantern: 1 },
+  nodes: {
+    start: { at: [7, 9], h: 0, entrance: true },
+    glassA: { at: [9.5, 9], h: 0 },
+    glassB: { at: [13.5, 9], h: 0 },
+    home: { at: [17, 9.5], h: 0.3, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'glassA', margin: 3 },
+    { name: 'glass', from: 'glassA', to: 'glassB', kind: 'spirit', margin: 3 },
+    { from: 'glassB', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [7.5, 13], r: 2.5, h: 0.2 }],
+  decor: { auto: 'light' },
+  solution: [{ driftling: 1, skill: 'lantern' }],
+  demo: {
+    caption: 'Spirit glass is too faint to walk on until a lantern touches it; then it stays solid.',
+    cam: { yaw: 0.3, pitch: 0.1, zoom: 0.52, focus: [11.5, 9] },
+    loop: true,
+    poster: 340,
+  },
+}

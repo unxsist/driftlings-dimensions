@@ -1,0 +1,35 @@
+// Demo: the mine cart. At the top of the rails each Driftling climbs into a cart and rattles
+// down to the lower cavern, quick and safe, then walks home.
+{
+  format: 2,
+  id: 'demo-cart',
+  name: 'Mine Cart',
+  world: 'crystal',
+  driftlings: 4,
+  quota: 4,
+  release: 1,
+  time: 60,
+  par: 15,
+  stars: [4000, 5000],
+  skills: {},
+  nodes: {
+    start: { at: [5.5, 8], h: 4, entrance: true },
+    station: { at: [9, 8], h: 4 },
+    stop: { at: [16, 11], h: 0 },
+    home: { at: [19, 11.5], h: 0.2, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'station', margin: 3 },
+    { name: 'rails', from: 'station', to: 'stop', kind: 'cart', via: [[12, 9], [14, 10.5]], margin: 2.5 },
+    { from: 'stop', to: 'home', margin: 3 },
+  ],
+  lands: [{ at: [6, 12], r: 2.5, h: 4 }],
+  decor: { auto: 'light', tod: 0.2 },
+  solution: [],
+  demo: {
+    caption: 'A mine cart rattles every Driftling down the rails to the cavern below.',
+    cam: { yaw: 0.35, pitch: 0.1, zoom: 0.5, focus: [12, 9.5] },
+    loop: true,
+    poster: 300,
+  },
+}

@@ -25,7 +25,7 @@ export function openLibrary(o: {
   const met = lessons.filter(unlocked);
   const badge = (l: Lesson) => l.skill
     ? `<span class="lb sp-disc" style="--disc:${disc(skillFelt(l.skill))}">${skillIcon(l.skill)}</span>`
-    : `<span class="lb dot sp-disc" style="--disc:${disc(l.color ?? "sky")}"></span>`;
+    : `<span class="lb dot sp-disc${l.icon ? " has-ic" : ""}" style="--disc:${disc(l.color ?? "sky")}">${l.icon ?? ""}</span>`;
   const body = `
     <div class="lib">
       <div class="lib-side">

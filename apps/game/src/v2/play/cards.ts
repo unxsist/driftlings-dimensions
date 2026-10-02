@@ -74,7 +74,7 @@ export class Cards {
   showIntro() {
     const { level, spec, key, hud } = this.h;
     const lessons = this.freshLessons();
-    const fresh: NewThing[] = lessons.map((l) => ({ skill: l.skill, color: l.color, name: l.name, text: l.text }));
+    const fresh: NewThing[] = lessons.map((l) => ({ skill: l.skill, color: l.color, icon: l.icon, name: l.name, text: l.text }));
     const keys = lessons.map((l) => l.id);
     const story = hasSeen(`world:${spec.world}`) ? undefined : STORY[spec.world];
     keys.push(`world:${spec.world}`);

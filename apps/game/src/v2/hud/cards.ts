@@ -17,6 +17,8 @@ export interface NewThing {
   /** A skill (its felt badge is shown) or a mechanic of the path (a felt dot in a colour). */
   skill?: Skill;
   color?: FeltColor;
+  /** The mechanic's line icon (SVG markup), drawn on its dot. */
+  icon?: string;
   name: string;
   text: string;
 }
@@ -64,7 +66,7 @@ export function introCard(o: {
   const fresh = o.fresh.map((f) => {
     const badge = f.skill
       ? `<span class="nb sp-disc" style="--disc:${disc(skillFelt(f.skill))}">${skillIcon(f.skill)}</span>`
-      : `<span class="nb dot sp-disc" style="--disc:${disc(f.color ?? "sky")}"></span>`;
+      : `<span class="nb dot sp-disc${f.icon ? " has-ic" : ""}" style="--disc:${disc(f.color ?? "sky")}">${f.icon ?? ""}</span>`;
     return `<div class="nt">${badge}<div><b>${f.name}</b> ${f.text}</div></div>`;
   }).join("");
   const body = `

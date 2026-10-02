@@ -43,6 +43,8 @@
   font-size: 13px; font-weight: 800; line-height: 1.1; color: var(--lf-ink-3); text-align: center; min-height: 44px; transition: background 0.2s, transform 0.2s; }
 .lib-item .lb { width: 54px; height: 54px; display: grid; place-items: center; }
 .lib-item .lb .sp-ic { width: 72%; height: 72%; }
+.lib-item .lb svg { width: 52%; height: 52%; filter: drop-shadow(0 1px 1px rgba(60, 30, 20, 0.45)); }
+.lib-item .lb.dot.has-ic::after { content: none; }
 .lib-item .lb.dot::after { content: ""; width: 34%; height: 34%; border-radius: 50%; background: rgba(255, 250, 235, 0.55); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
 .lib-item:hover:not(.locked) { background: rgba(255, 236, 200, 0.45); transform: translateY(-1px); }
 .lib-item.on { background: rgba(255, 214, 140, 0.55); box-shadow: inset 0 0 0 2px rgba(214, 150, 70, 0.5); color: var(--lf-ink-strong); }

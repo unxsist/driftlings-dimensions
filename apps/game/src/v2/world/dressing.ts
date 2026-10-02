@@ -53,6 +53,11 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   terrainLook.pathDirt.value = def.pathMap ? theme.pathDirt ?? 0 : 0;
   terrainLook.cliffStone.value = theme.cliffStone ?? 0;
   setPathMap(def.pathMap);
+  // The rock the island hangs from: its strata and shading, and the low haze kept under its tip.
+  terrainLook.rootTop.value = def.root?.rim ?? -999;
+  terrainLook.rootDepth.value = def.root ? Math.max(4, def.root.rim - def.root.bottom) : 20;
+  terrainLook.rootBand.value = def.root?.band ?? 3;
+  shell.hazeFloor.value = def.root ? def.root.bottom + 1 : 3;
   const q = new URLSearchParams(location.search);
   const { scene, rig, center, renderer } = shell;
   const root = new Group();

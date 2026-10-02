@@ -15,14 +15,16 @@ function meshAndPost(chunks: number[]) {
   const out = [];
   const transfer: Transferable[] = [];
   for (const ci of chunks) {
-    const e = field!.extract(ci);
-    const m = meshChunk(e.d, e.m, e.origin, e.size);
+    // Chunks with no surface near them (deep in the air under the root, or solid rock) give
+    // nothing: an empty mesh, without the work.
+    const e = field!.quiet(ci) ? null : field!.extract(ci);
+    const m = e ? meshChunk(e.d, e.m, e.origin, e.size) : { positions: new Float32Array(0), normals: new Float32Array(0), mats: new Float32Array(0), indices: new Uint32Array(0) };
     // 1 where the other phase has a surface here too; the ghost only paints what differs.
     const shared = new Float32Array(m.positions.length / 3);
     if (other) {
       for (let v = 0; v < shared.length; v++) {
         // Density samples sit at cell centres; look at the 3×3×3 samples around the vertex.
-        const cx = Math.floor(m.positions[v * 3]! * CELLS_PER_UNIT - 0.5), cy = Math.floor(m.positions[v * 3 + 1]! * CELLS_PER_UNIT - 0.5), cz = Math.floor(m.positions[v * 3 + 2]! * CELLS_PER_UNIT - 0.5);
+        const cx = Math.floor(m.positions[v * 3]! * CELLS_PER_UNIT - 0.5), cy = Math.floor(m.positions[v * 3 + 1]! * CELLS_PER_UNIT - 0.5) - other.oy, cz = Math.floor(m.positions[v * 3 + 2]! * CELLS_PER_UNIT - 0.5);
         let lo = 127, hi = -127;
         for (let dz = 0; dz <= 2; dz++)
           for (let dy = 0; dy <= 2; dy++)
@@ -49,11 +51,13 @@ function applyAll(brushes: Brush[]) {
   applyTo(field!, brushes);
 }
 
+/** Brushes come in world cell16 units; a field that starts below y = 0 counts its rows from there. */
 function applyTo(f: DensityField, brushes: Brush[]) {
+  const dy = f.oy * SUB;
   for (const b of brushes) {
-    if (b.op === "sphere") carveSphere(f, b.x, b.y, b.z, b.r, b.rough, b.smash === 1);
-    else if (b.op === "cut") cutPlank(f, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.smash === 1);
-    else addPlank(f, b.x, b.y, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.mat ?? Mat.WOOD);
+    if (b.op === "sphere") carveSphere(f, b.x, b.y - dy, b.z, b.r, b.rough, b.smash === 1);
+    else if (b.op === "cut") cutPlank(f, b.x, b.y - dy, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.smash === 1);
+    else addPlank(f, b.x, b.y - dy, b.z, b.fx, b.fz, b.hl, b.hw, b.hh, b.mat ?? Mat.WOOD);
   }
 }
 
@@ -77,7 +81,7 @@ self.onmessage = (ev: MessageEvent) => {
     meshAndPost(field.takeDirty());
   } else if (msg.type === "carve" && field) {
     const s = CELLS_PER_UNIT * SUB;
-    const n = carveSphere(field, Math.round(msg.x * s), Math.round(msg.y * s), Math.round(msg.z * s), Math.round(msg.r * s), 2);
+    const n = carveSphere(field, Math.round(msg.x * s), Math.round(msg.y * s) - field.oy * SUB, Math.round(msg.z * s), Math.round(msg.r * s), 2);
     const dirty = field.takeDirty();
     post({ type: "carved", cells: n, chunks: dirty.length });
     meshAndPost(dirty);

@@ -1,5 +1,6 @@
 import { Mat, fbm, sdBox, sdCapsule, sdEllipsoid, smax, smin, type SdfScene } from "@driftlings/field";
 import type { Compiled, EdgeGeo } from "./compile";
+import { IslandRoot } from "./root";
 import { BASE_Y } from "./spec";
 
 type V3 = [number, number, number];
@@ -15,8 +16,8 @@ const GROUND = new Set(["walk", "tunnel", "blast", "cart", "gate", "door"]);
  * A 2D map (a quarter-unit grid) gives every spot the height of the path it belongs to: the
  * nearest path, allowing for each path's reach (width + margin). Where land of two tiers
  * meets, the higher one ends in a cliff; along a path that rises, the land rises with it.
- * Away from the paths the land rolls gently and rounds off at the island's edge, and below,
- * rough rock tapers into a root. Then the level's features are shaped in: chasms under
+ * Away from the paths the land rolls gently and rounds off at the island's edge, and below
+ * hangs a deep root of layered rock (root.ts). Then the level's features are shaped in: chasms under
  * bridges, rock heaped over tunnels, crumbly walls for bombs, caves under dig floors, brook
  * channels, and a rock outcrop for the portal.
  */
@@ -30,6 +31,10 @@ export class TerrainGen {
   readonly edge: Float32Array;
   /** Distance to the nearest ground path's centre line. */
   readonly pathD: Float32Array;
+  /** The rock the island hangs from. */
+  readonly root: IslandRoot;
+  /** World y where the baked field starts (under the root's lowest point; whole chunks). */
+  readonly floor: number;
   private chasms: { a: [number, number]; b: [number, number]; half: number; y0: number; y1: number }[] = [];
   private caves: { pts: V3[]; r: number }[] = [];
   private mounds: { a: V3; b: V3; r: number }[] = [];
@@ -57,6 +62,8 @@ export class TerrainGen {
     this.edge = new Float32Array(N).fill(99);
     this.pathD = new Float32Array(N).fill(99);
     this.buildMaps();
+    this.root = new IslandRoot(this.h, this.nx, this.nz, G, c.spec.id ?? c.spec.name ?? "isle");
+    this.floor = Math.min(0, Math.floor((this.root.bottom - 2) / 8) * 8);
     this.buildFeatures();
   }
 
@@ -167,6 +174,13 @@ export class TerrainGen {
   edgeAt(x: number, z: number) {
     return this.edge[this.cell(x, z)]!;
   }
+  /** The same, smoothly between cells (the cliffs under the lip, free of the map's steps). */
+  edgeSmooth(x: number, z: number) {
+    const fx = Math.max(0, Math.min(this.nx - 1.001, x / G - 0.5)), fz = Math.max(0, Math.min(this.nz - 1.001, z / G - 0.5));
+    const ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
+    const e = this.edge, k = iz * this.nx + ix;
+    return (e[k]! * (1 - tx) + e[k + 1]! * tx) * (1 - tz) + (e[k + this.nx]! * (1 - tx) + e[k + this.nx + 1]! * tx) * tz;
+  }
   /** Distance to the nearest ground path. */
   pathDist(x: number, z: number) {
     return this.pathD[this.cell(x, z)]!;
@@ -210,7 +224,7 @@ export class TerrainGen {
 
   }
 
-  /** Where the land stops, and its underside (rough rock tapering to a root). */
+  /** Where the land stops, and its underside (the deep rock root, from `root`). */
   private islandSdf(x: number, y: number, z: number): number {
     const k = this.cell(x, z);
     const e = this.edge[k]!;
@@ -220,14 +234,17 @@ export class TerrainGen {
       return Math.max(e, 0.5);
     }
     const top = y - this.heightAt(x, z);
-    // Depth below the rim: deeper towards the island's middle, for a hanging rocky root.
-    const inside = Math.max(0, -e);
-    const depth = 2.6 + 7 * smooth01(0, 9, inside) + (fbm(x * 0.2, 7, z * 0.2, 3) - 0.5) * 2.2;
-    const under = hTop - depth - y;
     let d = smax(top, e, 0.7);
-    d = Math.max(d, under);
-    if (y < hTop - 1.5) d += (fbm(x * 0.35, y * 0.35, z * 0.35, 3) - 0.5) * 0.9;
-    return d;
+    if (y >= hTop - 1.5) {
+      // The land and its lip, exactly as they always were (the old underside's floor only
+      // ever reached up here on the shore, where the density is saturated anyway).
+      const inside = Math.max(0, -e);
+      const depth = 2.6 + 7 * smooth01(0, 9, inside) + (fbm(x * 0.2, 7, z * 0.2, 3) - 0.5) * 2.2;
+      return Math.max(d, hTop - depth - y);
+    }
+    // Below the lip: the cliffs and the root (root.ts), on the smooth shore line.
+    d = this.root.sdf(x, y, z, top, this.edgeSmooth(x, z), hTop);
+    return d + (fbm(x * 0.35, y * 0.35, z * 0.35, 3) - 0.5) * 0.9;
   }
 
   readonly scene: SdfScene = {
@@ -308,7 +325,7 @@ function smooth01(a: number, b: number, x: number) {
 
 /** Convenience: the scene with its size filled in. */
 export function sceneOf(t: TerrainGen): SdfScene {
-  return { size: t.size, sdf: (x, y, z) => t.sdf(x, y, z), material: (x, y, z) => t.material(x, y, z) };
+  return { size: t.size, floor: t.floor, sdf: (x, y, z) => t.sdf(x, y, z), material: (x, y, z) => t.material(x, y, z) };
 }
 
 export type { EdgeGeo };

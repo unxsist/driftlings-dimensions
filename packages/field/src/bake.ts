@@ -2,8 +2,10 @@ import { CELL, DENSITY_PER_CELL, DensityField, Mat } from "./field";
 
 /** A float SDF scene used only for authoring; baking quantizes it once. */
 export interface SdfScene {
-  /** World-space size in units. */
+  /** World-space size in units (x and z from 0; y from `floor` up to size[1]). */
   size: [number, number, number];
+  /** Where the field starts below (world y, ≤ 0; rounded down to a whole cell). Default 0. */
+  floor?: number;
   /** Signed distance in world units (negative inside solid). */
   sdf(x: number, y: number, z: number): number;
   /** Material for a solid point. */
@@ -11,8 +13,9 @@ export interface SdfScene {
 }
 
 export function bake(scene: SdfScene): DensityField {
-  const nx = Math.ceil(scene.size[0] / CELL), ny = Math.ceil(scene.size[1] / CELL), nz = Math.ceil(scene.size[2] / CELL);
-  const f = new DensityField(nx, ny, nz);
+  const oy = Math.min(0, Math.floor((scene.floor ?? 0) / CELL));
+  const nx = Math.ceil(scene.size[0] / CELL), ny = Math.ceil(scene.size[1] / CELL) - oy, nz = Math.ceil(scene.size[2] / CELL);
+  const f = new DensityField(nx, ny, nz, oy);
   // Coarse pass: 4x4x4-cell blocks whose centre is far from any surface are uniform, so we
   // skip evaluating every cell in them. SDFs are Lipschitz-1, so the bound is safe.
   const B = 4;
@@ -20,26 +23,25 @@ export function bake(scene: SdfScene): DensityField {
   for (let by = 0; by < ny; by += B)
     for (let bz = 0; bz < nz; bz += B)
       for (let bx = 0; bx < nx; bx += B) {
-        const c = scene.sdf((bx + B / 2) * CELL, (by + B / 2) * CELL, (bz + B / 2) * CELL);
+        const c = scene.sdf((bx + B / 2) * CELL, (by + oy + B / 2) * CELL, (bz + B / 2) * CELL);
         if (c > reach) continue; // all air (the field's default)
         const solidBlock = c < -reach;
-        const mat = solidBlock ? scene.material((bx + B / 2) * CELL, (by + B / 2) * CELL, (bz + B / 2) * CELL) : 0;
+        const mat = solidBlock ? scene.material((bx + B / 2) * CELL, (by + oy + B / 2) * CELL, (bz + B / 2) * CELL) : 0;
         for (let y = by; y < Math.min(by + B, ny); y++)
           for (let z = bz; z < Math.min(bz + B, nz); z++)
             for (let x = bx; x < Math.min(bx + B, nx); x++) {
               if (solidBlock) {
-                f.set(x, y, z, 127, mat);
+                f.put(x, y, z, 127, mat);
                 continue;
               }
-              const wx = (x + 0.5) * CELL, wy = (y + 0.5) * CELL, wz = (z + 0.5) * CELL;
+              const wx = (x + 0.5) * CELL, wy = (y + oy + 0.5) * CELL, wz = (z + 0.5) * CELL;
               const sd = scene.sdf(wx, wy, wz);
               const d = Math.max(-127, Math.min(127, Math.round((-sd / CELL) * DENSITY_PER_CELL)));
               if (d === -127) continue;
-              f.set(x, y, z, d, d > -40 ? scene.material(wx, wy, wz) : Mat.AIR);
+              f.put(x, y, z, d, d > -40 ? scene.material(wx, wy, wz) : Mat.AIR);
             }
       }
   f.compact();
-  f.takeDirty();
   return f;
 }
 

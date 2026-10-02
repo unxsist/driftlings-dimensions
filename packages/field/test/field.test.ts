@@ -54,4 +54,21 @@ describe("serialize", () => {
     expect(g.hash()).toBe(f.hash());
     expect(g.get(24, 12, 24)).toBe(f.get(24, 12, 24));
   });
+
+  it("keeps a field that starts below y = 0 (an island's root), meshing it in world units", () => {
+    const f = bake({ size: [12, 4, 12], floor: -6, sdf: (x, y, z) => sdSphere(x, y, z, 6, -2, 6, 3), material: () => Mat.STONE });
+    expect(f.oy).toBe(-24);
+    expect(f.ny).toBe(40);
+    const g = deserializeField(serializeField(f));
+    expect(g.oy).toBe(-24);
+    expect(g.hash()).toBe(f.hash());
+    let lo = Infinity, hi = -Infinity;
+    for (const ci of g.allChunks()) {
+      const e = g.extract(ci);
+      const m = meshChunk(e.d, e.m, e.origin, e.size);
+      for (let i = 1; i < m.positions.length; i += 3) (lo = Math.min(lo, m.positions[i]!)), (hi = Math.max(hi, m.positions[i]!));
+    }
+    expect(Math.abs(lo - -5)).toBeLessThan(CELL);
+    expect(Math.abs(hi - 1)).toBeLessThan(CELL);
+  });
 });

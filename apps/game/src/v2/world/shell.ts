@@ -96,7 +96,9 @@ export async function buildShell(o: ShellOptions) {
   let hazeSetting = 1;
   const applyHaze = () => (hazeAmt.value = 0.85 * theme.haze * share(weather.haze) * hazeSetting);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  scene.fogNode = fog(palette.fog, (rangeFogFactor(float(140), float(520)) as any).mul(hazeAmt).max((exponentialHeightFogFactor(float(0.0035), float(3)) as any).mul(hazeAmt)));
+  /** Where the low haze starts (world y): under the island's root, which the dressing sets. */
+  const hazeFloor = uniform(3);
+  scene.fogNode = fog(palette.fog, (rangeFogFactor(float(140), float(520)) as any).mul(hazeAmt).max((exponentialHeightFogFactor(float(0.0035), hazeFloor) as any).mul(hazeAmt)));
 
   const rig = new CameraRig();
   rig.setOverview(o.overview);
@@ -250,6 +252,8 @@ export async function buildShell(o: ShellOptions) {
     },
     pickGround,
     lowHaze: () => (hazeAmt.value = 0.35),
+    /** Where the low haze starts (world y; 3 by default): the island's root hangs clear of it. */
+    hazeFloor,
     /** The player's haze setting (0 … 1.5 × the default): it scales the world's and level's own. */
     setHaze: (k: number) => {
       hazeSetting = k;

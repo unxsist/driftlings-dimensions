@@ -2,7 +2,7 @@ import { fade } from "../gfx/tslUtil";
 import { cutawayOpacity } from "../gfx/cutaway";
 import { DataTexture, DoubleSide, LinearFilter, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RGBAFormat, UnsignedByteType } from "three/webgpu";
 import { palette } from "../world/theme";
-import { Fn, If, abs, attribute, cameraPosition, color, dot, float, frontFacing, min, mix, normalize, texture, uniform, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, normalWorld, positionWorld, sin, smoothstep, vec2, vec3 } from "three/tsl";
+import { Fn, If, abs, attribute, cameraPosition, color, dot, float, floor, fract, frontFacing, min, mix, normalize, texture, uniform, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_vec2, normalWorld, positionWorld, sin, smoothstep, vec2, vec3 } from "three/tsl";
 
 /**
  * Painterly terrain: lush grass on gentle tops, warm soil on banks, cool stone below with
@@ -18,6 +18,13 @@ export const terrainLook = {
   cliffStone: uniform(0),
   /** World x, z → the path map's uv. */
   pathScale: uniform(vec2(0, 0) as never) as any,
+  /**
+   * The rock the island hangs from (the level's WorldDef `root`): the world y of its top, how
+   * deep it hangs, and how tall its strata are. Far below everything until a level sets it.
+   */
+  rootTop: uniform(-999),
+  rootDepth: uniform(20),
+  rootBand: uniform(3),
 };
 
 /** Distance to the nearest path, ÷ 3, in red (far everywhere until a level sets its map). */
@@ -76,7 +83,25 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
   const mossy = smoothstep(0.35, 0.75, up.add(n1.mul(0.3)));
   // Moss in patches on the cliff faces too (where the world has rocky cliffs), not only on top.
   const patches = smoothstep(0.15, 0.55, n1.add(n2.mul(0.35))).mul(0.6).mul(terrainLook.cliffStone);
-  const stone = mix(stoneBase, moss, mossy.max(patches).mul(terrainLook.stoneMoss));
+  // The root under the island: layered rock, each stratum its own shade of the world's stone
+  // (some warmer, like sandstone), a dark seam between them, rain streaks down the faces, warm
+  // light bounced up from the land near its top and cooler, dimmer rock deeper down.
+  const depth = terrainLook.rootTop.sub(p.y);
+  const rooty = smoothstep(0.2, 2.2, depth);
+  const under = depth.div(terrainLook.rootDepth).clamp(0, 1);
+  const ph = depth.add(n1.mul(0.9)).div(terrainLook.rootBand);
+  const layer = fract(sin(floor(ph).mul(12.9898)).mul(43758.5453));
+  const seam = fade(0.0, 0.07, fract(ph)).mul(fade(1.0, 0.9, fract(ph)));
+  const warmStone = mix(P.stoneB, P.soilB, 0.55);
+  const strataCol = mix(mix(P.stoneA, P.stoneB, smoothstep(0.1, 0.6, layer).add(n3.mul(0.12))), warmStone, smoothstep(0.62, 0.9, layer).mul(0.8));
+  const streak = smoothstep(0.25, 0.65, mx_noise_float(vec3(p.x.mul(1.1), p.y.mul(0.06), p.z.mul(1.1))));
+  const rockShade = float(1).sub(streak.mul(0.22)).mul(float(0.62).add(seam.mul(0.38))).mul(float(1).sub(under.mul(0.3)));
+  const rockTint = mix(vec3(1.1, 1.0, 0.9), vec3(0.86, 0.88, 1.06), smoothstep(0.05, 0.7, under));
+  const rock = mix(stoneBase, strataCol.mul(rockShade).mul(rockTint), rooty);
+  // Moss on the ledges (up-facing), thinning out deeper down, and in clumps on the upper faces.
+  const ledgeMoss = mossy.mul(float(1).sub(under.mul(0.6)));
+  const hangMoss = smoothstep(0.25, 0.6, n1.add(n2.mul(0.4))).mul(fade(0.45, 0.1, under)).mul(rooty).mul(0.75);
+  const stone = mix(rock, moss, ledgeMoss.max(patches).max(hangMoss).mul(terrainLook.stoneMoss));
   // Cliffs: steep soil faces turn to rock (with moss on any ledge), so the island reads rocky.
   const steep = fade(0.7, 0.35, up.add(n1.mul(0.15))).mul(terrainLook.cliffStone);
   const soilLayer = mix(mix(mix(soil, stone, steep), grass, grassy), dirt, worn);

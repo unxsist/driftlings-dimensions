@@ -6,7 +6,7 @@
 //   node scripts/create-capture.mjs            (dev server on :5173, API on :8787)
 //   BASE=http://localhost:5182 node scripts/create-capture.mjs
 import { mkdirSync } from "node:fs";
-import { openCreate } from "./create-lib.mjs";
+import { openCreate, toWebp } from "./create-lib.mjs";
 
 const OUT = process.env.OUT ?? "docs/gateE/create";
 mkdirSync(OUT, { recursive: true });
@@ -303,10 +303,30 @@ if (names.length >= 2) {
 }
 await sleep(400);
 await shot("22-light");
+
+step("…and a crystal door on the way home, powered by the far beacon");
+await c.tool("paths");
+p = await c.edgeAt(0, 0.62);
+await c.longPress(...p);
+await c.click('.ce-mi:has-text("Split here")');
+await sleep(400);
+await c.tool("links");
+await c.click('.ce-kind:has-text("Crystal door")');
+const doorK = (await c.spec()).edges.findIndex((e) => e.to === "home");
+await c.tap(...(await c.edgeAt(doorK, 0.5)));
+await sleep(400);
+// It asks for its power: tap the beacon.
+await c.tap(...(await bp(names[1])));
+await sleep(600);
+s = await c.spec();
+console.log(`  door: ${JSON.stringify(s.edges[doorK])}`);
+await c.settle(1500);
+await shot("23-light-door");
 await c.tool("dress");
 await c.click('.ce-chip:has-text("Crystals")');
 await sleep(800);
-await shot("23-dress-crystal");
+await shot("24-dress-crystal");
 
 console.log(c.errors().join("\n") || "no errors");
 await c.browser.close();
+toWebp(OUT);

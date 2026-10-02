@@ -700,7 +700,7 @@ export class Editor implements OverlayHost {
     const { entrance, homes } = await stageLevel(scene, level);
     let links: LinkProps | null = null, sim: PathSim | null = null;
     try {
-      links = new LinkProps(level);
+      links = new LinkProps(level, (x, z) => this.island.groundAt(x, z));
       await links.loadKits();
       scene.add(links.group);
       sim = new PathSim(level, 1);

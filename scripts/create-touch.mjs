@@ -5,7 +5,7 @@
 //   node scripts/create-touch.mjs [landscape|portrait] [outdir]
 //   BASE=http://localhost:5182 node scripts/create-touch.mjs portrait
 import { mkdirSync } from "node:fs";
-import { openCreate } from "./create-lib.mjs";
+import { openCreate, toWebp } from "./create-lib.mjs";
 
 const [mode = "landscape", OUT = "docs/gateE/create"] = process.argv.slice(2);
 mkdirSync(OUT, { recursive: true });
@@ -155,3 +155,4 @@ report.smallTargets = await page.evaluate(() => [...document.querySelectorAll(".
 console.log(JSON.stringify(report, null, 2));
 console.log(c.errors().filter((l) => !l.includes("rtt()")).join("\n") || "no errors");
 await c.browser.close();
+toWebp(OUT);

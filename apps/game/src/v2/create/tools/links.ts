@@ -20,7 +20,11 @@ export class LinksTool implements Tool {
   readonly name = "Links";
   readonly art = TOOL_ART.links!;
   readonly felt = "peach" as const;
-  readonly show = { pucks: true, paths: 1 };
+  /** Light points show while there's light to power doors, lifts and runes with. */
+  get show() {
+    const s = this.ed.spec;
+    return { pucks: true, paths: 1, light: !!this.picking || !!s.beacons || !!s.light };
+  }
   armed: EdgeKind | null = null;
   /** Picking a switch stone (for a gate) or a light point (for power), for this link. */
   private picking: { what: "pad" | "power"; edge: number } | null = null;
@@ -78,6 +82,7 @@ export class LinksTool implements Tool {
       // A gate needs its switch, a door its power: ask for it straight away.
       if (kind === "gate") this.picking = { what: "pad", edge: e.index };
       if (kind === "door") this.picking = { what: "power", edge: e.index };
+      ed.overlay.rebuild();
     }
     ed.doc.select({ kind: "edge", index: e.index });
     ed.onRefresh("tool");

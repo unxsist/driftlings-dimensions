@@ -2,6 +2,20 @@
 // helpers to find things on the island on screen, and screenshots. Used by create-capture.mjs
 // and create-touch.mjs.
 import { chromium } from "playwright-core";
+import { execSync } from "node:child_process";
+import { readdirSync } from "node:fs";
+
+/** Screenshots into WebP (a tenth of the size) when ImageMagick is there; the PNGs go. */
+export function toWebp(dir) {
+  const pngs = readdirSync(dir).filter((f) => f.endsWith(".png"));
+  if (!pngs.length) return;
+  try {
+    execSync(`magick mogrify -format webp -quality 86 ${pngs.map((f) => JSON.stringify(`${dir}/${f}`)).join(" ")}`);
+    execSync(`rm ${pngs.map((f) => JSON.stringify(`${dir}/${f}`)).join(" ")}`);
+  } catch {
+    /* no ImageMagick: keep the PNGs */
+  }
+}
 
 export async function openCreate({ base = process.env.BASE ?? "http://localhost:5173", query = "", device = "desktop" } = {}) {
   const browser = await chromium.launch({

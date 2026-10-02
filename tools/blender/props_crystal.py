@@ -1,4 +1,9 @@
-"""Crystal Caverns prop kit -> assets/crystal.glb  (docs/art/ref/world-crystal-caverns.png)
+"""Crystal Caverns prop kit -> assets/crystal.glb and assets/caverns.glb  (docs/art/ref/world-crystal-caverns.png)
+
+crystal.glb holds the parts below and Gate E's (props_crystal_e.py); every world loads it for its signposts and
+link props. caverns.glb holds the living cave (props_crystal_wild.py: gems in the logo's colours, glowing plants,
+bats, glow-worms, a fall of light) and the miners' camp (props_crystal_camp.py); only the Crystal Caverns load it.
+`--only=living` builds (and previews) just those.
 
 Parts (one object each, pivot at the base centre on the ground unless noted, all at the origin):
   crystal_cluster_a/b/c   pink ~1.2 / teal ~1.6 / violet ~0.9 (wide) clusters on a dark rock base
@@ -1444,21 +1449,28 @@ VIEW = {"crystal_signpost_arrow": dict(direction=(0.35, -1.8, 0.45)),
 
 
 def render_part(ob, parts, direction=(0.9, -1.7, 0.85), lens=50, margin=1.12, res=760):
+    names = {o.name for o in parts}
+    if (ob.name.endswith("_glow") and ob.name[:-5] in names) or (ob.name.endswith("_window") and ob.name[:-7] in names):
+        return       # shown with its part
+    mates = (ob.name + "_glow", ob.name + "_window")
     for o in parts:
-        o.hide_render = o is not ob
+        o.hide_render = o is not ob and o.name not in mates
     sc = bpy.context.scene
     sc.render.resolution_x = res
     sc.render.resolution_y = res
     lo_z = min((ob.matrix_world @ Vector(c)).z for c in ob.bound_box)
     lift = max(0.0, -lo_z) + (0.02 if lo_z < -0.01 else 0.0)
-    ob.location.z += lift
+    shown = [o for o in parts if o is ob or o.name in mates]
+    for o in shown:
+        o.location.z += lift
     bpy.context.view_layer.update()
     relight([ob])
     cam = frame_camera([ob], direction=direction, lens=lens, margin=margin)
     nm = ob.name if ob.name.startswith("crystal_") else "crystal_" + ob.name
     render_to(os.path.join(PREVIEWS, nm + ".png"), cam)
     bpy.data.objects.remove(cam)
-    ob.location.z -= lift
+    for o in shown:
+        o.location.z -= lift
     for o in parts:
         o.hide_render = False
 
@@ -1506,8 +1518,12 @@ def main():
     reset()
     make_materials()
     E.materials()
+    WILD.materials()
+    CAMP.materials()
     only = opt("only")
-    names = [n for n in ORDER + E.E_ORDER if n in BUILD and (not only or n in only.split(","))]
+    if only == "living":     # just the living cave and the camp (previews of the new parts)
+        only = ",".join(WILD.W_ORDER + CAMP.C_ORDER)
+    names = [n for n in ORDER + E.E_ORDER + WILD.W_ORDER + CAMP.C_ORDER if n in BUILD and (not only or n in only.split(","))]
     parts = [BUILD[n]() for n in names]
     if _GROUND:
         bpy.data.objects.remove(_GROUND[0])
@@ -1515,7 +1531,11 @@ def main():
         o.location = (0, 0, 0)
     hubs = E.hub_objects()
     if not only:
-        export_glb(os.path.join(ASSETS, "crystal.glb"), parts + hubs)
+        # the living cave and the camp go in their own kit (caverns.glb): only the Crystal Caverns load it,
+        # while every world loads crystal.glb (its signposts and link props)
+        living = set(WILD.W_ORDER + CAMP.C_ORDER)
+        export_glb(os.path.join(ASSETS, "crystal.glb"), [o for o in parts if o.name not in living] + hubs)
+        export_glb(os.path.join(ASSETS, "caverns.glb"), [o for o in parts if o.name in living])
     if "--previews" in ARGS:
         cavern_preview_scene()
         for o in parts:
@@ -1524,10 +1544,19 @@ def main():
             old = [o for o in parts if o.name in ORDER]
             preview_grid(old, os.path.join(PREVIEWS, "crystal_parts.png"), [ORDER[:7], ORDER[7:]])
             E.previews(parts, PREVIEWS, os.path.join(REPO, "docs", "gateE", "art"), save_jpg)
+        new = [os.path.join(PREVIEWS, (o.name if o.name.startswith("crystal_") else "crystal_" + o.name) + ".png") for o in parts
+               if o.name in WILD.W_ORDER + CAMP.C_ORDER and not o.name.endswith("_glow") and not o.name.endswith("_window")]
+        if new:
+            contact_sheet(new, os.path.join(PREVIEWS, "crystal_living_parts.png"), cols=6,
+                          labels=[os.path.basename(p)[8:-4] for p in new])
 
 
 import props_crystal_e as E      # noqa: E402  (Gate E: light mechanics, rune stones, grotto pieces)
 E.register(sys.modules[__name__])
+import props_crystal_wild as WILD    # noqa: E402  (the living cave: gems in the logo's colours, plants, bats, light)
+WILD.register(sys.modules[__name__])
+import props_crystal_camp as CAMP    # noqa: E402  (the miners' camp: tent, crates, barrels, campfire, dwarf door)
+CAMP.register(sys.modules[__name__], WILD)
 
 
 if __name__ == "__main__":

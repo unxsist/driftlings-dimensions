@@ -92,7 +92,7 @@ export const THEMES: Record<ThemeId, Theme> = {
       grassA: "#7ac048", grassB: "#b0dc6a", grassC: "#5f8f45", soilA: "#a88a62", soilB: "#c4a97c", stoneA: "#c9bda6", stoneB: "#e6dcc8",
       mossA: "#8fb05a", mossB: "#b9d07a", sandA: "#e6d6b3", sandB: "#f5ead0",
       bladeRootA: "#2f5a2a", bladeRootB: "#3f6a32", bladeTipA: "#86b858", bladeTipB: "#c8dc88", bladeDry: "#f2d98a", bladeGlow: "#fff0c8",
-      waterDeep: "#4f9fd8", waterShallow: "#9fe0f0", cloudLit: "#ffdcec", cloudBright: "#fff2de", cloudShade: "#a28af0", fog: "#e4cce8",
+      waterDeep: "#4f9fd8", waterShallow: "#9fe0f0", cloudLit: "#ffcfe4", cloudBright: "#ffe0c4", cloudShade: "#9a80ee", fog: "#d6b6ea",
     },
     stoneMoss: 0.35, trees: "ruin", rockTint: "#f4ecdc", mushroomGlow: 0,
     butterflies: true, fireflies: [40, 0.5], motes: [1, 0.85, 0.9], haze: 0.2, grassGlow: 0, grassK: 0.85,

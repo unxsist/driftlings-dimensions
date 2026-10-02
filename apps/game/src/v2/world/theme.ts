@@ -7,7 +7,9 @@ import { uniform } from "three/tsl";
  * islands and what floats in the air. The materials read `palette` (uniforms), so a theme
  * applies before or after they're built.
  */
-export type ThemeId = "meadow" | "crystal" | "cloud" | "mushroom";
+export type ThemeId = "meadow" | "crystal" | "cloud" | "mushroom"
+  // Coral Cove.
+  | "cove";
 
 const c = (h: string) => uniform(new Color(h));
 /** Colours every themed material reads. */
@@ -42,7 +44,7 @@ export interface Theme {
   colors: Record<keyof typeof palette, string>;
   stoneMoss: number;
   /** What stands where the level's trees go. */
-  trees: "oak" | "crystal" | "ruin" | "mushroom";
+  trees: "oak" | "crystal" | "ruin" | "mushroom" | "palm";
   /** Rock tint (multiplied into the rock kit), and the mushroom clusters' glow. */
   rockTint: string;
   mushroomGlow: number;
@@ -72,6 +74,25 @@ const MEADOW_COLORS: Theme["colors"] = {
   mossA: "#5c8636", mossB: "#9cb04c", sandA: "#d2ac78", sandB: "#e8cc9a",
   bladeRootA: "#1f4218", bladeRootB: "#2c5a20", bladeTipA: "#6aa83a", bladeTipB: "#b4c850", bladeDry: "#e4cc70", bladeGlow: "#ffb45a",
   waterDeep: "#2a7898", waterShallow: "#7ad8d0", cloudLit: "#ffc4a0", cloudBright: "#fff0d8", cloudShade: "#c49ab8", fog: "#f8caa4",
+};
+
+/**
+ * Coral Cove: sunset lagoon islands over a glittering cloud sea. Honey sand on top (sparse dune
+ * grass), warm coral-rose rock below, turquoise water, a peach-to-rose sky low in the evening.
+ */
+const COVE: Theme = {
+  id: "cove", name: "Coral Cove", tod: 0.3,
+  sky: { dusk: { zen: "#3c3496", mid: "#e46a9c", hor: "#ffb47a" }, day: { zen: "#6a7ae6", mid: "#ff9cb4", hor: "#ffd9a6" }, below: "#f2a6b6" },
+  hemi: ["#ffe2cc", "#5868a8"], hemiK: 0.95, sunColor: "#ffb27a", sunK: 1.25, night: false,
+  colors: {
+    grassA: "#e2b878", grassB: "#f0d29a", grassC: "#c99c62", soilA: "#c4825a", soilB: "#dea474", stoneA: "#a85e58", stoneB: "#d48a74",
+    mossA: "#5f9e48", mossB: "#9cc65c", sandA: "#f2dcaa", sandB: "#fbecc8",
+    bladeRootA: "#3f6a2a", bladeRootB: "#557c30", bladeTipA: "#8cbc52", bladeTipB: "#cfd47a", bladeDry: "#ead27e", bladeGlow: "#ffb45a",
+    waterDeep: "#1596b4", waterShallow: "#6aeedd", cloudLit: "#ffb49c", cloudBright: "#fff0dc", cloudShade: "#c88cc6", fog: "#ffc4ae",
+  },
+  stoneMoss: 0.35, trees: "palm", rockTint: "#f2c0a8", mushroomGlow: 0,
+  butterflies: false, fireflies: [70, 0.9], motes: [1, 0.86, 0.72], haze: 0.6, grassGlow: 0, grassK: 0.32,
+  pathDirt: 0.75, cliffStone: 0.7, flowerK: 0.45, flowerSize: 1.3, flowerTint: { bell_blue: "#ff7e9a", petal_white: "#fff2e2" },
 };
 
 export const THEMES: Record<ThemeId, Theme> = {
@@ -121,6 +142,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     stoneMoss: 0.7, trees: "mushroom", rockTint: "#5a6090", mushroomGlow: 3,
     butterflies: false, fireflies: [320, 2.6], motes: [0.5, 1, 0.9], haze: 0.7, grassGlow: 0.22, grassK: 0.6,
   },
+  cove: COVE,
 };
 
 export function themeOf(world: string | undefined): Theme {

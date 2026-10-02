@@ -12,6 +12,7 @@ const WORLDS: { id: World; felt: FeltColor; line: string }[] = [
   { id: "crystal", felt: "lilac", line: "Glowing caverns, beams of light, doors and runes" },
   { id: "cloud", felt: "sky", line: "Ruins on the clouds, gusts and updrafts" },
   { id: "mushroom", felt: "pink", line: "A night forest of lanterns and spirit glass" },
+  { id: "cove", felt: "teal", line: "Sunset lagoons, tides over the sandbars and rafts" },
 ];
 
 /**

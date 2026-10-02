@@ -1,5 +1,6 @@
-import { ACTOR_BUBBLE as FLAG_BUBBLE, ACTOR_CLIMBER as C2, ACTOR_FLOATER as F2, ACTOR_KITE as K2, ACTOR_LANTERN as LN2, ACTOR_PRISM as P2, ActorState as S2, SIGNPOST, type ActorArrays, type ActorView } from "../actors/actorView";
-import { WARP_TICKS, FLAG_CLIMBER, FLAG_FLOATER, FLAG_KITE, FLAG_LANTERN, Kit, LState, SPLAT_HEIGHT, edgePoint, h32, type PathLevel, type PathSim } from "@driftlings/pathsim";
+import { ACTOR_BUBBLE as FLAG_BUBBLE, ACTOR_CLIMBER as C2, ACTOR_FLOATER as F2, ACTOR_KITE as K2, ACTOR_LANTERN as LN2, ACTOR_PRISM as P2, ACTOR_RAFT as R2, ActorState as S2, SIGNPOST, type ActorArrays, type ActorView } from "../actors/actorView";
+import { WARP_TICKS, FLAG_CLIMBER, FLAG_FLOATER, FLAG_KITE, FLAG_LANTERN, FLAG_RAFT, Kit, LState, SPLAT_HEIGHT, edgePoint, h32, type PathLevel, type PathSim } from "@driftlings/pathsim";
+import { bodyOfEdge, waterBodies, waterLevel, type WaterBody } from "./tideWater";
 
 const Q = 1024;
 /** How far above its node the portal hangs (driftlings drift down from it). */
@@ -17,6 +18,11 @@ export class PathView implements ActorView {
   tick = 0;
   private sway: Float32Array;
   private cliff: Uint8Array;
+  /** Coral Cove: the water bodies, each edge's body, and where each Driftling stands back from it. */
+  readonly water: WaterBody[];
+  private waterOf: Int16Array;
+  private offX: Float32Array;
+  private offZ: Float32Array;
   /** Where arriving driftlings come out of (the portal's core, Q); they drift down to the path. */
   arriveFrom: [number, number, number] | null = null;
 
@@ -33,6 +39,10 @@ export class PathView implements ActorView {
     // Nodes where a deadly drop begins (as far as an umbrella-less walker is concerned).
     this.cliff = new Uint8Array(sim.level.nodes.length);
     for (const e of sim.level.edges) if (e.kind === "drop" && (e.drop ?? 0) > SPLAT_HEIGHT) this.cliff[e.a] = 1;
+    this.water = waterBodies(sim.level);
+    this.waterOf = bodyOfEdge(sim.level, this.water);
+    this.offX = new Float32Array(n);
+    this.offZ = new Float32Array(n);
     this.sync();
   }
 
@@ -64,11 +74,12 @@ export class PathView implements ActorView {
       const x = p[0] + Math.round(Math.cos(a) * this.sway[i]! * Q);
       let y = p[1];
       const z = p[2] - Math.round(Math.sin(a) * this.sway[i]! * Q);
-      let state: number = S2.WALK, flags = 0, count = 0, timer = 0, fallStart = y;
+      let state: number = S2.WALK, flags = 0, count = 0, timer = 0, fallStart = y, wantX = 0, wantZ = 0;
       if (L.flags[i]! & FLAG_FLOATER) flags |= F2;
       if (L.flags[i]! & FLAG_CLIMBER) flags |= C2;
       if (L.flags[i]! & FLAG_LANTERN) flags |= LN2;
       if (L.flags[i]! & FLAG_KITE) flags |= K2;
+      if (L.flags[i]! & FLAG_RAFT) flags |= R2;
       if (L.kit[i] === Kit.PRISM) flags |= P2;
       switch (st) {
         case LState.ARRIVE: {
@@ -109,14 +120,39 @@ export class PathView implements ActorView {
           break;
         }
         case LState.RIDE: state = S2.WALK; break;
+        case LState.WAIT: {
+          // Waiting for low water: a little crowd on the shore, each a step back from the edge,
+          // facing out over the water.
+          state = S2.WAIT;
+          const n = L.dir[i]! > 0 ? E.a : E.b;
+          heading = departHeading(lv, L.edge[i]!, n);
+          const h = (heading / 4096) * Math.PI * 2, fx = Math.sin(h), fz = Math.cos(h);
+          const back = 0.35 + ((h32(P.seed, i, 21) % 1000) / 1000) * 1.1, side = ((h32(P.seed, i, 22) % 1000) / 1000 - 0.5) * 1.9;
+          wantX = (-fx * back + fz * side) * Q;
+          wantZ = (-fz * back - fx * side) * Q;
+          break;
+        }
+        case LState.WASH: case LState.PADDLE: {
+          // Bobbing in the water, or riding a raft on it (on the path where that's above the water).
+          state = st === LState.WASH ? S2.WASH : S2.PADDLE;
+          const b = this.waterOf[L.edge[i]!]!;
+          if (b >= 0) {
+            const w = waterLevel(this.water[b]!, P.tick) * Q;
+            y = st === LState.PADDLE ? Math.max(y, Math.round(w + 0.05 * Q)) : Math.max(y, Math.round(w - 0.32 * Q));
+          }
+          break;
+        }
         case LState.EXITING: state = S2.EXITING; timer = L.timer[i]!; break;
         case LState.SAVED: state = S2.SAVED; break;
         case LState.DEAD: state = S2.DEAD; break;
         default: state = S2.WALK;
       }
+      // Stepping into (and out of) a place in the waiting crowd, a little at a time.
+      this.offX[i] = this.offX[i]! + (wantX - this.offX[i]!) * 0.07;
+      this.offZ[i] = this.offZ[i]! + (wantZ - this.offZ[i]!) * 0.07;
       if ((st !== LState.ARRIVE || !this.arriveFrom) && st !== LState.WARP) {
-        V.x[i] = x;
-        V.z[i] = z;
+        V.x[i] = x + Math.round(this.offX[i]!);
+        V.z[i] = z + Math.round(this.offZ[i]!);
       }
       V.y[i] = y;
       V.heading[i] = heading; V.face[i] = heading;

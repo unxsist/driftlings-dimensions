@@ -1,6 +1,6 @@
-import { Box3, Euler, Quaternion, Vector3, type Mesh, type Object3D } from "three/webgpu";
+import { Box3, CylinderGeometry, Euler, Group, Mesh, MeshStandardNodeMaterial, Quaternion, Vector3, type Object3D } from "three/webgpu";
 import { loadKit, partNow } from "../world/kits";
-import { ACTOR_KITE, ACTOR_PRISM, ActorState } from "./actorView";
+import { ACTOR_KITE, ACTOR_PRISM, ACTOR_RAFT, ActorState } from "./actorView";
 
 /** Share of a warp spent sinking into the near rune, and where it starts rising from the far one (path/runes.ts). */
 const SINK = 0.32, RISE = 0.68;
@@ -22,6 +22,17 @@ export interface GearSet {
   /** A little prism bobbing over the head of one carrying it to a prism spot. */
   prism: Object3D | null;
   arms: [Object3D | null, Object3D | null];
+  /** Coral Cove: the raft rolled up on the back, the raft under its feet on the water, and the paddle in hand. */
+  raftBack: Object3D | null;
+  raft: Object3D | null;
+  paddle: Object3D | null;
+}
+
+/** The raft gear (raft.glb), or plain stand-ins if it isn't there. */
+interface RaftKit {
+  raft: Object3D;
+  raftBack: Object3D;
+  paddle: Object3D;
 }
 
 /**
@@ -31,17 +42,19 @@ export interface GearSet {
  * once (`dress`) and calls `show` and `pose` every frame.
  */
 export class Gear {
-  private constructor(private kite: Object3D | null, private kiteBack: Object3D | null, private prism: Object3D | null) {}
+  private constructor(private kite: Object3D | null, private kiteBack: Object3D | null, private prism: Object3D | null, private rafts: RaftKit) {}
 
   static async load(): Promise<Gear> {
-    const [items, crystal] = await Promise.all([loadKit("items"), loadKit("crystal")]);
+    const [items, crystal, raft] = await Promise.all([loadKit("items"), loadKit("crystal"), loadKit("raft")]);
     const prism = partNow(crystal, "prism");
     if (prism) {
       const h = new Box3().setFromObject(prism).getSize(new Vector3()).y;
       prism.scale.setScalar(0.3 / Math.max(0.01, h));
       prism.traverse((o) => ((o as Mesh).isMesh ? ((o as Mesh).castShadow = false) : null));
     }
-    return new Gear(partNow(items, "kite"), partNow(items, "kite_back"), prism);
+    const stand = standInRaft();
+    const rafts: RaftKit = { raft: partNow(raft, "raft") ?? stand.raft, raftBack: partNow(raft, "raft_back") ?? stand.raftBack, paddle: partNow(raft, "paddle") ?? stand.paddle };
+    return new Gear(partNow(items, "kite"), partNow(items, "kite_back"), prism, rafts);
   }
 
   /** Hang this actor's gear on its bones (all hidden until it's carried). */
@@ -61,6 +74,10 @@ export class Gear {
       kiteHand: add(this.kite, prop),
       prism: add(this.prism, root, [0, 1.24, 0]),
       arms: [root.getObjectByName("upperarm_L") ?? null, root.getObjectByName("upperarm_R") ?? null],
+      raftBack: add(this.rafts.raftBack, chest, [0, -0.005, -0.1]),
+      // The raft's deck is its origin: the Driftling's feet stand on it.
+      raft: add(this.rafts.raft, root),
+      paddle: add(this.rafts.paddle, prop),
     };
   }
 
@@ -72,6 +89,14 @@ export class Gear {
     const soaring = state === ActorState.SOAR;
     if (g.kiteBack) g.kiteBack.visible = (flags & ACTOR_KITE) !== 0 && !soaring;
     if (g.kiteHand) g.kiteHand.visible = soaring;
+    const paddling = state === ActorState.PADDLE;
+    if (g.raftBack) g.raftBack.visible = (flags & ACTOR_RAFT) !== 0 && !paddling;
+    if (g.raft) {
+      g.raft.visible = paddling;
+      // A gentle rock on the swell.
+      if (paddling) g.raft.rotation.set(still ? 0 : Math.sin(now * 2.1 + i) * 0.05, 0, still ? 0 : Math.sin(now * 1.6 + i * 2) * 0.06);
+    }
+    if (g.paddle) g.paddle.visible = paddling;
     if (g.prism) {
       g.prism.visible = (flags & ACTOR_PRISM) !== 0;
       if (g.prism.visible) {
@@ -113,6 +138,36 @@ export class Gear {
     kite.quaternion.copy(HAND_TURN.invert()).multiply(WANT);
     kite.scale.setScalar((KITE_SIZE * root.scale.x) / Math.max(1e-4, HAND_SCALE.x));
   }
+}
+
+/** Plain raft gear for when raft.glb isn't there: lashed logs, a bundle for the back, a paddle. */
+function standInRaft(): RaftKit {
+  const wood = new MeshStandardNodeMaterial({ color: "#c08a52", roughness: 0.9 });
+  const log = (len: number, r: number) => new Mesh(new CylinderGeometry(r, r, len, 7), wood);
+  const raft = new Group();
+  for (let k = -2; k <= 2; k++) {
+    const m = log(0.95, 0.075);
+    m.rotation.x = Math.PI / 2;
+    m.position.set(k * 0.15, -0.075, 0);
+    raft.add(m);
+  }
+  const raftBack = new Group();
+  for (let k = -1; k <= 1; k++) {
+    const m = log(0.42, 0.045);
+    m.rotation.z = Math.PI / 2;
+    m.position.set(0, k * 0.085, -0.04);
+    raftBack.add(m);
+  }
+  const paddle = new Group();
+  const shaft = log(0.85, 0.02);
+  shaft.position.y = 0.2;
+  const blade = new Mesh(new CylinderGeometry(0.09, 0.09, 0.02, 10), wood);
+  blade.scale.set(1, 1, 2.2);
+  blade.rotation.x = Math.PI / 2;
+  blade.position.y = 0.62;
+  paddle.add(shaft, blade);
+  for (const g of [raft, raftBack, paddle]) g.traverse((o) => ((o as Mesh).isMesh ? ((o as Mesh).castShadow = true) : null));
+  return { raft, raftBack, paddle };
 }
 
 function smooth(x: number) {

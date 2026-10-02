@@ -14,7 +14,8 @@ export async function openCreate({ base = process.env.BASE ?? "http://localhost:
   const page = await browser.newPage(touch ? { viewport, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport, deviceScaleFactor: 1 });
   const logs = [];
   page.on("console", (m) => {
-    if (m.type() === "error") logs.push(`[error] ${m.text()}`);
+    if (m.type() === "error" || m.text().startsWith("[create]")) logs.push(`[${m.type()}] ${m.text()}`);
+    if (process.env.VERBOSE && m.text().startsWith("[create]")) console.log("  page:", m.text());
   });
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}\n${e.stack?.split("\n").slice(0, 3).join("\n")}`));
   const cdp = touch ? await page.context().newCDPSession(page) : null;
@@ -24,6 +25,19 @@ export async function openCreate({ base = process.env.BASE ?? "http://localhost:
   await page.waitForFunction(() => window.__create, null, { timeout: 60000 });
   await sleep(2500);
 
+  // A watchdog: if the page stops answering, pause it and print where it's stuck.
+  if (process.env.WATCHDOG) {
+    const dbg = await page.context().newCDPSession(page);
+    await dbg.send("Debugger.enable");
+    dbg.on("Debugger.paused", (ev) => {
+      console.log("FROZEN at:\n" + ev.callFrames.slice(0, 12).map((f) => `  ${f.functionName || "(anon)"} ${f.url.split("/").pop()}:${f.location.lineNumber + 1}`).join("\n"));
+      process.exit(3);
+    });
+    setInterval(async () => {
+      const ok = await Promise.race([page.evaluate(() => 1).catch(() => 1), new Promise((r) => setTimeout(() => r(0), 6000))]);
+      if (!ok) await dbg.send("Debugger.pause");
+    }, 3000).unref();
+  }
   const tp = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
   const api = {
     page, browser, logs, sleep, touch,
@@ -38,10 +52,13 @@ export async function openCreate({ base = process.env.BASE ?? "http://localhost:
         return window.__create.screen(s.at[0], 14 + s.h + lift, s.at[1]);
       }, [name, up]);
     },
+    /** A path's point on screen, a share `t` along it. */
+    edgeAt: (k, t = 0.5) => page.evaluate(([a, b]) => window.__create.edgeScreen(a, b), [k, t]),
     async ground(x, z) {
       return page.evaluate(([a, b]) => window.__create.screen(a, window.__create.ed.groundAt(a, b), b), [x, z]);
     },
     async tap(x, y) {
+      if (process.env.VERBOSE) console.log("  tap", Math.round(x), Math.round(y));
       if (touch) {
         await tp("touchStart", [[x, y]]);
         await sleep(40);
@@ -98,10 +115,31 @@ export async function openCreate({ base = process.env.BASE ?? "http://localhost:
       }
       await sleep(250);
     },
+    /**
+     * Press an element on the page: `css`, or `css:has-text("words")` (the first visible one
+     * containing the words), found straight from the page (panels re-render as the island
+     * regrows, so it looks again for a moment if it isn't there yet).
+     */
     async click(sel) {
-      const el = page.locator(sel).first();
-      const box = await el.boundingBox();
-      if (!box) throw new Error(`nothing at ${sel}`);
+      if (process.env.VERBOSE) console.log("  click", sel);
+      const m = /^(.*):has-text\("(.*)"\)$/.exec(sel);
+      const css = m ? m[1] : sel, text = m ? m[2] : null;
+      let box = null;
+      for (let k = 0; k < 30 && !box; k++) {
+        box = await page.evaluate(([q, t]) => {
+          const els = [...document.querySelectorAll(q)].filter((e) => (!t || e.textContent.includes(t)) && e.getClientRects().length);
+          const el = els[0];
+          if (!el) return null;
+          el.scrollIntoView({ block: "nearest" });
+          const r = el.getBoundingClientRect();
+          return r.width && r.height ? { x: r.x, y: r.y, width: r.width, height: r.height } : null;
+        }, [css, text]);
+        if (!box) await sleep(150);
+      }
+      if (!box) {
+        await page.screenshot({ path: process.env.FAILSHOT ?? "/tmp/create-fail.png" });
+        throw new Error(`nothing at ${sel}`);
+      }
       await api.tap(box.x + box.width / 2, box.y + box.height / 2);
     },
     async tool(id) {
@@ -110,7 +148,7 @@ export async function openCreate({ base = process.env.BASE ?? "http://localhost:
     },
     /** Wait for the island to finish regrowing. */
     async settle(extra = 600) {
-      await page.evaluate(() => window.__create.settled());
+      await Promise.race([page.evaluate(() => window.__create.settled()), sleep(25000)]);
       await sleep(extra);
     },
     async shot(path) {

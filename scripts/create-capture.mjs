@@ -49,7 +49,7 @@ p = await c.nodeAt(lip);
 await c.tap(...p);
 const sky = await page.evaluate(([n]) => {
   const s = window.__create.spec.nodes[n];
-  return window.__create.screen(s.at[0] + 1.5, 14 + s.h, s.at[1] - 4);
+  return window.__create.screen(s.at[0] + 2, 14 + s.h, s.at[1] - 9);
 }, [lip]);
 await c.hover(...sky);
 await c.tap(...sky);
@@ -70,10 +70,7 @@ step("Links: the cliff edge becomes a drop");
 await c.tool("links");
 await c.click('.ce-kind:has-text("Cliff drop")');
 const dropK = (await c.spec()).edges.findIndex((e) => e.to === fall || e.from === fall);
-let mid = await page.evaluate((k) => {
-  const ed = window.__create.ed, e = ed.spec.edges[k], a = ed.spec.nodes[e.from], b = ed.spec.nodes[e.to];
-  return window.__create.screen((a.at[0] + b.at[0]) / 2, 14 + (a.h + b.h) / 2 + 2, (a.at[1] + b.at[1]) / 2);
-}, dropK);
+let mid = await c.edgeAt(dropK, 0.3);
 await c.tap(...mid);
 await sleep(300);
 s = await c.spec();
@@ -81,28 +78,29 @@ if (s.edges[dropK].kind !== "drop") fail(`not a drop: ${JSON.stringify(s.edges[d
 
 step("Paths: split the home path twice (long-press menu), for a gap to bridge");
 await c.tool("paths");
-for (const [x, z] of [[30.8, 26.2], [34.2, 25.7]]) {
-  p = await g(x, z);
+for (const t of [0.45, 0.6]) {
+  // Along the path to home (the second split falls on its far half).
+  const sp = await c.spec();
+  const k = sp.edges.findIndex((e) => e.to === "home");
+  p = await c.edgeAt(k, t === 0.45 ? 0.45 : 0.4);
   await c.longPress(...p);
   await sleep(200);
-  if (x < 31) await shot("04-paths-menu");
+  if (t < 0.5) await shot("04-paths-menu");
   await c.click('.ce-mi:has-text("Split here")');
   await sleep(300);
 }
 s = await c.spec();
 const gapK = s.edges.findIndex((e) => {
   const a = s.nodes[e.from], b = s.nodes[e.to];
-  return a && b && Math.min(a.at[0], b.at[0]) > 29.5 && Math.max(a.at[0], b.at[0]) < 35.5;
+  return a && b && e.from.startsWith("fork") && e.to.startsWith("fork") && e.from !== fork && e.to !== fork;
 });
 if (gapK < 0) fail("no gap piece");
 
 step("Links: a bridge gap (a builder lays planks)");
 await c.tool("links");
 await c.click('.ce-kind:has-text("Bridge gap")');
-mid = await page.evaluate((k) => {
-  const ed = window.__create.ed, e = ed.spec.edges[k], a = ed.spec.nodes[e.from], b = ed.spec.nodes[e.to];
-  return window.__create.screen((a.at[0] + b.at[0]) / 2, 14 + (a.h + b.h) / 2, (a.at[1] + b.at[1]) / 2);
-}, gapK);
+mid = await c.edgeAt(gapK, 0.5);
+console.log(`  gap ${gapK}: ${JSON.stringify(s.edges[gapK])}; panel: ${await page.locator(".ce-phead h2").textContent()}`);
 await c.tap(...mid);
 await sleep(400);
 await c.settle(1500);
@@ -222,6 +220,7 @@ await page.locator('.ce-stepper:has-text("Driftlings") .ce-kd').nth(1).click();
 await sleep(400);
 await shot("14-rules");
 
+console.log(`  edges: ${(await c.spec()).edges.map((e) => `${e.from}>${e.to}:${e.kind ?? "walk"}`).join(" ")}`);
 step("Checklist");
 await c.tool("checklist");
 await c.settle(1500);
@@ -235,14 +234,16 @@ await page.waitForFunction(() => window.__create.tester.running, null, { timeout
 await sleep(2500);
 await shot("16-test-playing");
 const bridgeFrom = s.edges[gapK].from;
-const ok = await page.evaluate(([f, b]) => window.__create.autoplay([{ driftling: 0, guide: f, point: "home" }, { driftling: 1, skill: "builder", near: b, within: 3 }], 6), [fork, bridgeFrom]);
+// The guide at the fork points along the way home (towards the next point on it).
+const towardHome = s.edges.find((e) => e.from === fork && e.to.startsWith("fork"))?.to ?? "home";
+const ok = await page.evaluate(([f, t, b]) => window.__create.autoplay([{ driftling: 0, guide: f, point: t }, { driftling: 1, skill: "builder", near: b, within: 3 }], 6), [fork, towardHome, bridgeFrom]);
 if (!ok) fail("no session to autoplay");
 await page.waitForFunction(() => window.__create.tester.runs.length > 0, null, { timeout: 120000 }).catch(() => fail("the run never finished"));
 await sleep(2600);
 await shot("17-test-results");
 const run = await page.evaluate(() => window.__create.tester.runs[0]);
 console.log(`  run: passed ${run?.passed}, ${run?.saved}/${run?.total}, score ${run?.score}`);
-await c.click('.lh button:has-text("Back to editing"), button:has-text("Back to editing")');
+await c.click('button:has-text("Back to editing")');
 await sleep(1500);
 await shot("18-keep-clear");
 await c.click('.ce-pill:has-text("Keep this clear")');

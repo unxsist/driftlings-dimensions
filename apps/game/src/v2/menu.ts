@@ -118,7 +118,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: "play", label: "Play", icon: "play", color: "cream", go: () => playLevel(firstUnstarred) },
   { id: "continue", label: "Continue", icon: "head", color: "peach", disabled: !last || !campaign.includes(last), go: () => last && playLevel(last) },
   { id: "galaxy", label: "Galaxy", icon: "planet", color: "pink", go: () => (location.href = "/galaxy.html") },
-  { id: "create", label: "Create", icon: "hammer", color: "butter", soon: true },
+  { id: "create", label: "Create", icon: "hammer", color: "butter", go: () => (location.href = "/create.html") },
   { id: "community", label: "Community", icon: "heads", color: "sky", go: () => (location.href = "/community.html") },
   { id: "settings", label: "Settings", icon: "gear", color: "cream", go: () => openSettings({ onClose: () => tagOf("settings")?.focus() }) },
   { id: "credits", label: "Credits", icon: "book", color: "slate", go: () => credits() },

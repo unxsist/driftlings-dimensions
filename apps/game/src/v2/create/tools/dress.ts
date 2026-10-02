@@ -25,7 +25,10 @@ export class DressTool implements Tool {
   readonly name = "Dress";
   readonly art = TOOL_ART.dress!;
   readonly felt = "pink" as const;
-  readonly show = { treasures: true, paths: 0.45 };
+  /** Points show while placing lantern posts (they go on points). */
+  get show() {
+    return this.armed?.kind === "lantern" ? { treasures: true, pucks: true, paths: 0.8 } : this.armed?.kind === "treasure" ? { treasures: true, paths: 1 } : { treasures: true, paths: 0.45 };
+  }
   shelf: Shelf | "special" = "trees";
   armed: Armed = null;
   private rot = 0;
@@ -317,6 +320,8 @@ export class DressTool implements Tool {
     if (a?.kind === "part") this.scale = a.part.scale ?? 1;
     else this.ed.props.hideGhost();
     this.ed.doc.select(null);
+    this.ed.overlay.rebuild();
+    this.ed.relabel();
     this.ed.onRefresh("tool");
   }
 }

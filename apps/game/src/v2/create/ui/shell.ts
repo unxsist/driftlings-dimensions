@@ -168,18 +168,18 @@ export class EditorUi {
     this.tip.innerHTML = `<b>${ed.tool.name}</b> ${ed.tool.help()}`;
     if (why === "live") return;
     if (why === "flow" && ed.tool.id !== "checklist") return;
-    this.renderPanel();
+    this.renderPanel(why === "tool" || why === "select" || why === "load" || why === "history");
     this.mini.touch();
     if (why === "grow") this.mini.regrow();
   }
 
-  private renderPanel() {
+  private renderPanel(force = false) {
     const ed = this.ed;
     const box = this.panelBox;
     const scroll = box.scrollTop;
-    // Don't pull a field out from under the player's typing.
+    // Don't pull a field out from under the player's typing (unless the tool or selection changed).
     const active = document.activeElement as HTMLElement | null;
-    if (active && box.contains(active) && (active.tagName === "INPUT" || active.tagName === "TEXTAREA") && (active as HTMLInputElement).type !== "range") return;
+    if (!force && active && box.contains(active) && (active.tagName === "INPUT" || active.tagName === "TEXTAREA") && (active as HTMLInputElement).type !== "range") return;
     this.panelHead.innerHTML = `<span class="d sp-disc" style="--disc:${disc(ed.tool.felt as FeltColor)}">${ed.tool.art}</span><div><h2>${ed.tool.name}</h2><p>${ed.tool.help()}</p></div>`;
     box.replaceChildren();
     ed.tool.panel(box);
@@ -273,13 +273,12 @@ export class EditorUi {
     }
     if (this.tester.running) return;
     this.toast(ed.island.pending ? "Letting the island finish growing…" : "Off you go!", "ok");
-    // A fresh picture for My islands while we're at it.
-    void snapshot(ed, 320, 180).then((b) => {
-      if (b) {
-        ed.record.thumb = b;
-        void putIsland(ed.record);
-      }
-    });
+    // A fresh picture for My islands while we're at it (before the test takes the island over).
+    const pic = await snapshot(ed, 320, 180);
+    if (pic) {
+      ed.record.thumb = pic;
+      void putIsland(ed.record);
+    }
     this.visible = false;
     try {
       await this.tester.start();

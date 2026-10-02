@@ -12,6 +12,7 @@ import { PlayControls } from "../play/controls";
 import { loadFonts } from "../ui/kit";
 import type { WorldDef } from "../world/worldDefs";
 import { initNet } from "../net";
+import { landmarksOf } from "../world/village";
 import { warmUp } from "../gfx/warmUp";
 import { Editor } from "./editor";
 import { IslandGrower } from "./island";
@@ -31,6 +32,7 @@ import { openIslands } from "./ui/islands";
 import { TestRun } from "./test";
 import { publish, snapshot } from "./publish";
 import { renderThumbs } from "./ui/thumbs";
+import { edgePoints, pointAlong } from "./geometry";
 
 /**
  * Create (create.html): the island editor for players. Opens the island you had open last (or
@@ -77,7 +79,7 @@ load.end("level");
 
 load.begin("world", "Planting the island");
 const b0 = first.gen.decor.island;
-const world = await buildWorld({ renderer, webgpu, bridge: false, paths: [], overview: new Vector3(b0.cx, first.def.heightAt(b0.cx, b0.cz), b0.cz), lanterns: (record.spec.skills.lantern ?? 0) > 0 }, first.def);
+const world = await buildWorld({ renderer, webgpu, bridge: false, paths: [], overview: new Vector3(b0.cx, first.def.heightAt(b0.cx, b0.cz), b0.cz), lanterns: (record.spec.skills.lantern ?? 0) > 0, landmarks: landmarksOf(first.gen.level) }, first.def);
 load.end("world");
 const gate = bindSettings({ renderer, sun: world.sun, post: world.pipeline, world });
 // The camera roams wherever the island may grow (its ground is the island as last grown).
@@ -147,6 +149,13 @@ tester.warm();
     s.autoQueue = runPlan(s.gen.compiled, steps, s.seed).inputs;
     s.speed = speed;
     return true;
+  },
+  /** Screen position of the point a share `t` along path k. */
+  edgeScreen: (k: number, t = 0.5) => {
+    const e = ed.spec.edges[k];
+    if (!e) return null;
+    const p = pointAlong(edgePoints(ed.spec, e), t);
+    return ed.pick.toScreen(p);
   },
   /** Screen position of a world point (for driving the pointer). */
   screen: (x: number, y: number, z: number) => ed.pick.toScreen([x, y, z]),

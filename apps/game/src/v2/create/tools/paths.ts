@@ -293,14 +293,20 @@ export class PathsTool implements Tool {
         { label: "Delete point", danger: true, run: () => this.remove() },
       ];
     }
+    // Near a bend: its own lines first, then the path's (a bend sits on a path).
+    const bend: MenuItem[] = [];
     if (h?.kind === "via") {
       ed.doc.select({ kind: "via", edge: h.edge, k: h.k });
-      return [{ label: "Delete bend", danger: true, run: () => this.remove() }];
+      bend.push({ label: "Delete bend", danger: true, run: () => ed.doc.edit((s) => deleteVia(s, h.edge, h.k)) });
+      const v = ed.spec.edges[h.edge]?.via?.[h.k];
+      if (v && v[2] !== undefined) bend.push({ label: "Smooth this bend's height", run: () => ed.doc.edit((s) => (s.edges[h.edge]!.via![h.k] = [v[0], v[1]])) });
     }
     const e = ed.edgeAt(p);
-    if (e) {
-      ed.doc.select({ kind: "edge", index: e.index });
+    if (!e) return bend.length ? bend : null;
+    {
+      if (!bend.length) ed.doc.select({ kind: "edge", index: e.index });
       return [
+        ...bend,
         { label: "Split here (a new point)", run: () => ed.doc.edit((s) => splitEdge(s, e.index, e.at[0], e.at[2], Math.round((e.at[1] - BASE_Y) * 10) / 10)) },
         { label: "Add a bend here", run: () => ed.doc.edit((s) => addVia(s, e.index, e.at[0], e.at[2])) },
         { label: "Branch off from here", run: () => {
@@ -309,11 +315,16 @@ export class PathsTool implements Tool {
           this.redraft();
           ed.overlay.rebuild();
         } },
-        { label: "Change what it is…", run: () => ed.setTool("links") },
-        { label: "Delete path", danger: true, run: () => this.remove() },
+        { label: "Change what it is…", run: () => {
+          ed.setTool("links");
+          ed.doc.select({ kind: "edge", index: e.index });
+        } },
+        { label: "Delete path", danger: true, run: () => {
+          ed.doc.edit((s) => deleteEdges(s, [e.index]));
+          ed.doc.select(null);
+        } },
       ];
     }
-    return null;
   }
 
   panel(box: HTMLElement) {

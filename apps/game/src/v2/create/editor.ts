@@ -6,6 +6,7 @@ import type { PlayControls } from "../play/controls";
 import { disposeObject } from "../world/dispose";
 import { stageLevel } from "../path/stage";
 import { LinkProps } from "../path/linkProps";
+import { landmarksOf } from "../world/village";
 import type { HomeTree, StonePortal } from "../world/home3d";
 import { settings } from "../ui/settings";
 import { Doc, type ChangeWhy, type Sel } from "./doc";
@@ -666,7 +667,7 @@ export class Editor implements OverlayHost {
     const world = this.world;
     if (world.shell.theme.id !== g.spec.world) world.shell.setTheme(g.spec.world);
     const trails = g.gen.compiled.edges.filter((e) => (e.kind === "walk" || e.kind === "tunnel" || e.kind === "blast") && !e.cave).map((e) => e.pts.map((p) => new Vector3(p[0], p[1], p[2])));
-    await world.redress(g.def, { paths: trails, lanterns: (g.spec.skills.lantern ?? 0) > 0 });
+    await world.redress(g.def, { paths: trails, lanterns: (g.spec.skills.lantern ?? 0) > 0, landmarks: landmarksOf(g.gen.level) });
     world.setGrass(settings().graphics.grass);
     this.props.reground(this.spec.props);
     await this.restage(g);

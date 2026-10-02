@@ -92,7 +92,8 @@ export class IslandGrower {
     window.clearTimeout(this.timer);
     if (this.want) void this.kick();
     if (!this.busy && !this.want) return;
-    await new Promise<void>((res) => this.waiters.push(res));
+    // (A safety net: a bake that never answers doesn't hold a test up for ever.)
+    await Promise.race([new Promise<void>((res) => this.waiters.push(res)), new Promise<void>((res) => setTimeout(res, 20000))]);
   }
 
   get pending() {
@@ -103,7 +104,14 @@ export class IslandGrower {
     const spec = this.want;
     if (!spec || this.phase === "dress") return;
     this.want = null;
-    void this.grow(spec, false).catch((e) => console.error("[create] the island didn't grow:", e));
+    void this.grow(spec, false).catch((e) => {
+      console.error("[create] the island didn't grow:", e);
+      // Never leave anyone waiting on an island that won't come.
+      this.busy = false;
+      this.phase = null;
+      this.setState("idle");
+      for (const w of this.waiters.splice(0)) w();
+    });
   }
 
   private setState(s: GrowState) {

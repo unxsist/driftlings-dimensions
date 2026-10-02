@@ -5,6 +5,7 @@ import { createRenderer } from "./gfx/renderer";
 import { buildWorld } from "./world/world";
 import { SimDriftlings } from "./actors/simDriftlings";
 import { bindSettings } from "./ui/applySettings";
+import { settings } from "./ui/settings";
 import { levelNames, levelText, loadLevelFromText } from "./path/levelWorld";
 import { loading } from "./ui/loading";
 import { preload } from "./gfx/assets";
@@ -98,6 +99,16 @@ rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? 0.28);
 
 // Headless captures and tests skip the intro card (navigator.webdriver); ?intro forces it, ?nointro hides it.
 const intro = q.has("intro") || (!navigator.webdriver && !q.has("nointro"));
+// While the intro card is up, the whole island floats in view (the establishing shot, like the
+// HUD mockup); "Let's go" eases the camera in to play. Reduced motion: straight to play.
+if (intro && !q.has("zoom") && !settings().access.reduceMotion) {
+  rig.zoom = rig.zoomGoal = 0.1;
+  rig.pitchBias = -0.1;
+  addEventListener("driftlings:intro-go", () => {
+    rig.zoomGoal = 0.28;
+    rig.pitchBiasGoal = 0.12;
+  }, { once: true });
+}
 const seed = q.get("seed") ? Number(q.get("seed")) : 1;
 const toGalaxy = () => (location.href = "/galaxy.html");
 const toCommunity = () => (location.href = ugc ? `/community.html?open=${ugc}` : "/community.html");

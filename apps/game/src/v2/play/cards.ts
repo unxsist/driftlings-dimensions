@@ -122,6 +122,8 @@ export class Cards {
         markSeen(keys);
         audio.sfx("uiClick");
         if (level.hint && settings().gameplay.hints) hud.hint(level.hint, 9000);
+        // The page eases from the opening view in to play (play3.ts).
+        dispatchEvent(new Event("driftlings:intro-go"));
       },
     });
   }

@@ -69,7 +69,7 @@ export async function makeBackdrop(center: Vector3, theme: Theme) {
   // Three rings: a low near one (below the island, so the play camera, looking down, sees it
   // past the island's edges), a middling one, and far ones up against the horizon.
   const rings = [
-    { n: 12, d: [105, 160], s: [1.8, 3.2], y: [-24, -10] },
+    { n: 14, d: [95, 150], s: [1.8, 3.2], y: [-18, -3] },
     { n: 18, d: [190, 280], s: [3, 5], y: [-22, 14] },
     { n: 24, d: [330, 460], s: [4.5, 7.5], y: [-8, 46] },
   ];

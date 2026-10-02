@@ -118,7 +118,7 @@
 
 /* Cards (results, intro, pause): a felt board under a title sign, hung from the beam. While one's
    up the beam and its lanterns come forward over the dimmed level, so the ropes meet the wood. */
-.lh .card-wrap { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 96px 16px 16px; background: radial-gradient(ellipse at center, rgba(60, 35, 60, 0.12), var(--lf-overlay)); animation: lh-fade 0.5s; overflow-y: auto; }
+.lh .card-wrap { position: absolute; inset: 0; z-index: 5; display: grid; place-items: safe center; overflow-y: auto; overscroll-behavior: contain; padding: 96px 16px 16px; background: radial-gradient(ellipse at center, rgba(60, 35, 60, 0.12), var(--lf-overlay)); animation: lh-fade 0.5s; overflow-y: auto; }
 .lh:has(.card-wrap) .beam, .lh:has(.card-wrap) > .hang-lantern { z-index: 6; }
 @keyframes lh-fade { from { opacity: 0; } }
 .lh .card { position: relative; width: min(560px, 100%); animation: lh-swing 0.9s cubic-bezier(0.3, 1.45, 0.5, 1); }

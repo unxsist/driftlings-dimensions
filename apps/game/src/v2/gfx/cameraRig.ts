@@ -10,6 +10,8 @@ export class CameraRig {
   goal = new Vector3();
   yaw = 1.15;
   pitchBias = 0;
+  /** Where pitchBias eases to (null: it stays where it's set). */
+  pitchBiasGoal: number | null = null;
   zoom = 0.2;
   zoomGoal = 0.2;
   private overview = new Vector3();
@@ -39,6 +41,10 @@ export class CameraRig {
     // Direct: the focus and zoom settle in a few frames (~60 ms), no floaty easing.
     const k = 1 - Math.exp(-dt * 28);
     this.zoom += (this.zoomGoal - this.zoom) * (1 - Math.exp(-dt * 22));
+    if (this.pitchBiasGoal !== null) {
+      this.pitchBias += (this.pitchBiasGoal - this.pitchBias) * (1 - Math.exp(-dt * 3));
+      if (Math.abs(this.pitchBiasGoal - this.pitchBias) < 1e-4) (this.pitchBias = this.pitchBiasGoal), (this.pitchBiasGoal = null);
+    }
     this.target.lerp(this.goal, k);
     const z = this.zoom;
     const dist = MathUtils.lerp(78, 4.2, Math.pow(z, 0.7));

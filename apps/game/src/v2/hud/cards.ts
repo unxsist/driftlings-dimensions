@@ -63,12 +63,15 @@ export function introCard(o: {
   /** "How it works" (the "?" by "New here"). */
   onHow?(): void;
 }): () => void {
-  const fresh = o.fresh.map((f) => {
+  // At most four lines (a level that brings more points to "How it works" for the rest).
+  const MAX_NEW = 4;
+  const more = Math.max(0, o.fresh.length - MAX_NEW);
+  const fresh = o.fresh.slice(0, more ? MAX_NEW - 1 : MAX_NEW).map((f) => {
     const badge = f.skill
       ? `<span class="nb sp-disc" style="--disc:${disc(skillFelt(f.skill))}">${skillIcon(f.skill)}</span>`
       : `<span class="nb dot sp-disc${f.icon ? " has-ic" : ""}" style="--disc:${disc(f.color ?? "sky")}">${f.icon ?? ""}</span>`;
     return `<div class="nt">${badge}<div><b>${f.name}</b> ${f.text}</div></div>`;
-  }).join("");
+  }).join("") + (more ? `<div class="nt more"><div>…and <b>${more + 1} more</b>: ${o.fresh.slice(MAX_NEW - 1).map((f) => f.name).join(", ")}.${o.onHow ? " See How it works." : ""}</div></div>` : "");
   const body = `
     <div class="sub">${o.world} · level ${o.n}</div>
     ${o.story ? `<p class="story">${o.story}</p>` : ""}

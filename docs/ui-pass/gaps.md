@@ -90,3 +90,20 @@ Status marks: **fixed (round N)**, **open**, **won't fix** (with the reason).
 |---|---|---|
 | O1 | The mockups' wood has painterly highlights and the felt a soft glow from the scene's sunset light; ours is lit neutrally in Blender, so it reads a little flatter and paler next to them. | A per-screen lighting match would mean re-rendering the kit per background; the kit has to sit on every world and time of day. |
 | O2 | The mockup HUD's beam is a single smooth log; ours has bark patches and moss (asked for in the plan). | A deliberate choice: kept, subtle. |
+
+## Rounds 5–6 (after Gate E): closer still
+
+Side by side again with the three mockups (`round-5/vs-*`, `round-6/vs-*`). What changed:
+
+| # | Gap | Fix | Status |
+|---|---|---|---|
+| R1 | Felt much more saturated than the mockups' soft pastels (our blue `#5b99c7` against their grey-blue; pink against dusty rose). | The felt palette (`PAL` in `tools/blender/ui_scenes.py`) moved halfway to the mockups' warm pastels, hues kept clear; every disc, pill and tab re-rendered. | fixed (round 5) |
+| R2 | Boards were flat, evenly striped cut-outs in bright honey; the mockups' are chunky carved wood. | `carved_wood()`: a warm tan, calm grain, no honey shift; boards get a big rounded bevel and are rendered tilted so their front edge shows. Beam, frame, perch, tags and keycaps follow. | fixed (round 5) |
+| R3 | Every felt pill showed vertical streaks on its right half. | The 9-slice stretched a 2 px middle row; pills now slice top and bottom at 50%, so there is no middle row. Fixed-height pills (settings choices, hub tags, the 2D editor) follow. | fixed (round 5) |
+| R4 | HUD shelf: small discs sharing a thin plank with the release dial and play controls; hotkey pips on every disc. | Skills alone on a big deck (discs up to 124 px) with wooden count tags hanging off its edge; release and play controls on planks of their own (above the deck on narrow screens); pips only on hover. | fixed (round 5–6) |
+| R5 | HUD sign: two rows of tiny tan ghosts, invisible on the wood. | One row of at most ten big heads, each a share of the quota; ghosts are pale felt silhouettes; "12 of 20 home" in the title type. | fixed (round 5) |
+| R6 | Corner discs small and spread on a long plank. | 98 px discs that overlap a little on a short log. | fixed (round 5) |
+| R7 | Menu: seven saturated rainbow tags, text centred; a square board for the logo. | Cream felt tags with two soft accents (Galaxy, Credits), text after the icon; the banner re-rendered as cloth (a wavy hem, folds falling from where it hangs); a canopy of five lanterns; the title island at golden dusk. | fixed (round 5–6) |
+| R8 | Settings: short sliders, grey-cream felt, Back and Apply dangling under the frame. | Long sliders with the running stitch along the fill; the panel felt warm peach; wider control column where the other is only a note; Back and Apply sit on the frame's corners; bigger lanterns at the log ends; bolder tab icons. | fixed (round 5–6) |
+
+Still open (not UI): the mockups' scenes are a dense, warmly lit treehouse village and a golden-hour island under a sunset sky; ours are the game's real islands, and Lantern Terraces (the HUD capture) is a dusk level. Matching those means world art and lighting work, not the kit.

@@ -249,7 +249,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     const scroll = root.querySelector(".board")?.scrollTop ?? 0;
     root.innerHTML = `
       <div class="frame">
-        <div class="tabs" role="tablist">${TABS.map((t) => `<button class="tab sp-tab ${t.id === tab ? "on" : ""}" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}">${plain(t.icon, t.id === tab ? "#fff" : "#6b4b2e", 2.2)}<span>${t.name}</span>${t.id === tab ? '<i class="sp-bloom tb"></i>' : ""}</button>`).join("")}<i class="sp-plush peek" aria-hidden="true"></i></div>
+        <div class="tabs" role="tablist">${TABS.map((t) => `<button class="tab sp-tab ${t.id === tab ? "on" : ""}" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}">${plain(t.icon, t.id === tab ? "#fff" : "#5a3d26", 2.7)}<span>${t.name}</span>${t.id === tab ? '<i class="sp-bloom tb"></i>' : ""}</button>`).join("")}<i class="sp-plush peek" aria-hidden="true"></i></div>
         <div class="box">
           <div class="board sp-panel">${body()}</div>
           <div class="logs sp-frame hollow"></div>

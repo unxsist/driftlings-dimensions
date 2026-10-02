@@ -224,8 +224,10 @@ export class LanternHud {
     const sk = this.el.querySelector<HTMLElement>(".shelf");
     if (!sk) return;
     const scale = settings().access.uiScale || 1;
-    // The release and play-control planks either side take about 330 px.
-    const room = innerWidth / scale - 24 - 330 - 60;
+    // The release and play-control planks either side take about 330 px; on narrow screens they
+    // sit on a row of their own above the deck (lanternHud.css).
+    const wide = innerWidth / scale > 1000;
+    const room = innerWidth / scale - 24 - (wide ? 330 : 0) - 60;
     const n = Math.max(1, this.skills.length);
     const sd = Math.max(58, Math.min(124, room / n - 14));
     sk.style.setProperty("--sd", `${Math.round(sd)}px`);

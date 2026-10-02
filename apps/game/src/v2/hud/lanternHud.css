@@ -173,8 +173,6 @@
   .lh .perch { right: 34px; width: 320px; top: 104px; }
   .lh .perch .kd { width: 62px; height: 62px; }
   .lh .hang-lantern.l2 { display: none; }
-  .lh .sign .faces.small { grid-template-columns: repeat(var(--per, 10), 25px); }
-  .lh .sign .faces.small .sp-head { width: 27px; }
 }
 @media (max-width: 720px) {
   .lh .perch { top: auto; }
@@ -195,3 +193,16 @@
 .lh .card .rank-list .rk { display: grid; place-items: center; height: 24px; font-family: var(--lf-title); font-size: 13px; }
 .lh .card .rank-list .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lh .card .rank-list .sc { font-family: var(--lf-title); font-weight: 600; color: var(--lf-ink-3); font-variant-numeric: tabular-nums; }
+
+/* Narrow screens (an upright tablet): release and play controls on a row above the deck, smaller
+   heads on the sign, smaller corner discs. */
+@media (max-width: 1000px) {
+  .lh .shelf { flex-wrap: wrap; justify-content: space-between; width: calc(100vw / var(--lf-ui-scale) - 16px); gap: 6px 10px; }
+  .lh .deck { order: 3; flex-basis: 100%; display: flex; justify-content: center; padding: 14px 18px 12px; }
+  .lh .side { margin-bottom: 0; }
+  .lh .sign { left: 40px; min-width: 0; padding: 18px 16px 10px 18px; }
+  .lh .sign .faces { grid-template-columns: repeat(var(--per, 6), 30px); }
+  .lh .sign .faces .sp-head { width: 34px; }
+  .lh .perch { right: 34px; width: 300px; top: 96px; }
+  .lh .perch .kd { width: 72px; height: 72px; }
+}

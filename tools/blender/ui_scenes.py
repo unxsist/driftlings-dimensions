@@ -531,13 +531,20 @@ def banner(name="banner", w=7.6, h=5.0, k=140):
     """The cream felt banner the logo sits on: stitched border, a gentle sag, brass eyelets at the
     top corners (where it hangs) and the bottom corners (where the menu's chain hangs)."""
     scene()
-    cloth = felt_mat("cloth", "#f6e7cc", fuzz=0.8)
-    tm = thread_mat("thread", "#b99a73")
-    # A soft wavy bottom edge, a straight top.
-    out = rounded_rect(w, h, 0.4, 12, wobble=0.05, seed=5)
-    ban = quilted("banner", densify(out, 0.04), 0.14, cloth, puff=0.06, groove_at=0.24, groove=0.035, voxel=0.03, fuzz=(30000, 0.024))
+    cloth = felt_mat("cloth", "#f3dfbf", fuzz=0.8)
+    tm = thread_mat("thread", "#b08c66")
+    # Cloth, not a board: a straight top where it hangs, a hem that waves, soft folds falling from
+    # the hanging points (the mockup's banner).
+    out = []
+    for x, y in densify(rounded_rect(w, h, 0.4, 12, wobble=0.03, seed=5), 0.04):
+        if y < -h / 2 + 0.45:
+            y += math.sin(x * 2.1 + 0.6) * 0.09 + math.sin(x * 4.7) * 0.03
+        out.append((x, y))
+    ban = quilted("banner", out, 0.14, cloth, puff=0.06, groove_at=0.24, groove=0.035, voxel=0.03, fuzz=(30000, 0.024))
     for v in ban.data.vertices:
-        v.co.z += noise.noise(Vector((v.co.x * 0.35, v.co.y * 0.35, 1))) * 0.1 - (1 - abs(v.co.x) / (w / 2)) * 0.06
+        fall = (h / 2 - v.co.y) / h  # 0 at the top, 1 at the hem: folds deepen as the cloth falls
+        v.co.z += noise.noise(Vector((v.co.x * 0.35, v.co.y * 0.35, 1))) * 0.08 - (1 - abs(v.co.x) / (w / 2)) * 0.06
+        v.co.z += math.sin(v.co.x * 2.1 + 0.6) * 0.07 * fall + math.sin(v.co.x * 4.7) * 0.025 * fall
     ban.data.update()
     stitch_on("st", ban, densify(rounded_rect(w - 0.5, h - 0.5, 0.25, 12), 0.03), tm, length=0.1, gap=0.065, radius=0.017)
     brass = pbr("brass", srgb("#b8893e"), rough=0.55, metal=0.85)

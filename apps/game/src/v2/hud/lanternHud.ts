@@ -356,7 +356,8 @@ export class LanternHud {
     this.hintTimer = window.setTimeout(() => h.classList.add("gone"), ms);
   }
 
-  results(r: { passed: boolean; saved: number; quota: number; total: number; stars: number; score: number; timeText: string; rows: [string, string][]; note: string; best?: boolean }, actions: { retry(): void; next?(): void; map(): void }) {
+  /** The results card. Returns it; its empty `.rank-slot` is for the run's ranking (filled later). */
+  results(r: { passed: boolean; saved: number; quota: number; total: number; stars: number; score: number; timeText: string; rows: [string, string][]; note: string; best?: boolean }, actions: { retry(): void; next?(): void; map(): void; mapLabel?: string }): HTMLDivElement {
     const title = r.passed ? (r.saved === r.total ? "Everyone's home!" : "Level complete!") : "Not quite…";
     const star = (on: boolean, i: number) => `<img src="/ui/${on ? "star_on" : "star_off"}.png" alt="${on ? "star" : ""}" style="animation-delay:${0.3 + i * 0.25}s">`;
     const body = `
@@ -365,8 +366,9 @@ export class LanternHud {
       <div class="rows">${r.rows.map(([k, v]) => `<span>${k}</span><span class="v">${v}</span>`).join("")}</div>
       <div class="total">${r.score.toLocaleString()}${r.best ? " <small>new best!</small>" : ""}</div>
       <div class="note">${r.note}</div>
+      <div class="rank-slot" aria-live="polite"></div>
       <div class="actions">
-        <button class="sp-pill sage r-map">${kitIcon("map", "bi")} Galaxy</button>
+        <button class="sp-pill sage r-map">${kitIcon(actions.mapLabel ? "back" : "map", "bi")} ${actions.mapLabel ?? "Galaxy"}</button>
         <button class="sp-pill sky r-retry">${kitIcon("restart", "bi")} Try again</button>
         ${actions.next ? `<button class="sp-pill gold glow r-next">Next level ${kitIcon("play", "bi")}</button>` : ""}
       </div>`;
@@ -379,6 +381,7 @@ export class LanternHud {
     const nx = wrap.querySelector(".r-next") as HTMLButtonElement | null;
     if (nx && actions.next) nx.onclick = () => actions.next!();
     (nx ?? (wrap.querySelector(".r-retry") as HTMLButtonElement)).focus();
+    return wrap;
   }
 }
 

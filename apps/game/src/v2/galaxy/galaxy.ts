@@ -142,14 +142,16 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
   scene.add(group);
   const iMat = isleMaterial(p);
   const rootMat = flat("#6b4a2e");
-  // A big home island and seven smaller ones round it, at different heights: eight levels.
+  // A big home island and smaller ones round it, at different heights: one per level (at least
+  // eight, so a world still looks full while its levels are being made).
+  const own = byWorld.get(id) ?? [];
+  const count = Math.max(8, own.length);
   const spots: Vector3[] = [];
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2 + r() * 0.4;
-    const d = k === 0 ? 0 : 10.5 + r() * 5;
+  for (let k = 0; k < count; k++) {
+    const a = (k / count) * Math.PI * 2 + r() * 0.4;
+    const d = k === 0 ? 0 : 10.5 + r() * 5 + (count > 8 ? (k % 2) * 2.5 : 0);
     spots.push(new Vector3(Math.cos(a) * d, (r() - 0.5) * 4 + (k === 0 ? 0 : 1), Math.sin(a) * d * 0.8));
   }
-  const own = byWorld.get(id) ?? [];
   const dust: { s: Vector3; size: number }[] = [];
   const w: World = { id, name, centre, group, shrines: [], open: own.length > 0, isles: [] };
   spots.forEach((s, k) => {
@@ -360,7 +362,7 @@ try {
 
 // Threads between the worlds (dim until they open).
 for (const [a, b] of [[meadow, crystal], [crystal, cloud], [cloud, mushroom]] as const) {
-  scene.add(thread(a.shrines[7]!.pos, b.shrines[0]!.pos, "#c9b6ff", 0.35, 5, 0.04));
+  scene.add(thread(a.shrines.at(-1)!.pos, b.shrines[0]!.pos, "#c9b6ff", 0.35, 5, 0.04));
 }
 
 // The logo's orbit: a ribbon of sparkle dust round the whole galaxy, a comet head sweeping it.
@@ -479,7 +481,7 @@ function showCard(s: Shrine | null) {
   const best = s.level ? bestOf(s.level) : null;
   const title = s.level ? levelTitle(s.level) : "A lantern yet to be lit";
   const worldName = worlds.find((w) => w.id === s.world)!.name;
-  card.innerHTML = `<h3>${title}</h3><div class="n">${worldName} · ${s.slot + 1} of 8</div>
+  card.innerHTML = `<h3>${title}</h3><div class="n">${worldName} · ${s.slot + 1} of ${worlds.find((w) => w.id === s.world)!.shrines.length}</div>
     <div class="stars">${[0, 1, 2].map((i) => `<img src="/ui/${i < (best?.stars ?? 0) ? "star_on" : "star_off"}.png" alt="">`).join("")}</div>
     ${best ? `<div class="best">best ${best.score.toLocaleString()} · ${best.saved} home</div>` : ""}
     <div class="go ${s.lit ? "" : "no"}">${!s.level ? "coming soon" : s.lit ? `${tapWord()} to play` : "earn a star on the one before"}</div>`;

@@ -1,0 +1,29 @@
+/* Your account (hub/accountChip.ts fillAccount): the hub chip's popover, and the settings'
+   Account tab (.inline: in the page's flow instead of hanging under the chip). */
+.hb-account .msg { margin: 6px 0 0; font-size: 14px; font-weight: 800; color: #b0402c; }
+.hb-account .msg:empty { display: none; }
+.hb-account { position: absolute; right: -12px; top: calc(100% + 6px); width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - 150px); overflow-y: auto; padding: 0 6px; z-index: 30; font-family: var(--lf-body); color: var(--lf-ink); text-align: left; animation: hb-drop 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); cursor: default; }
+.hb-account h3 { display: flex; align-items: center; gap: 6px; margin: 10px 0 6px; font-family: var(--lf-title); font-weight: 600; font-size: 18px; color: var(--lf-ink-strong); }
+.hb-account h3:first-child { margin-top: 0; }
+.hb-account h3 .ic { width: 18px; height: 18px; color: #6f8f45; }
+.hb-account form { display: flex; gap: 6px; align-items: center; }
+.hb-account input { flex: 1; min-width: 0; height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: #fffaf0; font: 700 16px var(--lf-body); color: var(--lf-ink-strong); outline: 1.5px dashed rgba(160, 120, 80, 0.5); outline-offset: -4px; }
+.hb-account input:focus { outline: 2.5px dashed var(--lf-glow); }
+.hb-account button.sp-pill { display: inline-flex; align-items: center; gap: 6px; height: 48px; padding: 0 2px; border-width: 15px 16px; font-family: var(--lf-title); font-weight: 600; font-size: 15.5px; color: var(--lf-ink-strong); white-space: nowrap; }
+.hb-account button.sp-pill .ic { width: 18px; height: 18px; margin: -4px 0; }
+.hb-account button.moss { color: #fff; text-shadow: 0 1px 2px rgba(40, 60, 20, 0.5); }
+.hb-account button:disabled { opacity: 0.6; }
+.hb-account button.sp-pill:focus-visible { outline: 3px dashed var(--lf-glow); outline-offset: 2px; border-radius: 16px; }
+.hb-account .muted { margin: 0 0 8px; font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--lf-ink-2); }
+.hb-account .email { flex-wrap: wrap; margin-bottom: 4px; }
+.hb-account .email input { flex: 1 1 100%; }
+.hb-account .oauth { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.hb-account .sent { margin: 0; font-size: 14.5px; font-weight: 800; color: var(--lf-ok); line-height: 1.4; }
+.hb-account .linked { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.hb-account .linked li { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14.5px; font-weight: 700; color: var(--lf-ink-2); }
+.hb-account .linked li span { min-width: 0; overflow-wrap: anywhere; }
+.hb-account .linked .ic { width: 18px; height: 18px; color: var(--lf-ok); }
+.hb-account .linked b { flex-shrink: 0; color: var(--lf-ink-strong); }
+.hb-account .signout { min-height: 44px; margin-top: 8px; font-weight: 800; font-size: 14.5px; color: var(--lf-ink-2); text-decoration: underline dotted; }
+.hb-account .signout:focus-visible { outline: 3px dashed var(--lf-glow); outline-offset: 2px; border-radius: 8px; }
+.hb-account.inline { position: static; width: auto; max-height: none; overflow: visible; padding: 0; animation: none; z-index: auto; }

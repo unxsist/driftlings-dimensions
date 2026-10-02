@@ -70,6 +70,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   private seedOpt: number;
   private wantIntro: boolean;
   private onFinish: AttachOptions["onFinish"];
+  private onResults: AttachOptions["onResults"];
   private onExit: AttachOptions["onExit"];
 
   driftlings!: SimDriftlings;
@@ -131,6 +132,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     this.seedOpt = o.seed ?? 1;
     this.wantIntro = o.intro ?? true;
     this.onFinish = o.onFinish;
+    this.onResults = o.onResults;
     this.onExit = o.onExit;
     this.cards = new Cards(this);
     this.events = new SimEvents(this);
@@ -404,26 +406,24 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     }
     this.result = {
       passed: sc.passed, saved: sim.stats.saved, total: level.driftlings, score: sc.total, stars: sc.passed ? sc.stars : 0,
-      ticks: sim.tick, seed: this.seed, inputs, levelKey: this.key, fingerprint: fingerprint(level), replay,
+      ticks: sim.tick, seed: this.seed, inputs, levelKey: this.key, fingerprint: fingerprint(level), replay, solved: this.autoQueue !== null,
     };
+    const result = this.result;
     this.onFinish?.(this.result);
     const names = levelNames(), at = names.indexOf(this.key);
     const next = campaign && sc.passed && at >= 0 && names[at + 1] ? () => this.goToLevel(at + 1) : undefined;
     this.later(() => {
-      hud.results(
+      const card = hud.results(
         {
           passed: sc.passed, saved: sim.stats.saved, quota: level.saveQuota, total: level.driftlings, stars: sc.stars, score: sc.total, best,
           timeText: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`,
           rows: sc.lines.filter((l, k) => l.points !== 0 || k === 0).map((l) => [l.label, `${l.points > 0 ? "+" : ""}${l.points.toLocaleString()}`]),
           note: !sc.passed ? `${level.saveQuota} needed` : sc.stars < 3 ? `3 stars at ${level.stars[1].toLocaleString()}` : sim.stats.saved === level.driftlings ? "everyone home — perfect!" : "three stars!",
         },
-        { retry: () => this.start(), map: () => this.exit(), ...(next ? { next } : {}) },
+        { retry: () => this.start(), map: () => this.exit(), ...(next ? { next } : {}), ...(this.mode === "test" ? { mapLabel: "Back to editing" } : this.mode === "community" ? { mapLabel: "Community" } : {}) },
       );
-      // A play-test leads back to the editor rather than the galaxy.
-      if (this.mode === "test") {
-        const back = [...hud.el.querySelectorAll<HTMLButtonElement>(".r-map")].pop();
-        if (back?.lastChild) back.lastChild.textContent = " back to editing";
-      }
+      const slot = card.querySelector<HTMLElement>(".rank-slot");
+      if (slot) this.onResults?.(slot, result);
     }, sc.passed ? 1800 : 900);
   }
 

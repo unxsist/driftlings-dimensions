@@ -18,6 +18,7 @@ import { disposeObject } from "../world/dispose";
 import type { World } from "../world/world";
 import { Aim, type AimHost, type Target } from "./aim";
 import { Cards, type CardHost } from "./cards";
+import { Teacher } from "../teach/teacher";
 import { SimEvents, type EventStage } from "./simEvents";
 import { markers, syncHud, type HudSource } from "./hudFrame";
 import { mountHud, unmountHud } from "./hud";
@@ -80,6 +81,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   links!: LinkProps;
   hud!: LanternHud;
   aim!: Aim;
+  /** The teaching demos: the intro card's live window, "How it works". */
+  teacher!: Teacher;
   readonly cards: Cards;
   readonly events: SimEvents;
 
@@ -178,11 +181,16 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
       onRate: (d) => this.setRate(Math.max(1, Math.min(99, this.sim.rate + d))),
       onSettings: () => this.cards.showSettings(),
       onMap: () => this.exit(),
+      onSkillInfo: (s) => this.cards.showLibrary(s),
     });
     const signal = this.listening.signal;
     this.aim = new Aim(this, signal);
     this.listenToKeys(signal);
 
+    // The intro card's demos, built while the level loads, and drawn once whole in the first
+    // frame (behind the loading screen) so nothing compiles when the card is up.
+    this.teacher = new Teacher(world.shell.renderer, world.scene.environment);
+    if (this.wantIntro) await this.teacher.prepare(this.cards.introDemos()).catch((e) => console.warn("[teach] demos:", e));
     this.start();
     // Every Driftling the level has, made now; and everything that can turn up mid-game (all that's
     // hidden in the scene, every driftling with all its gear, a planted signpost, a laid plank) drawn
@@ -195,7 +203,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   // ─── Keys ─────────────────────────────────────────────────────────────────
   private listenToKeys(signal: AbortSignal) {
     addEventListener("keydown", (e: KeyboardEvent) => {
-      if (this.cards.settingsOpen || this.cards.cardOpen || e.metaKey || e.ctrlKey) return;
+      if (this.cards.settingsOpen || this.cards.cardOpen || this.cards.libraryOpen || e.metaKey || e.ctrlKey) return;
       if (e.key === " ") {
         e.preventDefault();
         if (!e.repeat) {
@@ -483,6 +491,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     syncHud(this, dragging);
     // The first frame also draws the warm-up set (shown just for this render).
     const unwarm = this.warmSet.length ? warmUp(world.scene, this.warmSet.splice(0)) : null;
+    // A demo window open in a card: its picture is drawn first, then set into the game's.
+    this.teacher.frame(now, dt);
     world.render();
     unwarm?.();
   }
@@ -502,6 +512,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     controls.cam.follow = null;
     controls.cam.cancelDrag();
     unmountHud(this.hud);
+    this.teacher.dispose();
     this.canvas.style.cursor = "default";
     world.setLanterns([]);
     world.grass.setTramplers([]);

@@ -1,6 +1,6 @@
 import { HalfFloatType, RenderPipeline, RenderTarget, Vector2, Vector4, type DirectionalLight, type PerspectiveCamera, type Scene, type WebGPURenderer } from "three/webgpu";
 import {
-  abs, clamp, color, colorToDirection, convertToTexture, directionToColor, dot, float, length, luminance, max, min, mix, mrt, normalView, output, pass, renderOutput, sample, screenUV, smoothstep, texture, uniform, vec2, vec3, vec4, velocity,
+  abs, clamp, colorToDirection, convertToTexture, directionToColor, dot, float, length, luminance, max, min, mix, mrt, normalView, output, pass, renderOutput, sample, screenUV, smoothstep, texture, uniform, vec2, vec3, vec4, velocity,
 } from "three/tsl";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { gaussianBlur } from "three/addons/tsl/display/GaussianBlurNode.js";
@@ -199,7 +199,7 @@ export class Post {
       const q = abs(luv.sub(0.5).mul(inset.size)).sub(inset.size.mul(0.5)).add(inset.radius);
       const edge = length(max(q, vec2(0))).add(min(max(q.x, q.y), 0)).sub(inset.radius);
       const inside = clamp(float(0.5).sub(edge), 0, 1).mul(inset.on);
-      const shown = mix(color("#2d2238"), texture(inset.target.texture, luv).rgb, inset.fade);
+      const shown = mix(vec3(0.026, 0.016, 0.04), texture(inset.target.texture, luv).rgb, inset.fade);
       focused = vec4(mix(focused.rgb, shown, inside), 1);
     }
 

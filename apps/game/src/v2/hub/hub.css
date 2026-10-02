@@ -244,12 +244,16 @@
   .hb .back .lb, .hb-chip .nm, .hb-chip .caret { display: none; }
   .hb .sign h1 { font-size: 21px; white-space: normal; }
   .hb .tab .ic { display: none; }
-  .hb .tab { padding: 0 6px; font-size: 15.5px; }
-  .hb .tabs { padding: 0 4px; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-  .hb .tab { flex-shrink: 0; }
-  .hb .frame { padding: 0 6px; }
-  .hb .search { flex-basis: 100%; }
-  .hb .board { padding: 2px 4px 14px; }
+  .hb .tab { flex-shrink: 0; height: 48px; padding: 0 1px; border-width: 14px 12px 5px; border-image-width: 14px 12px 5px; font-size: 14.5px; }
+  .hb .tab.on { height: 54px; }
+  .hb .tabs { gap: 1px; padding: 0 2px; height: 56px; margin-bottom: -14px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .hb .frame { padding: 0 2px; }
+  .hb .logs { border-width: 32px; border-image-width: 32px; }
+  .hb .board { margin: 10px 2px 8px; padding: 2px 4px 14px; }
+  .hb .search { flex-basis: 100%; height: 50px; }
+  .hb .search-field { font-size: 15px; }
+  .hb .worlds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 2px 6px; }
+  .hb .world { justify-content: center; height: 44px; font-size: 15px; }
   .hb-sheet .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

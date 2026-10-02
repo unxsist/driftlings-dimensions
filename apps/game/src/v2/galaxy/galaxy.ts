@@ -126,7 +126,7 @@ const DRESS: Record<string, { names: string[]; scale: number }> = {
   meadow: { names: ["windmill_body", "boulder_b", "beehive_skep", "sheep", "lantern_post"], scale: 0.75 },
   crystal: { names: ["crystal_giant", "crystal_cluster_b", "crystal_cluster_a", "stalagmite_b", "geode"], scale: 0.8 },
   cloud: { names: ["arch", "pillar", "sail", "pillar_broken_a", "banner"], scale: 0.62 },
-  mushroom: { names: ["giant_mushroom_a", "mushroom_house", "giant_mushroom_b", "shelf_fungi", "lantern_string"], scale: 0.6 },
+  mushroom: { names: ["giant_mushroom_a", "mushroom_house_a", "giant_mushroom_b", "mushroom_house_c", "lantern_string", "mushroom_house_b"], scale: 0.6 },
 };
 const worldKits = new Map<string, Map<string, Object3D>>();
 const spinners: Object3D[] = [];
@@ -134,6 +134,9 @@ const waterfalls: Mesh[] = [];
 load.begin("world", "Charting the galaxy");
 const kitList = ["meadow", "crystal", "cloud", "mushroom"] as const;
 (await Promise.all(kitList.map((id) => loadKit(id)))).forEach((k, i) => worldKits.set(kitList[i]!, k));
+
+/** The galaxy camera's resting angle (islands are laid out so none overlap from here). */
+const SLANT = { yaw: 0.25, pitch: 0.42 };
 
 function buildWorld(id: string, name: string, centre: Vector3, seed: number): World {
   const p = PALETTE[id]!, r = rng(seed);
@@ -151,6 +154,34 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
     const a = (k / count) * Math.PI * 2 + r() * 0.4;
     const d = k === 0 ? 0 : 10.5 + r() * 5 + (count > 8 ? (k % 2) * 2.5 : 0);
     spots.push(new Vector3(Math.cos(a) * d, (r() - 0.5) * 4 + (k === 0 ? 0 : 1), Math.sin(a) * d * 0.8));
+  }
+  // Nudge islands apart until none overlap on screen. The galaxy camera looks down at a slant from
+  // one side (SLANT), so islands overlap when they're close across the screen (u)
+  // and up it (v: height, plus depth foreshortened). Gaps are measured there, and each push goes
+  // back into the world sideways or in depth. The home island needs more room.
+  const cy = Math.cos(SLANT.yaw), sy = Math.sin(SLANT.yaw), cp = Math.cos(SLANT.pitch), sp = Math.sin(SLANT.pitch);
+  const onScreen = (s: Vector3) => ({ u: s.x * cy - s.z * sy, v: s.y * cp - (s.x * sy + s.z * cy) * sp });
+  const shift = (s: Vector3, du: number, dv: number) => {
+    const deep = -dv / sp; // a move in depth that shifts the island dv up the screen
+    s.x += du * cy + deep * sy;
+    s.z += -du * sy + deep * cy;
+  };
+  for (let pass = 0; pass < 40; pass++) {
+    for (let i = 0; i < count; i++) {
+      for (let j = i + 1; j < count; j++) {
+        const gap = i === 0 ? 8.5 : 6;
+        const a = onScreen(spots[i]!), b = onScreen(spots[j]!);
+        const du = b.u - a.u, dv = (b.v - a.v) / 0.7; // islands (and their roots) are taller than wide
+        const dist = Math.hypot(du, dv);
+        if (dist >= gap) continue;
+        const push = (gap - dist) / 2 / Math.max(dist, 0.01);
+        if (i === 0) shift(spots[j]!, du * push * 2, dv * 0.7 * push * 2);
+        else {
+          shift(spots[i]!, -du * push, -dv * 0.7 * push);
+          shift(spots[j]!, du * push, dv * 0.7 * push);
+        }
+      }
+    }
   }
   const dust: { s: Vector3; size: number }[] = [];
   const w: World = { id, name, centre, group, shrines: [], open: own.length > 0, isles: [] };
@@ -199,6 +230,14 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
           }
         }
         isle.add(fromKit);
+        // A mushroom house's windows glow (a part of their own, placed with the house).
+        const win = kitName.startsWith("mushroom_house_") ? partNow(worldKits.get(id), kitName + "_window") : null;
+        if (win) {
+          win.position.copy(fromKit.position);
+          win.rotation.copy(fromKit.rotation);
+          win.scale.copy(fromKit.scale);
+          isle.add(win);
+        }
         continue;
       }
       if (id === "meadow") isle.add(place(part("puff_tree"), flat("#8fbf5a"), at, 0.8 + r() * 0.5, r() * 6, { bark: flat("#7a5436") }));
@@ -210,6 +249,18 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
         isle.add(stem);
       }
       if (id === "cloud" && j === 0) isle.add(place(part(k === 0 ? "temple" : "spire"), flat("#f3eee6"), at, k === 0 ? 1.3 : 0.5 + r() * 0.3, r() * 6));
+    }
+    // Crystal shards hover over the Crystal islands (as round the caverns in play).
+    if (id === "crystal") {
+      for (let j = 0; j < (k === 0 ? 2 : 1); j++) {
+        const shard = partNow(worldKits.get(id), j % 2 ? "floating_shard_b" : "floating_shard_a");
+        if (!shard) break;
+        const a = r() * Math.PI * 2, d = (1.1 + r() * 0.6) * size;
+        shard.position.copy(top).add(new Vector3(Math.cos(a) * d, 2.2 + r() * 1.6, Math.sin(a) * d));
+        shard.rotation.y = r() * 6;
+        shard.scale.setScalar(0.45 + r() * 0.2);
+        isle.add(shard);
+      }
     }
     if (k === 0 && id === "cloud") {
       // The star spire, crowned with a halo.
@@ -403,7 +454,7 @@ scene.add(mystery);
 }
 
 // ─── Camera: orbit round a focus; click a world to fly there ────────────────
-const view = { yaw: 0.25, pitch: 0.42, dist: 95, focus: new Vector3(0, 4, -12) };
+const view = { yaw: SLANT.yaw, pitch: SLANT.pitch, dist: 95, focus: new Vector3(0, 4, -12) };
 const goal = { yaw: view.yaw, pitch: view.pitch, dist: view.dist, focus: view.focus.clone() };
 const HOME = { ...goal, focus: goal.focus.clone() };
 function flyTo(w: World | null) {

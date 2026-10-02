@@ -10,6 +10,8 @@ import { Grass, scatterGrass } from "./grass";
 import type { WorldDef } from "./worldDefs";
 import { themeOf } from "./theme";
 import { scatterTheme, themedBigs, tintRock } from "./themeDecor";
+import { buildGrotto } from "./grotto";
+import { buildVillage, type Landmarks } from "./village";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { placeProps } from "./placedProps";
 import { disposeObject } from "./dispose";
@@ -29,6 +31,8 @@ export interface DressOptions {
    * takes it over, and dresses its latest bake. Without it, the dressing bakes `def.field` itself.
    */
   terrain?: Terrain;
+  /** Where the level's homes and path nodes are (the Mushroom villages gather round the homes). */
+  landmarks?: Landmarks;
 }
 
 /** Grass is scattered at the densest setting; the density setting draws a share of it. */
@@ -176,6 +180,11 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   root.add(mushrooms.group);
 
   const themeUpdate = await scatterTheme(root as never, theme, def, pathDist);
+  // The Crystal Caverns lie in a grotto; the Mushroom forest's Driftlings live in villages.
+  const grotto = theme.id === "crystal" ? await buildGrotto(def, renderer) : null;
+  if (grotto) root.add(grotto.group);
+  const village = theme.id === "mushroom" ? await buildVillage(def, o.paths, pathDist, o.landmarks) : null;
+  if (village) root.add(village);
   const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
     const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
     return sp.clone().setY(sp.y + 1.1);
@@ -235,6 +244,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       grass.setTramplers(driftlings);
       grass.compute(renderer);
       themeUpdate(dt);
+      grotto?.update(t, rig.camera.position);
       butterflies.update(t, dt, driftlings);
       if (++fireflyTick % 3 === 0) fireflies.attract = shell.pickGround(cursor);
     },

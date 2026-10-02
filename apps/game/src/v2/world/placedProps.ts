@@ -1,5 +1,6 @@
 import { Group } from "three/webgpu";
-import { loadKit, partNow, type KitName } from "./kits";
+import { loadKit, type KitName } from "./kits";
+import { assemblePart } from "./kitCatalog";
 import { mergeStatic } from "../gfx/mergeStatic";
 import type { PropPlacement } from "./worldDefs";
 
@@ -23,7 +24,7 @@ export async function placeProps(props: PropPlacement[], heightAt: (x: number, z
   const parts = new Map(await Promise.all(kits.map(async (k) => [k, await loadKit(k)] as const)));
   for (const p of props) {
     const kit = kitOf(p.kit);
-    const o = kit ? partNow(parts.get(kit), p.part) : null;
+    const o = kit ? assemblePart(parts.get(kit), p.part) : null;
     if (!o) {
       console.warn(`[props] no part "${p.part}" in kit "${p.kit}"`);
       continue;

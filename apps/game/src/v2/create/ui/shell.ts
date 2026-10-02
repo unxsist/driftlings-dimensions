@@ -252,6 +252,9 @@ export class EditorUi {
     };
     addEventListener("keydown", esc, true);
     build(card, close);
+    // The card's title on a wooden board across its top edge (as the game's results card).
+    const title = card.querySelector(":scope > h2");
+    if (title && !cls.includes("wide")) title.classList.add("sp-sign", "ce-card-title");
     host.replaceChildren(card);
     host.hidden = false;
     host.onclick = (e) => e.target === host && close();

@@ -28,7 +28,7 @@ export interface FlowResult {
 
 /** Longest a flow test runs (five minutes of play). */
 const MAX_TICKS = 60 * 60 * 5;
-const MAX_DOTS = 1400;
+const MAX_DOTS = 700;
 
 self.onmessage = (ev: MessageEvent<FlowRequest>) => {
   const { gen, spec, clear } = ev.data;
@@ -39,7 +39,7 @@ self.onmessage = (ev: MessageEvent<FlowRequest>) => {
     const trails: number[][] = [];
     while (!sim.finished && sim.tick < Math.min(MAX_TICKS, level.timeLimit)) {
       sim.step();
-      if (sim.tick % 14) continue;
+      if (sim.tick % 24) continue;
       for (let i = 0; i < sim.stats.spawned; i++) {
         const s = sim.lem.state[i]!;
         if (s === LState.DEAD || s === LState.SAVED || s === LState.ARRIVE) continue;

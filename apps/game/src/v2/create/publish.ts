@@ -1,4 +1,3 @@
-import { Vector2 } from "three/webgpu";
 import { decodeReplay, verifyReplay } from "@driftlings/pathsim";
 import { compile } from "@driftlings/levels3";
 import { ApiError, OfflineError, ensureAccount, publishLevel, serverStatus, shareUrl, uploadThumb } from "../net";
@@ -17,19 +16,26 @@ export async function snapshot(ed: Editor, w = 480, h = 270): Promise<Blob | nul
   const overlay = ed.overlay.group.visible;
   ed.overlay.visible = false;
   ed.props.hideGhost();
-  ed.frameIsland(true);
+  ed.frameIsland(true, true);
   rig.yaw = 0.8;
   rig.pitchBias = 0.05;
   const b = bounds(ed.spec, 4);
   rig.goal.y = rig.target.y = b.y;
   let bmp: ImageBitmap | null = null;
+  const labels = ed.labels.el.style.display;
+  ed.labels.visible = false;
   try {
-    // A few frames, so the post's history (anti-aliasing, exposure) settles on the new view.
-    for (let k = 0; k < 4; k++) {
-      ed.world.update(performance.now() / 1000, 1 / 60, [], new Vector2(-9, -9));
-      ed.world.render();
+    // Let the page draw a few real frames of the new view (the post's history settles), then copy
+    // the canvas straight after one is drawn (this callback runs after the game's own this frame).
+    const hold = () => {
+      rig.target.copy(rig.goal);
+      rig.zoom = rig.zoomGoal;
+    };
+    for (let k = 0; k < 5; k++) {
+      hold();
+      await new Promise((r) => requestAnimationFrame(r));
     }
-    bmp = await createImageBitmap(ed.canvas);
+    bmp = await new Promise<ImageBitmap>((res, rej) => requestAnimationFrame(() => createImageBitmap(ed.canvas).then(res, rej)));
   } catch (e) {
     console.warn("[create] snapshot:", (e as Error).message);
   } finally {
@@ -40,6 +46,7 @@ export async function snapshot(ed: Editor, w = 480, h = 270): Promise<Blob | nul
     rig.zoom = keep.zoom;
     rig.zoomGoal = keep.zoomGoal;
     ed.overlay.visible = overlay;
+    ed.labels.el.style.display = labels;
   }
   if (!bmp) return null;
   // Crop the middle to 16:9, then scale down.

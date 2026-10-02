@@ -390,7 +390,7 @@ export class Editor implements OverlayHost {
    * Look at the whole island, in the part of the screen the rail and the panel leave free (the
    * island's middle in the middle of that, all of it in view).
    */
-  frameIsland(instant = false) {
+  frameIsland(instant = false, wholeScreen = false) {
     const b = bounds(this.spec, 5);
     // The island as grown reaches past its paths: frame all of it.
     const isl = this.island.current?.gen.decor.island;
@@ -401,7 +401,7 @@ export class Editor implements OverlayHost {
       b.z1 = Math.max(b.z1, isl.cz + isl.rz);
     }
     const rig = this.world.rig;
-    const free = this.freeArea();
+    const free = wholeScreen ? { cx: innerWidth / 2, cy: innerHeight / 2, w: innerWidth, h: innerHeight } : this.freeArea();
     const span = Math.max(b.x1 - b.x0, b.z1 - b.z0);
     // Solve for the zoom whose distance shows the span across the free width (dist and fov follow the rig).
     let z = 0;

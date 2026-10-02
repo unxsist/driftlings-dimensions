@@ -57,11 +57,15 @@ export class PropLayer {
         if (it?.o) disposeObject(it.o);
         const o = this.build(p);
         const local = new Sphere();
+        let r = 0.8;
         if (o) {
-          new Box3().setFromObject(o).getBoundingSphere(local);
+          const box = new Box3().setFromObject(o);
+          box.getBoundingSphere(local);
+          // How far it reaches across the ground (not up): the ring's size.
+          r = Math.max(0.5, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2);
           this.group.add(o);
         }
-        it = this.items[i] = { key, o, r: local.radius || 0.8, local };
+        it = this.items[i] = { key, o, r, local };
       }
       const o = it.o;
       if (!o) return;

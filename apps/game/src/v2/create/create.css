@@ -54,11 +54,11 @@
 
 /* ── The tool rail ───────────────────────────────────────────────────────── */
 .ce .ce-rail { position: absolute; left: 8px; top: 150px; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 10px 6px; z-index: 2; }
-.ce .ce-tool { position: relative; display: flex; flex-direction: column; align-items: center; width: 80px; padding: 3px 0 2px; border: 0; background: none; }
-.ce .ce-tool .d { position: relative; display: block; width: 50px; height: 50px; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; }
+.ce .ce-tool { position: relative; display: flex; flex-direction: column; align-items: center; width: 80px; padding: 2px 0 1px; border: 0; background: none; }
+.ce .ce-tool .d { position: relative; display: block; width: 46px; height: 46px; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; }
 .ce .ce-tool .d svg { position: absolute; inset: 14%; width: 72%; height: 72%; }
 .ce .ce-tool .d .sp-ring { opacity: 0; transition: opacity 0.2s; }
-.ce .ce-tool .nm { font-family: var(--lf-title); font-size: 13.5px; font-weight: 600; line-height: 1.05; margin-top: 1px; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 246, 225, 0.8); white-space: nowrap; }
+.ce .ce-tool .nm { font-family: var(--lf-title); font-size: 13px; font-weight: 600; line-height: 1.05; margin-top: 1px; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 246, 225, 0.8); white-space: nowrap; }
 .ce .ce-tool .k { position: absolute; top: 2px; left: 6px; width: 17px; height: 17px; border-radius: 5px; font-size: 10.5px; font-weight: 800; line-height: 17px; text-align: center; color: var(--lf-ink-3); background: linear-gradient(180deg, #f6e6c8, #dcc097); box-shadow: inset 0 -2px 0 rgba(110, 80, 45, 0.3); }
 .ce .ce-tool .bad { position: absolute; top: 0; right: 8px; min-width: 20px; height: 20px; border-radius: 10px; font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; color: #fff; box-shadow: 0 0 0 2px #fff6e6; }
 .ce .ce-tool .bad.err { background: #d9566a; }
@@ -150,9 +150,9 @@
 
 /* Worlds (Rules). */
 .ce .ce-worlds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.ce .ce-world { aspect-ratio: 1; border: 0; display: grid; place-items: center; text-align: center; font-family: var(--lf-title); font-weight: 600; font-size: 12.5px; line-height: 1.05; color: var(--lf-ink-strong); padding: 10px; transition: transform 0.2s; }
+.ce .ce-world { aspect-ratio: 1; min-width: 0; border: 0; display: grid; place-items: center; text-align: center; font-family: var(--lf-title); font-weight: 600; font-size: 11.5px; line-height: 1.05; color: var(--lf-ink-strong); padding: 6px; transition: transform 0.2s; }
 .ce .ce-world.on { transform: scale(1.06); filter: drop-shadow(0 0 8px rgba(255, 200, 90, 0.9)); }
-.ce .ce-world span { background: rgba(255, 248, 234, 0.8); border-radius: 8px; padding: 2px 4px; }
+.ce .ce-world span { background: rgba(255, 248, 234, 0.85); border-radius: 8px; padding: 2px 3px; max-width: 100%; overflow-wrap: anywhere; }
 
 /* Dress: shelves of parts. */
 .ce .ce-parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -201,8 +201,9 @@
 /* ── Cards (keep the clear, share, my islands) ───────────────────────────── */
 .ce .ce-modal { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--lf-overlay); padding: 16px; }
 .ce .ce-modal[hidden] { display: none; }
-.ce .ce-card { width: min(470px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: auto; box-sizing: border-box; text-align: center; animation: ce-pop 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
-.ce .ce-card.wide { width: min(820px, calc(100vw - 32px)); text-align: left; }
+.ce .ce-card { width: min(470px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: visible; box-sizing: border-box; text-align: center; animation: ce-pop 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.ce .ce-card.wide { width: min(820px, calc(100vw - 32px)); text-align: left; overflow: auto; }
+.ce .ce-card h2.ce-card-title { display: table; margin: -58px auto 14px; padding: 4px 34px 6px; font-size: 26px; text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85); }
 .ce .ce-card h2 { margin: 0 0 8px; font-family: var(--lf-title); font-weight: 600; font-size: 28px; color: var(--lf-ink-strong); }
 .ce .ce-card .ce-actions { justify-content: center; }
 .ce .ce-card.wide .ce-actions { justify-content: flex-start; }
@@ -260,8 +261,8 @@
 @media (max-height: 860px) {
   .ce .ce-rail { top: 138px; padding: 6px 4px; }
   .ce .ce-tool { padding: 1px 0; }
-  .ce .ce-tool .d { width: 46px; height: 46px; }
-  .ce .ce-tool .nm { font-size: 12.5px; }
+  .ce .ce-tool .d { width: 42px; height: 42px; }
+  .ce .ce-tool .nm { font-size: 12px; }
   .ce .ce-panel { top: 146px; }
   .ce .ce-mini { height: 150px; width: 210px; }
   .ce .ce-frame { left: 356px; }

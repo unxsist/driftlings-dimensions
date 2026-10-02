@@ -168,13 +168,13 @@ export class DressTool implements Tool {
       return;
     }
     if (a?.kind === "treasure") {
-      const e = ed.edgeAt(p);
+      const e = ed.edgeAt(p) ?? this.nearPath(p);
       if (!e) return ed.onToast("Treasures lie on paths: tap a path.", "warn");
       ed.doc.edit((s) => {
         const pts = edgePoints(s, s.edges[e.index]!);
         (s.collectibles ??= []).push({ edge: edgeName(s.edges[e.index]!), at: Math.round(nearestOn(pts, e.at[0], e.at[2]).t * 1000) / 1000 });
       });
-      ed.doc.select({ kind: "treasure", index: (ed.spec.collectibles?.length ?? 1) - 1 });
+      ed.onToast("A treasure: the first Driftling past collects it.", "ok");
       return;
     }
     if (a?.kind === "lantern") {
@@ -191,6 +191,21 @@ export class DressTool implements Tool {
     if (t?.kind === "treasure") return ed.doc.select({ kind: "treasure", index: t.index });
     const i = ed.propAt(p);
     ed.doc.select(i !== null ? { kind: "prop", index: i } : null);
+  }
+
+  /** The path nearest the ground under the pointer, if one is within a couple of steps. */
+  private nearPath(p: Ptr): { index: number; at: [number, number, number] } | null {
+    const ed = this.ed, g = ed.groundUnder(p);
+    if (!g) return null;
+    let best: { index: number; at: [number, number, number] } | null = null, bd = 2.5;
+    ed.spec.edges.forEach((e, k) => {
+      const n = nearestOn(edgePoints(ed.spec, e), g.p.x, g.p.z);
+      if (n.d < bd) {
+        bd = n.d;
+        best = { index: k, at: n.p };
+      }
+    });
+    return best;
   }
 
   cancel(): boolean {

@@ -76,7 +76,7 @@ export interface OverlayHost {
 const COL = {
   ok: "#3f8f3a", steep: "#ffb21e", bad: "#f0506e", ink: "#4a2818",
   entrance: "#a57cf2", exit: "#ffbf2a", junction: "#ffc93c", point: "#f9e6c8", void: "#ff8cc0", sw: "#3ecfc6", facet: "#58b2f2",
-  sel: "#ffd27a", hot: "#fff4d8", water: "#58b2f2", land: "#8cc860", lit: "#ffd27a", dark: "#8c7cf0", gold: "#ffbf2a",
+  sel: "#ffd27a", hot: "#fff4d8", home: "#9df06a", lost: "#ff6a5a", water: "#58b2f2", land: "#8cc860", lit: "#ffc23a", dark: "#9b7cff", gold: "#ffbf2a",
 };
 
 /**
@@ -122,7 +122,7 @@ export class Overlay {
     this.beadsFaint = new Handles(g, new SphereGeometry(0.17, 10, 8), 600, { opacity: 0.5, order: 35 });
     this.tiers = new Handles(g, new CircleGeometry(1.6, 32).rotateX(-Math.PI / 2), 16, { opacity: 0.35, xray: false, order: 26 });
     this.feet = new Handles(g, new CircleGeometry(0.13, 8).rotateX(-Math.PI / 2), 1600, { opacity: 0.85, xray: false, order: 24 });
-    this.gems = new Handles(g, new OctahedronGeometry(0.34), 64, { order: 36 });
+    this.gems = new Handles(g, new OctahedronGeometry(0.26).scale(1, 1.6, 1), 64, { order: 36 });
     this.arrows = new Handles(g, new ConeGeometry(0.3, 0.8, 4).rotateY(Math.PI / 4), 200, { order: 37 });
     this.acorns = new Handles(g, new SphereGeometry(0.22, 12, 10), 64, { order: 36 });
   }
@@ -155,7 +155,7 @@ export class Overlay {
     const S = (this.s = h.viewScale());
     const W = Math.max(1, S * 0.75);
     for (const x of [this.pucks, this.rings, this.stalks, this.knobs, this.knobsFaint, this.beads, this.beadsFaint, this.gems, this.arrows, this.acorns]) x.k = S;
-    this.feet.k = Math.max(1, S * 0.8);
+    this.feet.k = Math.max(1, S * 0.6);
     this.rings.k = Math.max(1, S * 0.75);
     this.pucks.k = Math.max(1, S * 0.85);
     const handle = (hit: Hit, at: V3 | Vector3, rank: number) => this.handles.push({ hit, at: Array.isArray(at) ? new Vector3(at[0], at[1], at[2]) : at.clone(), rank });
@@ -400,7 +400,11 @@ export class Overlay {
     // ─── Footprints (the flow test) ────────────────────────────────────────
     this.feet.begin();
     const f = h.footprints;
-    if (f && show.paths > 0.5) for (let i = 0; i + 3 < f.length; i += 4) this.feet.add([f[i]!, f[i + 1]! + 0.13, f[i + 2]!], 1, f[i + 3]! > 0.5 ? COL.ok : COL.bad);
+    // Little footprints, left and right of the way they walked: green for those who got home.
+    if (f && show.paths > 0.5) for (let i = 0, n = 0; i + 3 < f.length; i += 4, n++) {
+      const side = n % 2 ? 0.16 : -0.16;
+      this.feet.add([f[i]! + side, f[i + 1]! + 0.14, f[i + 2]! - side * 0.6], 0.8, f[i + 3]! > 0.5 ? COL.home : COL.lost);
+    }
     this.feet.end();
 
     this.paths.set(strips);

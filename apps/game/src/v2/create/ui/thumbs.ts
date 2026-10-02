@@ -4,7 +4,8 @@ import { CATALOG, assemblePart } from "../../world/kitCatalog";
 import { partThumbs } from "../tools/dress";
 import type { Editor } from "../editor";
 
-const SIZE = 112;
+/** 128 px: a row is 512 bytes, which WebGPU reads back without padding. */
+const SIZE = 128;
 
 /**
  * Little pictures of the catalogue's parts for the Dress shelves: each part rendered once into a
@@ -58,9 +59,9 @@ export async function renderThumbs(ed: Editor, renderer: WebGPURenderer) {
     try {
       const px = (await renderer.readRenderTargetPixelsAsync(rt, 0, 0, SIZE, SIZE)) as Uint8Array;
       const img = cx.createImageData(SIZE, SIZE);
-      // The target holds linear colour, bottom row first: to sRGB, and flipped.
+      // The target holds linear colour: to sRGB.
       for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-        const i = (y * SIZE + x) * 4, o2 = ((SIZE - 1 - y) * SIZE + x) * 4;
+        const i = (y * SIZE + x) * 4, o2 = i;
         for (let c = 0; c < 3; c++) img.data[o2 + c] = Math.round(255 * Math.pow(Math.min(1, px[i + c]! / 255), 1 / 2.2));
         img.data[o2 + 3] = px[i + 3]!;
       }

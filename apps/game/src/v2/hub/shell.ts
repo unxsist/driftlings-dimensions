@@ -22,8 +22,8 @@ export function hubShell(o: { title: string; back: { label: string; href: string
     o.tabs,
     h("div.logs", { "aria-hidden": "true" }),
     board,
-    h("img.sp-flowers.fl", { src: "/ui/flowers.png", alt: "" }),
-    h("img.sp-flowers.fr", { src: "/ui/flowers.png", alt: "" }),
+    h("img.sp-flowers.fl", { src: "/ui/kit/bloom.webp", alt: "" }),
+    h("img.sp-flowers.fr", { src: "/ui/kit/bloom.webp", alt: "" }),
   );
   root.append(header, frame);
   // Lanterns hang from the beam's ends.

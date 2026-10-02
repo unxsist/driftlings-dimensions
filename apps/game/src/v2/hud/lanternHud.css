@@ -176,3 +176,16 @@
 
 /* Touch screens have no number keys: hide the key pips. */
 @media (pointer: coarse) and (not (any-pointer: fine)) { .lh .skill .key { display: none; } }
+
+/* The results card's ranking (play/ranking.ts): a line, then the island's board. */
+.lh .card .rank-slot:empty { display: none; }
+.lh .card .rank-slot { margin: 8px auto 2px; max-width: 400px; }
+.lh .card .rank-slot .rank-line { margin: 0 0 6px; font-size: 14px; font-weight: 800; color: var(--lf-ink-3); }
+.lh .card .rank-slot.busy .rank-line { opacity: 0.7; }
+.lh .card .rank-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; text-align: left; }
+.lh .card .rank-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 30px; padding: 1px 12px 1px 4px; border-radius: 16px; background: rgba(255, 250, 238, 0.55); font-weight: 800; font-size: 14px; color: var(--lf-ink-strong); }
+.lh .card .rank-list li.me { background: linear-gradient(180deg, #ffe7a4, #f6cf72); box-shadow: 0 0 10px rgba(255, 190, 90, 0.55); }
+.lh .card .rank-list li.gap { display: block; min-height: 0; background: none; text-align: center; color: var(--lf-ink-2); letter-spacing: 0.2em; }
+.lh .card .rank-list .rk { display: grid; place-items: center; height: 24px; font-family: var(--lf-title); font-size: 13px; }
+.lh .card .rank-list .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lh .card .rank-list .sc { font-family: var(--lf-title); font-weight: 600; color: var(--lf-ink-3); font-variant-numeric: tabular-nums; }

@@ -99,7 +99,7 @@ function problem(e: unknown) {
 }
 
 function denied() {
-  tabs.hidden = true;
+  tabs.style.visibility = "hidden";
   note("This page is for moderators.", "If you're looking for islands to play, they're all on the community board.", [button("button.sp-pill.moss", { onclick: () => (location.href = "/community.html") }, "To the islands")]);
 }
 

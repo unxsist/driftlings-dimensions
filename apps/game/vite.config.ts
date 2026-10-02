@@ -36,7 +36,7 @@ export default defineConfig({
     proxy: { "/api": "http://localhost:8787", "/l/": "http://localhost:8787" },
   },
   resolve: { dedupe: ["three"] },
-  build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", galaxy: "galaxy.html", play: "play.html", graph: "graph.html" } } },
+  build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", galaxy: "galaxy.html", play: "play.html", graph: "graph.html", create: "create.html" } } },
   worker: { format: "es" },
   // Changes with every build (and dev-server start): keys caches of things the code generates.
   define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },

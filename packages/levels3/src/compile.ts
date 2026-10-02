@@ -226,3 +226,9 @@ function shape(kind: EdgeKind, a: V3, b: V3, via: ([number, number] | [number, n
     }
   }
 }
+
+/**
+ * An edge's control points as `compile()` shapes them (world units, y including BASE_Y): for the
+ * editor, which draws paths while a level is still half-made (and so won't compile yet).
+ */
+export const edgeShape = shape;

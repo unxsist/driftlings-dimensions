@@ -1,4 +1,4 @@
-import { Box3, Quaternion, Vector3, type Mesh, type Object3D } from "three/webgpu";
+import { Box3, Euler, Quaternion, Vector3, type Mesh, type Object3D } from "three/webgpu";
 import { loadKit, partNow } from "../world/kits";
 import { ACTOR_KITE, ACTOR_PRISM, ActorState } from "./actorView";
 
@@ -9,6 +9,9 @@ const WARP_TICKS = 48;
 const UP = new Vector3(0, 1, 0);
 const SPIN = new Quaternion();
 const REACH = new Vector3(), BEND = new Vector3(1, 0, 0);
+const HAND_AT = new Vector3(), HAND_SCALE = new Vector3(), HAND_TURN = new Quaternion(), WANT = new Quaternion(), TILT = new Quaternion(), EULER = new Euler();
+/** The flown kite's size in the world (the kit's is 1.36 tall, string and winder included). */
+const KITE_SIZE = 1.5;
 
 /** One Driftling's Gate E gear. */
 export interface GearSet {
@@ -68,11 +71,7 @@ export class Gear {
   show(g: GearSet, root: Object3D, state: number, flags: number, timer: number, now: number, i: number, still: boolean): number {
     const soaring = state === ActorState.SOAR;
     if (g.kiteBack) g.kiteBack.visible = (flags & ACTOR_KITE) !== 0 && !soaring;
-    if (g.kiteHand) {
-      g.kiteHand.visible = soaring;
-      // The kite tugs and sways on its string.
-      if (soaring) g.kiteHand.rotation.set(still ? 0 : Math.sin(now * 2.3 + i) * 0.12, 0, still ? 0 : Math.sin(now * 1.7 + i * 2) * 0.1);
-    }
+    if (g.kiteHand) g.kiteHand.visible = soaring;
     if (g.prism) {
       g.prism.visible = (flags & ACTOR_PRISM) !== 0;
       if (g.prism.visible) {
@@ -89,8 +88,11 @@ export class Gear {
     return s;
   }
 
-  /** After the clip has posed it: a soaring Driftling reaches up with both arms for the string. */
-  pose(g: GearSet, state: number) {
+  /**
+   * After the clip has posed it: a soaring Driftling reaches up with both arms for the string, and
+   * its kite flies upright above its hand, leaning back into the wind, whatever the arm is doing.
+   */
+  pose(g: GearSet, root: Object3D, state: number, now: number, i: number, still: boolean, eye: Vector3 | null) {
     if (state !== ActorState.SOAR) return;
     for (const [k, arm] of g.arms.entries()) {
       if (!arm) continue;
@@ -99,6 +101,17 @@ export class Gear {
       const fore = arm.children.find((c) => c.name.startsWith("forearm"));
       fore?.quaternion.setFromAxisAngle(BEND, 0.35);
     }
+    const kite = g.kiteHand, hand = kite?.parent;
+    if (!kite || !hand) return;
+    hand.updateWorldMatrix(true, false);
+    hand.matrixWorld.decompose(HAND_AT, HAND_TURN, HAND_SCALE);
+    // It turns to face whoever's watching (a kite seen edge-on is just a stick).
+    const yaw = eye ? Math.atan2(eye.x - HAND_AT.x, eye.z - HAND_AT.z) : root.rotation.y;
+    WANT.setFromAxisAngle(UP, yaw);
+    const sway = still ? 0 : 1;
+    WANT.multiply(TILT.setFromEuler(EULER.set(-0.42 + Math.sin(now * 2.3 + i) * 0.1 * sway, 0, Math.sin(now * 1.7 + i * 2) * 0.12 * sway)));
+    kite.quaternion.copy(HAND_TURN.invert()).multiply(WANT);
+    kite.scale.setScalar((KITE_SIZE * root.scale.x) / Math.max(1e-4, HAND_SCALE.x));
   }
 }
 

@@ -74,6 +74,8 @@ export class SimDriftlings {
   /** The world's outfit on every actor (actors/outfits.ts); lamps light on the first four. */
   private outfits: OutfitCrowd | null = null;
   private gear!: Gear;
+  /** Where the camera is (a flown kite turns to face it). */
+  eye: Vector3 | null = null;
 
   static async create(modelUrl: string): Promise<SimDriftlings> {
     const s = new SimDriftlings();
@@ -438,7 +440,7 @@ export class SimDriftlings {
       const swell = fuse >= 0 && fuse < 60 ? 1 + 0.07 * Math.abs(Math.sin(now * 28)) : 1;
       a.root.scale.setScalar(Math.max(0.001, a.scale * swell));
       a.mixer.update(dt);
-      this.gear.pose(a.gear, s);
+      this.gear.pose(a.gear, a.root, s, now, i, this.still, this.eye);
     }
     const hp = this.hovered >= 0 ? this.positionOf(this.hovered) : null;
     this.ring.visible = !!hp;

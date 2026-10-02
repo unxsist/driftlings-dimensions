@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, Group, HemisphereLight, PMREMGenerator, Raycaster, Scene, Vector3, Vector4, type InstancedMesh, type Mesh, type Object3D, type Texture, type WebGPURenderer } from "three/webgpu";
+import { Box3, Color, DirectionalLight, Group, HemisphereLight, PMREMGenerator, Raycaster, Scene, Vector3, Vector4, type InstancedMesh, type Mesh, type Object3D, type Texture, type WebGPURenderer } from "three/webgpu";
 import { exponentialHeightFogFactor, float, fog, rangeFogFactor, uniform } from "three/tsl";
 import { runPlan, type DemoKey, type DemoSpec, type Generated, type LevelSpec } from "@driftlings/levels3";
 import type { Input, PathLevel } from "@driftlings/pathsim";
@@ -49,6 +49,10 @@ export interface DemoIsland {
   ends: number;
   /** What the camera looks at. */
   focus: Vector3;
+  /** Its paths' points (not the drops into the void), which the camera frames. */
+  ground: Vector3[];
+  /** The camera's turn and distance, once chosen (see `DemoStage.chooseView`). */
+  view?: { yaw: number; back: number };
   /** Hears of the island's light (its dressing's fireflies, mushrooms, grass). */
   lights: Set<LightListener>;
 }
@@ -174,14 +178,22 @@ export class DemoStage {
     const isl = gen.decor.island;
     const [fx, fz] = spec.demo.cam.focus ?? [isl.cx, isl.cz];
     const radians = (deg: number) => (deg * Math.PI) / 180;
-    return {
-      key, spec, demo: spec.demo, gen, level, theme, stoneMoss, fieldBytes: fieldBytes.slice(), group, dressing, lights,
+    const names = gen.compiled.nodeNames, Q = 1024;
+    const ground = Object.entries(spec.nodes ?? {}).filter(([, n]) => !n.void).map(([name]) => {
+      const p = level.nodes[names.indexOf(name)]?.pos ?? [0, 0, 0];
+      return new Vector3(p[0] / Q, p[1] / Q, p[2] / Q);
+    });
+    const made: DemoIsland = {
+      key, spec, demo: spec.demo, gen, level, theme, stoneMoss, ground, fieldBytes: fieldBytes.slice(), group, dressing, lights,
       entrance: staged.entrance, homes: staged.homes, arrows, links,
       tod: spec.weather?.tod ?? spec.decor?.tod ?? theme.tod,
       sunAz: spec.weather?.sunAz !== undefined ? radians(spec.weather.sunAz) : 0.3,
       inputs: plan.inputs, ends: plan.sim.tick,
       focus: new Vector3(fx, focusHeight(level, fx, fz), fz),
     };
+    // The camera's view, chosen now (it casts a few hundred rays) rather than when it's shown.
+    made.view = this.chooseView(made);
+    return made;
   }
 
   /** Free an island for good. */
@@ -230,80 +242,81 @@ export class DemoStage {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
-    // The camera: the demo's view, framing the island's paths (the window is small: no wide
-    // overview, no ground-level view, just the paths of the little diorama, a little from above).
-    const names = isl.gen.compiled.nodeNames, Q = 1024;
-    this.ground = Object.entries(isl.spec.nodes ?? {}).filter(([, n]) => !n.void).map(([name]) => {
-      const p = isl.level.nodes[names.indexOf(name)]?.pos ?? [0, 0, 0];
-      return new Vector3(p[0] / Q, p[1] / Q, p[2] / Q);
-    });
-    // The demo's own yaw, unless that puts the home's big lantern tree between the camera and
-    // the paths, or a cliff hides them: then the clearest of the view turned round or aside.
-    const home = isl.level.nodes.find((n) => n.exit);
-    const toward = (y: number) => (home ? (home.pos[0] / Q - isl.focus.x) * Math.sin(y) + (home.pos[2] / Q - isl.focus.z) * Math.cos(y) : 0);
-    // What can stand in the way: the terrain, and the island's trees and big props (not the
-    // grass, flowers and the like, drawn instanced).
-    const chunks: Object3D[] = [...isl.dressing.terrain.chunks];
-    for (const root of [isl.dressing.root, isl.entrance.group, ...isl.homes.map((h) => h.tree.group)]) {
-      root.traverse((o) => {
-        const m = o as Mesh;
-        // (Particles never cull and glows are see-through: neither hides anything.)
-        const solid = m.isMesh && !(m as InstancedMesh).isInstancedMesh && m.frustumCulled && !(m.material as { transparent?: boolean }).transparent;
-        if (solid) chunks.push(m);
-      });
-    }
-    const ray = new Raycaster();
-    const hidden = (y: number, k: number) => {
-      const { pos } = this.view(y, k);
-      let n = 0;
-      for (const p of [...this.ground, isl.focus]) {
-        const from = p.clone().setY(p.y + 0.5), dir = pos.clone().sub(from), len = dir.length();
-        ray.set(from, dir.normalize());
-        ray.far = len;
-        if (ray.intersectObjects(chunks, false).length) n++;
-      }
-      return n / (this.ground.length + 1);
-    };
-    // And how much of the picture something close to the camera fills (a high ledge, a tree).
-    const crowded = (y: number, k: number) => {
-      const { pos, mid } = this.view(y, k);
-      const r = new Vector3(Math.cos(y), 0, -Math.sin(y)), f = new Vector3(-Math.sin(y), 0, -Math.cos(y));
-      let n = 0, all = 0;
-      for (const a of [-4, 0, 4]) {
-        for (const b of [-2.5, 0, 2.5]) {
-          const to = mid.clone().addScaledVector(r, a).addScaledVector(f, b), dir = to.sub(pos), len = dir.length();
-          ray.set(pos, dir.normalize());
-          ray.far = len * 0.45;
-          all++;
-          if (ray.intersectObjects(chunks, false).length) n++;
-        }
-      }
-      return n / all;
-    };
-    const score = ([t, k]: number[]) => (toward(isl.demo.cam.yaw + t!) > 0.5 ? 1 : 0) + hidden(isl.demo.cam.yaw + t!, k!) * 3 + crowded(isl.demo.cam.yaw + t!, k!) * 3 + (t === 0 ? 0 : 0.25) + (k! - 1) * 1.5;
-    // (Each turn near, or a third further back if something crowds the near view.)
-    const tries = [0, Math.PI, Math.PI / 2, -Math.PI / 2, 0.6, -0.6].flatMap((t) => [[t, 1], [t, 1.35]]);
-    const scored = tries.map((v) => [score(v), ...v] as const);
-    const best = scored.reduce((a, b) => (b[0] < a[0] ? b : a));
-    this.yaw = isl.demo.cam.yaw + best[1]!;
-    this.back = best[2]!;
+    // The camera: the demo's view, framing the island's paths (chosen once per island).
+    isl.view ??= this.chooseView(isl);
     this.place();
     if (!this.cloudSea) this.scene.add((this.cloudSea = makeCloudSea(center.x, center.z, isl.focus.y - 18)));
     this.cloudSea.position.set(center.x, isl.focus.y - 18, center.z);
   }
   private cloudSea: ReturnType<typeof makeCloudSea> | null = null;
-  private ground: Vector3[] = [];
-  private yaw = 0;
-  /** How much further back than the closest framing (a crowded island). */
-  private back = 1;
+
+  /**
+   * The demo's own yaw, unless that puts the home's big lantern tree between the camera and the
+   * paths, or a cliff or tree hides them or crowds the near view: then the clearest of the view
+   * turned round or aside, near or a third further back. (Rays against the terrain, and against
+   * the boxes of the trees, home and portal.)
+   */
+  private chooseView(isl: DemoIsland): { yaw: number; back: number } {
+    const Q = 1024;
+    const home = isl.level.nodes.find((n) => n.exit);
+    const toward = (y: number) => (home ? (home.pos[0] / Q - isl.focus.x) * Math.sin(y) + (home.pos[2] / Q - isl.focus.z) * Math.cos(y) : 0);
+    // The terrain, and the grotto's shell (only its inside faces are drawn), by their triangles.
+    const chunks: Object3D[] = [...isl.dressing.terrain.chunks];
+    isl.dressing.root.getObjectByName("grotto")?.traverse((o) => (o as Mesh).isMesh && !(o as InstancedMesh).isInstancedMesh && chunks.push(o));
+    const boxes: Box3[] = [];
+    for (const root of [isl.dressing.root, isl.entrance.group, ...isl.homes.map((h) => h.tree.group)]) {
+      root.updateMatrixWorld(true);
+      root.traverse((o) => {
+        const m = o as Mesh;
+        // (Particles never cull and glows are see-through: neither hides anything.)
+        const solid = m.isMesh && !(m as InstancedMesh).isInstancedMesh && m.frustumCulled && !(m.material as { transparent?: boolean }).transparent;
+        // (Merged statics and the Crystal grotto's shell are as big as the island: their boxes
+        // would block every view alike.)
+        let inBig = false;
+        for (let p: Object3D | null = m.parent; p; p = p.parent) if (p.name === "statics" || p.name === "grotto") inBig = true;
+        if (solid && !inBig) boxes.push(new Box3().setFromObject(m));
+      });
+    }
+    const ray = new Raycaster(), hit = new Vector3();
+    const blocked = (from: Vector3, to: Vector3, share: number) => {
+      const dir = to.clone().sub(from), len = dir.length() * share;
+      ray.set(from, dir.normalize());
+      ray.far = len;
+      if (boxes.some((b) => ray.ray.intersectBox(b, hit) && hit.distanceTo(from) < len)) return true;
+      return ray.intersectObjects(chunks, false).length > 0;
+    };
+    const score = (t: number, k: number) => {
+      const y = isl.demo.cam.yaw + t;
+      const { pos, mid } = this.view(isl, y, k);
+      let hidden = 0;
+      for (const p of [...isl.ground, isl.focus]) if (blocked(p.clone().setY(p.y + 0.5), pos, 1)) hidden++;
+      const r = new Vector3(Math.cos(y), 0, -Math.sin(y)), f = new Vector3(-Math.sin(y), 0, -Math.cos(y));
+      let crowded = 0;
+      for (const a of [-4, 0, 4]) for (const b of [-2.5, 0, 2.5]) if (blocked(pos, mid.clone().addScaledVector(r, a).addScaledVector(f, b), 0.45)) crowded++;
+      return (toward(y) > 0.5 ? 1 : 0) + (hidden / (isl.ground.length + 1)) * 3 + (crowded / 9) * 3 + (t === 0 ? 0 : 0.25) + (k - 1) * 1.5;
+    };
+    let best = { yaw: isl.demo.cam.yaw, back: 1 }, low = Infinity;
+    for (const t of [0, Math.PI, Math.PI / 2, -Math.PI / 2, 0.6, -0.6]) {
+      for (const k of [1, 1.35]) {
+        const s = score(t, k);
+        if (s < low) {
+          low = s;
+          best = { yaw: isl.demo.cam.yaw + t, back: k };
+        }
+      }
+    }
+    return best;
+  }
 
   /**
    * The camera: from the demo's yaw, a diorama's pitch (plus the demo's own), as close as it can
    * be with every path point in the frame and a little room round them.
    */
   place() {
+    const isl = this.shown;
+    if (!isl?.view) return;
     const cam = this.rig.camera;
-    const v = this.view(this.yaw, this.back);
+    const v = this.view(isl, isl.view.yaw, isl.view.back);
     cam.position.copy(v.pos);
     cam.lookAt(v.mid.x, v.mid.y + 0.3, v.mid.z);
     cam.updateProjectionMatrix();
@@ -312,8 +325,7 @@ export class DemoStage {
   }
 
   /** Where the camera goes for a yaw, and the ground point it looks at. */
-  private view(yaw: number, back = 1): { pos: Vector3; mid: Vector3 } {
-    const isl = this.shown!;
+  private view(isl: DemoIsland, yaw: number, back = 1): { pos: Vector3; mid: Vector3 } {
     const cam = this.rig.camera;
     const pitch = 0.8 + isl.demo.cam.pitch;
     cam.fov = 30;
@@ -322,7 +334,7 @@ export class DemoStage {
     const rx = Math.cos(yaw), rz = -Math.sin(yaw), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const sp = Math.sin(pitch), cp = Math.cos(pitch);
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const p of this.ground) {
+    for (const p of isl.ground) {
       const x = p.x * rx + p.z * rz, y = (p.x * fx + p.z * fz) * sp + p.y * cp;
       x0 = Math.min(x0, x);
       x1 = Math.max(x1, x);
@@ -333,7 +345,7 @@ export class DemoStage {
     // the Driftlings must read in a small window, so the ends of a long path may run off.
     const f = isl.focus;
     const fxs = f.x * rx + f.z * rz, fys = (f.x * fx + f.z * fz) * sp + f.y * cp;
-    if (!this.ground.length) x0 = x1 = fxs, y0 = y1 = fys;
+    if (!isl.ground.length) x0 = x1 = fxs, y0 = y1 = fys;
     const cx = ((x0 + x1) / 2) * 0.4 + fxs * 0.6, cy = ((y0 + y1) / 2) * 0.4 + fys * 0.6;
     const b = (cy - f.y * cp) / sp;
     const mid = new Vector3(cx * rx + b * fx, f.y, cx * rz + b * fz);

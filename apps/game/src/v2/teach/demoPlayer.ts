@@ -298,7 +298,12 @@ export class DemoPlayer {
     if (!this.driftlings) return;
     this.ask++;
     this.attach(isl);
-    this.update(now, DT, true);
+    // At a few moments through the run, so whatever turns up along the way (a signpost, planks,
+    // a Driftling's gear, a link's state) has been drawn.
+    for (const tick of this.frames) {
+      this.seek(tick);
+      this.update(now, DT, true);
+    }
     this.drawn = false;
   }
 

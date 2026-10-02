@@ -76,3 +76,7 @@
   .lh .card-wrap.intro.has-demo .board { display: block; }
   .lh .card-wrap.intro.has-demo .intro-demo { margin-bottom: 6px; }
 }
+
+/* The lessons list scrolls: its last row fades out rather than being cut. */
+.lib-list { mask-image: linear-gradient(#000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); padding-bottom: 22px; }
+:root.lf-still .dw-btn, :root.lf-still .lib-item, :root.lf-still .lh .card .c-how { transition: none; }

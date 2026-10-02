@@ -56,7 +56,7 @@ export class Teacher {
     // The warm-up: every island built ahead, drawn once whole (behind the loading screen).
     if (this.toWarm.length) {
       const want = this.player.isl;
-      for (const isl of this.toWarm.splice(0)) this.player.warm(isl, now);
+      for (const isl of this.toWarm.splice(0, 1)) this.player.warm(isl, now);
       if (want) this.player.warm(want, now);
       this.top?.resume();
     }

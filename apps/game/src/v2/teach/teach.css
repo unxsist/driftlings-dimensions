@@ -80,3 +80,17 @@
 /* The lessons list scrolls: its last row fades out rather than being cut. */
 .lib-list { mask-image: linear-gradient(#000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); padding-bottom: 22px; }
 :root.lf-still .dw-btn, :root.lf-still .lib-item, :root.lf-still .lh .card .c-how { transition: none; }
+
+/* A card taller than the screen (a phone): it starts below the beam and scrolls, rather than
+   being centred with its top cut off. */
+@media (max-height: 760px), (max-width: 600px) {
+  .lh .card-wrap.intro.has-demo, .lh .card-wrap.library { align-items: start; }
+}
+/* Stacked (narrow screens): the demo goes back between the goal and "New here", as the card
+   had it, rather than first (under the HUD's sign on a phone). */
+@media (max-width: 880px), (max-aspect-ratio: 1/1) {
+  .lh .card-wrap.intro.has-demo .board { display: flex; flex-direction: column; }
+  .lh .card-wrap.intro.has-demo .intro-words { display: contents; }
+  .lh .card-wrap.intro.has-demo .intro-demo { order: 2; }
+  .lh .card-wrap.intro.has-demo .intro-words > .new, .lh .card-wrap.intro.has-demo .intro-words > .actions, .lh .card-wrap.intro.has-demo .intro-words > .tiny { order: 3; }
+}

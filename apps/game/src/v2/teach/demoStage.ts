@@ -85,6 +85,7 @@ export class DemoStage {
   private night: Group | null = null;
   private haze = uniform(0.6);
   private day = 1;
+  private frames = 0;
 
   constructor(private renderer: WebGPURenderer, environment?: Texture | null) {
     const { scene, sun } = this;
@@ -169,6 +170,8 @@ export class DemoStage {
     const stoneMoss = terrainLook.stoneMoss.value;
     terrainLook.stoneMoss.value = moss;
     const [dressing, fieldBytes, staged] = await Promise.all([dressingP, field, stageLevel(group as unknown as Scene, level)]);
+    // No butterflies: forty-odd draw calls for something too small to see in the window.
+    dressing.butterflies.group.visible = false;
     const arrows = new BranchArrows(level);
     const links = new LinkProps(level);
     await Promise.all([arrows.loadKits(), links.loadKits()]);
@@ -368,6 +371,9 @@ export class DemoStage {
     // No cutaway window: the camera keeps the home behind the paths, and the window would
     // dissolve the very rock a demo is about.
     cutaway.on.value = 0;
+    // The sun's shadows every other frame (a small picture: the lag doesn't show; the draw calls do).
+    this.sun.shadow.autoUpdate = false;
+    this.sun.shadow.needsUpdate = !!unwarm || (this.frames++ & 1) === 0;
     try {
       f();
       syncLocalLights(this.scene, this.rig.camera);

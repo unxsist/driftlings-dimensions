@@ -65,7 +65,8 @@ fire.group.scale.setScalar(1.5);
 world.scene.add(fire.group);
 
 // The view: the island sits to the right of the menu, the camera drifting slowly round it.
-const mid = new Vector3(24, def.heightAt(24, 25) + 0.5, 25);
+// Close on the lantern tree and the portal, low, like the menu mockup's treehouse scene.
+const mid = new Vector3(18, def.heightAt(18, 23) + 1.5, 23);
 const focusFor = (yaw: number) => {
   // Slide the focus to the camera's left so the island sits right of the menu.
   // Slide the focus to the camera's right so the island sits left of the banner and menu.
@@ -74,8 +75,8 @@ const focusFor = (yaw: number) => {
 };
 rig.goal.copy(focusFor(0));
 rig.target.copy(rig.goal);
-rig.zoom = rig.zoomGoal = 0.36;
-rig.pitchBias = 0.04;
+rig.zoom = rig.zoomGoal = 0.5;
+rig.pitchBias = -0.06;
 let yaw = 0;
 let drift = 0;
 

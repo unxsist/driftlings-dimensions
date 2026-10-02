@@ -12,6 +12,9 @@ import type { EdgeSpec, LevelSpec } from "./spec";
 export const THINGS = [
   "guide", "drop", "builder", "floater", "climber", "basher", "crumble", "gate", "wisp", "stone-lift",
   "bomber", "digger", "cart", "prism", "rune", "gust", "kite", "lantern", "bounce",
+  // Coral Cove: the tide stands alone (it matters without any skill); a raft and the lagoons it
+  // crosses count as one.
+  "tide", "raft",
 ] as const;
 export type Thing = (typeof THINGS)[number];
 
@@ -19,12 +22,14 @@ export type Thing = (typeof THINGS)[number];
 const SKILL_THING: Record<Skill, Thing> = {
   guide: "guide", builder: "builder", basher: "basher", digger: "digger", floater: "floater", climber: "climber",
   bomber: "bomber", wisp: "wisp", lantern: "lantern", prism: "prism", kite: "kite",
+  raft: "raft",
 };
 
 /** Each link's thing (walks are nothing to learn; lifts depend on what powers them). */
 const KIND_THING: Partial<Record<EdgeKind, Thing>> = {
   bridge: "builder", tunnel: "basher", dig: "digger", blast: "bomber", climb: "climber", spirit: "lantern", updraft: "kite",
   door: "prism", drop: "drop", bounce: "bounce", cart: "cart", gust: "gust", crumble: "crumble", gate: "gate", rune: "rune",
+  tide: "tide", lagoon: "raft",
 };
 
 /** What one path teaches: a lift is a float stone's, the light's (powered) or a wisp's. */
@@ -61,6 +66,7 @@ export function introductions(specs: LevelSpec[]): Thing[][] {
 export const DEMOS = [
   "guide", "builder", "basher", "digger", "floater", "climber", "bomber", "wisp", "lantern", "prism", "kite",
   "drop", "stone-lift", "bounce", "cart", "gust", "crumble", "gate", "door", "rune", "spirit", "updraft",
+  "tide", "raft",
 ] as const;
 export type DemoKey = (typeof DEMOS)[number];
 
@@ -70,6 +76,7 @@ export const THING_DEMOS: Record<Thing, DemoKey[]> = {
   crumble: ["crumble"], gate: ["gate"], wisp: ["wisp"], "stone-lift": ["stone-lift"], bomber: ["bomber"], digger: ["digger"],
   cart: ["cart"], prism: ["prism", "door"], rune: ["rune"], gust: ["gust"], kite: ["kite", "updraft"], lantern: ["lantern", "spirit"],
   bounce: ["bounce"],
+  tide: ["tide"], raft: ["raft"],
 };
 
 /** A demo's file name under demos/. */

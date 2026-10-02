@@ -89,7 +89,9 @@ export interface DemoSpec {
   poster?: number;
 }
 
-export type World = "meadow" | "crystal" | "cloud" | "mushroom";
+export type World = "meadow" | "crystal" | "cloud" | "mushroom"
+  // Coral Cove: sunset lagoons, tides and rafts.
+  | "cove";
 
 /** A prop from a world's kit, placed by the level's creator. */
 export interface PropSpec {
@@ -161,7 +163,16 @@ export interface EdgeSpec {
   pad?: string;
   /** Format 2: doors, lifts and runes: the light point (beacon or node name) powering it. */
   power?: string;
+  /**
+   * Tide crossings (Coral Cove), in seconds: the sandbar is dry for the first `dry` seconds of
+   * every `period`, then under water for the rest; `phase` is how far into its cycle it starts
+   * (default 0: just dry). Unset: TIDE_DEFAULT.
+   */
+  tide?: { period: number; dry: number; phase?: number };
 }
+
+/** A tide crossing's cycle when the level doesn't give one (seconds). */
+export const TIDE_DEFAULT = { period: 16, dry: 8, phase: 0 } as const;
 
 export interface DecorSpec {
   /** Roughly how many trees (default: by island size). */

@@ -9,7 +9,7 @@
   outline: 1.6px dashed rgba(160, 120, 80, 0.4); outline-offset: -5px; }
 .hb .mod-main { min-width: 0; }
 .hb .mod-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.hb .mod-tags .sp-pill { height: 32px; padding: 0 2px; border-width: 10px 12px; border-image-width: 12px 14px; font-family: var(--lf-title); font-weight: 600; font-size: 13.5px; line-height: 10px; color: var(--lf-ink-strong); }
+.hb .mod-tags .sp-pill { height: 32px; padding: 0 2px; border-width: 10px 12px; border-image-width: 50% 14px; font-family: var(--lf-title); font-weight: 600; font-size: 13.5px; line-height: 10px; color: var(--lf-ink-strong); }
 .hb .mod-tags .code { margin-left: 4px; font-family: var(--lf-title); font-weight: 600; font-size: 15px; letter-spacing: 0.06em; color: var(--lf-ink-3); user-select: all; -webkit-user-select: all; }
 .hb .mod-main h3 { margin: 6px 0 0; font-family: var(--lf-title); font-weight: 600; font-size: 24px; color: var(--lf-ink-strong); overflow-wrap: anywhere; }
 .hb .mod-main .by { margin: 2px 0 0; font-size: 14.5px; font-weight: 700; color: var(--lf-ink-2); }

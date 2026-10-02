@@ -33,7 +33,9 @@
 .ls .box > .hang-lantern.fr { right: 4px; }
 
 /* Two columns, each opened by a sewn plaque. */
-.ls .cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 4px 34px; }
+.ls .cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 4px 30px; }
+/* Where the right-hand column is only a note, the controls get the room (the mockup's Audio). */
+.ls .cols:has(> .col + .col .note-card) { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
 .ls .cols > .col + .col { border-left: 2px dashed rgba(160, 120, 80, 0.32); padding-left: 30px; }
 .ls .plq { position: relative; display: inline-flex; align-items: center; gap: 10px; margin: 6px 0 8px -6px; padding: 4px 34px 4px 10px; font-weight: 600; font-size: 24px; color: var(--lf-ink-strong); }
 .ls .plq + * { margin-top: 0; }
@@ -42,15 +44,15 @@
 .ls .plq .sp-sprig { right: -26px; top: -10px; width: 58px; rotate: -18deg; }
 
 /* Rows: a stitched felt strip, an icon, a label (and a subline), the control. */
-.ls .row { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(130px, 1.3fr) 52px; align-items: center; gap: 10px; min-height: 52px; margin: 6px 0; padding: 5px 16px; border-radius: 26px;
+.ls .row { display: grid; grid-template-columns: 28px minmax(118px, 1fr) minmax(130px, 1.7fr) 54px; align-items: center; gap: 12px; min-height: 58px; margin: 6px 0; padding: 5px 16px; border-radius: 26px;
   background: linear-gradient(180deg, rgba(255, 252, 244, 0.6), rgba(245, 232, 210, 0.5)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -2px 3px rgba(150, 110, 70, 0.12), 0 1px 2px rgba(120, 85, 50, 0.14);
   outline: 1.8px dashed rgba(160, 120, 80, 0.36); outline-offset: -5px; }
 .ls .row.wide { grid-template-columns: 26px minmax(150px, 1fr) auto; }
 .ls .row.wide:has(.sg) { grid-template-columns: 26px minmax(130px, 0.8fr) minmax(0, 1.4fr); }
-.ls .row .ic svg { width: 23px; height: 23px; color: var(--lf-ink-3); display: block; }
-.ls .row .lbl { font-weight: 600; font-size: 18px; line-height: 1.15; color: var(--lf-ink-strong); }
+.ls .row .ic svg { width: 25px; height: 25px; color: var(--lf-ink-3); display: block; }
+.ls .row .lbl { font-weight: 600; font-size: 20px; line-height: 1.15; color: var(--lf-ink-strong); }
 .ls .row .lbl small { display: block; font-family: var(--lf-body); font-size: 13px; font-weight: 700; color: var(--lf-ink-2); margin-top: 1px; }
-.ls .row .val { text-align: right; font-weight: 600; font-size: 17px; color: var(--lf-ink-3); font-variant-numeric: tabular-nums; }
+.ls .row .val { text-align: right; font-weight: 600; font-size: 19px; color: var(--lf-ink-3); font-variant-numeric: tabular-nums; }
 .ls .divider { position: relative; height: 22px; margin: 6px 6px; }
 .ls .divider::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed rgba(160, 120, 80, 0.4); }
 .ls .divider i { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, #f2c14e 0 30%, #7fa84c 32% 100%); box-shadow: 0 0 0 4px #f6e8cc; }
@@ -59,6 +61,8 @@
 .ls .ss { position: relative; height: 38px; cursor: pointer; touch-action: none; }
 .ls .ss .track { position: absolute; left: 0; right: 0; top: 8px; height: 22px; border-width: 4px 10px; border-image-width: 11px 12px; filter: brightness(0.92) drop-shadow(0 1px 0 rgba(255, 255, 255, 0.6)); opacity: 0.95; }
 .ls .ss .fill { position: absolute; left: 0; top: 8px; height: 22px; min-width: 26px; max-width: 100%; border-width: 4px 10px; border-image-width: 11px 12px; filter: none; }
+/* The felt ribbon's running stitch (the mockup's dashed thread along the filled part). */
+.ls .ss .fill::after { content: ""; position: absolute; left: 2px; right: 8px; top: 50%; height: 2px; translate: 0 -50%; border-radius: 2px; background: repeating-linear-gradient(90deg, rgba(255, 250, 235, 0.85) 0 7px, transparent 7px 12px); }
 .ls .ss .knob { position: absolute; top: -1px; width: 40px; height: 40px; margin-left: -20px; filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.45)); pointer-events: none; }
 .ls .ss:focus-visible { outline: 3px dashed #e8b64a; outline-offset: 4px; border-radius: 12px; }
 
@@ -72,7 +76,7 @@
 
 /* Segmented choices: small felt pills. */
 .ls .sg { display: inline-flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
-.ls .sg button { min-height: 34px; padding: 2px 11px; border-width: 4px 10px; border-image-width: 14px 16px; font-weight: 600; font-size: 14.5px; color: var(--lf-ink-3); cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.2)); }
+.ls .sg button { min-height: 38px; padding: 2px 12px; border-width: 4px 10px; border-image-width: 50% 18px; font-weight: 600; font-size: 15.5px; color: var(--lf-ink-3); cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.2)); }
 .ls .sg button.on { color: #fff; text-shadow: 0 1px 2px rgba(40, 60, 20, 0.5); }
 
 /* Keys: rows with wooden keycaps. */
@@ -94,15 +98,15 @@
 .ls .preview .pv-discs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0 8px; }
 .ls .preview .pv-discs .sp-disc { width: 62px; height: 62px; }
 
-/* The foot: everything hangs from the bottom log. */
-.ls .foot { position: relative; z-index: 2; display: flex; align-items: flex-start; gap: 12px; padding: 22px 46px 0; }
+/* The foot sits on the bottom log: Back and Apply on its corners (the mockup), the small helpers between. */
+.ls .foot { position: relative; z-index: 5; display: flex; align-items: center; gap: 12px; margin-top: -40px; padding: 0 6px; }
 .ls .foot .apply { margin-left: 12px; }
 .ls .foot button { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 21px; color: var(--lf-ink-strong); cursor: pointer; transition: filter 0.2s; }
 .ls .foot button:hover, .ls .foot button:focus-visible { outline: none; filter: drop-shadow(0 0 6px #fff1c0) drop-shadow(0 0 12px rgba(255, 190, 90, 0.7)); }
 .ls .foot .fi { width: 34px; height: 34px; margin: -6px 0; }
-.ls .foot .back { padding: 10px 26px 10px 18px; min-height: 54px; }
-.ls .foot .apply { padding: 10px 24px; min-height: 54px; color: #fff; text-shadow: 0 1px 2px rgba(30, 60, 20, 0.55); }
-.ls .foot .small { font-size: 15px; padding: 7px 16px; min-height: 44px; margin-top: 10px; }
+.ls .foot .back { padding: 10px 30px 12px 20px; min-height: 60px; font-size: 23px; }
+.ls .foot .apply { padding: 10px 28px; min-height: 60px; font-size: 23px; color: #fff; text-shadow: 0 1px 2px rgba(30, 60, 20, 0.55); }
+.ls .foot .small { font-size: 15px; padding: 7px 16px; min-height: 44px; }
 .ls .foot .small svg { width: 18px; height: 18px; }
 .ls .foot [data-resettab] { margin-left: auto; }
 

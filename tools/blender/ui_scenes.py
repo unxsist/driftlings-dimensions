@@ -55,9 +55,9 @@ def wanted(name):
 
 # The felt palette: the CSS tokens in src/v2/ui/lantern.css (--lf-*), plus a few felt-only tints.
 PAL = {
-    "cream": "#f7e4c2", "sage": "#8cc860", "moss": "#4e9a2c", "rose": "#f27c8c", "pink": "#ff8cc0",
-    "sky": "#58b2f2", "lilac": "#a57cf2", "butter": "#ffc93c", "peach": "#ffa56c", "coral": "#ff6e58",
-    "teal": "#3ecfc6", "stone": "#dcc8b0", "slate": "#8c9ed8", "gold": "#ffbf2a",
+    "cream": "#f2dfc0", "sage": "#a3c27a", "moss": "#6a9a44", "rose": "#e58a86", "pink": "#ec9ab4",
+    "sky": "#86b4dc", "lilac": "#a993dc", "butter": "#f2c766", "peach": "#f0a77a", "coral": "#e47c66",
+    "teal": "#72c4b8", "stone": "#dcc8ae", "slate": "#93a3cf", "gold": "#f4bd3e",
 }
 # Felt reads lighter than its swatch under the key light: a touch deeper so it lands on the token.
 DEEPEN = {"cream": 0.0, "stone": 0.02}
@@ -96,13 +96,22 @@ def shoot(name, q=86, trim=False):
 def pale_wood(name="wood", grain=1.0, warm=False):
     """Pale honey wood with soft grain (the mockups' wood is light and creamy, not orange);
     `warm` for the boards that carry text (signs, the shelf), a touch more honey so they don't wash out."""
+    # Third pass: the mockups' warm tan (no honey shift), deeper for the boards that carry text.
     if warm:
-        m = wood_mat(name, light="#f1dcb4", mid="#e3c595", dark="#cba574", grain_scale=grain, weather=0.5)
+        m = wood_mat(name, light="#e4c39c", mid="#d0a274", dark="#b07c50", grain_scale=grain, weather=0.55, tint=False)
     else:
-        m = wood_mat(name, light="#f5e8d0", mid="#ead6b2", dark="#d6bb92", grain_scale=grain, weather=0.45)
+        m = wood_mat(name, light="#ecd2ae", mid="#dbb486", dark="#c0915f", grain_scale=grain, weather=0.5, tint=False)
     # Calmer grain: stretch the streaks longer and thinner.
     mp = next(n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeMapping")
     mp.inputs["Scale"].default_value = (0.07, 3.2, 1.0)
+    return m
+
+
+def carved_wood(name="wood", grain=1.0):
+    """The mockups' board wood: a warm tan, a little rosy, soft low-contrast grain, darker worn edges."""
+    m = wood_mat(name, light="#e4c39c", mid="#d0a274", dark="#b07c50", grain_scale=grain, weather=0.55, tint=False)
+    mp = next(n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (0.05, 2.6, 1.0)
     return m
 
 
@@ -255,7 +264,7 @@ def tab(name, hexcol, thread="#fbf3e2"):
     shoot(name)
 
 
-def panel(name="panel", hexcol="#f9e8cc", thread="#c9ac84"):
+def panel(name="panel", hexcol="#f4dcba", thread="#c49f78"):
     scene()
     fm = felt_mat("felt", hexcol, fuzz=0.7)
     tm = thread_mat("thread", thread)
@@ -451,12 +460,13 @@ def knob(name="knob", k=150):
     shoot(name)
 
 
-def board(name, w, h, seed=1, k=140, depth=0.3):
-    """A board in pale honey wood (shelf, sign, plank buttons), with a soft irregular outline."""
+def board(name, w, h, seed=1, k=140, depth=0.3, tilt=0.42):
+    """A chunky board of carved wood (shelf, sign, plank buttons): a soft irregular outline, a
+    rounded bevel, seen from a little below the top so its front edge shows (the mockups' depth)."""
     scene()
-    wm = pale_wood("wood", warm=True)
-    out = densify(rounded_rect(w, h, min(h * 0.3, 0.38), 12, wobble=0.04, seed=seed), max(0.05, 2 * (w + h) / 260))
-    b = outline_prism("board", out, depth, wm, bevel=0.08, segs=4)
+    wm = carved_wood("wood")
+    out = densify(rounded_rect(w, h, min(h * 0.3, 0.42), 12, wobble=0.04, seed=seed), max(0.05, 2 * (w + h) / 260))
+    b = outline_prism("board", out, depth, wm, bevel=min(0.16, depth * 0.45), segs=6)
     mod = b.modifiers.new("rm", 'REMESH')
     mod.mode = 'VOXEL'
     mod.voxel_size = max(0.02, w / 380)
@@ -466,7 +476,10 @@ def board(name, w, h, seed=1, k=140, depth=0.3):
         if v.co.z > depth * 0.5:
             v.co.z += noise.noise(Vector((v.co.x * 0.7, v.co.y * 2.6, seed))) * 0.03
     b.data.update()
-    cam(w + 0.14, h + 0.14, k)
+    # Tilted towards the viewer: the board's front edge shows as a darker band along the bottom.
+    edge = depth * math.sin(tilt)
+    hh = h * math.cos(tilt) + edge
+    U.ortho_cam(w + 0.14, hh + 0.14, res=(int(round((w + 0.14) * k)), int(round((hh + 0.14) * k))), center=(0, edge / (2 * math.cos(tilt))), tilt=tilt)
     shoot(name, q=84)
 
 

@@ -19,41 +19,45 @@
 
 
 /* The level sign. */
-.lh .sign { position: absolute; top: 40px; left: 64px; min-width: 300px; max-width: 480px; padding: 22px 18px 10px 22px; pointer-events: none; z-index: 3; }
+.lh .sign { position: absolute; top: 40px; left: 64px; min-width: 280px; max-width: 520px; padding: 20px 20px 12px 24px; pointer-events: none; z-index: 3; }
 .lh .sign .hd { display: flex; align-items: flex-start; gap: 14px; justify-content: space-between; }
 .lh .sign .world { font-family: var(--lf-body); font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--lf-ink-2); }
 .lh .sign .name { font-weight: 600; font-size: 30px; line-height: 1.02; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85), 0 -1px 0 rgba(80, 50, 25, 0.2); }
 .lh .sign .clock { flex: none; margin: -2px -4px 0 0; min-width: 64px; text-align: center; padding: 0 2px; rotate: 2deg; }
 .lh .sign .clock .t { display: block; font-weight: 600; font-size: 21px; line-height: 0.95; color: var(--lf-ink-strong); font-variant-numeric: tabular-nums; }
 .lh .sign .clock small { display: block; font-family: var(--lf-body); font-size: 10.5px; font-weight: 800; line-height: 1.1; color: var(--lf-ink-3); white-space: nowrap; }
-.lh .sign .faces { display: grid; grid-template-columns: repeat(var(--per, 6), 38px); gap: 0 1px; margin: 6px 0 0 -4px; }
-.lh .sign .faces .sp-head { width: 40px; margin: -2px; transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1), opacity 0.35s; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.32)); }
-.lh .sign .faces .sp-head.ghost { filter: none; }
-.lh .sign .faces.small { grid-template-columns: repeat(var(--per, 10), 31px); }
-.lh .sign .faces.small .sp-head { width: 33px; }
+.lh .sign .faces { display: grid; grid-template-columns: repeat(var(--per, 6), 44px); gap: 0 2px; margin: 8px 0 0 -4px; }
+.lh .sign .faces .sp-head { width: 48px; margin: -2px; transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1), opacity 0.35s; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.32)); }
 .lh .sign .faces .pop { transform: scale(1.35) rotate(-10deg); }
-.lh .sign .count { font-family: var(--lf-body); font-size: 13.5px; font-weight: 800; color: var(--lf-ink-3); margin: 1px 0 0; }
-.lh .sign .count b { font-family: var(--lf-title); font-weight: 600; font-size: 17px; color: var(--lf-ink-strong); }
+.lh .sign .count { display: flex; align-items: baseline; gap: 6px; font-family: var(--lf-title); font-size: 17px; font-weight: 600; color: var(--lf-ink-3); margin: 4px 0 0; }
+.lh .sign .count b { font-weight: 600; font-size: 22px; color: var(--lf-ink-strong); }
+.lh .sign .count .sub { margin-left: auto; font-family: var(--lf-body); font-size: 13px; font-weight: 800; color: var(--lf-ink-2); }
 .lh .sign .count .ok { color: var(--lf-ok); }
 .lh .sign .sb { left: -58px; bottom: -48px; width: 104px; z-index: 4; }
 .lh .sign .sr { right: -30px; top: -6px; width: 66px; rotate: -24deg; z-index: 4; }
 
 /* The four main discs on a short log, hung from the beam. */
-.lh .perch { position: absolute; top: 110px; right: 56px; width: 450px; z-index: 3; }
-.lh .perch .discs { position: absolute; left: 50%; bottom: 22%; translate: -50% 0; display: flex; gap: 6px; }
-.lh .perch .kd { width: 84px; height: 84px; }
+.lh .perch { position: absolute; top: 104px; right: 60px; width: 400px; z-index: 3; }
+.lh .perch .discs { position: absolute; left: 50%; bottom: 18%; translate: -50% 0; display: flex; gap: 0; }
+.lh .perch .kd { width: 98px; height: 98px; margin: 0 -3px; }
 
 /* The skill shelf. */
-.lh .shelf { --sd: 96px; position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 14px 30px 12px; max-width: calc(100vw / var(--lf-ui-scale) - 12px); }
+/* Three planks in a row: release (left), the skills deck (the mockup's shelf), play controls. */
+.lh .shelf { --sd: 112px; position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 14px; max-width: calc(100vw / var(--lf-ui-scale) - 12px); }
 .lh .shelf .plank { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.lh .shelf > .sp-bloom.l { left: -44px; bottom: 30%; width: 96px; z-index: 2; scale: -1 1; }
-.lh .shelf > .sp-sprig.r { right: -38px; top: -14px; width: 80px; z-index: 2; rotate: -20deg; }
-.lh .shelf .skills { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 12px; }
+.lh .deck { position: relative; padding: 16px 34px 14px; }
+.lh .side { position: relative; padding: 12px 18px 16px; margin-bottom: 4px; }
+.lh .side .plank { border-image-width: 22px 26px; }
+.lh .deck > .sp-bloom.l { left: -40px; bottom: 26%; width: 92px; z-index: 2; scale: -1 1; }
+.lh .deck > .sp-sprig.r { right: -36px; top: -16px; width: 80px; z-index: 2; rotate: -20deg; }
+.lh .shelf .skills { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 14px; }
 .lh .skill { position: relative; display: flex; flex-direction: column; align-items: center; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .lh .skill .patch { position: relative; width: var(--sd); height: var(--sd); border: 0; padding: 0; cursor: pointer; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.25s; }
 .lh .skill .patch .sp-ic { inset: 14%; width: 72%; height: 72%; }
 .lh .skill .patch .sp-ring { opacity: 0; transition: opacity 0.2s; }
-.lh .skill .tag { margin-top: calc(var(--sd) * -0.2); z-index: 2; min-width: 42px; font-weight: 600; font-size: 19px; text-align: center; color: var(--lf-ink-strong); }
+.lh .skill .tag { margin-top: calc(var(--sd) * -0.14); margin-bottom: -6px; z-index: 2; min-width: 50px; font-weight: 600; font-size: 21px; text-align: center; color: var(--lf-ink-strong); }
+.lh .skill .key { opacity: 0; transition: opacity 0.18s; }
+.lh .skill:hover .key, .lh .shelf:focus-within .key { opacity: 1; }
 .lh .skill .key { position: absolute; top: 0; left: 0; z-index: 3; width: 20px; height: 20px; border-radius: 6px; font-family: var(--lf-body); font-size: 11.5px; font-weight: 800; line-height: 20px; text-align: center; color: var(--lf-ink-3);
   background: linear-gradient(180deg, #f6e6c8, #dcc097); box-shadow: inset 0 -2px 0 rgba(110, 80, 45, 0.3), 0 1px 2px rgba(60, 35, 20, 0.4); }
 .lh .skill .nm { position: absolute; bottom: calc(100% + 4px); left: 50%; translate: -50% 4px; white-space: nowrap; font-size: 15px; font-weight: 600; padding: 0 6px; opacity: 0; transition: opacity 0.18s, translate 0.18s; pointer-events: none; color: var(--lf-ink-strong); z-index: 4; }
@@ -72,14 +76,14 @@
 @keyframes lh-bump { 40% { transform: scale(0.86); } }
 
 /* Release rate: a felt dial between − and + at the shelf's left end. */
-.lh .rate { position: relative; z-index: 1; display: flex; align-items: center; gap: 0; margin-right: 6px; }
+.lh .rate { position: relative; z-index: 1; display: flex; align-items: center; gap: 0; }
 .lh .rate .kd { width: 46px; height: 46px; z-index: 1; }
 .lh .rate .dial { width: 74px; height: 74px; margin: 0 -8px; display: grid; place-content: center; text-align: center; }
 .lh .rate .dial .v { display: block; font-weight: 600; font-size: 25px; line-height: 0.9; color: var(--lf-ink-strong); font-variant-numeric: tabular-nums; }
 .lh .rate .dial small { display: block; font-family: var(--lf-body); font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--lf-ink-3); }
 
 /* Play controls: a compact 2×2 of small discs at the shelf's right end. */
-.lh .ctl { position: relative; z-index: 1; display: grid; grid-template-columns: 50px 50px; gap: 4px 8px; margin-left: 6px; }
+.lh .ctl { position: relative; z-index: 1; display: grid; grid-template-columns: 50px 50px; gap: 4px 8px; }
 .lh .ctl .kd { width: 50px; height: 50px; }
 
 /* Guidance above the shelf: the status plaque (what the armed skill will do) and the tip. */

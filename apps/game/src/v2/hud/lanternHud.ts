@@ -68,6 +68,8 @@ export class LanternHud {
   skills: Skill[] = [];
   private cb: HudCallbacks;
   private faces: HTMLElement[] = [];
+  /** How many Driftlings home one head stands for (1 unless the quota is over ten). */
+  private headShare = 1;
   private facesKey = "";
   private skillEls = new Map<Skill, HTMLElement>();
   private q = <T extends HTMLElement>(sel: string) => this.el.querySelector(sel) as T;
@@ -126,19 +128,27 @@ export class LanternHud {
       </div>
       <div class="shelf">
         <div class="over"><div class="hint sp-pill">${o.hint ?? ""}</div><div class="plaque sp-pill" hidden></div></div>
-        <div class="plank sp-shelf"></div>
-        <i class="sp-bloom l" aria-hidden="true"></i><i class="sp-sprig r" aria-hidden="true"></i>
-        <div class="rate" title="Release rate (− / +)">
-          ${discButton({ cls: "r-down", color: "stone", icon: "minus", title: "Release slower" })}
-          <div class="dial sp-disc" style="--disc:${disc("cream")}"><b class="v">50</b><small>release</small></div>
-          ${discButton({ cls: "r-up", color: "stone", icon: "plus", title: "Release faster" })}
+        <div class="side l">
+          <div class="plank sp-shelf"></div>
+          <div class="rate" title="Release rate (− / +)">
+            ${discButton({ cls: "r-down", color: "stone", icon: "minus", title: "Release slower" })}
+            <div class="dial sp-disc" style="--disc:${disc("cream")}"><b class="v">50</b><small>release</small></div>
+            ${discButton({ cls: "r-up", color: "stone", icon: "plus", title: "Release faster" })}
+          </div>
         </div>
-        <div class="skills"></div>
-        <div class="ctl">
-          ${discButton({ cls: "b-speed", color: "peach", icon: "speed", title: "Fast forward (F)", badge: "1×" })}
-          ${discButton({ cls: "b-rewind", color: "sage", icon: "rewind", title: "Rewind 5 s (Z)", badge: "3" })}
-          ${discButton({ cls: "b-restart", color: "lilac", icon: "restart", title: "Restart (R)" })}
-          ${discButton({ cls: "b-nuke", color: "coral", icon: "nuke", title: "Nuke (N twice)" })}
+        <div class="deck">
+          <div class="plank sp-shelf"></div>
+          <i class="sp-bloom l" aria-hidden="true"></i><i class="sp-sprig r" aria-hidden="true"></i>
+          <div class="skills"></div>
+        </div>
+        <div class="side r">
+          <div class="plank sp-shelf"></div>
+          <div class="ctl">
+            ${discButton({ cls: "b-speed", color: "peach", icon: "speed", title: "Fast forward (F)", badge: "1×" })}
+            ${discButton({ cls: "b-rewind", color: "sage", icon: "rewind", title: "Rewind 5 s (Z)", badge: "3" })}
+            ${discButton({ cls: "b-restart", color: "lilac", icon: "restart", title: "Restart (R)" })}
+            ${discButton({ cls: "b-nuke", color: "coral", icon: "nuke", title: "Nuke (N twice)" })}
+          </div>
         </div>
       </div>`;
     const hint = this.q<HTMLDivElement>(".hint");
@@ -191,10 +201,11 @@ export class LanternHud {
     this.faces = [];
     this.facesKey = "";
     const fc = this.q<HTMLDivElement>(".faces");
-    const per = o.quota <= 12 ? o.quota : Math.ceil(o.quota / 2);
-    fc.style.setProperty("--per", String(Math.max(1, per)));
-    fc.classList.toggle("small", o.quota > 12);
-    for (let i = 0; i < o.quota; i++) {
+    // One row of at most ten big heads; with a bigger quota each head is a share of it.
+    const heads = Math.min(10, o.quota);
+    this.headShare = o.quota / Math.max(1, heads);
+    fc.style.setProperty("--per", String(Math.max(1, heads)));
+    for (let i = 0; i < heads; i++) {
       const h = document.createElement("i");
       h.className = "sp-head ghost";
       fc.appendChild(h);
@@ -213,9 +224,10 @@ export class LanternHud {
     const sk = this.el.querySelector<HTMLElement>(".shelf");
     if (!sk) return;
     const scale = settings().access.uiScale || 1;
-    const room = innerWidth / scale - 24 - 400;
+    // The release and play-control planks either side take about 330 px.
+    const room = innerWidth / scale - 24 - 330 - 60;
     const n = Math.max(1, this.skills.length);
-    const sd = Math.max(58, Math.min(116, room / n - 16));
+    const sd = Math.max(58, Math.min(124, room / n - 14));
     sk.style.setProperty("--sd", `${Math.round(sd)}px`);
   }
 
@@ -239,17 +251,18 @@ export class LanternHud {
     if (key !== this.facesKey) {
       const before = this.facesKey ? Number(this.facesKey) : 0;
       this.facesKey = key;
+      const lit = (n: number) => Math.floor(n / this.headShare + 1e-6);
       this.faces.forEach((f, i) => {
-        const home = i < st.saved;
+        const home = i < lit(st.saved);
         f.classList.toggle("ghost", !home);
-        if (home && i >= before) {
+        if (home && i >= lit(before)) {
           f.classList.add("pop");
           setTimeout(() => f.classList.remove("pop"), 400);
         }
       });
     }
     const extra = Math.max(0, st.saved - st.quota);
-    this.text(".count", `<b>${st.saved}</b> home${st.saved >= st.quota ? ` <span class="ok">✓${extra ? ` +${extra}` : ""}</span>` : ` · need ${st.quota}`}${st.out < st.total ? ` · ${st.out}/${st.total} out` : ""}${st.lost ? ` · ${st.lost} lost` : ""}`, true);
+    this.text(".count", `<b>${st.saved}</b> of ${st.quota} home${st.saved >= st.quota ? ` <span class="ok">✓${extra ? ` +${extra}` : ""}</span>` : ""}<span class="sub">${st.out < st.total ? `${st.out}/${st.total} out` : "all out"}${st.lost ? ` · ${st.lost} lost` : ""}</span>`, true);
     // Cozy: the clock counts up against par (for the stars); it never runs out on you.
     const mmss = (ticks: number) => {
       const t = Math.max(0, Math.floor(ticks / 60));

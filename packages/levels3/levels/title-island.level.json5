@@ -24,5 +24,7 @@
     { at: [42, 20], r: 5, h: 1.2 },
   ],
   brooks: [[[44, 12], [42, 20], [41, 28], [43, 36], [44, 41]]],
-  decor: { bigTrees: [[26, 12, 8], [37, 12, 7]], tod: 0.28, trees: 3 },
+  decor: { bigTrees: [[26, 12, 8], [37, 12, 7]], tod: 0.2, trees: 3 },
+  // The title at golden dusk: lanterns and fireflies glowing, the far islands clear.
+  weather: { tod: 0.2, haze: 0.5 },
 }

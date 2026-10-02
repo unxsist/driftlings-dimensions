@@ -255,14 +255,14 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
           <div class="logs sp-frame hollow"></div>
           <div class="ftop" data-anchor="ftop"></div>
           <div class="fbot" data-anchor="fbot"></div>
-          ${hungLantern({ anchor: "ftop", left: "-10px", drop: 34, size: 46, cls: "fl" })}${hungLantern({ anchor: "ftop", right: "-10px", drop: 70, size: 42, cls: "fr" })}
+          ${hungLantern({ anchor: "ftop", left: "-30px", drop: 30, size: 62, cls: "fl" })}${hungLantern({ anchor: "ftop", right: "-30px", drop: 64, size: 58, cls: "fr" })}
           <i class="sp-bloom d1" aria-hidden="true"></i><i class="sp-books d2" aria-hidden="true"></i><i class="sp-plush d3" aria-hidden="true"></i>
         </div>
         <div class="foot">
-            <button class="back sp-sign" data-hang="fbot" data-eyes="22%,78%" data-eye-y="12" data-sway="0.6">${kitIcon("back", "fi")} Back</button>
-            ${tab === "account" ? "" : `<button class="small sp-pill stone" data-hang="fbot" data-eyes="16,-16" data-eye-y="9" data-sway="0.8" data-resettab>Defaults for this tab</button>`}
-            <button class="small peek sp-pill stone" data-hang="fbot" data-eyes="16,-16" data-eye-y="9" data-sway="0.8" title="Hold to see the game">${plain(ICONS.eye, "#4a3526", 2.2)} Hold to peek</button>
-            <button class="apply sp-pill moss" data-hang="fbot" data-eyes="20%,80%" data-eye-y="12" data-sway="0.5">${kitIcon("check", "fi")} Apply Changes</button>
+            <button class="back sp-sign">${kitIcon("back", "fi")} Back</button>
+            ${tab === "account" ? "" : `<button class="small sp-pill stone" data-resettab>Defaults for this tab</button>`}
+            <button class="small peek sp-pill stone" title="Hold to see the game">${plain(ICONS.eye, "#4a3526", 2.2)} Hold to peek</button>
+            <button class="apply sp-pill moss">${kitIcon("check", "fi")} Apply Changes</button>
         </div>
       </div>`;
     const b = root.querySelector(".board");

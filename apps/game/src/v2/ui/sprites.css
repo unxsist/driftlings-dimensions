@@ -29,7 +29,7 @@
 .sp-frame.hollow { border-image: url(/ui/kit/frame.webp) 175 / 66px stretch; }
 
 /* ── Felt ─────────────────────────────────────────────────────────────────── */
-.sp-pill { border-width: 10px 20px; border-image: url(/ui/kit/pill_cream.webp) 80 82 fill / 24px 26px stretch; filter: drop-shadow(0 4px 5px rgba(50, 30, 15, 0.3)); line-height: 1.2; }
+.sp-pill { border-width: 10px 20px; border-image: url(/ui/kit/pill_cream.webp) 81 82 fill / 50% 26px stretch; filter: drop-shadow(0 4px 5px rgba(50, 30, 15, 0.3)); line-height: 1.2; }
 .sp-pill.peach { border-image-source: url(/ui/kit/pill_peach.webp); }
 .sp-pill.pink { border-image-source: url(/ui/kit/pill_pink.webp); }
 .sp-pill.lilac { border-image-source: url(/ui/kit/pill_lilac.webp); }
@@ -59,7 +59,8 @@ img.sp-flowers { content: url(/ui/kit/bloom.webp); }
 .sp-books { position: absolute; width: 150px; aspect-ratio: 1.33; background: url(/ui/kit/books.webp) center / contain no-repeat; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(40, 25, 10, 0.35)); }
 .sp-branch { position: absolute; height: auto; border: 0; aspect-ratio: 11.6 / 2.4; background: url(/ui/kit/branch.webp) center / 100% 100% no-repeat; filter: drop-shadow(0 6px 6px rgba(40, 25, 10, 0.35)); pointer-events: none; }
 .sp-head { display: inline-block; width: 34px; aspect-ratio: 1; background: url(/ui/kit/head_home.webp) center / contain no-repeat; }
-.sp-head.ghost { background-image: url(/ui/kit/head_ghost.webp); }
+/* A head still to come home: a pale felt silhouette, lighter than the wood it sits on (the mockup's). */
+.sp-head.ghost { filter: grayscale(1) brightness(1.5) contrast(0.6) !important; opacity: 0.6; }
 .sp-head.lost { background-image: url(/ui/kit/head_lost.webp); }
 .sp-plush { position: absolute; width: 70px; aspect-ratio: 216 / 359; background: url(/ui/kit/plush_sit.webp) center / contain no-repeat; pointer-events: none; filter: drop-shadow(0 4px 4px rgba(40, 25, 10, 0.35)); }
 .sp-plush.peek { background-image: url(/ui/kit/plush_peek.webp); aspect-ratio: 354 / 461; }

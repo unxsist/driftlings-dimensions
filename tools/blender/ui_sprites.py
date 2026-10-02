@@ -209,9 +209,11 @@ def thread_mat(name, hexcol):
     return m
 
 
-def wood_mat(name, light="#e6d3b2", mid="#cdb28c", dark="#a3825d", grain_scale=1.0, weather=1.0):
-    """Honey-warm weathered wood: grain bands along X, knots, darker worn edges."""
-    light, mid, dark = honey(light), honey(mid), honey(dark)
+def wood_mat(name, light="#e6d3b2", mid="#cdb28c", dark="#a3825d", grain_scale=1.0, weather=1.0, tint=True):
+    """Honey-warm weathered wood: grain bands along X, knots, darker worn edges. `tint=False` takes
+    the colours as they are (no honey shift)."""
+    if tint:
+        light, mid, dark = honey(light), honey(mid), honey(dark)
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree

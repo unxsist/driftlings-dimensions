@@ -116,12 +116,12 @@ export interface MenuItem {
  */
 export const MENU_ITEMS: MenuItem[] = [
   { id: "play", label: "Play", icon: "play", color: "cream", go: () => playLevel(firstUnstarred) },
-  { id: "continue", label: "Continue", icon: "head", color: "peach", disabled: !last || !campaign.includes(last), go: () => last && playLevel(last) },
+  { id: "continue", label: "Continue", icon: "head", color: "cream", disabled: !last || !campaign.includes(last), go: () => last && playLevel(last) },
   { id: "galaxy", label: "Galaxy", icon: "planet", color: "pink", go: () => (location.href = "/galaxy.html") },
-  { id: "create", label: "Create", icon: "hammer", color: "butter", go: () => (location.href = "/create.html") },
-  { id: "community", label: "Community", icon: "heads", color: "sky", go: () => (location.href = "/community.html") },
+  { id: "create", label: "Create", icon: "hammer", color: "cream", go: () => (location.href = "/create.html") },
+  { id: "community", label: "Community", icon: "heads", color: "cream", go: () => (location.href = "/community.html") },
   { id: "settings", label: "Settings", icon: "gear", color: "cream", go: () => openSettings({ onClose: () => tagOf("settings")?.focus() }) },
-  { id: "credits", label: "Credits", icon: "book", color: "slate", go: () => credits() },
+  { id: "credits", label: "Credits", icon: "book", color: "lilac", go: () => credits() },
 ];
 
 const ui = document.createElement("div");
@@ -135,8 +135,11 @@ const tagHtml = (it: MenuItem, i: number) =>
 ui.innerHTML = `
   <div class="fg">
     <div class="fbranch sp-branch" data-anchor="fgbranch" data-knots="0"></div>
-    ${hungLantern({ anchor: "fgbranch", left: "6vw", drop: 30, size: 74, cls: "bokeh" })}
-    ${hungLantern({ anchor: "fgbranch", left: "19vw", drop: 4, size: 46, cls: "bokeh far", sway: 1.6 })}
+    ${hungLantern({ anchor: "fgbranch", left: "2vw", drop: 96, size: 64, cls: "bokeh", sway: 1.2 })}
+    ${hungLantern({ anchor: "fgbranch", left: "8vw", drop: 30, size: 74, cls: "bokeh" })}
+    ${hungLantern({ anchor: "fgbranch", left: "14vw", drop: 70, size: 52, cls: "bokeh far", sway: 1.4 })}
+    ${hungLantern({ anchor: "fgbranch", left: "21vw", drop: 4, size: 46, cls: "bokeh far", sway: 1.6 })}
+    ${hungLantern({ anchor: "fgbranch", left: "29vw", drop: 34, size: 38, cls: "bokeh far", sway: 1.9 })}
     <i class="sp-bloom bokeh-fl l"></i><i class="sp-bloom bokeh-fl r"></i>
   </div>
   <div class="col">

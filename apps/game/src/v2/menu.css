@@ -27,7 +27,7 @@
 .mm .menu .tag .ic.heads .sp-head:nth-child(1) { left: -2px; top: 12px; }
 .mm .menu .tag .ic.heads .sp-head:nth-child(2) { left: 16px; top: 12px; }
 .mm .menu .tag .ic.heads .sp-head:nth-child(3) { left: 7px; top: -1px; }
-.mm .menu .tag .lb { flex: 1; text-align: center; margin-right: 30px; }
+.mm .menu .tag .lb { flex: 1; text-align: left; padding-left: 6px; }
 .mm .menu .tag:hover, .mm .menu .tag:focus-visible, .mm .menu .tag.glow { outline: none; filter: drop-shadow(0 0 5px #fff3c0) drop-shadow(0 0 16px rgba(255, 200, 100, 0.9)); }
 .mm .menu .tag:hover .ic, .mm .menu .tag:focus-visible .ic { rotate: -8deg; transition: rotate 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .mm .menu .tag[disabled] { cursor: default; filter: none; }

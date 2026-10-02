@@ -31,6 +31,7 @@ interface Graph {
   sfxVol: GainNode;
   voiceBus: GainNode;
   voiceVol: GainNode;
+  ambVol: GainNode;
 }
 
 type WebkitWindow = { webkitAudioContext?: typeof AudioContext };
@@ -51,7 +52,11 @@ export class AudioEngine {
   private current: WorldPlayer | null = null;
   private players: WorldPlayer[] = [];
   private intensity: Intensity = { danger: 0, progress: 0, timeLeft: 1, speed: 1, paused: false };
-  private volumes: Volumes = { master: 0.8, music: 0.7, sfx: 0.9, voice: 0.8 };
+  private volumes: Volumes = { master: 0.8, music: 0.7, sfx: 0.9, voice: 0.8, ambience: 0.7 };
+  /** Effects placed in the world (positional, HRTF); off: plain stereo, no distance falloff. */
+  private spatial = true;
+  /** The menus' hover and click sounds. */
+  private uiSounds = true;
   private listener: { pos: Vec3; fwd: Vec3; up: Vec3 } | null = null;
 
   private active = new Map<string, number[]>();
@@ -213,9 +218,13 @@ export class AudioEngine {
     const voiceBus = gain(1);
     const voiceVol = gain(0.8);
     voiceBus.connect(voiceVol).connect(master);
+    // ambience: the worlds' beds, beside the music (not ducked or filtered with it)
+    const ambVol = gain(0.6);
+    ambVol.connect(master);
+    ambVol.connect(gain(0.2)).connect(revIn);
     voiceVol.connect(gain(0.16)).connect(revIn);
 
-    return { master, musicIn, duck, pauseLP, wobbleDepth, shelf, chorusWet, musicVol, musicRev, musicEcho, stingerBus, sfxBus, sfxVol, voiceBus, voiceVol };
+    return { master, musicIn, duck, pauseLP, wobbleDepth, shelf, chorusWet, musicVol, musicRev, musicEcho, stingerBus, sfxBus, sfxVol, voiceBus, voiceVol, ambVol };
   }
 
   private keyRoot(): number {
@@ -246,7 +255,7 @@ export class AudioEngine {
     const now = ctx.currentTime;
     const hadMusic = this.current !== null;
     if (this.current) this.current.fadeOut(CROSSFADE);
-    const player = new WorldPlayer(ctx, synth, style, g.musicIn, now + 0.08, this.stemTargets(), hadMusic ? CROSSFADE : 1.2);
+    const player = new WorldPlayer(ctx, synth, style, g.musicIn, g.ambVol, now + 0.08, this.stemTargets(), hadMusic ? CROSSFADE : 1.2);
     this.current = player;
     this.players.push(player);
     g.musicRev.gain.setTargetAtTime(style.reverb, now, CROSSFADE / 3);
@@ -322,7 +331,7 @@ export class AudioEngine {
 
   private spatialOut(bus: AudioNode, pos: Vec3 | undefined, cheap: boolean): AudioNode {
     const ctx = this.ctx as AudioContext;
-    if (!pos) return bus;
+    if (!pos || !this.spatial) return bus;
     const p = ctx.createPanner();
     p.panningModel = cheap ? "equalpower" : "HRTF";
     p.distanceModel = "inverse";
@@ -344,6 +353,7 @@ export class AudioEngine {
     if (!ctx || !g || !core || ctx.state !== "running") return;
     const recipe = RECIPES[name];
     if (!recipe) return;
+    if (!this.uiSounds && (name === "uiHover" || name === "uiClick")) return;
     const now = ctx.currentTime;
     const th = THROTTLE[name] ?? THROTTLE.default;
     if (!this.throttleOk(name, th.max, th.gap, now)) return;
@@ -422,11 +432,17 @@ export class AudioEngine {
   }
 
   setVolumes(v: Partial<Volumes>): void {
-    for (const k of ["master", "music", "sfx", "voice"] as const) {
+    for (const k of ["master", "music", "sfx", "voice", "ambience"] as const) {
       const x = v[k];
       if (x !== undefined && Number.isFinite(x)) this.volumes[k] = clamp(x, 0, 1.5);
     }
     this.applyVolumes(0.05);
+  }
+
+  /** Sound options: positional effects (`spatial`), the menus' hover and click (`uiSounds`). */
+  setOptions(o: { spatial?: boolean; uiSounds?: boolean }): void {
+    if (o.spatial !== undefined) this.spatial = o.spatial;
+    if (o.uiSounds !== undefined) this.uiSounds = o.uiSounds;
   }
 
   getVolumes(): Volumes {
@@ -448,6 +464,7 @@ export class AudioEngine {
     set(g.musicVol.gain, c(this.volumes.music) * 1.1);
     set(g.sfxVol.gain, c(this.volumes.sfx) * 1.05);
     set(g.voiceVol.gain, c(this.volumes.voice) * 1.1);
+    set(g.ambVol.gain, c(this.volumes.ambience) * 1.2);
   }
 
   suspend(): void {

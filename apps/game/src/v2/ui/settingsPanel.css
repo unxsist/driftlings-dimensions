@@ -7,7 +7,7 @@
 .ls.peek .frame { opacity: 0.16; }
 .ls.peek-all .frame { opacity: 0; }
 .ls.peek .frame .peek { opacity: 1; }
-.ls .frame { position: relative; width: min(1120px, calc((100vw - 20px) / var(--lf-ui-scale))); height: min(800px, calc((100vh - 20px) / var(--lf-ui-scale))); display: grid; grid-template-rows: auto minmax(0, 1fr) 84px; grid-template-columns: minmax(0, 1fr); zoom: var(--lf-ui-scale); animation: ls-drop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); transition: opacity 0.25s; }
+.ls .frame { position: relative; width: min(1120px, calc((100vw - 20px) / var(--lf-ui-scale))); height: min(800px, calc((100vh - 20px) / var(--lf-ui-scale))); display: grid; grid-template-rows: auto minmax(0, 1fr) 48px; grid-template-columns: minmax(0, 1fr); zoom: var(--lf-ui-scale); animation: ls-drop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); transition: opacity 0.25s; }
 @keyframes ls-drop { from { transform: translateY(-24px); opacity: 0; } }
 :root.lf-still .ls .frame { animation: none; }
 
@@ -35,7 +35,11 @@
 /* Two columns, each opened by a sewn plaque. */
 .ls .cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 4px 30px; }
 /* Where the right-hand column is only a note, the controls get the room (the mockup's Audio). */
-.ls .cols:has(> .col + .col .note-card) { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.ls .cols:has(> .col + .col .note-card) { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+/* Audio: eight rows on one board (the mockup), so they sit a little closer. */
+.ls .cols:has([data-k="audio.ambience"]) .row { min-height: 46px; margin: 3px 0; padding-block: 2px; }
+.ls .cols:has([data-k="audio.ambience"]) .divider { margin: 2px 0; }
+.ls .cols:has([data-k="audio.ambience"]) .plq { margin-bottom: 4px; }
 .ls .cols > .col + .col { border-left: 2px dashed rgba(160, 120, 80, 0.32); padding-left: 30px; }
 .ls .plq { position: relative; display: inline-flex; align-items: center; gap: 10px; margin: 6px 0 8px -6px; padding: 4px 34px 4px 10px; font-weight: 600; font-size: 24px; color: var(--lf-ink-strong); }
 .ls .plq + * { margin-top: 0; }
@@ -127,3 +131,7 @@
   .ls .foot { padding: 18px 20px 0; }
 }
 @media (max-width: 720px) { .ls .tab span { display: none; } .ls .foot .small { display: none; } }
+/* A small note under the audio keys: the embroidery beside a line (the mockup's cottage corner). */
+.ls .note-card.small { display: grid; grid-template-columns: 46% 1fr; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 14px; font-size: 14px; }
+.ls .note-card.small .emb { width: 100%; margin: 0; }
+.ls .note-card.small p { margin: 0; }

@@ -12,6 +12,7 @@ const STEM_MIX: StemTargets = { base: 0.85, rhythm: 0.8, melody: 0.9, tension: 0
  */
 export class WorldPlayer {
   readonly out: GainNode;
+  private readonly ambOut: GainNode;
   private readonly stems: Record<StemName, GainNode>;
   private targets: StemTargets;
   private readonly motif: Motif;
@@ -29,6 +30,7 @@ export class WorldPlayer {
     private readonly synth: Synth,
     readonly style: WorldStyle,
     dest: AudioNode,
+    ambDest: AudioNode,
     start: number,
     targets: StemTargets,
     fadeIn: number,
@@ -39,6 +41,11 @@ export class WorldPlayer {
     this.out.gain.setValueAtTime(0, ctx.currentTime);
     this.out.gain.linearRampToValueAtTime(style.mix ?? 1, start + fadeIn);
     this.out.connect(dest);
+    // The ambient bed fades with the music but plays on its own bus (its own volume).
+    this.ambOut = ctx.createGain();
+    this.ambOut.gain.setValueAtTime(0, ctx.currentTime);
+    this.ambOut.gain.linearRampToValueAtTime(1, start + fadeIn);
+    this.ambOut.connect(ambDest);
     const stems = {} as Record<StemName, GainNode>;
     for (const s of STEMS) {
       const g = ctx.createGain();
@@ -70,6 +77,10 @@ export class WorldPlayer {
     g.cancelScheduledValues(now);
     g.setValueAtTime(g.value, now);
     g.linearRampToValueAtTime(0, now + seconds);
+    const a = this.ambOut.gain;
+    a.cancelScheduledValues(now);
+    a.setValueAtTime(a.value, now);
+    a.linearRampToValueAtTime(0, now + seconds);
     this.stopAt = now + seconds + 0.05;
     for (const a of this.ambience) {
       try {
@@ -100,7 +111,7 @@ export class WorldPlayer {
 
   private kill(): void {
     this.dead = true;
-    setTimeout(() => this.out.disconnect(), 4000);
+    setTimeout(() => (this.out.disconnect(), this.ambOut.disconnect()), 4000);
   }
 
   private advance(): void {
@@ -142,7 +153,7 @@ export class WorldPlayer {
       lp.type = "lowpass";
       lp.frequency.value = 4200;
       g.gain.value = 0.06;
-      src.connect(hp).connect(lp).connect(g).connect(this.stems.base);
+      src.connect(hp).connect(lp).connect(g).connect(this.ambOut);
       // occasional heavier gusts
       const lfo = c.createOscillator();
       lfo.frequency.value = 0.07;
@@ -157,7 +168,7 @@ export class WorldPlayer {
       lp.type = "lowpass";
       lp.frequency.value = 170;
       g.gain.value = 0.05;
-      src.connect(lp).connect(g).connect(this.stems.base);
+      src.connect(lp).connect(g).connect(this.ambOut);
       const lfo = c.createOscillator();
       lfo.frequency.value = 0.04;
       const lg = c.createGain();
@@ -172,7 +183,7 @@ export class WorldPlayer {
       bp.frequency.value = 4700;
       bp.Q.value = 9;
       g.gain.value = 0;
-      src.connect(bp).connect(g).connect(this.stems.base);
+      src.connect(bp).connect(g).connect(this.ambOut);
       const trill = c.createOscillator();
       trill.type = "square";
       trill.frequency.value = 22;
@@ -196,7 +207,7 @@ export class WorldPlayer {
       bp.frequency.value = 600;
       bp.Q.value = 0.8;
       g.gain.value = 0.018;
-      src.connect(bp).connect(g).connect(this.stems.base);
+      src.connect(bp).connect(g).connect(this.ambOut);
       const lfo = c.createOscillator();
       lfo.frequency.value = 0.09;
       const lg = c.createGain();

@@ -2,7 +2,7 @@ import { PCFShadowMap, PCFSoftShadowMap, type DirectionalLight, type WebGPURende
 import { look, type Post } from "../gfx/pipeline";
 import { audio } from "../audio";
 import { applyUiPrefs } from "./kit";
-import { onSettings, settings, updateSettings, type Settings } from "./settings";
+import { actionOf, onSettings, settings, updateSettings, type Settings } from "./settings";
 import { PerfStats } from "../gfx/stats";
 
 /**
@@ -61,7 +61,8 @@ export function bindSettings(o: {
     o.world?.setGrass?.(g.grass);
     if (o.world?.grass) o.world.grass.wind.value = g.wind;
     stats.setMode(q.has("stats") && g.stats === "off" ? "full" : g.stats);
-    audio.setVolumes({ master: s.audio.master, music: s.audio.music, sfx: s.audio.sfx, voice: s.audio.voices });
+    audio.setVolumes({ master: s.audio.master, music: s.audio.music, sfx: s.audio.sfx, voice: s.audio.voices, ambience: s.audio.ambience });
+    audio.setOptions?.({ spatial: s.audio.spatial, uiSounds: s.audio.menuSounds });
     applyUiPrefs({ uiScale: s.access.uiScale, reduceMotion: s.access.reduceMotion });
   };
   const stats = new PerfStats(o.renderer);
@@ -72,6 +73,22 @@ export function bindSettings(o: {
     e.preventDefault();
     const next = { off: "fps", fps: "full", full: "off" } as const;
     updateSettings((s) => (s.graphics.stats = next[s.graphics.stats]));
+  });
+  // The audio keys work on every page (mute, volume, music and ambience on and off). A toggled
+  // channel remembers its level for when it comes back.
+  const was = { master: 0, music: 0, ambience: 0 };
+  const toggle = (s: Settings, k: keyof typeof was) => {
+    if (s.audio[k] > 0) (was[k] = s.audio[k]), (s.audio[k] = 0);
+    else s.audio[k] = was[k] || 0.7;
+  };
+  addEventListener("keydown", (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement | null;
+    if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input, textarea, [contenteditable]") || document.querySelector(".ls .kc.listening")) return;
+    const a = actionOf(e.key);
+    if (a === "mute") updateSettings((s) => toggle(s, "master"));
+    else if (a === "musicToggle") updateSettings((s) => toggle(s, "music"));
+    else if (a === "ambienceToggle") updateSettings((s) => toggle(s, "ambience"));
+    else if (a === "volUp" || a === "volDown") updateSettings((s) => (s.audio.master = Math.round(Math.min(1, Math.max(0, s.audio.master + (a === "volUp" ? 0.1 : -0.1))) * 100) / 100));
   });
   apply(settings());
   onSettings(apply);

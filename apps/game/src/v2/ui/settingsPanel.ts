@@ -20,6 +20,7 @@ const SCHEME_HELP = {
 };
 /** The keys that matter while playing (Gameplay tab); Controls lists them all. */
 const PLAY_KEYS: Action[] = ["pause", "speed", "rewind", "restart", "nuke", "rateDown", "rateUp", "menu"];
+const AUDIO_KEYS: Action[] = ["mute", "volUp", "volDown", "musicToggle", "ambienceToggle"];
 /** The skill discs in the accessibility preview (their felt colours, both palettes). */
 const PREVIEW: [Skill, FeltColor, FeltColor][] = [["guide", "cream", "butter"], ["builder", "sage", "peach"], ["basher", "rose", "pink"], ["digger", "sky", "sky"], ["floater", "sage", "teal"], ["bomber", "pink", "coral"]];
 
@@ -126,7 +127,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     const reg = (k: string, f: (v: number) => string) => (FMT[k] = f);
     [["graphics.renderScale", pct], ["graphics.bloom", pct], ["graphics.dofStrength", pct], ["graphics.godrays", pct], ["graphics.vignette", pct], ["graphics.grass", pct],
       ["graphics.wind", pct], ["graphics.haze", pct], ["graphics.sharpen", pct], ["graphics.grain", pct], ["graphics.exposure", pct], ["graphics.saturation", signed], ["graphics.contrast", pct], ["graphics.warmth", signed],
-      ["audio.master", pct], ["audio.music", pct], ["audio.sfx", pct], ["audio.voices", pct],
+      ["audio.master", pct], ["audio.music", pct], ["audio.sfx", pct], ["audio.voices", pct], ["audio.ambience", pct],
       ["controls.camera.rotate", times], ["controls.camera.zoom", times], ["controls.camera.pan", times], ["access.uiScale", pct]].forEach(([k, f]) => reg(k as string, f as (v: number) => string));
     switch (tab) {
       case "graphics":
@@ -169,18 +170,21 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
             ${srow(ICONS.sound, "Master", "audio.master", a.master, 0, 1, pct)}
             ${srow(ICONS.music, "Music", "audio.music", a.music, 0, 1, pct)}
             ${srow(ICONS.spark, "Effects", "audio.sfx", a.sfx, 0, 1, pct)}
-            ${srow(ICONS.voice, "Voices", "audio.voices", a.voices, 0, 1, pct, "the Driftlings' chatter")}
+            ${srow(ICONS.voice, "Voices", "audio.voices", a.voices, 0, 1, pct)}
+            ${srow(ICONS.wind, "Ambience", "audio.ambience", a.ambience, 0, 1, pct)}
             <div class="divider"><i></i></div>
             ${trow(ICONS.mute, "Quiet in the background", "audio.muteInBackground", a.muteInBackground, "Mutes all sound when you switch to another window.")}
+            ${trow(ICONS.headphones, "Spatial audio", "audio.spatial", a.spatial, "Sounds come from where they happen on the island (best with headphones).")}
+            ${trow(ICONS.bell, "Menu sounds", "audio.menuSounds", a.menuSounds, "Soft taps when you hover and click in the menus.")}
           </div>
           <div class="col">
-            ${head(ICONS.music, "Every world sings")}
-            <div class="note-card">${EMBROIDERY}
-              <p>Each world has its own tune, and the islands hum along: brooks, wind in the grass, a crackling campfire.</p>
-              <p>Turn the music down and you'll hear the Driftlings chatter on their way home.</p></div>
+            ${head(ICONS.keys, "Keybindings (Audio)")}
+            <div class="keys one">${AUDIO_KEYS.map(keyRow).join("")}</div>
+            <div class="note-card small">${EMBROIDERY}
+              <p>Each world has its own tune, and the islands hum along: brooks, wind in the grass, the night.</p></div>
           </div></div>`;
       case "controls": {
-        const acts = Object.keys(DEFAULT_KEYS) as Action[];
+        const acts = (Object.keys(DEFAULT_KEYS) as Action[]).filter((a) => !AUDIO_KEYS.includes(a));
         return `<div class="cols">
           <div class="col">
             ${head(ICONS.eye, "Camera")}

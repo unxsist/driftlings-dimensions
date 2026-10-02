@@ -11,7 +11,8 @@ export interface AudioLike {
   sfx(name: string, opts?: { pos?: Vec3; pitch?: number; volume?: number }): void;
   voice(kind: string, opts?: { pos?: Vec3; seed?: number }): void;
   setListener(pos: Vec3, forward: Vec3, up: Vec3): void;
-  setVolumes(v: Partial<{ master: number; music: number; sfx: number; voice: number }>): void;
+  setVolumes(v: Partial<{ master: number; music: number; sfx: number; voice: number; ambience: number }>): void;
+  setOptions?(o: { spatial?: boolean; uiSounds?: boolean }): void;
   stinger(kind: string, level?: number): void;
   suspend(): void;
   resume(): void;

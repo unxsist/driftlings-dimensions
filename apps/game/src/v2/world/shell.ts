@@ -5,6 +5,7 @@ import { Post, look } from "../gfx/pipeline";
 import { CameraRig } from "../gfx/cameraRig";
 import { cutaway } from "../gfx/cutaway";
 import { makeCloudSea } from "./cloudSea";
+import { makeBackdrop } from "./backdrop";
 import { Motes } from "./particles";
 import { Birds } from "./birds";
 import { Dirt } from "./dirt";
@@ -100,7 +101,10 @@ export async function buildShell(o: ShellOptions) {
   const rig = new CameraRig();
   rig.setOverview(o.overview);
 
-  scene.add(makeCloudSea(center.x, center.z, -18));
+  scene.add(makeCloudSea(center.x, center.z, -30));
+  // Other islands far off in the haze (open-sky worlds).
+  const backdrop = await makeBackdrop(center.clone().setY(2), theme);
+  scene.add(backdrop.root);
   // Room for twice the world's motes (a level may want more); as many as the weather says are out.
   const motes = new Motes(MOTES * 2, center.clone().setY(14), new Vector3(SIZE[0], 10, SIZE[2]));
   motes.tint = theme.motes;
@@ -169,6 +173,7 @@ export async function buildShell(o: ShellOptions) {
       night = null;
     }
     motes.tint = theme.motes;
+    backdrop.setTheme(theme);
     applyHaze();
     setTimeOfDay(defaultTod(theme.tod));
   }

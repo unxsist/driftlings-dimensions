@@ -93,4 +93,6 @@ export interface Volumes {
   music: number;
   sfx: number;
   voice: number;
+  /** The world's ambient bed (wind, rain, the cave, the night), apart from the music. */
+  ambience: number;
 }

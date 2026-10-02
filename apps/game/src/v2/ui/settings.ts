@@ -56,12 +56,19 @@ export interface Audio {
   music: number;
   sfx: number;
   voices: number;
+  /** The worlds' ambient beds (wind, rain, the cave, the night). */
+  ambience: number;
   muteInBackground: boolean;
+  /** Effects placed in the world (they come from where they happen); off: plain stereo. */
+  spatial: boolean;
+  /** The menus' hover and click sounds. */
+  menuSounds: boolean;
 }
 export type Action =
   | "pause" | "speed" | "rewind" | "restart" | "nuke" | "rateDown" | "rateUp"
   | "panUp" | "panDown" | "panLeft" | "panRight" | "turnLeft" | "turnRight" | "menu"
-  | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "skill6" | "skill7" | "skill8";
+  | "skill1" | "skill2" | "skill3" | "skill4" | "skill5" | "skill6" | "skill7" | "skill8"
+  | "mute" | "volUp" | "volDown" | "musicToggle" | "ambienceToggle";
 export interface Controls {
   camera: CamPrefs;
   keys: Record<Action, string>;
@@ -107,16 +114,18 @@ export const DEFAULT_KEYS: Record<Action, string> = {
   pause: "p", speed: "f", rewind: "z", restart: "r", nuke: "n", rateDown: "-", rateUp: "=",
   panUp: "w", panDown: "s", panLeft: "a", panRight: "d", turnLeft: "q", turnRight: "e", menu: "escape",
   skill1: "1", skill2: "2", skill3: "3", skill4: "4", skill5: "5", skill6: "6", skill7: "7", skill8: "8",
+  mute: "m", volUp: "]", volDown: "[", musicToggle: "j", ambienceToggle: "b",
 };
 export const ACTION_NAME: Record<Action, string> = {
   pause: "Pause", speed: "Fast forward", rewind: "Rewind 5 s", restart: "Restart", nuke: "Nuke (press twice)", rateDown: "Release slower", rateUp: "Release faster",
   panUp: "Pan forward", panDown: "Pan back", panLeft: "Pan left", panRight: "Pan right", turnLeft: "Turn left", turnRight: "Turn right", menu: "Menu / settings",
   skill1: "Skill 1", skill2: "Skill 2", skill3: "Skill 3", skill4: "Skill 4", skill5: "Skill 5", skill6: "Skill 6", skill7: "Skill 7", skill8: "Skill 8",
+  mute: "Mute all", volUp: "Volume up", volDown: "Volume down", musicToggle: "Music on / off", ambienceToggle: "Ambience on / off",
 };
 
 export const DEFAULTS: Settings = {
   graphics: { preset: "high", ...PRESETS.high, ...COLOUR_DEFAULTS, fpsCap: 0, stats: "off" },
-  audio: { master: 0.8, music: 0.7, sfx: 0.85, voices: 0.8, muteInBackground: true },
+  audio: { master: 0.8, music: 0.7, sfx: 0.85, voices: 0.8, ambience: 0.7, muteInBackground: true, spatial: true, menuSounds: true },
   controls: { camera: { ...DEFAULT_PREFS }, keys: { ...DEFAULT_KEYS } },
   gameplay: { aimSlowmo: true, showDefaults: true, hints: true, autoPause: true, fastStart: false },
   access: { uiScale: 1, reduceMotion: false, screenShake: true, highContrast: false, colorSafe: false },

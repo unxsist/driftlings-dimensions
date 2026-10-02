@@ -57,17 +57,19 @@ export interface Theme {
 }
 
 const MEADOW_COLORS: Theme["colors"] = {
-  grassA: "#48a83a", grassB: "#8cc850", grassC: "#26702a", soilA: "#6e4a36", soilB: "#94684a", stoneA: "#7d7a86", stoneB: "#a49e98",
-  mossA: "#4f7f36", mossB: "#8fb04c", sandA: "#c9a877", sandB: "#e0c99b",
-  bladeRootA: "#0f3f1c", bladeRootB: "#185a22", bladeTipA: "#3aa840", bladeTipB: "#78c848", bladeDry: "#d8d070", bladeGlow: "#ffb45a",
-  waterDeep: "#1a78a0", waterShallow: "#4fd8d0", cloudLit: "#ffa890", cloudBright: "#fff0dc", cloudShade: "#a888e0", fog: "#f6c8b8",
+  // Golden hour (docs/art/ref/ui-hud-lantern-felt.png): warm olive-to-spring grass, honey soil,
+  // mauve-grey stone, a peach-and-rose cloud sea under golden haze.
+  grassA: "#6a9c34", grassB: "#a6bc48", grassC: "#3f6a26", soilA: "#7a5238", soilB: "#a07450", stoneA: "#857a80", stoneB: "#b0a39a",
+  mossA: "#5c8636", mossB: "#9cb04c", sandA: "#d2ac78", sandB: "#e8cc9a",
+  bladeRootA: "#1f4218", bladeRootB: "#2c5a20", bladeTipA: "#6aa83a", bladeTipB: "#b4c850", bladeDry: "#e4cc70", bladeGlow: "#ffb45a",
+  waterDeep: "#2a7898", waterShallow: "#7ad8d0", cloudLit: "#ffc4a0", cloudBright: "#fff0d8", cloudShade: "#c49ab8", fog: "#f8caa4",
 };
 
 export const THEMES: Record<ThemeId, Theme> = {
   meadow: {
     id: "meadow", name: "The Meadow", tod: 0.42,
-    sky: { dusk: { zen: "#2a2070", mid: "#b05ab0", hor: "#ff8a6a" }, day: { zen: "#8a7ae8", mid: "#ffb08a", hor: "#ffd08a" }, below: "#c09ae8" },
-    hemi: ["#ffe4d8", "#6a4a9a"], hemiK: 1, sunK: 1, sunColor: "#ffc488", night: false,
+    sky: { dusk: { zen: "#2a2070", mid: "#b05ab0", hor: "#ff8a6a" }, day: { zen: "#b09ae0", mid: "#ffbc96", hor: "#ffe2b0" }, below: "#e0b4b4" },
+    hemi: ["#ffe2c4", "#6e4a8a"], hemiK: 0.9, sunK: 1.2, sunColor: "#ffb870", night: false,
     colors: MEADOW_COLORS, stoneMoss: 0.85, trees: "oak", rockTint: "#ffffff", mushroomGlow: 0,
     butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 0.8, grassGlow: 0, grassK: 1,
   },

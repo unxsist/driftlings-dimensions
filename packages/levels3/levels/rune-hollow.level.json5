@@ -1,0 +1,77 @@
+// Rune Hollow: three islands in the dark. The portal's shelf ends at a brink; its rune stones
+// warp across the chasms. The plain pair carries anyone down into the hollow, where a beam from
+// a high crystal falls on a glowing spot, and a lift of light (dark for now) rises to the home
+// terrace. Runes work both ways, so until the lift lights the Driftlings wander back and forth
+// through them. A prism on the spot splits the beam two ways: it lights the lift, and it lights
+// the lamp of the second rune pair on the shelf, which warps straight up to a treasure on the
+// home terrace (the secret way).
+{
+  format: 2,
+  id: 'v3-rune-hollow',
+  name: 'Rune Hollow',
+  world: 'crystal',
+  hint: 'Rune stones work both ways. A lit lamp wakes the runes and lifts it powers.',
+  driftlings: 16,
+  quota: 11,
+  release: 1.5,
+  time: 360,
+  par: 110,
+  stars: [25500, 31700],
+  skills: { guide: 2, prism: 1 },
+  nodes: {
+    start: { at: [8, 30], h: 4, entrance: true },
+    j1: { at: [16.5, 30], h: 4 },
+    brink: { at: [17.5, 37.5], h: 4 },
+    sky: { at: [18, 42], h: -8, void: true },
+    runeA: { at: [21.5, 26], h: 4 },
+    runeS: { at: [22.5, 32], h: 4 },
+    // The hollow.
+    runeB: { at: [29, 17], h: 3.5 },
+    spot: { at: [34, 15.5], h: 3.5, facet: true },
+    liftFoot: { at: [39.5, 17], h: 3.5 },
+    // The home terrace.
+    liftTop: { at: [42.5, 22], h: 9 },
+    runeT: { at: [37, 33], h: 9 },
+    home: { at: [48, 28.5], h: 9.5, exit: true },
+  },
+  beacons: {
+    crystal: { at: [34, 9.5], h: 10 },
+    liftLamp: { at: [42, 13.5], h: 7.5 },
+    runeLamp: { at: [30, 25], h: 9 },
+  },
+  light: {
+    sources: ['crystal'],
+    lanes: [['crystal', 'spot'], ['spot', 'liftLamp'], ['spot', 'runeLamp']],
+  },
+  edges: [
+    { from: 'start', to: 'j1', via: [[12, 29.5]] },
+    { from: 'j1', to: 'brink', via: [[17.5, 34]], margin: 2.5 },
+    { from: 'brink', to: 'sky', kind: 'drop' },
+    { from: 'j1', to: 'runeA', via: [[19, 27.5]], margin: 3 },
+    { name: 'hollow-runes', from: 'runeA', to: 'runeB', kind: 'rune' },
+    { from: 'runeB', to: 'spot', via: [[31.5, 15.5]], margin: 3 },
+    { from: 'spot', to: 'liftFoot', via: [[37, 15.5]], margin: 3 },
+    { name: 'light-lift', from: 'liftFoot', to: 'liftTop', kind: 'lift', power: 'liftLamp' },
+    { from: 'liftTop', to: 'home', via: [[45.5, 24.5]], margin: 4 },
+    { from: 'j1', to: 'runeS', via: [[19.5, 31.5]], margin: 3, route: 'secret' },
+    { name: 'secret-runes', from: 'runeS', to: 'runeT', kind: 'rune', power: 'runeLamp', route: 'secret' },
+    { name: 'terrace', from: 'runeT', to: 'home', via: [[41, 33.5], [45, 31.5]], margin: 4, route: 'secret' },
+  ],
+  defaults: [
+    { node: 'j1', from: 'start-j1', to: 'j1-brink' },
+    { node: 'j1', from: 'hollow-runes', to: 'j1-brink' },
+  ],
+  collectibles: [{ edge: 'terrace', at: 0.45 }],
+  lands: [{ at: [10, 22], r: 4.5, h: 4.2 }, { at: [33, 20], r: 3.5, h: 3.5 }, { at: [44, 35], r: 4.5, h: 9 }],
+  decor: { bigTrees: [[10, 22, 7], [44, 35, 7]], tod: 0.18 },
+  solution: [
+    // A guide at the shelf's fork sends everyone through the runes into the hollow.
+    { driftling: 0, guide: 'j1', point: 'runeA' },
+    // The next carries a prism down to the spot: the lift and the secret runes light up.
+    { driftling: 1, skill: 'prism' },
+    // Then the guide turns the rest onto the secret runes (quicker, and past the treasure)…
+    { driftling: 0, guide: 'j1', point: 'runeS', after: { tick: 1300 } },
+    // …and follows them once the last is past.
+    { driftling: 0, release: true, after: { tick: 1950 } },
+  ],
+}

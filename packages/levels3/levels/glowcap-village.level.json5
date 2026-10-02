@@ -1,0 +1,86 @@
+// Glowcap Village: a mushroom village at night, on two tiers. Home is the lantern house past
+// the gap at the top of the village. From the lane under the portal, two ways climb there:
+//   east, along the lane: an old plank over the creek (it holds four crossings), the square
+//         with its treasure, and a bounce cap up to the far end of the high street
+//   north: a bounce cap straight up to the high caps, where a bridge of spirit glass crosses
+//         to the high street, and the path doubles back to the brink
+// Either way, at the top a gap waits for a builder. Left alone, four cross the plank and wait
+// at the gap; the rest, turned back at the fallen plank, bounce up north and walk off the
+// brink.
+{
+  id: 'v3-glowcap-village',
+  name: 'Glowcap Village',
+  world: 'mushroom',
+  hint: 'The old plank only holds four. Spirit glass holds everyone, once a lantern wakes it.',
+  driftlings: 18,
+  quota: 12,
+  release: 1.5,
+  time: 360,
+  par: 110,
+  stars: [25150, 29900],
+  skills: { guide: 2, lantern: 1, builder: 1 },
+  nodes: {
+    start: { at: [8, 36], h: 0, entrance: true },
+    a: { at: [16, 36], h: 0 },
+    // North: the cap up, the high caps, the glass.
+    b1: { at: [19.5, 31], h: 0 },
+    c: { at: [22, 26.5], h: 4 },
+    brink: { at: [24.5, 20], h: 4 },
+    sky: { at: [23.5, 15.5], h: -8, void: true },
+    glassA: { at: [27, 27], h: 4 },
+    glassB: { at: [34, 27.5], h: 4 },
+    // East: the lane, the plank, the square, the second cap.
+    bankW: { at: [23.5, 37.5], h: 0 },
+    bankE: { at: [28, 37.5], h: 0 },
+    b2: { at: [35, 36], h: 0 },
+    e2: { at: [37.5, 32.5], h: 4 },
+    // The high street, the gap, home.
+    e: { at: [38, 28.5], h: 4 },
+    bank: { at: [42, 28], h: 4 },
+    bank2: { at: [46, 28], h: 4 },
+    home: { at: [52, 30], h: 4.5, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'a', via: [[12, 35.5]] },
+    { from: 'a', to: 'b1', via: [[17.5, 33]] },
+    { name: 'north-cap', from: 'b1', to: 'c', kind: 'bounce' },
+    { from: 'c', to: 'brink', via: [[23.5, 23]], margin: 3 },
+    { from: 'brink', to: 'sky', kind: 'drop' },
+    { from: 'c', to: 'glassA', via: [[24.5, 27]] },
+    { name: 'glass', from: 'glassA', to: 'glassB', kind: 'spirit', route: 'hard' },
+    { from: 'glassB', to: 'e', via: [[36, 28]] },
+    { from: 'a', to: 'bankW', via: [[20, 37.5]] },
+    { name: 'old-plank', from: 'bankW', to: 'bankE', kind: 'crumble', crossings: 4 },
+    { name: 'square', from: 'bankE', to: 'b2', via: [[31.5, 38]] },
+    { name: 'east-cap', from: 'b2', to: 'e2', kind: 'bounce' },
+    { from: 'e2', to: 'e', margin: 3 },
+    { from: 'e', to: 'bank', via: [[40, 28]] },
+    { name: 'gap', from: 'bank', to: 'bank2', kind: 'bridge' },
+    { from: 'bank2', to: 'home', via: [[49, 28.5]] },
+  ],
+  defaults: [
+    { node: 'a', from: 'start-a', to: 'a-bankW' },
+    { node: 'a', from: 'a-bankW', to: 'a-b1' },
+    { node: 'c', from: 'north-cap', to: 'c-glassA' },
+    { node: 'c', from: 'c-glassA', to: 'c-brink' },
+    { node: 'e', from: 'e-bank', to: 'e2-e' },
+  ],
+  collectibles: [{ edge: 'square', at: 0.5 }],
+  lands: [
+    { at: [10, 28], r: 4.5, h: 0.2 },
+    { at: [31.5, 22], r: 3.5, h: 4.2 },
+    { at: [44, 36], r: 4.5, h: 4 },
+    { at: [12, 44], r: 4, h: 0 },
+  ],
+  brooks: [[[26, 30], [25.8, 34], [25.8, 41], [26.5, 46]]],
+  decor: { bigTrees: [[10, 28, 9], [44, 36, 8], [31.5, 22, 8]], mushrooms: 14 },
+  solution: [
+    // A guide at the lane's fork sends everyone north, up the cap. The next carries a lantern
+    // (given at the cap, so it's first up) to wake the glass, and a builder's kit for the gap.
+    { driftling: 0, guide: 'a', point: 'b1' },
+    { driftling: 1, skill: 'lantern', near: 'b1', within: 4 },
+    { driftling: 1, skill: 'builder' },
+    // Once the last is past the fork, the guide follows.
+    { driftling: 0, release: true, after: { tick: 2400 } },
+  ],
+}

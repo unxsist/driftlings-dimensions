@@ -93,9 +93,13 @@ def shoot(name, q=86, trim=False):
     pack(name, q=q)
 
 
-def pale_wood(name="wood", grain=1.0):
-    """Pale honey wood with soft grain (the mockups' wood is light and creamy, not orange)."""
-    m = wood_mat(name, light="#f5e8d0", mid="#ead6b2", dark="#d6bb92", grain_scale=grain, weather=0.45)
+def pale_wood(name="wood", grain=1.0, warm=False):
+    """Pale honey wood with soft grain (the mockups' wood is light and creamy, not orange);
+    `warm` for the boards that carry text (signs, the shelf), a touch more honey so they don't wash out."""
+    if warm:
+        m = wood_mat(name, light="#f1dcb4", mid="#e3c595", dark="#cba574", grain_scale=grain, weather=0.5)
+    else:
+        m = wood_mat(name, light="#f5e8d0", mid="#ead6b2", dark="#d6bb92", grain_scale=grain, weather=0.45)
     # Calmer grain: stretch the streaks longer and thinner.
     mp = next(n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeMapping")
     mp.inputs["Scale"].default_value = (0.07, 3.2, 1.0)
@@ -104,7 +108,7 @@ def pale_wood(name="wood", grain=1.0):
 
 def bark_mat(name="bark"):
     """Weathered bark over honey wood: rough brown patches, a few cracks (noise-masked)."""
-    m = pale_wood(name, grain=2.0)
+    m = pale_wood(name, grain=2.0, warm=True)
     nt = m.node_tree
     b = nt.nodes.get("Principled BSDF")
     base_link = b.inputs["Base Color"].links[0]
@@ -143,9 +147,10 @@ def bark_mat(name="bark"):
 def log_moss(a, b, r, up=Vector((0, 1, 0)), amount=0.4, seed=1, count=6000, n=900):
     """Clumps of fuzzy moss on a log from a to b (radius r), on the side facing `up` (for a log
     seen from the front: its top edge). Random points on the surface, noise-clustered."""
-    mm = felt_mat("moss", "#6f9e3a", fuzz=1.0)
-    mm2 = felt_mat("moss2", "#8cb84e", fuzz=1.0)
+    mm = felt_mat("moss", "#5f8f32", fuzz=1.0)
+    mm2 = felt_mat("moss2", "#7aa845", fuzz=1.0)
     rng = random.Random(seed)
+    n *= 3
     axis = (b - a).normalized()
     u = (up - axis * up.dot(axis)).normalized()
     v = axis.cross(u)
@@ -157,8 +162,8 @@ def log_moss(a, b, r, up=Vector((0, 1, 0)), amount=0.4, seed=1, count=6000, n=90
         if noise.noise(Vector((p.x * 0.5 + seed, p.y * 0.5, p.z * 0.5))) < 1 - amount * 2.4:
             continue
         nrm = u * math.cos(ang) + v * math.sin(ang)
-        s = rng.uniform(0.035, 0.075)
-        parts.append(uvsphere("mo", s, (8, 6), tuple(p + nrm * (r + s * 0.3)), mat=mm if rng.random() < 0.7 else mm2))
+        s = rng.uniform(0.02, 0.045)
+        parts.append(uvsphere("mo", s, (8, 6), tuple(p + nrm * (r + s * 0.1)), mat=mm if rng.random() < 0.7 else mm2))
     if parts:
         mo = join(parts, "moss")
         add_fuzz(mo, count=count, length=0.028)
@@ -360,11 +365,21 @@ def knot(name="knot", r=0.5, k=140):
     front shows): laid over the beam where a rope ties on. The hanging end leaves from the bottom."""
     scene()
     rm = rope_mat()
-    rr = r + 0.05
-    turns, pitch = 3, 0.13
-    n = 24 * turns
-    pts = [Vector((-pitch * turns / 2 + pitch * turns * i / n, math.sin(TAU * i / 24) * rr, math.cos(TAU * i / 24) * rr)) for i in range(n + 1)]
-    tube("wrap", pts, 0.06, rm, res=4)
+    rope_r = 0.075
+    rr = r + rope_r * 0.8
+    turns, pitch = 3, 0.17
+    n = 48 * turns
+    # The helix the rope follows, then three strands twisted round it (so it reads as rope, not rods).
+    path = [Vector((-pitch * turns / 2 + pitch * turns * i / n, math.sin(TAU * i / 48) * rr, math.cos(TAU * i / 48) * rr)) for i in range(n + 1)]
+    for strand in range(3):
+        pts = []
+        for i, p in enumerate(path):
+            t = (path[min(i + 1, n)] - path[max(i - 1, 0)]).normalized()
+            nrm = Vector((0, p.y, p.z)).normalized()
+            b = t.cross(nrm)
+            ph = i * 0.55 + strand * TAU / 3
+            pts.append(p + (nrm * math.cos(ph) + b * math.sin(ph)) * rope_r * 0.55)
+        tube(f"strand{strand}", pts, rope_r * 0.52, rm, res=2, bevel_res=3)
     hold = bpy.data.materials.new("hold")
     hold.use_nodes = True
     nt = hold.node_tree
@@ -389,7 +404,7 @@ def eyelet(name="eyelet", k=200):
 
 def tag(name="tag", k=150):
     scene()
-    wm = pale_wood("wood", grain=1.6)
+    wm = pale_wood("wood", grain=1.6, warm=True)
     w, h = 1.3, 0.92
     board = outline_prism("tag", densify(rounded_rect(w, h, 0.22, 10, wobble=0.02, seed=4), 0.04), 0.24, wm, bevel=0.08, segs=4)
     cam(w + 0.12, h + 0.12, k)
@@ -439,7 +454,7 @@ def knob(name="knob", k=150):
 def board(name, w, h, seed=1, k=140, depth=0.3):
     """A board in pale honey wood (shelf, sign, plank buttons), with a soft irregular outline."""
     scene()
-    wm = pale_wood("wood")
+    wm = pale_wood("wood", warm=True)
     out = densify(rounded_rect(w, h, min(h * 0.3, 0.38), 12, wobble=0.04, seed=seed), max(0.05, 2 * (w + h) / 260))
     b = outline_prism("board", out, depth, wm, bevel=0.08, segs=4)
     mod = b.modifiers.new("rm", 'REMESH')

@@ -7,7 +7,7 @@
 .ls.peek .frame { opacity: 0.16; }
 .ls.peek-all .frame { opacity: 0; }
 .ls.peek .frame .peek { opacity: 1; }
-.ls .frame { position: relative; width: min(1120px, calc((100vw - 20px) / var(--lf-ui-scale))); height: min(800px, calc((100vh - 20px) / var(--lf-ui-scale))); display: grid; grid-template-rows: auto minmax(0, 1fr) 84px; zoom: var(--lf-ui-scale); animation: ls-drop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); transition: opacity 0.25s; }
+.ls .frame { position: relative; width: min(1120px, calc((100vw - 20px) / var(--lf-ui-scale))); height: min(800px, calc((100vh - 20px) / var(--lf-ui-scale))); display: grid; grid-template-rows: auto minmax(0, 1fr) 84px; grid-template-columns: minmax(0, 1fr); zoom: var(--lf-ui-scale); animation: ls-drop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); transition: opacity 0.25s; }
 @keyframes ls-drop { from { transform: translateY(-24px); opacity: 0; } }
 :root.lf-still .ls .frame { animation: none; }
 
@@ -117,6 +117,8 @@
   .ls .cols > .col + .col { border-left: 0; padding-left: 0; }
   .ls .tabs { padding: 0 30px; gap: 4px; }
   .ls .tab { font-size: 17px; padding: 0 8px 14px; }
+  .ls .tab:not(.on) span { display: none; }
+  .ls .foot .apply { margin-left: 8px; } .ls .foot button { font-size: 18px; }
   .ls .board { inset: 36px 34px 38px; padding: 12px 14px; }
   .ls .foot { padding: 18px 20px 0; }
 }

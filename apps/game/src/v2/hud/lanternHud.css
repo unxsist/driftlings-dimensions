@@ -39,9 +39,9 @@
 .lh .sign .sr { right: -30px; top: -6px; width: 66px; rotate: -24deg; z-index: 4; }
 
 /* The four main discs on a short log, hung from the beam. */
-.lh .perch { position: absolute; top: 110px; right: 64px; width: 420px; z-index: 3; }
+.lh .perch { position: absolute; top: 110px; right: 56px; width: 450px; z-index: 3; }
 .lh .perch .discs { position: absolute; left: 50%; bottom: 22%; translate: -50% 0; display: flex; gap: 6px; }
-.lh .perch .kd { width: 76px; height: 76px; }
+.lh .perch .kd { width: 84px; height: 84px; }
 
 /* The skill shelf. */
 .lh .shelf { --sd: 96px; position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 14px 30px 12px; max-width: calc(100vw / var(--lf-ui-scale) - 12px); }
@@ -119,7 +119,7 @@
 @keyframes lh-fade { from { opacity: 0; } }
 .lh .card { position: relative; width: min(560px, 100%); animation: lh-swing 0.9s cubic-bezier(0.3, 1.45, 0.5, 1); }
 @keyframes lh-swing { from { transform: rotate(-7deg); opacity: 0; } 40% { opacity: 1; } }
-.lh .card .title { position: relative; z-index: 2; margin: 0 auto -18px; width: fit-content; min-width: 54%; max-width: 92%; text-align: center; font-weight: 600; font-size: 30px; line-height: 1.05; color: var(--lf-ink-strong); padding: 2px 24px 0; text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85); }
+.lh .card .title { position: relative; z-index: 2; margin: 0 auto -18px; width: fit-content; min-width: 68%; max-width: 92%; text-align: center; font-weight: 600; font-size: 30px; line-height: 1.05; color: var(--lf-ink-strong); padding: 2px 24px 0; text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85); }
 .lh .card .board { padding: 24px 18px 10px; text-align: center; }
 .lh .card .sub { font-family: var(--lf-body); font-size: 15px; font-weight: 800; color: var(--lf-ink-3); }
 .lh .card .stars { display: flex; justify-content: center; align-items: flex-end; gap: 2px; margin: 4px 0 2px; }

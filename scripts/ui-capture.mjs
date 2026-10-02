@@ -1,10 +1,11 @@
 // The UI pass: every screen at desktop and tablet sizes, plus side-by-side sheets against the
 // three mockups (docs/art/ref/ui-*-lantern-felt.png).
 //   node scripts/ui-capture.mjs <round> [part,part…] [--sizes=desktop,tablet,portrait] [--port=5175]
+// Every shot also checks the rigging (window.__rigCheck, ui/hang.ts) and lists loose ropes.
 //   parts: loading, menu, galaxy, hud, aim, markers, results, settings, intro, pause
 // Writes docs/ui-pass/<round>/<size>/<part>.jpg and docs/ui-pass/<round>/vs-*.jpg.
 import { chromium } from "playwright-core";
-import { mkdirSync, existsSync } from "node:fs";
+import { mkdirSync, existsSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const args = process.argv.slice(2);
@@ -15,7 +16,7 @@ const only = pos[1];
 const want = (k) => !only || only.split(",").includes(k);
 const PORT = flag("port", "5175");
 const BASE = `http://localhost:${PORT}`;
-const SIZES = flag("sizes", "desktop,tablet").split(",");
+const SIZES = flag("sizes", "desktop,tablet,portrait").split(",");
 const OUT = `docs/ui-pass/${ROUND}`;
 
 const VIEW = {
@@ -42,8 +43,12 @@ async function newPage(size, extraSettings = {}) {
   page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("rtt()")) console.log(`[console ${size}] ${m.text().slice(0, 200)}`); });
   return { ctx, page };
 }
+/** Every rope must be tied to its anchor (ui/hang.ts checkRigging): problems go to rig-check.txt. */
+const rigProblems = [];
 const shot = async (page, size, name) => {
   mkdirSync(`${OUT}/${size}`, { recursive: true });
+  const bad = await page.evaluate(() => (window.__rigCheck ? window.__rigCheck() : ["no __rigCheck on this page"])).catch((e) => [`check failed: ${e.message}`]);
+  for (const b of bad) rigProblems.push(`${size}/${name}: ${b}`);
   await page.screenshot({ path: `${OUT}/${size}/${name}.jpg`, type: "jpeg", quality: 84 });
   console.log("shot", size, name);
 };
@@ -121,27 +126,23 @@ for (const size of SIZES) {
       await page.evaluate(() => { window.__v2.cam.follow = null; window.__v2.setSpeed(1); });
     }
     if (want("markers")) {
-      await page.evaluate(() => { window.__v2.solve(); window.__v2.setSpeed(3); });
-      await page.waitForFunction(() => document.querySelector(".lh-world .mk .fuse") || document.querySelectorAll(".lh-world .mk .badge").length >= 2, null, { timeout: 120000 }).catch(() => console.log("no markers seen"));
-      await page.evaluate(() => window.__v2.setSpeed(0.2));
-      await page.evaluate(() => {
-        const v = window.__v2, m = document.querySelector(".lh-world .mk");
-        if (!m) return;
-        // Follow the Driftling under the first marker (nearest by screen position).
-        const r = m.getBoundingClientRect();
-        let best = -1, bd = 1e9;
-        for (let i = 0; i < 40; i++) {
-          const p = v.driftlings.positionOf?.(i); if (!p) continue;
-          const q = p.clone().project(v.rig.camera);
-          const d = Math.hypot((q.x * 0.5 + 0.5) * innerWidth - (r.left + r.width / 2), (-q.y * 0.5 + 0.5) * innerHeight - r.bottom);
-          if (d < bd) { bd = d; best = i; }
-        }
-        v.cam.follow = () => { const p = v.driftlings.positionOf(best); return p ? p.clone() : null; };
-        v.rig.zoom = v.rig.zoomGoal = 0.55;
-      });
-      await page.waitForTimeout(1800);
+      // Give the Driftling nearest the middle a rope and light its fuse: a climber badge and a
+      // countdown over its head, then follow it slowly.
+      await page.evaluate(() => { const v = window.__v2; v.cam.follow = () => { const p = v.driftlings.positionOf(1); return p ? p.clone() : null; }; v.rig.zoom = v.rig.zoomGoal = 0.55; v.setSpeed(0.3); });
+      await page.waitForTimeout(1500);
+      for (const s of ["climber", "floater", "bomber"]) {
+        await page.evaluate((s) => window.__v2.select(s), s);
+        await aimAtDriftling(page);
+        await page.waitForTimeout(300);
+        await page.evaluate(() => window.__v2.act());
+        await page.waitForTimeout(250);
+      }
+      await page.evaluate(() => window.__v2.select("guide"));
+      await page.mouse.move(5, 450);
+      await page.waitForTimeout(1600);
+      console.log("markers", await page.evaluate(() => document.querySelectorAll(".lh-world .mk").length));
       await shot(page, size, "markers");
-      await page.evaluate(() => { window.__v2.cam.follow = null; });
+      await page.evaluate(() => { window.__v2.cam.follow = null; window.__v2.setSpeed(1); });
     }
     if (want("results")) {
       await page.evaluate(() => { window.__v2.solve(); window.__v2.setSpeed(8); });
@@ -178,6 +179,8 @@ for (const size of SIZES) {
   }
 }
 await browser.close();
+writeFileSync(`${OUT}/rig-check.txt`, rigProblems.length ? rigProblems.join("\n") + "\n" : "every rope is tied to its anchor\n");
+console.log(rigProblems.length ? `RIGGING: ${rigProblems.length} problem(s), see ${OUT}/rig-check.txt` : "rigging: every rope tied on");
 
 // Side-by-side sheets: our screen | the mockup (desktop).
 const FONT = "/System/Library/Fonts/Supplemental/Arial.ttf";

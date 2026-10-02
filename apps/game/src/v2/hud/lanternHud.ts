@@ -192,9 +192,9 @@ export class LanternHud {
     const sk = this.el.querySelector<HTMLElement>(".shelf");
     if (!sk) return;
     const scale = settings().access.uiScale || 1;
-    const room = innerWidth / scale - 24 - 420;
+    const room = innerWidth / scale - 24 - 400;
     const n = Math.max(1, this.skills.length);
-    const sd = Math.max(58, Math.min(104, room / n - 16));
+    const sd = Math.max(58, Math.min(116, room / n - 16));
     sk.style.setProperty("--sd", `${Math.round(sd)}px`);
   }
 
@@ -390,7 +390,7 @@ export function hudCard(cls: string, title: string, body: string, parent: Elemen
   const wrap = document.createElement("div");
   wrap.className = `card-wrap ${cls}`;
   wrap.innerHTML = `
-    <div class="card" role="dialog" aria-modal="true" aria-label="${title.replace(/"/g, "&quot;")}" data-hang="beam" data-eyes="25%,75%" data-eye-y="20" data-sway="0.25">
+    <div class="card" role="dialog" aria-modal="true" aria-label="${title.replace(/"/g, "&quot;")}" data-hang="beam" data-eyes="19%,81%" data-eye-y="22" data-sway="0.25">
       <div class="title sp-sign">${title}</div>
       <div class="board sp-panel">${body}</div>
     </div>`;

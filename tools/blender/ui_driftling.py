@@ -150,7 +150,7 @@ def main():
             pack("head_home", q=88)
         if wanted("head_ghost") or wanted("head_home"):
             # A pale felt silhouette with a hint of the bob's shape, as in the mockup's empty slots.
-            magick(staged("head_home"), "-colorspace", "gray", "-level", "10%,92%", "+level-colors", "#a8916f,#f1e0c2",
+            magick(staged("head_home"), "-colorspace", "gray", "-level", "10%,92%", "+level-colors", "#8f7658,#e2cba6",
                    staged("head_home"), "-compose", "copy_opacity", "-composite", "-channel", "A", "-evaluate", "multiply", "0.88", "+channel", staged("head_ghost"))
             pack("head_ghost", q=86)
         if wanted("head_lost"):

@@ -122,7 +122,7 @@ function place(src: Object3D, mat: Mat, at: Vector3, s = 1, yaw = 0, byName: Rec
 // ─── Worlds ─────────────────────────────────────────────────────────────────
 type Shrine = { world: string; slot: number; level: string | null; pos: Vector3; light: Mesh; hit: Mesh; lit: boolean };
 interface World {
-  id: string; name: string; centre: Vector3; group: Group; shrines: Shrine[]; open: boolean; isles: { g: Group; y: number; ph: number }[]; home?: { at: Vector3; size: number; isle: Object3D };
+  id: string; centre: Vector3; group: Group; shrines: Shrine[]; open: boolean; isles: { g: Group; y: number; ph: number }[]; home?: { at: Vector3; size: number; isle: Object3D };
   /** Each island's outline in the galaxy (its box's corners: rock, roots and everything on it), for framing the camera and keeping tags off it. */
   outline: Vector3[][];
 }
@@ -155,7 +155,7 @@ const kitList = ["meadow", "crystal", "cloud", "mushroom", "cove"] as const;
 /** The galaxy camera's resting angle (islands are laid out so none overlap from here). */
 const SLANT = { yaw: 0.25, pitch: 0.42 };
 
-function buildWorld(id: string, name: string, centre: Vector3, seed: number): World {
+function buildWorld(id: string, centre: Vector3, seed: number): World {
   const p = PALETTE[id]!, r = rng(seed);
   const group = new Group();
   group.position.copy(centre);
@@ -201,7 +201,7 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
     }
   }
   const dust: { s: Vector3; size: number }[] = [];
-  const w: World = { id, name, centre, group, shrines: [], open: own.length > 0, isles: [], outline: [] };
+  const w: World = { id, centre, group, shrines: [], open: own.length > 0, isles: [], outline: [] };
   spots.forEach((s, k) => {
     // Each island on its own group, so it can bob on its own swell.
     const isle = new Group();
@@ -428,11 +428,11 @@ function thread(a: Vector3, b: Vector3, hex: string, strength: number, lift = 2.
   return new Mesh(new TubeGeometry(curve, 48, radius, 6, false), m);
 }
 
-const meadow = buildWorld("meadow", "The Meadow", new Vector3(-16, 0, 10), 7);
-const crystal = buildWorld("crystal", "Crystal Caverns", new Vector3(-30, 6, -22), 11);
-const cloud = buildWorld("cloud", "Cloud Sea Ruins", new Vector3(4, 14, -40), 17);
-const mushroom = buildWorld("mushroom", "Mushroom Forest", new Vector3(28, 3, -8), 23);
-const cove = buildWorld("cove", "Coral Cove", new Vector3(30, -4, 28), 29);
+const meadow = buildWorld("meadow", new Vector3(-16, 0, 10), 7);
+const crystal = buildWorld("crystal", new Vector3(-30, 6, -22), 11);
+const cloud = buildWorld("cloud", new Vector3(4, 14, -40), 17);
+const mushroom = buildWorld("mushroom", new Vector3(28, 3, -8), 23);
+const cove = buildWorld("cove", new Vector3(30, -4, 28), 29);
 // Scenery by the worlds: a castle village, a windmill hamlet, a temple… and rock shards everywhere.
 const neighbours = await addNeighbours(worlds, scene, Math.atan2(Math.cos(SLANT.yaw), Math.sin(SLANT.yaw)));
 // A few Driftlings strolling round each open world's home island.

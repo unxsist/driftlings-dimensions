@@ -30,7 +30,6 @@ export const grassGlow = uniform(0);
 export interface SkyTone { zen: string; mid: string; hor: string }
 export interface Theme {
   id: ThemeId;
-  name: string;
   /** Default time of day (0 dusk … 1 noon), unless the level sets one. */
   tod: number;
   sky: { dusk: SkyTone; day: SkyTone; below: string;
@@ -83,7 +82,7 @@ const MEADOW_COLORS: Theme["colors"] = {
  * grass), warm coral-rose rock below, turquoise water, a peach-to-rose sky low in the evening.
  */
 const COVE: Theme = {
-  id: "cove", name: "Coral Cove", tod: 0.3,
+  id: "cove", tod: 0.3,
   sky: { dusk: { zen: "#3c3496", mid: "#e46a9c", hor: "#ffb47a" }, day: { zen: "#6a7ae6", mid: "#ff9cb4", hor: "#ffd9a6" }, below: "#f2a6b6" },
   hemi: ["#ffe2cc", "#5868a8"], hemiK: 0.95, sunColor: "#ffb27a", sunK: 1.25, night: false,
   colors: {
@@ -99,7 +98,7 @@ const COVE: Theme = {
 
 export const THEMES: Record<ThemeId, Theme> = {
   meadow: {
-    id: "meadow", name: "The Meadow", tod: 0.42,
+    id: "meadow", tod: 0.42,
     sky: { dusk: { zen: "#2a2070", mid: "#b05ab0", hor: "#ff8a6a" }, day: { zen: "#b09ae0", mid: "#ffbc96", hor: "#ffe2b0" }, below: "#e0b4b4",
       // A clear, joyful blue (the title island): no warm horizon, which would mix with the blue to
       // grey, and deep enough that the tone mapping's paling of bright colours still leaves it blue.
@@ -111,7 +110,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 0.8, grassGlow: 0, grassK: 1, pathDirt: 1, cliffStone: 1, flowerK: 2.2, flowerSize: 1.7, flowerTint: { bell_blue: "#f08cb4" },
   },
   crystal: {
-    id: "crystal", name: "Crystal Caverns", tod: 0.16,
+    id: "crystal", tod: 0.16,
     sky: { dusk: { zen: "#141a4a", mid: "#4a3a8e", hor: "#c77aa8" }, day: { zen: "#3a2a9a", mid: "#a060e0", hor: "#ff90c0" }, below: "#b08ae8" },
     hemi: ["#b4b4ff", "#24205a"], hemiK: 0.8, sunColor: "#e0c8ff", sunK: 0.7, night: false,
     colors: {
@@ -124,7 +123,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     butterflies: false, fireflies: [240, 2], motes: [0.55, 0.95, 1], haze: 0.55, grassGlow: 0.38, grassK: 0.35,
   },
   cloud: {
-    id: "cloud", name: "Cloud Sea Ruins", tod: 0.62,
+    id: "cloud", tod: 0.62,
     sky: { dusk: { zen: "#3458c0", mid: "#e8a0bc", hor: "#ffcfa8" }, day: { zen: "#4668f0", mid: "#b49af6", hor: "#ffd4ac" }, below: "#c0a0f4" },
     hemi: ["#fff2e0", "#8a98d0"], hemiK: 0.7, sunColor: "#ffe8c8", sunK: 1.1, night: false,
     colors: {
@@ -137,7 +136,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     butterflies: true, fireflies: [40, 0.5], motes: [1, 0.85, 0.9], haze: 0.2, grassGlow: 0, grassK: 0.85,
   },
   mushroom: {
-    id: "mushroom", name: "Mushroom Forest", tod: 0.04,
+    id: "mushroom", tod: 0.04,
     sky: { dusk: { zen: "#0a0630", mid: "#2a1270", hor: "#7a2a90" }, day: { zen: "#140a40", mid: "#3a1a80", hor: "#9a3aa0" }, below: "#10143a" },
     hemi: ["#8f9aff", "#1a1438"], hemiK: 1.4, sunColor: "#aebfff", sunK: 2.2, night: true,
     colors: {

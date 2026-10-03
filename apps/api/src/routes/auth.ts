@@ -8,6 +8,7 @@ import { esc, fail, readBytes, readJson, safeRedirect, str } from "../http";
 import { magicLinkMail } from "../mail";
 import { OAUTH_PROVIDERS, authorizeUrl, exchange, type OAuthProvider } from "../oauth";
 import { nameProblem, profane, tidyName } from "../words";
+import { pageLang, pageWords } from "../i18n";
 
 /** Sign-in: anonymous players, renames, magic links, Google and Discord, one-time codes. */
 export const auth = new Hono<AppEnv>();
@@ -87,16 +88,17 @@ function backToGame(appUrl: string, redirect: string, hash: string) {
  */
 auth.get("/api/auth/email/verify", (c) => {
   const t = (c.req.query("token") ?? "").slice(0, 100);
+  const lang = pageLang(c.req.header("accept-language")), words = pageWords(lang);
   c.header("Cache-Control", "no-store");
   c.header("Referrer-Policy", "no-referrer");
   return c.html(`<!doctype html>
-<html lang="en">
+<html lang="${lang}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Signing in to Driftlings</title>
+<title>${esc(words.signInTitle)}</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:18px/1.4 system-ui,sans-serif;background:#f6e3d6;color:#4a3328}button{font:inherit;padding:.6em 1.4em;border-radius:999px;border:0;background:#6b3fa0;color:#fff;cursor:pointer}</style>
 </head>
 <body>
-<form method="post" action="/api/auth/email/verify"><input type="hidden" name="token" value="${esc(t)}"><button>Sign in to Driftlings</button></form>
+<form method="post" action="/api/auth/email/verify"><input type="hidden" name="token" value="${esc(t)}"><button>${esc(words.signIn)}</button></form>
 <script>document.forms[0].submit();</script>
 </body>
 </html>

@@ -3,23 +3,23 @@ import type { AppEnv } from "../context";
 import { normaliseCode } from "../crypto";
 import { esc } from "../http";
 import { levelByCode, thumbUrl } from "../levelStore";
+import { pageLang, pageWords, type PageLang } from "../i18n";
 
 /**
  * `GET /l/:code`: the share link. A tiny page with OpenGraph and Twitter tags (so the link
  * unfurls with the island's title, author and picture in chats), which sends people on to play.
+ * Its few words are in the visitor's language (`Accept-Language`; a chat app's unfurler, which
+ * sends none, gets English).
  */
 export const share = new Hono<AppEnv>();
 
-const WORLD_NAMES: Record<string, string> = { meadow: "the Meadow", crystal: "the Crystal Caverns", cloud: "the Cloud Sea", mushroom: "the Mushroom Forest",
-  cove: "Coral Cove",
-};
-
-function page(o: { title: string; description: string; image: string | null; url: string; go: string }): string {
+function page(o: { lang: PageLang; title: string; description: string; image: string | null; url: string; go: string }): string {
+  const [before, after] = pageWords(o.lang).drifting;
   const image = o.image
     ? `<meta property="og:image" content="${esc(o.image)}">\n<meta name="twitter:image" content="${esc(o.image)}">\n<meta name="twitter:card" content="summary_large_image">`
     : `<meta name="twitter:card" content="summary">`;
   return `<!doctype html>
-<html lang="en">
+<html lang="${o.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -42,7 +42,7 @@ ${image}
 </style>
 </head>
 <body>
-<p>Drifting over to <a href="${esc(o.go)}">${esc(o.title)}</a>…</p>
+<p>${esc(before)}<a href="${esc(o.go)}">${esc(o.title)}</a>${esc(after)}</p>
 <script>location.replace(${JSON.stringify(o.go).replace(/</g, "\\u003c")});</script>
 </body>
 </html>
@@ -55,8 +55,11 @@ share.get("/l/:code", async (c) => {
   const code = normaliseCode(c.req.param("code"));
   const row = code ? await levelByCode(ctx, code) : undefined;
   c.header("X-Content-Type-Options", "nosniff");
+  c.header("Vary", "Accept-Language");
+  const lang = pageLang(c.req.header("accept-language"));
+  const words = pageWords(lang);
   if (!row || row.status !== "live" || row.author_banned) {
-    const html = page({ title: "Driftlings: Dimensions", description: "This island has drifted away. There are plenty more to explore.", image: null, url: `${publicUrl}/l/${encodeURIComponent(c.req.param("code"))}`, go: `${appUrl}/` });
+    const html = page({ lang, title: "Driftlings: Dimensions", description: words.gone, image: null, url: `${publicUrl}/l/${encodeURIComponent(c.req.param("code"))}`, go: `${appUrl}/` });
     return c.html(html, 404);
   }
   const thumb = thumbUrl(row.thumb_key);
@@ -64,8 +67,9 @@ share.get("/l/:code", async (c) => {
   c.header("Cache-Control", "public, max-age=300");
   return c.html(
     page({
-      title: `${row.title}, by ${row.author_name}`,
-      description: `A Driftlings island in ${WORLD_NAMES[row.world] ?? "the sky"}.${about}`,
+      lang,
+      title: words.by(row.title, row.author_name),
+      description: `${words.island(row.world)}${about}`,
       image: thumb ? `${publicUrl}${thumb}` : null,
       url: `${publicUrl}/l/${row.code}`,
       go: `${appUrl}/play.html?ugc=${row.code}`,

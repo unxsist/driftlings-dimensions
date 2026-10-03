@@ -347,6 +347,24 @@ describe("share page", () => {
     expect(r.text).toContain("drifted away");
     expect((await h.call("GET", "/l/not-a-code")).status).toBe(404);
   });
+
+  it("speaks the visitor's language (Accept-Language), English for anyone else", async () => {
+    const h = await setup();
+    const a = await h.anon();
+    const { code } = await h.publish(a.token, fakeSpec({ name: "Mossy Hill" }));
+    const nl = await h.call("GET", `/l/${code}`, { headers: { "accept-language": "nl-NL,nl;q=0.9,en;q=0.8" } });
+    expect(nl.text).toContain('<html lang="nl">');
+    expect(nl.text).toContain(`Mossy Hill, door ${a.player.name}`);
+    expect(nl.text).toContain("Een Driftlings-eiland");
+    expect(nl.headers.get("vary")).toContain("Accept-Language");
+    const de = await h.call("GET", `/l/${code}`, { headers: { "accept-language": "es;q=0.9, de;q=0.8" } });
+    expect(de.text).toContain(`Mossy Hill, von ${a.player.name}`);
+    const fr = await h.call("GET", "/l/ZZZZZZZZ", { headers: { "accept-language": "fr-BE" } });
+    expect(fr.text).toContain("partie à la dérive");
+    const other = await h.call("GET", `/l/${code}`, { headers: { "accept-language": "ja" } });
+    expect(other.text).toContain('<html lang="en">');
+    expect(other.text).toContain(`Mossy Hill, by ${a.player.name}`);
+  });
 });
 
 describe("the app", () => {

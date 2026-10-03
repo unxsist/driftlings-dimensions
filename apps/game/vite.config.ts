@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from "vite";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { bootScript } from "./src/v2/i18n/boot";
 
 /** Dev only: the level-graph page saves level files straight back to packages/levels3/levels. */
 function levelSaver(): Plugin {
@@ -28,8 +29,19 @@ function levelSaver(): Plugin {
   };
 }
 
+/**
+ * Every page's first words in the player's language before the game's code arrives: a small
+ * inline script at the foot of the page (src/v2/i18n/boot.ts) swaps the `data-i18n` text.
+ */
+function i18nBoot(): Plugin {
+  return {
+    name: "driftlings-i18n-boot",
+    transformIndexHtml: () => [{ tag: "script", children: bootScript(), injectTo: "body" }],
+  };
+}
+
 export default defineConfig({
-  plugins: [levelSaver()],
+  plugins: [levelSaver(), i18nBoot()],
   server: {
     port: 5173,
     // The community API (`pnpm dev:api`) on the same origin in dev.

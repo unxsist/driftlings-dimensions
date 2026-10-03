@@ -7,7 +7,7 @@ import { livenKitMaterial } from "./kitLife";
  * with its pivot at the base centre. Loaded once, cloned per use. A kit that isn't there (yet)
  * just yields nothing, and callers fall back to their own simple shapes.
  */
-export type KitName = "meadow" | "crystal" | "cloud" | "mushroom" | "items" | "galaxy";
+export type KitName = "meadow" | "crystal" | "cloud" | "mushroom" | "items" | "galaxy" | "clutter";
 
 const cache = new Map<KitName, Promise<Map<string, Object3D>>>();
 

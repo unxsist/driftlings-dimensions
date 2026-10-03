@@ -1,5 +1,6 @@
 import type { Object3D } from "three/webgpu";
 import type { PropSpec, WeatherSpec } from "@driftlings/levels3";
+import type { Landmarks } from "./village";
 
 /**
  * A decor prop the level places (LevelSpec v2 `props`): a kit part ("props_meadow" or "meadow")
@@ -22,6 +23,12 @@ export interface WorldDef {
   theme?: string;
   /** On the island, away from its rim (for scattering props). */
   onLand?(x: number, z: number): boolean;
+  /** Distance to the island's edge, negative inside (its rim is where it nears 0). */
+  edgeAt?(x: number, z: number): number;
+  /** Where the level's homes, junctions and ways are (the homesteads gather round them). */
+  landmarks?: Landmarks;
+  /** Spots to keep clear of generated clutter (x, z, radius): a scene's own set pieces. */
+  clearings?: [number, number, number][];
   /** Spirit structures (levels with lanterns). */
   spiritFieldUrl?: string;
   size: [number, number, number];

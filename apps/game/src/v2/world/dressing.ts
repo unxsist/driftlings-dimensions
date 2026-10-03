@@ -14,6 +14,7 @@ import { buildGrotto } from "./grotto";
 import { buildVillage, type Landmarks } from "./village";
 import { buildForestLife, planForestLife } from "./forestLife";
 import { propFootprints } from "./kitCatalog";
+import { buildHomestead, type Standing } from "./homestead";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { placeProps } from "./placedProps";
 import { disposeObject } from "./dispose";
@@ -35,12 +36,18 @@ export interface DressOptions {
   terrain?: Terrain;
   /** Where the level's homes and path nodes are (the Mushroom villages gather round the homes). */
   landmarks?: Landmarks;
-  /** Leave out the Mushroom village (a teaching demo's tiny island has no room for it). */
+  /** Leave out the Mushroom village and the homesteads (a teaching demo's tiny island has no room). */
   noVillage?: boolean;
 }
 
 /** Grass is scattered at the densest setting; the density setting draws a share of it. */
 const GRASS_MAX = 1.5;
+
+/** Ground a level's placed props cover (radius at scale 1), for the homesteads to keep clear of. */
+const PROP_ROOM: Record<string, number> = {
+  cottage: 2.7, windmill_body: 2.4, pine_a: 1.0, pine_b: 1.2, fence: 1.05, picket_fence: 1.05, lantern_post: 0.5, boulder_a: 0.7, boulder_b: 1.0,
+  sheep: 0.6, beehive_skep: 0.5, beehive_box: 0.5, well: 1.0, garden_patch: 1.3, washing_line: 1.55,
+};
 
 /**
  * Dress an island in the shell: its terrain, the big props and rocks (merged), grass, flowers and
@@ -139,7 +146,10 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
     return Math.sqrt(d);
   };
   if (theme.rockTint !== "#ffffff") for (const r of rockSrc) tintRock(r, theme.rockTint);
+  /** What stands on the island already (the homesteads keep clear of it). */
+  const standing: Standing[] = [];
   for (const [x, z, sc] of def.rocks(rr, pathDist)) {
+    standing.push({ name: "rock", x, z, r: sc * 0.9 });
     const r = rockSrc[Math.floor(rr() * rockSrc.length)]!.clone();
     r.position.set(x, groundHeight(x, z) - 0.08, z);
     r.scale.setScalar(sc);
@@ -151,7 +161,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   // Grass is scattered at the densest setting; the density setting draws a share of it.
   // The Mushroom forest's Driftlings live in villages: built before the grass, which keeps off
   // its ponds and tables (`userData.bare`), and before the scatter, which keeps off all of it.
-  const village = theme.id === "mushroom" && !o.noVillage ? await buildVillage(def, o.paths, pathDist, o.landmarks) : null;
+  const village = theme.id === "mushroom" && !o.noVillage ? await buildVillage(def, o.paths, pathDist, o.landmarks ?? def.landmarks) : null;
   // Its small life (frogs, snails) gets little clearings in the grass too.
   const handProps = propFootprints(def.props);
   const lifePlan = theme.id === "mushroom" ? planForestLife(def, pathDist, village?.userData.frogSpots ?? [], [...(village?.userData.taken ?? []), ...handProps]) : null;
@@ -206,7 +216,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const mushrooms = await makeMushrooms(mushSpots);
   root.add(mushrooms.group);
 
-  const themeUpdate = await scatterTheme(root as never, theme, def, pathDist, [...(village?.userData.taken ?? []), ...handProps, ...(lifePlan?.clearings ?? [])]);
+  const scatter = await scatterTheme(root as never, theme, def, pathDist, [...(village?.userData.taken ?? []), ...handProps, ...(lifePlan?.clearings ?? [])]);
+  const themeUpdate = scatter.update;
   // The Crystal Caverns lie in a grotto; the Mushroom forest's Driftlings live in villages.
   const grotto = theme.id === "crystal" ? await buildGrotto(def, renderer) : null;
   if (grotto) root.add(grotto.group);
@@ -214,6 +225,10 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   // And its small life: frogs, snails, moths, spores.
   const forestLife = lifePlan ? await buildForestLife(def, lifePlan) : null;
   if (forestLife) root.add(forestLife.group);
+  // Homesteads round the homes and junctions, and lush rims: every world but the Mushroom forest.
+  standing.push(...scatter.placed, ...(def.props ?? []).map((p) => ({ name: p.part, x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) })));
+  const homestead = !o.noVillage && q.get("homestead") !== "0" ? await buildHomestead({ def, theme, paths: o.paths, pathDist, standing, marks: o.landmarks ?? def.landmarks }) : null;
+  if (homestead) root.add(homestead);
   const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
     const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
     return sp.clone().setY(sp.y + 1.1);

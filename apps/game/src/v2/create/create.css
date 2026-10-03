@@ -323,7 +323,8 @@
 .ce.upright .ce-status { left: 10px; translate: none; bottom: calc(var(--rail-h) + var(--drawer-h) + 8px); min-width: 0; max-width: calc(100% - 96px); padding: 8px 12px 6px; }
 .ce.upright .ce-rail { top: auto; left: 0; right: 0; bottom: 0; flex-direction: row; padding: 0; height: var(--rail-h); }
 .ce.upright .ce-rail-in { flex: 1; flex-direction: row; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; padding: 4px 10px 0; }
-.ce.upright .ce-tool { width: 76px; }
+.ce.upright .ce-tool { width: auto; min-width: 76px; }
+.ce.upright .ce-tool .nm { padding: 0 7px; }
 .ce.upright .ce-panel { left: 0; right: 0; width: auto; top: auto; bottom: calc(var(--rail-h) - 8px); height: calc(var(--drawer-h) + 30px); border-width: 26px; transition: height 0.28s cubic-bezier(0.3, 1.2, 0.5, 1); }
 .ce.upright .ce-grip { display: block; position: absolute; top: -22px; left: 50%; translate: -50% 0; width: 96px; height: 44px; border: 0; background: none; }
 .ce.upright .ce-grip i { display: block; width: 56px; height: 7px; margin: 14px auto; border-radius: 4px; background: rgba(138, 84, 40, 0.5); }

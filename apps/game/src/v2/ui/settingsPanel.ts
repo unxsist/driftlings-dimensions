@@ -346,8 +346,11 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       const pills = row.querySelector<HTMLElement>(":scope > .sg");
       const first = pills?.firstElementChild as HTMLElement | null, last = pills?.lastElementChild as HTMLElement | null;
       if (!first || !last) continue;
-      row.classList.remove("stack");
-      if (last.offsetTop > first.offsetTop + 4) row.classList.add("stack");
+      const wraps = () => last.offsetTop > first.offsetTop + 4;
+      row.classList.remove("stack", "tight");
+      if (wraps()) row.classList.add("stack");
+      // Still two lines under the label: the pills a little closer, so they stay one row where they can.
+      if (wraps()) row.classList.add("tight");
     }
   }
 

@@ -30,6 +30,7 @@
 /* The plush: its top stands --head above the tab row (placed over the open tab by settingsPanel.ts). */
 .ls .tabs > .peek { position: absolute; bottom: 40px; width: var(--plush); translate: -50% 0; z-index: -1; transition: left 0.3s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .ls .tab .tb { width: 54px; right: -26px; top: -16px; }
+.ls .tab.on { padding-right: 26px; }
 
 /* The box: the felt board, the log frame over its edges, anchors on the top and bottom logs (their
    places scale with the logs' thickness). */
@@ -143,6 +144,8 @@
 .ls .sg { display: inline-flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
 .ls .sg button { min-height: 38px; padding: 2px 8px; border-width: 4px 9px; border-image-width: 50% 18px; font-weight: 600; font-size: 15.5px; color: var(--lf-ink-3); cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.2)); }
 .ls .sg button.on { color: #fff; text-shadow: 0 1px 2px rgba(40, 60, 20, 0.5); }
+.ls .row.tight > .sg { gap: 2px; }
+.ls .row.tight > .sg button { padding: 2px 4px; border-width: 4px 7px; font-size: 15px; }
 
 /* Keys: rows with wooden keycaps. */
 .ls .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }

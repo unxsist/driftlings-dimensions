@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
-import { CELLS_PER_UNIT, DensityField, Mat, SUB, addPlank, carveSphere, cutPlank, deserializeField, meshChunk } from "@driftlings/field";
+import { CELL, CELLS_PER_UNIT, CHUNK, DensityField, Mat, SUB, addPlank, carveSphere, cutPlank, deserializeField, meshChunk } from "@driftlings/field";
+import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 
 /**
  * Terrain worker: owns a copy of the density field, loaded from the same baked bytes as
@@ -10,6 +11,21 @@ let field: DensityField | null = null;
 /** The other phase's terrain (echo levels): used to mark surfaces both phases share. */
 let other: DensityField | null = null;
 const post = (m: unknown, t: Transferable[] = []) => (self as unknown as Worker).postMessage(m, t);
+/** World y of the rock's top under the land (the island's root rim; from the page). */
+let rootTop = -Infinity;
+
+/**
+ * The root's rock, wholly under the land, is only ever seen from afar and never carved: its
+ * chunks are thinned to about a quarter of their triangles (within 5 cm; their borders kept, so
+ * neighbouring chunks still meet).
+ */
+function thin(ci: number, m: { positions: Float32Array; indices: Uint32Array }) {
+  if (!MeshoptSimplifier.supported || m.indices.length < 300) return m.indices;
+  const top = (field!.oy + (field!.chunkCoords(ci)[1] + 1) * CHUNK) * CELL;
+  if (top > rootTop - 1) return m.indices;
+  const [idx] = MeshoptSimplifier.simplify(m.indices, m.positions, 3, Math.floor(m.indices.length / 12) * 3, 0.05, ["LockBorder", "ErrorAbsolute"]);
+  return idx;
+}
 
 function meshAndPost(chunks: number[]) {
   const out = [];
@@ -19,6 +35,7 @@ function meshAndPost(chunks: number[]) {
     // nothing: an empty mesh, without the work.
     const e = field!.quiet(ci) ? null : field!.extract(ci);
     const m = e ? meshChunk(e.d, e.m, e.origin, e.size) : { positions: new Float32Array(0), normals: new Float32Array(0), mats: new Float32Array(0), indices: new Uint32Array(0) };
+    m.indices = thin(ci, m);
     // 1 where the other phase has a surface here too; the ghost only paints what differs.
     const shared = new Float32Array(m.positions.length / 3);
     if (other) {
@@ -39,7 +56,7 @@ function meshAndPost(chunks: number[]) {
     out.push({ ci, ...m, shared });
     transfer.push(m.positions.buffer, m.normals.buffer, m.mats.buffer, m.indices.buffer, shared.buffer);
   }
-  post({ type: "meshes", meshes: out, dims: [field!.cx, field!.cy, field!.cz] }, transfer);
+  post({ type: "meshes", meshes: out, dims: [field!.cx, field!.cy, field!.cz], oy: field!.oy }, transfer);
 }
 
 type Brush =
@@ -61,10 +78,16 @@ function applyTo(f: DensityField, brushes: Brush[]) {
   }
 }
 
+/** Messages are handled in turn, once the simplifier's ready (it's quick to start). */
+let queue: Promise<unknown> = MeshoptSimplifier.ready.catch(() => {});
 self.onmessage = (ev: MessageEvent) => {
-  const msg = ev.data;
+  queue = queue.then(() => handle(ev.data));
+};
+
+function handle(msg: { type: string; [k: string]: any }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   if (msg.type === "load") {
     const t0 = performance.now();
+    rootTop = msg.rootTop ?? -Infinity;
     field = deserializeField(new Uint8Array(msg.bytes));
     other = msg.otherBytes ? deserializeField(new Uint8Array(msg.otherBytes)) : null;
     if (other && msg.otherBrushes) applyTo(other, msg.otherBrushes);
@@ -86,4 +109,4 @@ self.onmessage = (ev: MessageEvent) => {
     post({ type: "carved", cells: n, chunks: dirty.length });
     meshAndPost(dirty);
   }
-};
+}

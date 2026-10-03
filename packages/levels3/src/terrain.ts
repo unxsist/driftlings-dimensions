@@ -269,7 +269,8 @@ export class TerrainGen {
   material(x: number, y: number, z: number): number {
     for (const w of this.walls) if (this.wallSdf(w, x, y, z) < 0.2) return Mat.CRUMBLE;
     const h = this.h[this.cell(x, z)]!;
-    if (Number.isNaN(h)) return Mat.STONE;
+    // Deep under the land (the root): stone, and no brook reaches down here.
+    if (Number.isNaN(h) || y < h - 4) return Mat.STONE;
     if (this.brooks.some((b) => this.brookSdf(b, x, y, z) < 0.35)) return Mat.SAND;
     return y > h - 1.6 ? Mat.SOIL : Mat.STONE;
   }
@@ -327,7 +328,7 @@ function smooth01(a: number, b: number, x: number) {
 
 /** Convenience: the scene with its size filled in. */
 export function sceneOf(t: TerrainGen): SdfScene {
-  return { size: t.size, floor: t.floor, sdf: (x, y, z) => t.sdf(x, y, z), material: (x, y, z) => t.material(x, y, z) };
+  return { size: t.size, floor: t.floor, fineBelow: t.root.rim - 3, sdf: (x, y, z) => t.sdf(x, y, z), material: (x, y, z) => t.material(x, y, z) };
 }
 
 export type { EdgeGeo };

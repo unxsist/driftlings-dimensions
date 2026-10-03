@@ -65,9 +65,10 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   // Start parsing the models while the terrain is baked and meshed (they're downloading already).
   const treeP = loadTree(), bigsP = themedBigs(theme), rockP = loadRocks();
   const propsP = def.props?.length ? placeProps(def.props, groundHeight) : null;
-  const terrain = o.terrain ?? new Terrain((await def.field).slice());
-  // The rock the island hangs from: its strata and shading.
+  const terrain = o.terrain ?? new Terrain((await def.field).slice(), undefined, def.root?.rim);
+  // The rock the island hangs from: its strata and shading, and its batches.
   setRootLook(terrain.material as MeshStandardNodeMaterial, def.root);
+  terrain.rootTop = def.root?.rim ?? -Infinity;
   const spiritBytes = def.spiritFieldUrl ? new Uint8Array(await (await fetch(def.spiritFieldUrl)).arrayBuffer()) : null;
   root.add(terrain.group);
   // Spirit levels: the spirit structures, meshed like terrain and drawn as aurora glass.

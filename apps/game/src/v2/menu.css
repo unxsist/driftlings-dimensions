@@ -9,8 +9,10 @@
 .mm > * { pointer-events: auto; }
 
 /* The logo: free over the sky, a warm glow behind it, drifting a little. */
-.mm .title { position: absolute; top: clamp(8px, 3vh, 40px); left: clamp(12px, 3vw, 64px); width: min(34vw, 540px); margin: 0; pointer-events: none; }
-.mm .title::before { content: ""; position: absolute; inset: -14% -10%; background: radial-gradient(closest-side, rgba(255, 228, 176, 0.55), rgba(255, 200, 150, 0.18) 60%, transparent); filter: blur(6px); z-index: -1; }
+/* On a short screen it shrinks with the height, so it never fills the screen. A soft rose-and-lilac
+   glow behind it, faint enough that the blue sky shows through. */
+.mm .title { position: absolute; top: clamp(8px, 3vh, 40px); left: clamp(12px, 3vw, 64px); width: min(34vw, 540px, 76vh); margin: 0; pointer-events: none; }
+.mm .title::before { content: ""; position: absolute; inset: -14% -10%; background: radial-gradient(closest-side, rgba(255, 214, 232, 0.26), rgba(196, 158, 255, 0.12) 60%, transparent); filter: blur(6px); z-index: -1; }
 .mm .title .logo { display: block; width: 100%; filter: drop-shadow(0 10px 18px rgba(70, 30, 70, 0.35)) drop-shadow(0 2px 3px rgba(60, 30, 40, 0.3)); animation: mm-float 7s ease-in-out infinite alternate; }
 @keyframes mm-float { from { translate: 0 0; rotate: -0.6deg; } to { translate: 0 -8px; rotate: 0.5deg; } }
 
@@ -19,7 +21,7 @@
 .mm .way > * { pointer-events: auto; }
 .mm .way .post { position: absolute; inset: 0; border-style: solid; border-color: transparent; border-width: 210px 0 482.5px; border-image: url(/ui/kit/wayfinder.webp) 420 0 965 0 fill / 210px 0 482.5px stretch; filter: drop-shadow(0 18px 22px rgba(60, 30, 60, 0.32)); pointer-events: none; animation: mm-bob 9s ease-in-out infinite alternate; }
 @keyframes mm-bob { from { translate: 0 0; } to { translate: 0 -5px; } }
-.mm .way .sitter { position: absolute; left: 30px; bottom: 236px; width: 62px; z-index: 3; rotate: -4deg; pointer-events: none; animation: mm-bob 9s ease-in-out infinite alternate; }
+.mm .way .sitter { position: absolute; left: calc(50% - 160px); bottom: 236px; width: 62px; z-index: 3; rotate: -4deg; pointer-events: none; animation: mm-bob 9s ease-in-out infinite alternate; }
 
 /* The planks. Each is its own button: the sprite on ::before (mirrored for the ones pointing
    left, so the label stays the right way round), two nails where it meets the post. */
@@ -62,8 +64,8 @@
 .mm .menu .tag:hover .ic, .mm .menu .tag:focus-visible .ic { rotate: -8deg; transition: rotate 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .mm .menu .tag.glow { filter: drop-shadow(0 0 4px #fff3c0) drop-shadow(0 0 12px rgba(255, 200, 100, 0.85)); animation: mm-glow 2.6s ease-in-out infinite alternate; }
 @keyframes mm-glow { from { filter: drop-shadow(0 0 3px #fff3c0) drop-shadow(0 0 8px rgba(255, 200, 100, 0.6)); } to { filter: drop-shadow(0 0 6px #fff3c0) drop-shadow(0 0 18px rgba(255, 200, 100, 0.95)); } }
-.mm .menu .tag[disabled] { cursor: default; filter: saturate(0.55) brightness(0.96); animation: none; }
-.mm .menu .tag[disabled] .lb, .mm .menu .tag[disabled] .ic { opacity: 0.5; }
+/* Not now (soon, or disabled): a plain stone plank (tagHtml), its brown ink as clear as the rest. */
+.mm .menu .tag[disabled] { cursor: default; animation: none; }
 .mm .menu .tag .soon-tag { position: absolute; right: 8px; top: -10px; font-size: 13px; padding: 1px 6px; color: var(--lf-ink-3); rotate: 8deg; z-index: 4; }
 
 /* Fireflies round the lantern and the islet. */
@@ -89,9 +91,25 @@
 .mm .card .actions button { display: inline-flex; align-items: center; gap: 8px; font-family: var(--lf-title); font-weight: 600; font-size: 20px; color: #fff; cursor: pointer; padding: 6px 22px; text-shadow: 0 1px 2px rgba(30, 60, 20, 0.5); }
 .mm .card .actions .bi { width: 30px; height: 30px; margin: -6px 0; }
 
-/* Narrow screens: the logo across the top, the signpost under it in the middle. */
-@media (max-width: 900px) {
-  .mm .title { left: 50%; right: auto; translate: -50% 0; width: min(86vw, 460px); top: max(8px, env(safe-area-inset-top)); }
+/* Fork: on a short screen (fitMenu) the planks fork off both sides of the post, each half a plank
+   below the last, the left-pointing ones left of it and the right-pointing ones right, their square
+   ends nailed over the post. The post loses its plain middle and the lantern (the second plank
+   hangs where it was), keeping its cap, arm and islet. Too little room for the plush to sit. */
+.mm .way.fork { width: 600px; min-height: 633px; padding: 70px 0 0; }
+.mm .way.fork .post { left: calc(50% - 190px); right: auto; width: 380px; border-width: 150px 0 482.5px; border-image-slice: 300 0 965 0 fill; border-image-width: 150px 0 482.5px;
+  clip-path: polygon(0 0, 100% 0, 100% 101px, 323px 101px, 323px 152px, 100% 152px, 100% 100%, 0 100%); }
+.mm .way.fork .sitter { display: none; }
+.mm .way.fork .menu { gap: 0; }
+.mm .way.fork .menu .tag { margin-top: -28px; --tilt: 0deg; }
+.mm .way.fork .menu .tag:first-child { margin-top: 0; }
+.mm .way.fork .menu .tag.l { --dx: -134px; }
+.mm .way.fork .menu .tag.r { --dx: 142px; }
+.mm .way.fork .menu .tag:nth-child(4n + 3) { --tilt: 1deg; }
+.mm .way.fork .menu .tag:nth-child(4n) { --tilt: -1deg; }
+
+/* Upright, narrow screens: the logo across the top, the signpost under it in the middle. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .mm .title { left: 50%; right: auto; translate: -50% 0; width: min(86vw, 460px, 44vh); top: max(8px, env(safe-area-inset-top)); }
   .mm .way { right: 50%; translate: 50% 0; }
 }
 

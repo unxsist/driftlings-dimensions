@@ -1,6 +1,7 @@
 // The title island (main menu backdrop, not in the campaign), laid out for the menu's camera
-// (from the south, the menu on the right): the lantern-tree home on the left, the portal in the
-// middle, a campfire glade in front, a brook falling off the right. Driftlings stroll home forever.
+// (from the south-west, the menu on the right): the lantern-tree home on the left, the portal right
+// of it with the campfire glade in the path's curve beside it (menu.ts), a brook falling off the
+// right. Driftlings stroll home forever.
 {
   id: "v3-title-island",
   name: "Driftlings Reignited",

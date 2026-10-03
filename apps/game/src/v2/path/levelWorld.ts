@@ -122,7 +122,7 @@ export function worldDefOf(gen: Generated, field: Promise<Uint8Array>): WorldDef
     edgeAt: (x, z) => t.edgeAt(x, z),
     landmarks: landmarksOf(gen.level),
     // The title island's glade, where the main menu lights its campfire (menu.ts).
-    clearings: gen.spec.id === "v3-title-island" ? [[24, 33, 3.4]] : undefined,
+    clearings: gen.spec.id === "v3-title-island" ? [[29.3, 21.5, 3.4]] : undefined,
     trees: d.trees,
     rocks: () => d.rocks,
     mushrooms: d.mushrooms,

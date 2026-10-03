@@ -48,27 +48,6 @@ export class SkyWhale implements Life {
 
 // ─── Clouds ──────────────────────────────────────────────────────────────────
 
-/** Soft felt clouds drifting slowly round the island, out beyond it and below its rim. */
-export class Cloudlets implements Life {
-  private ones: { ang: number; R: number; y: number; s: number; w: number; seed: number }[] = [];
-
-  constructor(private herd: Herd, private at: number, n: number, private f: Field, colour: Color) {
-    for (let k = 0; k < n; k++) {
-      this.ones.push({ ang: (k / n) * TAU + f.rnd() * 0.5, R: reach(f) * (1.25 + f.rnd() * 1.1) + 5, y: f.top - 2.5 - f.rnd() * 12, s: 3 + f.rnd() * 5, w: 0.0035 + f.rnd() * 0.003, seed: f.rnd() * 100 });
-      herd.tint(at + k, colour);
-    }
-  }
-
-  update(t: number, dt: number) {
-    const f = this.f;
-    this.ones.forEach((o, i) => {
-      o.ang += o.w * dt;
-      this.herd.place(this.at + i, f.island.cx + Math.cos(o.ang) * o.R, o.y + Math.sin(t * 0.1 + o.seed) * 0.4, f.island.cz + Math.sin(o.ang) * o.R, o.s, o.seed, 0, 0);
-      this.herd.pose(this.at + i, 0, 0, 0, 0, 0, 0, 0, Math.sin(t * 0.2 + o.seed) * 0.03);
-    });
-  }
-}
-
 // ─── Flocks ──────────────────────────────────────────────────────────────────
 
 /** Now and then a flock of swifts crosses the sky high over the island in a loose V. */

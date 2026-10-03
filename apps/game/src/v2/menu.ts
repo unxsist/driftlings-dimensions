@@ -1,5 +1,5 @@
 import "./menu.css";
-import { Vector3 } from "three/webgpu";
+import { Box3, Vector3 } from "three/webgpu";
 import { PathSim } from "@driftlings/pathsim";
 import { createRenderer } from "./gfx/renderer";
 import { buildWorld } from "./world/world";
@@ -22,13 +22,14 @@ import { preload } from "./gfx/assets";
 import { worldModels } from "./world/themeDecor";
 import { themeOf } from "./world/theme";
 import { initNet } from "./net";
+import { MenuView, type ViewAngle } from "./menuView";
 
 // A sign-in link may come back here (#auth=…): finish it, and send any queued runs.
 void initNet();
 
 /**
  * The main menu: the title island, alive — driftlings stroll from the portal over the brook to the
- * lantern-tree home, friends sit round a crackling campfire, the camera drifts round at dusk — with
+ * lantern-tree home, friends sit round a crackling campfire, the camera sways in clear noon light — with
  * the logo over the sky and the menu as a wayfinder: a signpost on a little floating islet of its
  * own, a plank for every way you can go.
  */
@@ -62,24 +63,32 @@ const driftlings = await driftlingsP;
 world.scene.add(driftlings.group);
 const { entrance, homes } = await stageLevel(world.scene, level);
 driftlings.exitHub = homes[0]?.tree.hub ?? null;
-const fireAt = new Vector3(24, def.heightAt(24, 33), 33);
+/**
+ * The view: from the south-west, square on to the portal, swaying a little to and fro. It frames
+ * the island's subjects (MenuView) in the room the menu leaves free: the lantern-tree home on the
+ * left, the portal right of it with the friends round the fire beside it, Driftlings walking out
+ * past them, and the sky with its far islands above. On a screen too narrow for that, it looks
+ * from the west instead, where the home stands in front of the portal.
+ */
+const ANGLE: ViewAngle = { yaws: [-0.6, -1.25], sway: 0.13, pitch: 0.42 };
+/** How far the mouse turns the view each way (radians), within the sway. */
+const NUDGE = 0.03;
+// The campfire glade: by the portal, in the path's curve (the level's clearing, levelWorld.ts).
+const fireAt = new Vector3(29.3, def.heightAt(29.3, 21.5), 21.5);
 const fire = new Campfire(fireAt);
 fire.group.scale.setScalar(1.5);
 world.scene.add(fire.group);
 // Friends round the fire, the camera's side left open so the flames show.
-const friends = new CampfireFriends(await DriftlingParade.load("/assets/driftling.glb"), fireAt, def.heightAt, { count: 4, radius: 1.7, open: 0.12 });
+const friends = new CampfireFriends(await DriftlingParade.load("/assets/driftling.glb"), fireAt, def.heightAt, { count: 4, radius: 1.7, open: ANGLE.yaws[0] });
 world.scene.add(friends.group);
-
-// The view: the island sits to the right of the menu, the camera drifting slowly round it.
-// Low and close on the lantern tree and the campfire, with the sky (and its far islands) above.
-const PITCH = -0.24;
-const mid = new Vector3(17, def.heightAt(17, 27) + 1.5, 27);
-const focusFor = (_yaw: number) => mid.clone();
-rig.goal.copy(focusFor(0));
-rig.target.copy(rig.goal);
-rig.zoom = rig.zoomGoal = 0.48;
-rig.pitchBias = PITCH;
-let yaw = 0;
+/** What the view keeps whole and in the clear: the home tree, the portal, and the friends round the fire. */
+const subjects = [
+  ...homes.map((h) => h.tree.group),
+  entrance.group,
+  new Box3().setFromCenterAndSize(fireAt.clone().setY(fireAt.y + 0.5), new Vector3(4.2, 1.2, 4.2)),
+];
+const frame = new MenuView(rig, subjects, ANGLE);
+let yaw = frame.yaw;
 let drift = 0;
 
 let sim = new PathSim(level, 1);
@@ -106,9 +115,12 @@ export interface MenuItem {
   /** The picture at the tag's left: a rendered icon, or a Driftling head. */
   icon: KitIcon | "head" | "heads";
   color: FeltColor;
-  /** Not ready yet: the tag shows, greyed, with a "soon" note, and does nothing. */
+  /** Not ready yet: the tag shows on a plain stone plank, with a "soon" note, and does nothing. */
   soon?: boolean;
+  /** Shown, but can't be used now: a plain stone plank, still easy to read. */
   disabled?: boolean;
+  /** Left off the signpost (Continue, until there's a level to go back to). */
+  hidden?: boolean;
   go?(): void;
 }
 /**
@@ -119,7 +131,8 @@ export interface MenuItem {
  */
 export const MENU_ITEMS: MenuItem[] = [
   { id: "play", label: "Play", icon: "play", color: "moss", go: () => playLevel(firstUnstarred) },
-  { id: "continue", label: "Continue", icon: "head", color: "sky", disabled: !last || !campaign.includes(last), go: () => last && playLevel(last) },
+  // Before the first level there's nothing to go back to (and Play starts it), so no plank yet.
+  { id: "continue", label: "Continue", icon: "head", color: "sky", hidden: !last || !campaign.includes(last), go: () => last && playLevel(last) },
   { id: "galaxy", label: "Galaxy", icon: "planet", color: "lilac", go: () => (location.href = "/galaxy.html") },
   { id: "create", label: "Create", icon: "hammer", color: "butter", go: () => (location.href = "/create.html") },
   { id: "community", label: "Community", icon: "heads", color: "pink", go: () => (location.href = "/community.html") },
@@ -127,13 +140,18 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: "credits", label: "Credits", icon: "book", color: "coral", go: () => credits() },
 ];
 
+/** Side by side (the logo top left, the signpost on the right), or stacked on an upright, narrow screen. */
+const stacked = matchMedia("(max-width: 900px) and (orientation: portrait)");
 const ui = document.createElement("div");
 ui.className = "mm lf";
 const iconOf = (it: MenuItem) =>
   it.icon === "head" ? headImg("home", "ic") : it.icon === "heads" ? `<span class="ic heads">${headImg("home")}${headImg("home")}${headImg("home")}</span>` : kitIcon(it.icon, "ic");
-/** A plank: the first points left (toward the island, the way in), then they alternate. */
+/**
+ * A plank: the first points left (toward the island, the way in), then they alternate. Soon and
+ * disabled tags are plain stone planks, their ink as clear as the rest.
+ */
 const tagHtml = (it: MenuItem, i: number) =>
-  `<button class="tag ${i % 2 ? "r" : "l"}${it.id === "play" ? " glow" : ""}${it.soon ? " soon" : ""}" data-id="${it.id}" data-felt="${it.soon ? "stone" : it.color}" style="--i:${i}" ${it.disabled || it.soon ? "disabled" : ""}>
+  `<button class="tag ${i % 2 ? "r" : "l"}${it.id === "play" ? " glow" : ""}${it.soon ? " soon" : ""}" data-id="${it.id}" data-felt="${it.soon || it.disabled ? "stone" : it.color}" style="--i:${i}" ${it.disabled || it.soon ? "disabled" : ""}>
     <span class="lash" aria-hidden="true"></span>${iconOf(it)}<span class="lb">${it.label}</span>${it.soon ? '<span class="soon-tag sp-tag">soon</span>' : ""}</button>`;
 ui.innerHTML = `
   <h1 class="title"><img class="logo" src="/ui/logo_driftlings.webp" alt="Driftlings: Dimensions"></h1>
@@ -141,10 +159,11 @@ ui.innerHTML = `
     <div class="post" aria-hidden="true"></div>
     <i class="sp-plush sitter" aria-hidden="true"></i>
     <span class="flies" aria-hidden="true">${"<i></i>".repeat(7)}</span>
-    <nav class="menu" aria-label="Main menu">${MENU_ITEMS.map(tagHtml).join("")}</nav>
+    <nav class="menu" aria-label="Main menu"></nav>
   </div>
   <div class="foot">Driftlings: Dimensions · preview${last && campaign.includes(last) ? ` · last played: ${last.replace(/-/g, " ")}` : ""}</div>`;
 document.body.appendChild(ui);
+const nav = ui.querySelector<HTMLElement>(".menu")!;
 const tagOf = (id: string) => ui.querySelector<HTMLButtonElement>(`.tag[data-id="${id}"]`);
 const tags = () => [...ui.querySelectorAll<HTMLButtonElement>(".tag")];
 function wireTag(t: HTMLButtonElement) {
@@ -156,31 +175,53 @@ function wireTag(t: HTMLButtonElement) {
     it.go?.();
   };
 }
-tags().forEach(wireTag);
+/** Nail the planks to the post: every tag that isn't hidden, alternating left and right in order. */
+function plantTags() {
+  const focused = (document.activeElement as HTMLElement | null)?.dataset?.id;
+  nav.innerHTML = MENU_ITEMS.filter((it) => !it.hidden).map(tagHtml).join("");
+  tags().forEach(wireTag);
+  if (focused) tagOf(focused)?.focus();
+}
+plantTags();
 
-/** Enable, re-label or re-target a menu tag (the hook for Create and Community). */
+/** Enable, re-label, re-target, show or hide a menu tag (the hook for Create and Community). */
 export function setMenuItem(id: string, change: Partial<Omit<MenuItem, "id">>) {
   const i = MENU_ITEMS.findIndex((m) => m.id === id);
   if (i < 0) return;
   MENU_ITEMS[i] = { ...MENU_ITEMS[i]!, ...change };
-  const old = tagOf(id);
-  if (!old) return;
-  const tpl = document.createElement("template");
-  tpl.innerHTML = tagHtml(MENU_ITEMS[i]!, i).trim();
-  const fresh = tpl.content.firstElementChild as HTMLButtonElement;
-  old.replaceWith(fresh);
-  wireTag(fresh);
+  plantTags();
+  fitMenu();
 }
 
-/** The signpost (and on narrow screens the logo over it) shrinks to fit short screens (resize only). */
+/**
+ * The signpost (and when stacked, the logo over it) fits the screen, and the view frames the
+ * island in the room the menu leaves. On a short screen, where a straight column of planks would
+ * come out too small to read or tap, the planks fork off both sides of the post instead, each
+ * half a plank below the last (`.fork`), on a post without its plain middle.
+ */
 function fitMenu() {
   const way = ui.querySelector<HTMLElement>(".way")!;
   const title = ui.querySelector<HTMLElement>(".title")!;
   // offsetHeight is in the element's own (unzoomed) px; the UI scale multiplies on top.
   const k = uiScale();
-  const narrow = innerWidth <= 900;
-  const room = innerHeight - 16 - (narrow ? title.getBoundingClientRect().bottom + 12 : 0);
-  way.style.setProperty("--fit", String(Math.min(1, room / (way.offsetHeight * k), (innerWidth - 24) / (way.offsetWidth * k))));
+  const t = title.getBoundingClientRect();
+  // Side by side, the post stands on the screen's foot with a little sky over its cap, clear of
+  // its bob (5 px), so the cap is never cut off.
+  const tall = stacked.matches ? innerHeight - 16 - t.bottom - 12 : way.getBoundingClientRect().bottom - 14;
+  const wide = stacked.matches ? innerWidth - 24 : innerWidth - t.right - 16 - Math.min(64, Math.max(8, innerWidth * 0.03));
+  const fitOf = () => Math.min(1, tall / (way.offsetHeight * k), wide / (way.offsetWidth * k));
+  way.classList.remove("fork");
+  const straight = fitOf();
+  way.classList.add("fork");
+  const forked = fitOf();
+  const fork = straight < 0.62 && forked > straight;
+  way.classList.toggle("fork", fork);
+  way.style.setProperty("--fit", String(fork ? forked : straight));
+  // The room the menu leaves the island: under the logo, or (if that's roomier) between the logo
+  // and the signpost; stacked, everywhere under the logo, round the signpost.
+  const post = way.getBoundingClientRect(), m = 16;
+  if (stacked.matches) frame.fit({ left: m, top: t.bottom + m, right: innerWidth - m, bottom: innerHeight - m });
+  else frame.fit({ left: m, top: t.bottom + m, right: post.left - m, bottom: innerHeight - m }, { left: t.right + m, top: m, right: post.left - m, bottom: innerHeight - m });
 }
 fitMenu();
 addEventListener("resize", fitMenu);
@@ -235,7 +276,12 @@ addEventListener("pointermove", (e: PointerEvent) => {
   mouse.y = e.clientY / innerHeight - 0.5;
 });
 const still = () => settings().access.reduceMotion;
-(window as unknown as Record<string, unknown>).__menu = { world, rig, get sim() { return sim; } };
+(window as unknown as Record<string, unknown>).__menu = {
+  world, rig, view: ANGLE, frame, entrance, homes, fireAt, fire, friends, ground: def.heightAt, fitMenu,
+  get sim() { return sim; },
+  get drift() { return drift; },
+  set drift(v: number) { drift = v; },
+};
 // Every Driftling the island sends out, made now, and drawn once in the first frame.
 driftlings.prepare(level.driftlings);
 const warmSet = [world.scene, ...driftlings.specimens()];
@@ -265,13 +311,17 @@ renderer.setAnimationLoop(() => {
     view.sync();
     if (sim.finished || sim.stats.saved >= level.driftlings - 2) again();
   }
-  // A slow sway to and fro (the portal stays left, the home right).
+  // A slow sway to and fro (the mouse nudges it a little more), the home staying on the left and
+  // the portal right of it.
   if (!still()) drift += dt;
-  // A slow sway, the home staying on the left and the portal in the middle.
-  yaw = Math.sin(drift * 0.07) * 0.2 + 0.12;
-  rig.yaw = yaw + mouse.x * 0.08;
-  rig.goal.copy(focusFor(rig.yaw));
-  rig.pitchBias = PITCH - mouse.y * 0.03;
+  yaw = Math.sin(drift * 0.07) * (ANGLE.sway - NUDGE) + frame.yaw;
+  rig.yaw = yaw + mouse.x * NUDGE * 2;
+  rig.goal.copy(frame.focus(rig.yaw));
+  rig.pitchBias = frame.pitchBias() - mouse.y * 0.03;
+  // The tilt-shift's sharp band: over the home, the portal and the fire.
+  const sharp = frame.extent();
+  world.look.focusY.value = (sharp.top + sharp.bottom) / 2 / innerHeight;
+  world.look.tiltBand.value = Math.max(0.13, (sharp.bottom - sharp.top) / 2 / innerHeight + 0.02);
   driftlings.update(view, Math.min(1, acc / DT), t, dt, 1);
   world.update(t, dt, driftlings.positions(), { x: 2, y: 2 } as never);
   entrance.update(t, dt, rig.camera.position);

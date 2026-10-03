@@ -261,6 +261,9 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   // The kits' living felt and glow, wherever it stands (giants, scatter, village, placed props):
   // one batch per material for the whole island.
   if (theme.id === "mushroom") mergeLiving(root);
+  // The Cloud Sea's kit parts stand in many groups (big props, scatter, gardens, homesteads, placed
+  // props), each merged on its own: batch them again across the island, one per material.
+  if (theme.id === "cloud") mergeKitParts(root);
   // Rotors, bells, vanes and tethered balloons move (world/kitMovers.ts).
   const movers = kitMovers(root);
 
@@ -337,6 +340,18 @@ export type Dressing = Awaited<ReturnType<typeof dressIsland>>;
  * Merge the island's already-merged batches of living kit materials (world/kitLife.ts) into one
  * per material, and free the batches they replace (never a kit's own geometry).
  */
+/** Merge every still mesh drawn with a kit's shared material under root into one batch per material. */
+function mergeKitParts(root: Object3D) {
+  const kit = (m: Mesh) => !Array.isArray(m.material) && kitShared.has(m.material);
+  const was: Mesh[] = [];
+  root.traverse((o) => {
+    const m = o as Mesh;
+    if (m.isMesh && kit(m)) was.push(m);
+  });
+  mergeStatic(root, { filter: kit });
+  for (const m of was) if (!m.parent && !kitShared.has(m.geometry)) m.geometry.dispose();
+}
+
 function mergeLiving(root: Object3D) {
   const was: Mesh[] = [];
   root.traverse((o) => {

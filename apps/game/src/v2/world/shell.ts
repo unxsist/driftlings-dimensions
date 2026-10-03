@@ -103,7 +103,7 @@ export async function buildShell(o: ShellOptions) {
 
   scene.add(makeCloudSea(center.x, center.z, -30));
   // Other islands far off in the haze (open-sky worlds).
-  const backdrop = await makeBackdrop(center.clone().setY(2), theme);
+  const backdrop = await makeBackdrop(center.clone().setY(2), theme, SIZE);
   scene.add(backdrop.root);
   // Room for twice the world's motes (a level may want more); as many as the weather says are out.
   const motes = new Motes(MOTES * 2, center.clone().setY(14), new Vector3(SIZE[0], 10, SIZE[2]));
@@ -128,6 +128,7 @@ export async function buildShell(o: ShellOptions) {
 
   const tmpA = new Color(), tmpB = new Color();
   const lightListeners = new Set<LightListener>();
+  lightListeners.add((k) => backdrop.setDay(k));
   let day = 1;
   let tod = 0;
   let dayCols = { zen: new Color(theme.sky.day.zen), mid: new Color(theme.sky.day.mid), hor: new Color(theme.sky.day.hor) };
@@ -281,6 +282,8 @@ export async function buildShell(o: ShellOptions) {
       const zc = Math.min(1, Math.max(0, (rig.zoom - 0.6) / 0.35));
       look.close.value = zc * zc * (3 - 2 * zc);
       motes.update(t);
+      backdrop.update(t);
+      backdrop.setHaze(hazeAmt.value);
       dirt.update(dt);
       birds.update(t, dt);
     },

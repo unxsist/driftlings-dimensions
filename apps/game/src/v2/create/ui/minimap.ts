@@ -2,6 +2,7 @@ import { BASE_Y, type TerrainGen } from "@driftlings/levels3";
 import type { Editor } from "../editor";
 import { edgePoints } from "../geometry";
 import { KIND } from "../kinds";
+import { t } from "../../i18n";
 
 /**
  * The overview: the island from above (its heights shaded like a felt map, as the old level-graph
@@ -19,7 +20,7 @@ export class Minimap {
   constructor(parent: HTMLElement, private ed: Editor) {
     this.el = document.createElement("div");
     this.el.className = "ce-mini sp-sign";
-    this.el.innerHTML = `<canvas aria-label="Map of the island: tap to look there"></canvas>`;
+    this.el.innerHTML = `<canvas aria-label="${t("create.mapLabel")}"></canvas>`;
     parent.append(this.el);
     this.cv = this.el.querySelector("canvas")!;
     let down = false;

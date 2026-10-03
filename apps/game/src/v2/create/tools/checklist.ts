@@ -4,7 +4,8 @@ import type { Sel } from "../doc";
 import { worstSlope, TOO_STEEP } from "../geometry";
 import { TOOL_ART } from "../icons";
 import { el, note, pill, section } from "../ui/widgets";
-import { tapWord } from "../../ui/kit";
+import { num, t } from "../../i18n";
+import { problemText } from "../problems";
 import type { Tool } from "./tool";
 
 /** One line of the checklist: how bad, what to do, and where (tap to go there). */
@@ -18,21 +19,21 @@ export interface Check {
 /** Everything worth knowing about the level now: `validate()`, the flow test, slopes, the clear. */
 export function checks(ed: Editor): Check[] {
   const s = ed.spec, out: Check[] = [];
-  for (const p of ed.problems) out.push({ level: p.level, text: p.text, ...target(ed, p) });
+  for (const p of ed.problems) out.push({ level: p.level, text: problemText(p), ...target(ed, p) });
   s.edges.forEach((e, k) => {
-    if (worstSlope(s, e) > TOO_STEEP) out.push({ level: "warn", text: `The path from “${e.from}” to “${e.to}” is too steep to walk: lift its ends closer (Shape), or make it a climb or a drop (Links).`, sel: { kind: "edge", index: k }, tool: "shape" });
+    if (worstSlope(s, e) > TOO_STEEP) out.push({ level: "warn", text: t("check.steep", { from: e.from, to: e.to }), sel: { kind: "edge", index: k }, tool: "shape" });
   });
   const f = ed.flowResult;
   if (f?.ok) {
-    if (f.saved >= f.quota) out.push({ level: "warn", text: `Too easy: left alone, ${f.saved} of ${f.total} get home and ${f.quota} are needed. Give them something to solve!` });
-    else out.push({ level: "info", text: `Left alone, ${f.saved} of ${f.total} get home (${f.quota} needed): the player has to help.` });
+    if (f.saved >= f.quota) out.push({ level: "warn", text: t("check.tooEasy", { n: f.saved, total: f.total, quota: f.quota }) });
+    else out.push({ level: "info", text: t("check.leftAlone", { n: f.saved, total: f.total, quota: f.quota }) });
   }
   const clear = ed.record.clear;
-  if (!clear) out.push({ level: "info", text: "Test it and win to keep a clear: sharing needs one (it proves the island can be done)." });
-  else if (ed.clearValid()) out.push({ level: "ok", text: `Your clear holds: ${clear.saved} of ${clear.total} home, ${clear.score.toLocaleString()} points.` });
+  if (!clear) out.push({ level: "info", text: t("check.noClear") });
+  else if (ed.clearValid()) out.push({ level: "ok", text: t("check.clearHolds", { n: clear.saved, total: clear.total, score: num(clear.score) }) });
   else {
     const still = f?.ok && f.clear?.passed;
-    out.push({ level: "warn", text: still ? "You've changed the level since your clear. Your old run still wins it: test it again and keep the new clear." : "You've changed the level since your clear: test it again and keep a new one." });
+    out.push({ level: "warn", text: still ? t("check.changedStillWins") : t("check.changed") });
   }
   const rank = { error: 0, warn: 1, info: 2, ok: 3 };
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
@@ -59,7 +60,9 @@ function target(ed: Editor, p: Problem): { sel?: Sel; tool?: Tool["id"] } {
  */
 export class ChecklistTool implements Tool {
   readonly id = "checklist" as const;
-  readonly name = "Checklist";
+  get name() {
+    return t("create.tool.checklist");
+  }
   readonly art = TOOL_ART.checklist!;
   readonly felt = "teal" as const;
   readonly show = { pucks: true, paths: 1 };
@@ -67,13 +70,13 @@ export class ChecklistTool implements Tool {
   constructor(private ed: Editor) {}
 
   help() {
-    return `${tapWord(true)} a line to go to what it's about`;
+    return t("check.help");
   }
 
   panel(box: HTMLElement) {
     const ed = this.ed, list = checks(ed);
     const errors = list.filter((c) => c.level === "error").length, warns = list.filter((c) => c.level === "warn").length;
-    const head = errors ? `${errors} thing${errors > 1 ? "s" : ""} to fix before it can be played` : warns ? "Playable: a few things worth a look" : "Looking good!";
+    const head = errors ? t("check.toFix", { n: errors }) : warns ? t("check.playable") : t("check.good");
     const ul = el("ul", { class: "ce-checks" });
     for (const c of list) {
       const li = el("li", { class: `ce-check ${c.level}` });
@@ -87,8 +90,8 @@ export class ChecklistTool implements Tool {
       ul.append(li);
     }
     box.append(section(head, ul));
-    if (!errors) box.append(el("div", { class: "ce-actions" }, pill("Test it now", () => void ed.ui?.test(), { color: "moss" })));
-    else box.append(note("Red lines stop the level from being played. Tap one to see where.", "dim"));
+    if (!errors) box.append(el("div", { class: "ce-actions" }, pill(t("check.testNow"), () => void ed.ui?.test(), { color: "moss" })));
+    else box.append(note(t("check.redLines"), "dim"));
   }
 }
 

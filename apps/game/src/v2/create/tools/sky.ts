@@ -3,6 +3,7 @@ import type { Editor } from "../editor";
 import { TOOL_ART } from "../icons";
 import { el, note, pill, section, slider } from "../ui/widgets";
 import type { Tool } from "./tool";
+import { pct as percent, t } from "../../i18n";
 
 /**
  * Sky: the time of day, where the sun stands, and the air (fireflies, haze, drifting motes), all
@@ -11,7 +12,9 @@ import type { Tool } from "./tool";
  */
 export class SkyTool implements Tool {
   readonly id = "sky" as const;
-  readonly name = "Sky";
+  get name() {
+    return t("create.tool.sky");
+  }
   readonly art = TOOL_ART.sky!;
   readonly felt = "butter" as const;
   readonly show = { paths: 0.3 };
@@ -19,7 +22,7 @@ export class SkyTool implements Tool {
   constructor(private ed: Editor) {}
 
   help() {
-    return "Slide the time of day and the air: the island changes as you go";
+    return t("sky.help");
   }
 
   private set(k: keyof WeatherSpec, v: number | undefined, live: boolean) {
@@ -37,21 +40,21 @@ export class SkyTool implements Tool {
     const ed = this.ed, w = ed.spec.weather ?? {}, shell = ed.world.shell;
     const tod = w.tod ?? shell.tod;
     const sunAz = w.sunAz ?? Math.round(((0.3 * 180) / Math.PI + 360) % 360);
-    const pct = (v: number) => (Math.abs(v - 0.5) < 0.02 ? "the world's own" : `${Math.round(v * 200)}%`);
+    const pct = (v: number) => (Math.abs(v - 0.5) < 0.02 ? t("sky.own") : percent(v * 2));
     const slide = (k: keyof WeatherSpec, label: string, value: number, min: number, max: number, format: (v: number) => string, ends?: [string, string]) =>
       slider({ label, value, min, max, step: max > 1 ? 1 : 0.01, format, ends, onInput: (v) => this.set(k, v, true), onChange: () => ed.doc.end() });
     box.append(
-      section("Time of day",
-        slide("tod", "Time", tod, 0, 1, (v) => (v < 0.12 ? "dusk" : v < 0.3 ? "evening" : v < 0.55 ? "golden hour" : v < 0.8 ? "afternoon" : "noon"), ["dusk", "noon"]),
-        slide("sunAz", "Sun from", sunAz, 0, 359, (v) => compass(v)),
+      section(t("sky.timeOfDay"),
+        slide("tod", t("sky.time"), tod, 0, 1, (v) => (v < 0.12 ? t("sky.dusk") : v < 0.3 ? t("sky.evening") : v < 0.55 ? t("sky.golden") : v < 0.8 ? t("sky.afternoon") : t("sky.noon")), [t("sky.dusk"), t("sky.noon")]),
+        slide("sunAz", t("sky.sunFrom"), sunAz, 0, 359, (v) => compass(v)),
       ),
-      section("The air",
-        slide("fireflies", "Fireflies", w.fireflies ?? 0.5, 0, 1, pct, ["none", "twice as many"]),
-        slide("haze", "Haze", w.haze ?? 0.5, 0, 1, pct, ["clear", "misty"]),
-        slide("motes", "Drifting motes", w.motes ?? 0.5, 0, 1, pct, ["none", "plenty"]),
-        note("Half way is how the world has it.", "dim"),
+      section(t("sky.air"),
+        slide("fireflies", t("sky.fireflies"), w.fireflies ?? 0.5, 0, 1, pct, [t("sky.none"), t("sky.twice")]),
+        slide("haze", t("sky.haze"), w.haze ?? 0.5, 0, 1, pct, [t("sky.clear"), t("sky.misty")]),
+        slide("motes", t("sky.motes"), w.motes ?? 0.5, 0, 1, pct, [t("sky.none"), t("sky.plenty")]),
+        note(t("sky.halfWay"), "dim"),
       ),
-      el("div", { class: "ce-actions" }, pill("Back to the world's own sky", () => {
+      el("div", { class: "ce-actions" }, pill(t("sky.reset"), () => {
         ed.doc.edit((s) => delete s.weather);
       }, { color: "stone" })),
     );
@@ -59,6 +62,6 @@ export class SkyTool implements Tool {
 }
 
 function compass(deg: number) {
-  const names = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+  const names = t("sky.compass").split("|");
   return `${names[Math.round(deg / 45) % 8]} (${Math.round(deg)}°)`;
 }

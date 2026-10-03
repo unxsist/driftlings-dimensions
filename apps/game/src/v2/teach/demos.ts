@@ -1,8 +1,7 @@
-import type { Skill } from "@driftlings/pathsim";
+import { SKILLS, type Skill } from "@driftlings/pathsim";
 import { CAMPAIGN3, THINGS, THING_DEMOS, parseSpec, thingsOf, type DemoKey, type DemoSpec, type LevelSpec, type Thing } from "@driftlings/levels3";
 import { plain, type FeltColor } from "../ui/kit";
-import { SKILL_NAME } from "../hud/lanternHud";
-import { MECH, WHAT } from "../play/texts";
+import { mech, skillTitle, what } from "../play/texts";
 import { hasSeen } from "../ui/progress";
 import { levelText } from "../path/levelWorld";
 
@@ -49,13 +48,8 @@ export interface Lesson {
   demos: DemoKey[];
 }
 
-/** The mechanics' names in MECH (play/texts.ts), where they differ from the thing's. */
+/** The mechanics' names in the tables (`mech.<kind>`), where they differ from the thing's. */
 const MECH_KIND: Partial<Record<Thing, string>> = { "stone-lift": "stone" };
-/** Mechanics MECH doesn't describe (yet). */
-const MORE: Partial<Record<Thing, { color: FeltColor; name: string; text: string }>> = {
-  drop: { color: "rose", name: "Cliffs", text: "a long fall is the end of the road, unless you've an umbrella." },
-  rune: { color: "lilac", name: "Teleport runes", text: "step on a lit rune stone and come out at its twin." },
-};
 
 /** Line icons for the mechanics, stitched in cream on their felt dots. */
 const MECH_ICON: Partial<Record<Thing, string>> = {
@@ -72,13 +66,13 @@ const MECH_ICON: Partial<Record<Thing, string>> = {
 };
 
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
-const isSkill = (t: Thing): t is Thing & Skill => t in WHAT;
+const isSkill = (t: Thing): t is Thing & Skill => (SKILLS as readonly string[]).includes(t);
 
 export function lessonOf(thing: Thing): Lesson {
   const demos = THING_DEMOS[thing].filter(hasDemo);
-  if (isSkill(thing)) return { thing, id: `skill:${thing}`, skill: thing, name: cap(SKILL_NAME[thing]), text: WHAT[thing] + ".", demos };
+  if (isSkill(thing)) return { thing, id: `skill:${thing}`, skill: thing, name: skillTitle(thing), text: what(thing) + ".", demos };
   const kind = MECH_KIND[thing] ?? thing;
-  const m = MECH[kind] ?? MORE[thing];
+  const m = mech(kind);
   const icon = MECH_ICON[thing] ? plain(MECH_ICON[thing]!, "#fffaf0", 2.3) : undefined;
   return { thing, id: `mech:${kind}`, color: m?.color ?? "sky", icon, name: m?.name ?? cap(thing), text: m?.text ?? "", demos };
 }

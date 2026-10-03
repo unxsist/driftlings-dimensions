@@ -6,7 +6,7 @@ import type { V3 } from "../geometry";
 import { TOOL_ART } from "../icons";
 import { round, snapH } from "../ops";
 import { chips, el, note, pill, section, slider, stepper } from "../ui/widgets";
-import { tapWord } from "../../ui/kit";
+import { num, t } from "../../i18n";
 import type { Hit } from "../overlay";
 import type { MenuItem, Ptr, Tool } from "./tool";
 
@@ -16,7 +16,9 @@ import type { MenuItem, Ptr, Tool } from "./tool";
  */
 export class LandTool implements Tool {
   readonly id = "land" as const;
-  readonly name = "Land & Water";
+  get name() {
+    return t("create.tool.land");
+  }
   readonly art = TOOL_ART.land!;
   readonly felt = "moss" as const;
   readonly show = { lands: true, brooks: true, pucks: false, paths: 0.6 };
@@ -28,8 +30,8 @@ export class LandTool implements Tool {
   constructor(private ed: Editor) {}
 
   help() {
-    if (this.mode === "meadow") return `Drag on the ground to spread a meadow · drag its centre to move it, its rim to size it · ${tapWord()} one to pick it`;
-    return this.brook ? `${tapWord(true)} to lay the brook's course · ${tapWord()} the last point again to finish · Esc stops` : `${tapWord(true)} the ground to start a brook · drag its points to move them`;
+    if (this.mode === "meadow") return t("land.helpMeadow");
+    return this.brook ? t("land.helpLaying") : t("land.helpBrook");
   }
 
   leave() {
@@ -114,7 +116,7 @@ export class LandTool implements Tool {
         ed.doc.live((s) => (s.lands![hit.index]!.h = h));
         const l = ed.spec.lands![hit.index]!;
         ed.tierAt = [l.at[0], BASE_Y + h, l.at[1]];
-        ed.bubbles = [{ key: "lift", at: new Vector3(l.at[0], BASE_Y + h, l.at[1]), html: `<span class="in bubble">meadow h ${fmtH(h)}</span>`, cls: "", dy: 96 }];
+        ed.bubbles = [{ key: "lift", at: new Vector3(l.at[0], BASE_Y + h, l.at[1]), html: `<span class="in bubble">${t("land.meadowH", { h: fmtH(h) })}</span>`, cls: "", dy: 96 }];
       }
     } else if (hit.kind === "brookPt") {
       const g = ed.groundUnder(p, BASE_Y);
@@ -172,7 +174,7 @@ export class LandTool implements Tool {
         index = s.brooks.length - 1;
       });
       ed.doc.select({ kind: "brook", index });
-      ed.onToast("A brook: it carves its bed and spills off the island's edge.", "ok");
+      ed.onToast(t("land.brookToast"), "ok");
     }
     ed.overlay.rebuild();
     ed.onRefresh("tool");
@@ -210,13 +212,13 @@ export class LandTool implements Tool {
     if (!h) return null;
     if (h.kind === "brookPt") this.ed.doc.select({ kind: "brook", index: h.index, k: h.k });
     else if ("index" in h) this.ed.doc.select({ kind: "land", index: h.index });
-    return [{ label: h.kind === "brookPt" ? "Delete this point of the brook" : "Delete meadow", danger: true, run: () => this.remove() }];
+    return [{ label: h.kind === "brookPt" ? t("land.deleteBrookPoint") : t("land.deleteMeadow"), danger: true, run: () => this.remove() }];
   }
 
   panel(box: HTMLElement) {
     const ed = this.ed, s = ed.spec, sel = ed.sel;
     box.append(section("", chips({
-      options: [{ id: "meadow", label: "Meadows", color: "sage" }, { id: "brook", label: "Brooks", color: "sky" }],
+      options: [{ id: "meadow", label: t("land.meadows"), color: "sage" }, { id: "brook", label: t("land.brooks"), color: "sky" }],
       value: this.mode,
       onPick: (id) => {
         this.cancel();
@@ -227,31 +229,29 @@ export class LandTool implements Tool {
     })));
     if (sel?.kind === "land" && s.lands?.[sel.index]) {
       const l = s.lands[sel.index]!, i = sel.index;
-      box.append(section("A meadow",
-        slider({ label: "Size", value: l.r, min: 1.5, max: 30, step: 0.5, format: (v) => `${v} across`, onInput: (v) => ed.doc.live((sp) => (sp.lands![i]!.r = v)), onChange: () => ed.doc.end() }),
-        stepper({ label: "Height", value: l.h, min: -20, max: 40, step: 0.5, format: fmtH, onChange: (v) => ed.doc.edit((sp) => (sp.lands![i]!.h = v)) }),
-        el("div", { class: "ce-actions" }, pill("Delete meadow", () => this.remove(), { color: "rose" })),
+      box.append(section(t("land.aMeadow"),
+        slider({ label: t("dress.size"), value: l.r, min: 1.5, max: 30, step: 0.5, format: (v) => t("land.across", { v: num(v) }), onInput: (v) => ed.doc.live((sp) => (sp.lands![i]!.r = v)), onChange: () => ed.doc.end() }),
+        stepper({ label: t("create.height"), value: l.h, min: -20, max: 40, step: 0.5, format: fmtH, onChange: (v) => ed.doc.edit((sp) => (sp.lands![i]!.h = v)) }),
+        el("div", { class: "ce-actions" }, pill(t("land.deleteMeadow"), () => this.remove(), { color: "rose" })),
       ));
       return;
     }
     if (sel?.kind === "brook" && s.brooks?.[sel.index]) {
-      box.append(section("A brook", note(`${s.brooks[sel.index]!.length} points. Drag them to change its course; it spills over the island's edge at its last point.`),
-        el("div", { class: "ce-actions" }, pill("Delete brook", () => {
+      box.append(section(t("land.aBrook"), note(t("land.brookNote", { n: s.brooks[sel.index]!.length })),
+        el("div", { class: "ce-actions" }, pill(t("land.deleteBrook"), () => {
           ed.doc.select({ kind: "brook", index: sel.index });
           this.remove();
         }, { color: "rose" }))));
       return;
     }
     if (this.brook) {
-      box.append(section("Laying a brook", note(`${this.brook.length} point${this.brook.length > 1 ? "s" : ""} so far. Lead it to the island's edge for a waterfall.`),
-        el("div", { class: "ce-actions" }, pill("Finish brook", () => this.finish(), { color: "moss" }), pill("Stop", () => this.cancel(), { color: "stone" }))));
+      box.append(section(t("land.laying"), note(t("land.layingNote", { n: this.brook.length })),
+        el("div", { class: "ce-actions" }, pill(t("land.finish"), () => this.finish(), { color: "moss" }), pill(t("create.stop"), () => this.cancel(), { color: "stone" }))));
       return;
     }
-    box.append(section(this.mode === "meadow" ? "Meadows" : "Brooks",
-      this.mode === "meadow"
-        ? note("Paths bring land with them; meadows add more where there's no path: a glade, a hill to look out from, room for props. Drag on the ground to spread one.")
-        : note(`A brook carves its bed into the island and spills off the edge as a waterfall. ${tapWord(true)} its course point by point, ending at the island's edge.`),
-      note(`${(s.lands ?? []).length} meadow${(s.lands ?? []).length === 1 ? "" : "s"} · ${(s.brooks ?? []).length} brook${(s.brooks ?? []).length === 1 ? "" : "s"}`, "dim"),
+    box.append(section(this.mode === "meadow" ? t("land.meadows") : t("land.brooks"),
+      this.mode === "meadow" ? note(t("land.meadowNote")) : note(t("land.brookIntro")),
+      note(`${t("land.countMeadows", { n: (s.lands ?? []).length })} · ${t("land.countBrooks", { n: (s.brooks ?? []).length })}`, "dim"),
     ));
   }
 }

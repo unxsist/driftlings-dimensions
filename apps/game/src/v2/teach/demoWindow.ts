@@ -5,6 +5,7 @@ import { kitIcon } from "../ui/kit";
 import { settings } from "../ui/settings";
 import { audio } from "../audio";
 import { demoLevel } from "./demos";
+import { demoCaption, t } from "../i18n";
 import type { Teacher } from "./teacher";
 
 /** One demo in a window: which island, and what it says under the picture. */
@@ -13,7 +14,7 @@ export interface DemoEntry {
   caption: string;
 }
 
-export const entryOf = (key: DemoKey): DemoEntry => ({ key, caption: demoLevel(key).demo.caption });
+export const entryOf = (key: DemoKey): DemoEntry => ({ key, caption: demoCaption(key, demoLevel(key).demo.caption) });
 
 /**
  * A live demo window in a card: a felt-framed slot (the card's `.demo-slot`) that the game's
@@ -93,13 +94,13 @@ export class DemoWindow {
   private render() {
     const n = this.entries.length, still = settings().access.reduceMotion;
     const e = this.entry;
-    this.slot.setAttribute("aria-label", `${this.o.label ?? "Demo"}: ${e.caption}`);
+    this.slot.setAttribute("aria-label", `${this.o.label ?? t("demo.label")}: ${e.caption}`);
     const arrow = (cls: string, title: string) => `<button class="dw-btn sp-disc ${cls}" style="--disc:url(/ui/kit/disc_cream.webp)" title="${title}" aria-label="${title}">${kitIcon("back", "dw-ic")}</button>`;
     this.under.innerHTML = `
       <p class="demo-cap">${e.caption}</p>
       ${n > 1 || still ? `<div class="demo-nav">
-        ${n > 1 ? `${arrow("dw-prev", "Previous demo")}<span class="dw-dots">${this.entries.map((_, k) => `<button class="dw-dot${k === this.index ? " on" : ""}" aria-label="Demo ${k + 1} of ${n}"></button>`).join("")}</span>${arrow("dw-next", "Next demo")}` : ""}
-        ${still ? `<span class="dw-steps">${arrow("dw-back", "A moment earlier")}<span class="dw-at"></span>${arrow("dw-on", "A moment later")}</span>` : ""}
+        ${n > 1 ? `${arrow("dw-prev", t("demo.prev"))}<span class="dw-dots">${this.entries.map((_, k) => `<button class="dw-dot${k === this.index ? " on" : ""}" aria-label="${t("demo.dot", { k: k + 1, n })}"></button>`).join("")}</span>${arrow("dw-next", t("demo.next"))}` : ""}
+        ${still ? `<span class="dw-steps">${arrow("dw-back", t("demo.earlier"))}<span class="dw-at"></span>${arrow("dw-on", t("demo.later"))}</span>` : ""}
       </div>` : ""}`;
     const on = (sel: string, f: () => void) => this.under.querySelectorAll<HTMLButtonElement>(sel).forEach((b) => (b.onclick = (ev) => {
       ev.stopPropagation();

@@ -10,6 +10,7 @@ import { Signposts } from "./signposts";
 import { disposeObject } from "../world/dispose";
 import { underWater } from "./tides";
 import { landmarksOf } from "../world/village";
+import { levelHint, levelName } from "../i18n";
 
 /** Every written level, by file name (the dev server reloads when one changes). */
 const FILES = import.meta.glob("../../../../../packages/levels3/levels/*.level.json5", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -21,6 +22,10 @@ export function levelText(name: string): string {
 }
 
 export const levelNames = (): string[] => [...CAMPAIGN3];
+/** A campaign level's name, in the player's language (its file's own name is the English). */
+export const levelTitle = (name: string): string => levelName(name, parseSpec(levelText(name)).name);
+/** A level's hint in the player's language (a community level keeps its author's words). */
+export const levelHintOf = (name: string, own: string | undefined): string | undefined => levelHint(name, own);
 /** Every level file there is (campaign or not). */
 export const allLevelFiles = (): string[] => Object.keys(FILES).map((f) => f.split("/").pop()!.replace(".level.json5", "")).sort();
 

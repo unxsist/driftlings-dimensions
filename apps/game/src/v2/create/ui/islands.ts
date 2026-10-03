@@ -1,19 +1,23 @@
 import { parseSpec, stringifySpec, validate, type World } from "@driftlings/levels3";
 import { disc, type FeltColor } from "../../ui/kit";
-import { themeOf } from "../../world/theme";
+import { t } from "../../i18n";
+import { worldName } from "../../play/texts";
 import { deleteIsland, listIslands, newId, putIsland, templateSpec, type Island } from "../drafts";
 import { keepOnMap } from "../ops";
 import { TOOL_ART } from "../icons";
 import type { Editor } from "../editor";
 import { el, note, pill } from "./widgets";
 import type { EditorUi } from "./shell";
+import { locale } from "../../i18n";
+import { problemText } from "../problems";
 
-const WORLDS: { id: World; felt: FeltColor; line: string }[] = [
-  { id: "meadow", felt: "sage", line: "Green hills, brooks, sheep and windmills" },
-  { id: "crystal", felt: "lilac", line: "Glowing caverns, beams of light, doors and runes" },
-  { id: "cloud", felt: "sky", line: "Ruins on the clouds, gusts and updrafts" },
-  { id: "mushroom", felt: "pink", line: "A night forest of lanterns and spirit glass" },
-  { id: "cove", felt: "teal", line: "Sunset lagoons, tides over the sandbars and rafts" },
+/** The worlds a new island can float in, each in its felt (and a line about it: `world.<id>.line`). */
+const WORLDS: { id: World; felt: FeltColor }[] = [
+  { id: "meadow", felt: "sage" },
+  { id: "crystal", felt: "lilac" },
+  { id: "cloud", felt: "sky" },
+  { id: "mushroom", felt: "pink" },
+  { id: "cove", felt: "teal" },
 ];
 
 /**
@@ -26,10 +30,10 @@ export function openIslands(ed: Editor, ui: EditorUi, open: (i: Island) => Promi
   ui.modal((card, close) => {
     const list = el("div", { class: "ce-isles" });
     const head = el("div", { class: "ce-isles-head" },
-      el("h2", {}, "My islands"),
+      el("h2", {}, t("isles.title")),
       el("div", { class: "ce-actions" },
-        pill("New island", () => newIsland(), { color: "moss" }),
-        pill("Bring one in…", () => importFile(), { color: "sky", title: "Open a .level.json5 file" })),
+        pill(t("isles.new"), () => newIsland(), { color: "moss" }),
+        pill(t("isles.import"), () => importFile(), { color: "sky", title: t("isles.importTitle") })),
     );
     card.append(head, list);
     const fill = async () => {
@@ -40,7 +44,7 @@ export function openIslands(ed: Editor, ui: EditorUi, open: (i: Island) => Promi
     };
     const islandCard = (i: Island) => {
       const here = i.id === ed.record.id;
-      const status = i.published ? `shared · ${i.published.code}` : i.clear ? "cleared" : "draft";
+      const status = i.published ? t("isles.shared", { code: i.published.code }) : i.clear ? t("isles.cleared") : t("isles.draft");
       const c = el("div", { class: `ce-isle ${here ? "here" : ""}` });
       const pic = el("div", { class: "pic" });
       if (i.thumb) pic.append(el("img", { src: URL.createObjectURL(i.thumb), alt: "" }));
@@ -53,23 +57,23 @@ export function openIslands(ed: Editor, ui: EditorUi, open: (i: Island) => Promi
       c.append(pic,
         el("div", { class: "txt" },
           el("b", {}, i.spec.name),
-          el("small", {}, `${themeOf(i.spec.world).name} · ${new Date(i.updated).toLocaleDateString()} · `, el("span", { class: `st ${i.published ? "shared" : i.clear ? "ok" : ""}` }, status))),
+          el("small", {}, `${worldName(i.spec.world)} · ${new Date(i.updated).toLocaleDateString(locale())} · `, el("span", { class: `st ${i.published ? "shared" : i.clear ? "ok" : ""}` }, status))),
         el("div", { class: "ce-actions" },
-          here ? el("span", { class: "here-tag sp-tag" }, "open now") : pill("Open", () => void open(i).then(close), { color: "moss" }),
-          pill("Copy", () => void copy(i), { color: "cream", title: "A copy to try ideas on" }),
-          pill("Save as file", () => exportFile(i), { color: "cream", title: "Download it as a .level.json5 file" }),
+          here ? el("span", { class: "here-tag sp-tag" }, t("isles.openNow")) : pill(t("isles.open"), () => void open(i).then(close), { color: "moss" }),
+          pill(t("create.copy"), () => void copy(i), { color: "cream", title: t("isles.copyTitle") }),
+          pill(t("isles.saveFile"), () => exportFile(i), { color: "cream", title: t("isles.saveFileTitle") }),
           import.meta.env.DEV ? pill("Save to the game", () => void saveToRepo(i), { color: "butter", title: "Dev: write it into packages/levels3/levels" }) : null,
-          here ? null : pill("Delete", () => void remove(i), { color: "rose" })));
+          here ? null : pill(t("create.delete"), () => void remove(i), { color: "rose" })));
       return c;
     };
     const copy = async (i: Island) => {
       const id = newId();
-      const spec = { ...structuredClone(i.spec), id, name: `${i.spec.name} (copy)`.slice(0, 48) };
+      const spec = { ...structuredClone(i.spec), id, name: t("isles.copyName", { name: i.spec.name }).slice(0, 48) };
       await putIsland({ id, spec, created: Date.now(), updated: Date.now(), ...(i.thumb ? { thumb: i.thumb } : {}) });
       await fill();
     };
     const remove = async (i: Island) => {
-      if (!confirm(`Delete “${i.spec.name}”? This can't be undone.`)) return;
+      if (!confirm(t("isles.confirmDelete", { name: i.spec.name }))) return;
       await deleteIsland(i.id);
       await fill();
     };
@@ -77,7 +81,7 @@ export function openIslands(ed: Editor, ui: EditorUi, open: (i: Island) => Promi
       const pick = el("div", { class: "ce-newworlds" });
       for (const w of WORLDS) {
         const b = el("button", { class: "ce-newworld", type: "button" });
-        b.innerHTML = `<span class="d sp-disc" style="--disc:${disc(w.felt)}"></span><b>${themeOf(w.id).name}</b><small>${w.line}</small>`;
+        b.innerHTML = `<span class="d sp-disc" style="--disc:${disc(w.felt)}"></span><b>${worldName(w.id)}</b><small>${t(`world.${w.id}.line`)}</small>`;
         b.onclick = async () => {
           const id = newId();
           const rec: Island = { id, spec: templateSpec(w.id, id), created: Date.now(), updated: Date.now() };
@@ -87,7 +91,7 @@ export function openIslands(ed: Editor, ui: EditorUi, open: (i: Island) => Promi
         };
         pick.append(b);
       }
-      list.replaceChildren(note("Which world shall it float in?"), pick, el("div", { class: "ce-actions" }, pill("Back", () => void fill(), { color: "stone" })));
+      list.replaceChildren(note(t("isles.whichWorld")), pick, el("div", { class: "ce-actions" }, pill(t("settings.back"), () => void fill(), { color: "stone" })));
     };
     const importFile = () => {
       const input = el("input", { type: "file", accept: ".json5,.json,.level.json5" });
@@ -97,7 +101,7 @@ export function openIslands(ed: Editor, ui: EditorUi, open: (i: Island) => Promi
         try {
           const spec = parseSpec(await f.text());
           const errs = validate(spec).filter((p) => p.code === "shape" || p.code === "world" || p.code === "format");
-          if (errs.length) throw new Error(errs[0]!.text);
+          if (errs.length) throw new Error(problemText(errs[0]!));
           const id = newId();
           spec.id = id;
           spec.format = 2;
@@ -106,9 +110,9 @@ export function openIslands(ed: Editor, ui: EditorUi, open: (i: Island) => Promi
           await putIsland(rec);
           await open(rec);
           close();
-          ui.toast(`“${spec.name}” brought in.`, "ok");
+          ui.toast(t("isles.imported", { name: spec.name }), "ok");
         } catch (e) {
-          ui.toast(`That file isn't a level we can read: ${(e as Error).message}`, "bad");
+          ui.toast(t("isles.importFailed", { error: (e as Error).message }), "bad");
         }
       };
       input.click();

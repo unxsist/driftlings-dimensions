@@ -1,4 +1,5 @@
 import { audio } from "../audio";
+import { num } from "../i18n";
 
 /**
  * Small DOM helpers for the community pages. Player-made text (titles, names, blurbs, notes)
@@ -72,7 +73,7 @@ export function toast(text: string, tone: "ok" | "warn" = "ok"): void {
   toastTimer = window.setTimeout(() => toastEl?.classList.remove("show"), 2600);
 }
 
-/** "3 hours ago", "2 days ago", from a time in ms. */
+/** "3 hours ago", "2 days ago", from a time in ms (English: only the moderators' page uses it). */
 export function ago(at: number, now = Date.now()): string {
   const s = Math.max(0, (now - at) / 1000);
   const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"} ago`;
@@ -84,11 +85,11 @@ export function ago(at: number, now = Date.now()): string {
   return unit(Math.floor(s / (365 * 86_400)), "year");
 }
 
-/** 1234 → "1.2k". */
+/** 1234 → "1.2k" (or "1,2k": the decimal mark is the language's). */
 export function count(n: number): string {
   if (n < 1000) return String(n);
-  if (n < 10_000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
-  return `${Math.round(n / 1000)}k`;
+  if (n < 10_000) return `${num(Math.round(n / 100) / 10)}k`;
+  return `${num(Math.round(n / 1000))}k`;
 }
 
 /** Keep Tab inside `root` while it's open (a dialog). Returns a function that stops. */

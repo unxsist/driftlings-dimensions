@@ -12,7 +12,9 @@ import { audio } from "../audio";
 import { PathView } from "../path/pathView";
 import { BranchArrows } from "../path/branchArrows";
 import { LinkProps } from "../path/linkProps";
-import { levelNames } from "../path/levelWorld";
+import { levelHintOf, levelNames, levelTitle } from "../path/levelWorld";
+import { clock, num, onLocale, t } from "../i18n";
+import { worldName } from "./texts";
 import { warmUp } from "../gfx/warmUp";
 import { disposeObject } from "../world/dispose";
 import type { World } from "../world/world";
@@ -170,6 +172,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     this.driftlings.eye = world.rig.camera.position;
     this.driftlings.still = settings().access.reduceMotion;
     this.stops.push(onSettings((st) => (this.driftlings.still = st.access.reduceMotion)));
+    // Another language: the sign says the world and the level's name in it.
+    this.stops.push(onLocale(() => this.hud.setName(worldName(this.spec.world), this.levelName())));
     this.links = new LinkProps(level, (x, z) => this.gen.terrain.heightAt(x, z));
     scene.add(this.links.group);
     await this.links.loadKits();
@@ -281,7 +285,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     world.buds.reset();
     this.rewindsLeft = REWINDS;
     void world.terrain.reload(this.fieldBytes.slice());
-    hud.setup({ world: `the ${spec.world}`, name: level.name, driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !this.introShown && this.wantIntro ? undefined : level.hint });
+    hud.setup({ world: worldName(spec.world), name: this.levelName(), driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !this.introShown && this.wantIntro ? undefined : this.levelHint() });
     this.selected = hud.skills[0] ?? null;
     this.selectedAt = performance.now();
     if (this.mode === "campaign") markPlayed(this.key);
@@ -289,6 +293,14 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
       this.introShown = true;
       this.cards.showIntro();
     }
+  }
+
+  /** The level's name: a campaign level's in the player's language, a community island's as its maker wrote it. */
+  private levelName(): string {
+    return this.mode === "campaign" ? levelTitle(this.key) : this.level.name;
+  }
+  private levelHint(): string | undefined {
+    return this.mode === "campaign" ? levelHintOf(this.key, this.level.hint) : this.level.hint;
   }
 
   /** Start over and let the level's own solution play. */
@@ -301,8 +313,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   rewind() {
     const { world, hud } = this;
     if (this.sim.finished) return;
-    if (this.rewindsLeft <= 0) return hud.hint("no rewinds left", 1600);
-    if (this.sim.tick < 60) return hud.hint("nothing to rewind yet", 1400);
+    if (this.rewindsLeft <= 0) return hud.hint(t("play.noRewinds"), 1600);
+    if (this.sim.tick < 60) return hud.hint(t("play.nothingToRewind"), 1400);
     const target = Math.max(0, this.sim.tick - REWIND_TICKS);
     this.inputs = this.inputs.filter((i) => i.tick < target);
     this.autoQueue = null;
@@ -320,7 +332,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     this.events.breakChain();
     this.rewindsLeft--;
     audio.sfx("rewind");
-    hud.banner(`rewound 5 s · ${this.rewindsLeft} left`, "#9d86d4");
+    hud.banner(t("play.rewound", { n: this.rewindsLeft }), "#9d86d4");
   }
 
   selectSkill(s: Skill) {
@@ -349,7 +361,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     if (this.sim.nuked) return;
     if (!this.nukeArmed) {
       this.nukeArmed = true;
-      this.hud.hint("press nuke again… oh no!", 1800);
+      this.hud.hint(t("play.nukeAgain"), 1800);
       this.later(() => (this.nukeArmed = false), 2000);
       return;
     }
@@ -425,11 +437,11 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
       const card = hud.results(
         {
           passed: sc.passed, saved: sim.stats.saved, quota: level.saveQuota, total: level.driftlings, stars: sc.stars, score: sc.total, best,
-          timeText: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`,
-          rows: sc.lines.filter((l, k) => l.points !== 0 || k === 0).map((l) => [l.label, `${l.points > 0 ? "+" : ""}${l.points.toLocaleString()}`]),
-          note: !sc.passed ? `${level.saveQuota} needed` : sc.stars < 3 ? `3 stars at ${level.stars[1].toLocaleString()}` : sim.stats.saved === level.driftlings ? "everyone home — perfect!" : "three stars!",
+          timeText: clock(secs),
+          rows: sc.lines.filter((l, k) => l.points !== 0 || k === 0).map((l) => [t(`score.${l.code}`, { n: sim.stats.saved }), `${l.points > 0 ? "+" : ""}${num(l.points)}`]),
+          note: !sc.passed ? t("results.needed", { n: level.saveQuota }) : sc.stars < 3 ? t("results.threeAt", { score: level.stars[1] }) : sim.stats.saved === level.driftlings ? t("results.perfect") : t("results.three"),
         },
-        { retry: () => this.start(), map: () => this.exit(), ...(next ? { next } : {}), ...(this.mode === "test" ? { mapLabel: "Back to editing" } : this.mode === "community" ? { mapLabel: "Community" } : {}) },
+        { retry: () => this.start(), map: () => this.exit(), ...(next ? { next } : {}), ...(this.mode === "test" ? { mapLabel: t("results.backToEditing") } : this.mode === "community" ? { mapLabel: t("menu.community") } : {}) },
       );
       const slot = card.querySelector<HTMLElement>(".rank-slot");
       if (slot) this.onResults?.(slot, result);

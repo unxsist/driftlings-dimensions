@@ -1,6 +1,7 @@
 import type { Skill } from "@driftlings/pathsim";
-import { disc, kitIcon, tapWord, touchScreen, type FeltColor } from "../ui/kit";
-import { SKILL_NAME, hudCard, skillFelt, skillIcon } from "./lanternHud";
+import { disc, kitIcon, touchScreen, type FeltColor } from "../ui/kit";
+import { hudCard, skillFelt, skillIcon } from "./lanternHud";
+import { list, t } from "../i18n";
 
 /**
  * The felt cards that sit over a level: the intro card before the Driftlings set out (the goal,
@@ -72,16 +73,16 @@ export function introCard(o: {
       ? `<span class="nb sp-disc" style="--disc:${disc(skillFelt(f.skill))}">${skillIcon(f.skill)}</span>`
       : `<span class="nb dot sp-disc${f.icon ? " has-ic" : ""}" style="--disc:${disc(f.color ?? "sky")}">${f.icon ?? ""}</span>`;
     return `<div class="nt">${badge}<div><b>${f.name}</b> ${f.text}</div></div>`;
-  }).join("") + (more ? `<div class="nt more"><div>…and <b>${more + 1} more</b>: ${o.fresh.slice(MAX_NEW - 1).map((f) => f.name).join(", ")}.${o.onHow ? " See How it works." : ""}</div></div>` : "");
+  }).join("") + (more ? `<div class="nt more"><div>${t("intro.more", { n: more + 1, list: list(o.fresh.slice(MAX_NEW - 1).map((f) => f.name)) })}${o.onHow ? ` ${t("intro.seeHow")}` : ""}</div></div>` : "");
   const body = `
-    <div class="sub">${o.world} · level ${o.n}</div>
+    <div class="sub">${t("intro.sub", { world: o.world, n: o.n })}</div>
     ${o.story ? `<p class="story">${o.story}</p>` : ""}
-    <div class="goal">Bring <b>${o.quota}</b> of ${o.total} Driftlings home <span class="par">· par ${o.par}</span></div>
-    ${o.hint ? `<p class="lhint">“${o.hint}”</p>` : ""}
+    <div class="goal">${t("intro.goal", { quota: o.quota, total: o.total })} <span class="par">· ${t("intro.par", { par: o.par })}</span></div>
+    ${o.hint ? `<p class="lhint">${t("intro.quote", { hint: o.hint })}</p>` : ""}
     <div class="demo-slot"></div>
-    ${fresh || o.onHow ? `<div class="new"><div class="nh">${fresh ? "New here" : "How it works"}${o.onHow ? `<button class="c-how sp-disc" style="--disc:${disc("butter")}" title="How it works" aria-label="How it works">?</button>` : ""}</div>${fresh}</div>` : ""}
-    <div class="actions"><button class="sp-pill gold glow c-go">Let's go ${kitIcon("play", "bi")}</button></div>
-    ${touchScreen() ? "" : `<div class="tiny">${tapWord(true)} “Let's go” or press Enter</div>`}`;
+    ${fresh || o.onHow ? `<div class="new"><div class="nh">${fresh ? t("intro.new") : t("lib.title")}${o.onHow ? `<button class="c-how sp-disc" style="--disc:${disc("butter")}" title="${t("lib.title")}" aria-label="${t("lib.title")}">?</button>` : ""}</div>${fresh}</div>` : ""}
+    <div class="actions"><button class="sp-pill gold glow c-go">${t("intro.go")} ${kitIcon("play", "bi")}</button></div>
+    ${touchScreen() ? "" : `<div class="tiny">${t("intro.tiny")}</div>`}`;
   const wrap = hudCard("intro", o.name, body);
   const how = wrap.querySelector<HTMLButtonElement>(".c-how");
   if (how && o.onHow) how.onclick = () => o.onHow!();
@@ -93,18 +94,16 @@ export function introCard(o: {
 /** The pause menu (Escape): carry on, start again, settings, or back to the galaxy. */
 export function pauseCard(a: { resume(): void; restart(): void; settings(): void; galaxy(): void; how?(): void }): () => void {
   const body = `
-    <div class="sub">The Driftlings are waiting for you</div>
+    <div class="sub">${t("pause.sub")}</div>
     <div class="actions col">
-      <button class="sp-pill moss glow c-resume">${kitIcon("play", "bi")} Carry on</button>
-      <button class="sp-pill sky c-restart">${kitIcon("restart", "bi")} Start again</button>
-      ${a.how ? `<button class="sp-pill lilac c-how-p">${kitIcon("book", "bi")} How it works</button>` : ""}
-      <button class="sp-pill teal c-settings">${kitIcon("gear", "bi")} Settings</button>
-      <button class="sp-pill pink c-galaxy">${kitIcon("map", "bi")} Back to the galaxy</button>
+      <button class="sp-pill moss glow c-resume">${kitIcon("play", "bi")} ${t("pause.resume")}</button>
+      <button class="sp-pill sky c-restart">${kitIcon("restart", "bi")} ${t("pause.restart")}</button>
+      ${a.how ? `<button class="sp-pill lilac c-how-p">${kitIcon("book", "bi")} ${t("lib.title")}</button>` : ""}
+      <button class="sp-pill teal c-settings">${kitIcon("gear", "bi")} ${t("settings.title")}</button>
+      <button class="sp-pill pink c-galaxy">${kitIcon("map", "bi")} ${t("pause.galaxy")}</button>
     </div>`;
-  const wrap = hudCard("pause", "Paused", body);
+  const wrap = hudCard("pause", t("pause.title"), body);
   (wrap.querySelector(".c-resume") as HTMLButtonElement).focus({ focusVisible: false, preventScroll: true } as FocusOptions);
   return wire(wrap, { ".c-resume": a.resume, ".c-restart": a.restart, ".c-settings": a.settings, ".c-galaxy": a.galaxy, ...(a.how ? { ".c-how-p": a.how } : {}) }, { escape: a.resume });
 }
 
-/** Skill names for the "new here" lines. */
-export const skillName = (s: Skill) => SKILL_NAME[s];

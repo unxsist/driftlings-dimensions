@@ -6,7 +6,7 @@ import { buildWorld } from "./world/world";
 import { SimDriftlings } from "./actors/simDriftlings";
 import { bindSettings } from "./ui/applySettings";
 import { settings } from "./ui/settings";
-import { levelNames, levelText, loadLevelFromText } from "./path/levelWorld";
+import { levelNames, levelText, levelTitle, loadLevelFromText } from "./path/levelWorld";
 import { loading } from "./ui/loading";
 import { preload } from "./gfx/assets";
 import { worldModels } from "./world/themeDecor";
@@ -18,6 +18,7 @@ import type { AttachOptions, PlayMode } from "./play/types";
 import { fillRanking } from "./play/ranking";
 import { getLevel, initNet, recordPlay } from "./net";
 import { cutaway } from "./gfx/cutaway";
+import { t } from "./i18n";
 
 /**
  * The play page: which level the URL asks for (`?level=` a campaign number or name, `?file=` any
@@ -54,10 +55,10 @@ async function communityText(code: string): Promise<string> {
   } catch (e) {
     const msg = document.querySelector<HTMLElement>("#loading p");
     if (msg) {
-      msg.textContent = (e as { status?: number }).status === 404 ? "That island isn't there any more." : "The community island is out of reach right now.";
+      msg.textContent = (e as { status?: number }).status === 404 ? t("load.islandGone") : t("load.islandAway");
       const back = document.createElement("a");
       back.href = "/community.html";
-      back.textContent = "Back to the community";
+      back.textContent = t("load.backToCommunity");
       back.className = "ld-back";
       msg.after(back);
     }
@@ -69,11 +70,11 @@ async function communityText(code: string): Promise<string> {
 const load = loading({ gpu: 1, models: 4, level: 2, world: 3, actors: 1, shaders: 2 });
 preload([...worldModels(themeOf(parseSpec(text).world)), "/assets/bridge.glb"]);
 const stopModels = load.models("models");
-load.begin("level", "Growing the island");
+load.begin("level", t("load.growing"));
 const { gen, field, def } = loadLevelFromText(fileName, text);
 load.end("level");
 const level = gen.level;
-document.title = `${level.name} · Driftlings: Dimensions`;
+document.title = t("page.play", { name: mode === "campaign" ? levelTitle(fileName) : level.name });
 
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 load.begin("gpu");
@@ -85,12 +86,12 @@ const isl = gen.decor.island;
 const overview = new Vector3(isl.cx, def.heightAt(isl.cx, isl.cz), isl.cz);
 const modelUrl = `/assets/${q.get("model") ?? "driftling"}.glb`;
 const driftlingsP = SimDriftlings.create(modelUrl);
-load.begin("world", "Planting the island");
+load.begin("world", t("load.planting"));
 const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview, lanterns: (level.skills.lantern ?? 0) > 0, landmarks: landmarksOf(level) }, def);
 load.end("world");
 /** The pristine baked terrain (restart and rewind start from it). */
 const fieldBytes = await field;
-load.begin("actors", "Waking the Driftlings");
+load.begin("actors", t("load.waking"));
 const gate = bindSettings({ renderer, sun: world.sun, post: world.pipeline, world });
 const { rig } = world;
 // The opening view: the level's own (when the usual one would hide what matters), else the
@@ -164,7 +165,7 @@ w.__v2 = {
 load.end("actors");
 stopModels();
 // The first frame compiles every shader (a second or so); the loading screen stays up over it.
-load.begin("shaders", "Lighting the lanterns");
+load.begin("shaders", t("load.lanterns"));
 let loaded = false;
 let last = performance.now();
 renderer.setAnimationLoop(() => {

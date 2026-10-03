@@ -21,7 +21,8 @@ export interface Score3 {
   bestChain: number;
   stars: 0 | 1 | 2 | 3;
   passed: boolean;
-  lines: { label: string; points: number }[];
+  /** The score's lines: `code` names each for the game to say in the player's words, `label` is the English. */
+  lines: { code: "home" | "quick" | "slow" | "technique" | "route" | "perfect"; label: string; points: number }[];
 }
 
 const CHAIN_WINDOW = 40;
@@ -51,12 +52,12 @@ export function score3(level: PathLevel, stats: Stats, ticks: number, skillsLeft
   const perfect = passed && stats.saved >= (level.perfect ?? level.driftlings) ? 2000 : 0;
   const total = Math.max(0, base + time + technique + route + perfect);
   const stars: 0 | 1 | 2 | 3 = !passed ? 0 : total >= level.stars[1] ? 3 : total >= level.stars[0] ? 2 : 1;
-  const lines = [
-    { label: `${stats.saved} home`, points: base },
-    { label: timeMult >= 1 ? "quick" : "slow", points: time },
-    { label: "technique", points: technique },
-    { label: "route", points: route },
-    { label: "all home", points: perfect },
+  const lines: Score3["lines"] = [
+    { code: "home", label: `${stats.saved} home`, points: base },
+    timeMult >= 1 ? { code: "quick", label: "quick", points: time } : { code: "slow", label: "slow", points: time },
+    { code: "technique", label: "technique", points: technique },
+    { code: "route", label: "route", points: route },
+    { code: "perfect", label: "all home", points: perfect },
   ];
   return { saved: stats.saved, base, time, technique, route, perfect, total, timeMult, bestChain, stars, passed, lines };
 }

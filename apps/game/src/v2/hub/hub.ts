@@ -6,10 +6,13 @@ import { migrateSaves } from "../ui/saves";
 import { onSettings, settings } from "../ui/settings";
 import { audio, initAudio } from "../audio";
 import { ApiError, OfflineError, getLevel, initNet, listLevels, markOffline, meIfAny, onStatus, queued, serverStatus, type ServerStatus } from "../net";
-import { WORLD_INFO, levelCard, skeletonCard } from "./cards";
+import { WORLD_INFO, levelCard, skeletonCard, worldChip } from "./cards";
+import { worldPlain } from "../play/texts";
 import { hubShell } from "./shell";
 import { openSheet } from "./sheet";
 import { art, button, h } from "./dom";
+import { failText } from "./sheet";
+import { t } from "../i18n";
 
 /**
  * The community hub (community.html): islands other players made, on a felt board in a frame of
@@ -26,20 +29,13 @@ onSettings(prefs);
 const load = loading({ boot: 1, probe: 2, page: 2 });
 load.begin("boot");
 
-const TABS: { id: LevelTab; name: string; icon: string }[] = [
-  { id: "new", name: "New", icon: ICONS.spark },
-  { id: "top", name: "Top", icon: ICONS.star },
-  { id: "hot", name: "Hot", icon: '<path d="M12 21c-4 0-6.5-2.7-6.5-6.2 0-4.3 4-6.3 4.5-10.3 3 1.6 4.6 4.6 4.3 7.3 1-.6 1.8-1.7 2-3 1.6 1.5 2.2 3.6 2.2 5.6 0 3.9-2.6 6.6-6.5 6.6z"/>' },
-  { id: "featured", name: "Featured", icon: '<path d="M12 3l2.5 5.4 5.9.7-4.4 4 1.2 5.8L12 16l-5.2 2.9L8 13.1l-4.4-4 5.9-.7z"/><path d="M12 16v5"/>' },
-  { id: "mine", name: "Mine", icon: ICONS.driftling },
+const TABS: { id: LevelTab; icon: string }[] = [
+  { id: "new", icon: ICONS.spark },
+  { id: "top", icon: ICONS.star },
+  { id: "hot", icon: '<path d="M12 21c-4 0-6.5-2.7-6.5-6.2 0-4.3 4-6.3 4.5-10.3 3 1.6 4.6 4.6 4.3 7.3 1-.6 1.8-1.7 2-3 1.6 1.5 2.2 3.6 2.2 5.6 0 3.9-2.6 6.6-6.5 6.6z"/>' },
+  { id: "featured", icon: '<path d="M12 3l2.5 5.4 5.9.7-4.4 4 1.2 5.8L12 16l-5.2 2.9L8 13.1l-4.4-4 5.9-.7z"/><path d="M12 16v5"/>' },
+  { id: "mine", icon: ICONS.driftling },
 ];
-const EMPTY: Record<LevelTab, string> = {
-  new: "No islands here yet — be the first to make one!",
-  top: "No islands here yet — be the first to make one!",
-  hot: "Nothing's warming up just yet. Play a few islands and give them a like!",
-  featured: "No featured islands yet. The moderators pick favourites every now and then.",
-  mine: "You haven't shared an island yet. Make one in Create, then share it here!",
-};
 const SEARCH = '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/>';
 const CLEAR = '<path d="M7 7l10 10M17 7L7 17"/>';
 
@@ -68,9 +64,9 @@ function syncUrl() {
 
 // ─── The page ───────────────────────────────────────────────────────────────
 const toMenu = () => (location.href = "/");
-const tabs = h("div.tabs", { role: "tablist", "aria-label": "Which islands" });
-const tabBtns = TABS.map((t) => {
-  const b = button("button.tab", { role: "tab", id: `tab-${t.id}`, "aria-controls": "islands", "data-tab": t.id, onclick: () => pickTab(t.id) }, art(plain(t.icon, "currentColor", 2.2)), h("span", {}, t.name));
+const tabs = h("div.tabs", { role: "tablist", "aria-label": t("hub.tabsLabel") });
+const tabBtns = TABS.map((tb) => {
+  const b = button("button.tab", { role: "tab", id: `tab-${tb.id}`, "aria-controls": "islands", "data-tab": tb.id, onclick: () => pickTab(tb.id) }, art(plain(tb.icon, "currentColor", 2.2)), h("span", {}, t(`hub.tab.${tb.id}`)));
   tabs.append(b);
   return b;
 });
@@ -83,14 +79,14 @@ tabs.addEventListener("keydown", (e) => {
   pickTab(TABS[n]!.id);
 });
 
-const search = h("input.search-field", { type: "search", placeholder: "Search islands, makers or codes", "aria-label": "Search islands", maxlength: 100, enterkeyhint: "search", spellcheck: "false" });
+const search = h("input.search-field", { type: "search", placeholder: t("hub.search"), "aria-label": t("hub.searchLabel"), maxlength: 100, enterkeyhint: "search", spellcheck: "false" });
 search.value = st.q;
 // The full hint where it fits; a shorter one on phones.
 const narrow = matchMedia("(max-width: 700px)");
-const hint = () => (search.placeholder = narrow.matches ? "Islands, makers, codes" : "Search islands, makers or codes");
+const hint = () => (search.placeholder = narrow.matches ? t("hub.searchShort") : t("hub.search"));
 narrow.addEventListener("change", hint);
 hint();
-const clearSearch = button("button.clear", { "aria-label": "Clear the search", hidden: !st.q, onclick: () => setQuery("", true) }, art(plain(CLEAR, "currentColor", 2.6)));
+const clearSearch = button("button.clear", { "aria-label": t("hub.clearSearch"), hidden: !st.q, onclick: () => setQuery("", true) }, art(plain(CLEAR, "currentColor", 2.6)));
 let debounce = 0;
 search.addEventListener("input", () => {
   clearSearch.hidden = !search.value;
@@ -108,20 +104,20 @@ search.addEventListener("keydown", (e) => {
 });
 const searchBox = h("label.search.sp-pill.cream", {}, art(plain(SEARCH, "currentColor", 2.4)), search, clearSearch);
 
-const chips = h("div.worlds", { role: "group", "aria-label": "World" });
+const chips = h("div.worlds", { role: "group", "aria-label": t("hub.worldLabel") });
 const chipBtns = WORLDS.map((w) => {
-  const b = button("button.world", { "aria-pressed": "false", "data-world": w, onclick: () => pickWorld(st.world === w ? null : w) }, art(plain(WORLD_INFO[w].icon, "currentColor", 2.2)), WORLD_INFO[w].name);
+  const b = button("button.world", { "aria-pressed": "false", "data-world": w, onclick: () => pickWorld(st.world === w ? null : w) }, art(plain(WORLD_INFO[w].icon, "currentColor", 2.2)), worldChip(w));
   chips.append(b);
   return b;
 });
 
 const toolbar = h("div.toolbar", {}, searchBox, chips);
 const grid = h("div.grid", { id: "islands", role: "tabpanel", "aria-live": "polite", "aria-busy": "false" });
-const more = button("button.more.sp-pill.cream", { hidden: true, onclick: () => void loadPage(false) }, "More islands");
+const more = button("button.more.sp-pill.cream", { hidden: true, onclick: () => void loadPage(false) }, t("hub.more"));
 const stateBox = h("div.state", { hidden: true });
 const { root, back, board: scroller } = hubShell({
-  title: "Community Islands",
-  back: { label: "Menu", href: "/", aria: "Back to the menu" },
+  title: t("hub.title"),
+  back: { label: t("hub.menu"), href: "/", aria: t("hub.menuAria") },
   tabs,
   board: [toolbar, grid, more, stateBox],
 });
@@ -217,7 +213,7 @@ async function loadPage(reset: boolean) {
       markOffline();
       return;
     }
-    showProblem(e instanceof ApiError ? e.message : "Something went wrong fetching the islands.");
+    showProblem(e instanceof ApiError ? failText(e, "list") : t("hub.fetchFailed"));
   } finally {
     if (seq === st.seq) {
       st.loading = false;
@@ -240,17 +236,18 @@ function stateCard(o: { cls: string; title: string; text: string; actions: HTMLE
 
 function showEmpty() {
   const searching = !!st.q.trim() || !!st.world;
+  const q = st.q.trim(), world = st.world ? worldPlain(st.world) : "";
   const text = searching
-    ? `No islands match ${st.q.trim() ? `“${st.q.trim()}”` : ""}${st.q.trim() && st.world ? " in " : ""}${st.world ? `the ${WORLD_INFO[st.world].name} world` : ""} yet.`
-    : EMPTY[st.tab];
+    ? q && world ? t("hub.noMatchBoth", { q, world }) : q ? t("hub.noMatch", { q }) : t("hub.noMatchWorld", { world })
+    : t(`hub.empty.${st.tab}`);
   const actions = searching
-    ? [button("button.sp-pill.cream", { onclick: () => { st.world = null; paintControls(); setQuery("", true); if (!st.q) void loadPage(true); syncUrl(); } }, "Show every island")]
+    ? [button("button.sp-pill.cream", { onclick: () => { st.world = null; paintControls(); setQuery("", true); if (!st.q) void loadPage(true); syncUrl(); } }, t("hub.showAll"))]
     : [];
-  stateCard({ cls: "empty", title: searching ? "Nothing here" : "A quiet corner", text, actions, pic: h("img.plush", { src: "/ui/kit/bloom.webp", alt: "" }) });
+  stateCard({ cls: "empty", title: searching ? t("hub.nothing") : t("hub.quiet"), text, actions, pic: h("img.plush", { src: "/ui/kit/bloom.webp", alt: "" }) });
 }
 
 function showProblem(text: string) {
-  stateCard({ cls: "problem", title: "Hmm, a tangle", text, actions: [button("button.sp-pill.moss", { onclick: () => void loadPage(true) }, "Try again")] });
+  stateCard({ cls: "problem", title: t("hub.tangle"), text, actions: [button("button.sp-pill.moss", { onclick: () => void loadPage(true) }, t("hub.tryAgain"))] });
 }
 
 function showOffline() {
@@ -260,22 +257,22 @@ function showOffline() {
   const retry = button("button.sp-pill.moss.retry", {
     onclick: async () => {
       retry.disabled = true;
-      retry.lastElementChild!.textContent = "Looking…";
+      retry.lastElementChild!.textContent = t("hub.looking");
       const s = await serverStatus(true);
       if (s === "offline") {
         retry.disabled = false;
-        retry.lastElementChild!.textContent = "Try again";
+        retry.lastElementChild!.textContent = t("hub.tryAgain");
         retry.classList.remove("wiggle");
         void retry.offsetWidth;
         retry.classList.add("wiggle");
       }
     },
-  }, art(plain(ICONS.restart, "#fff", 2.4)), h("span", {}, "Try again"));
+  }, art(plain(ICONS.restart, "#fff", 2.4)), h("span", {}, t("hub.tryAgain")));
   stateCard({
     cls: "offline",
-    title: "The community island is out of reach right now",
-    text: `It drifts in and out of the clouds. Every campaign island is still here to play${waiting ? `, and your ${waiting} finished ${waiting === 1 ? "run is" : "runs are"} kept safe to send along when it's back` : ", and runs you finish are kept safe and sent along when it's back"}.`,
-    actions: [retry, button("button.sp-pbtn.camp", { onclick: () => (location.href = "/galaxy.html") }, "Play the campaign")],
+    title: t("hub.offlineTitle"),
+    text: waiting ? t("hub.offlineWaiting", { n: waiting }) : t("hub.offline"),
+    actions: [retry, button("button.sp-pbtn.camp", { onclick: () => (location.href = "/galaxy.html") }, t("hub.campaign"))],
     pic: h("div.drift", { "aria-hidden": "true" }, h("img.isle", { src: "/ui/kit/lantern.webp", alt: "" }), h("img.head", { src: "/ui/kit/head_home.webp", alt: "" }), h("span.zz", {}, "z", h("i", {}, "z"), h("b", {}, "z"))),
   });
 }
@@ -285,9 +282,9 @@ function showOutdated() {
   more.hidden = true;
   stateCard({
     cls: "outdated",
-    title: "Update the game to see community islands",
-    text: "A newer Driftlings has drifted in, and the community plays by its rules. Reload to catch up: your progress stays just as it is.",
-    actions: [button("button.sp-pill.moss", { onclick: () => location.reload() }, art(plain(ICONS.restart, "#fff", 2.4)), "Reload")],
+    title: t("hub.outdatedTitle"),
+    text: t("hub.outdated"),
+    actions: [button("button.sp-pill.moss", { onclick: () => location.reload() }, art(plain(ICONS.restart, "#fff", 2.4)), t("hub.reload"))],
   });
 }
 
@@ -321,12 +318,12 @@ addEventListener("pointerdown", () => void initAudio().then(() => {
 // ─── Go ─────────────────────────────────────────────────────────────────────
 paintControls();
 load.end("boot");
-load.begin("probe", "Rowing out to the community islands");
+load.begin("probe", t("load.rowing"));
 await initNet();
 void meIfAny().catch(() => {});
 const status = await serverStatus();
 load.end("probe");
-load.begin("page", "Unpacking the islands");
+load.begin("page", t("load.unpacking"));
 onStatus(applyStatus);
 applyStatus(status);
 // Wait for the first page (or a state card) before the loading screen goes.

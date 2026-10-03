@@ -1,4 +1,5 @@
 import { discButton, disc, kitIcon, type FeltColor, type KitIcon } from "../../ui/kit";
+import { t } from "../../i18n";
 
 /**
  * Small felt-and-wood controls for the editor's panels: everything at least 44 px to touch,
@@ -68,8 +69,8 @@ export function stepper(o: { label: string; value: number; min: number; max: num
     val.textContent = fmt(v);
     o.onChange(v);
   };
-  const minus = disk("minus", `Less ${o.label.toLowerCase()}`, () => set(v - step), "stone", "sm");
-  const plus = disk("plus", `More ${o.label.toLowerCase()}`, () => set(v + step), "stone", "sm");
+  const minus = disk("minus", t("create.less", { label: o.label }), () => set(v - step), "stone", "sm");
+  const plus = disk("plus", t("create.more", { label: o.label }), () => set(v + step), "stone", "sm");
   // Hold to keep counting.
   for (const [b, d] of [[minus, -1], [plus, 1]] as const) {
     let timer = 0;

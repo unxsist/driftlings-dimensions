@@ -8,7 +8,7 @@ import { onModelProgress } from "../gfx/assets";
  * bar from weighted stages, and fades it out once the first real frame is on screen.
  *
  *   const load = loading({ level: 2, models: 4, world: 3, shaders: 2 });
- *   load.begin("level", "Growing the island");  …  load.end("level");
+ *   load.begin("level", t("load.growing"));  …  load.end("level");
  */
 export function loading<K extends string>(weights: Record<K, number>) {
   const el = document.getElementById("loading");
@@ -26,10 +26,10 @@ export function loading<K extends string>(weights: Record<K, number>) {
     if (bar) bar.style.setProperty("--p", shown.toFixed(3));
   };
   const api = {
-    /** A stage starts (and says what's happening). */
+    /** A stage starts (and says what's happening, in the player's words: "Growing the island…"). */
     begin(k: K, label?: string) {
       started[k] = performance.now();
-      if (label && text) text.textContent = `${label}…`;
+      if (label && text) text.textContent = label;
     },
     /** Part of a stage is done (0…1). */
     part(k: K, f: number) {

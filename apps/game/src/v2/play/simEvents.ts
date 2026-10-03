@@ -3,6 +3,7 @@ import { Cause, blastPoint, departDirOf, edgeLen, edgePoint, type PathLevel, typ
 import { headingOf, type PathView } from "../path/pathView";
 import { audio } from "../audio";
 import { settings } from "../ui/settings";
+import { t } from "../i18n";
 import type { World } from "../world/world";
 import type { Planks } from "../world/levelProps";
 import type { SimDriftlings } from "../actors/simDriftlings";
@@ -55,7 +56,7 @@ export class SimEvents {
   /** The tide's rule, the first time the water stops someone (after any hint still showing). */
   private tellTide() {
     this.toldTide = true;
-    this.s.hud.hint("the tide's in: Driftlings wait on the shore until it goes out", 3600, { after: true });
+    this.s.hud.hint(t("play.tideIn"), 3600, { after: true });
   }
 
   private lemWorld(i: number) {
@@ -119,7 +120,7 @@ export class SimEvents {
           home.tree.cheer();
           audio.sfx("exitSaved", { pos: at(home.tree.hub), pitch: 1 + Math.min(10, chain - 1) * 0.06 });
           if (e.id % 3 === 0) audio.voice("yay", { pos: at(home.tree.hub), seed: e.id });
-          if (chain >= 3) hud.banner(`${["", "", "", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][Math.min(10, chain)]} in a row!`);
+          if (chain >= 3) hud.banner(t(`play.chain${Math.min(10, chain)}` as "play.chain3"));
           world.dirt.burst(home.tree.hub.clone(), 16, 0.6, [1.0, 0.85, 0.5]);
           break;
         }
@@ -173,14 +174,14 @@ export class SimEvents {
           world.birds.scatter(p);
           if (settings().access.screenShake) rig.shake(0.3);
           audio.sfx("explode", { pos: at(p) });
-          if (e.opened.length) hud.banner("a hero's blast!", "#e0685a");
+          if (e.opened.length) hud.banner(t("play.heroBlast"), "#e0685a");
           break;
         }
         case "collect": {
           const p = this.lemWorld(e.id).add(new Vector3(0, 1, 0));
           world.dirt.burst(p, 40, 1, [1.0, 0.85, 0.4]);
           audio.stinger("secret", 0.7);
-          hud.banner("found a treasure!", "#e9b24a");
+          hud.banner(t("play.treasure"), "#e9b24a");
           break;
         }
         case "bounce":
@@ -193,13 +194,13 @@ export class SimEvents {
           const m = wv(edgePoint(E, Math.trunc(edgeLen(E) / 2)));
           world.dirt.burst(m.add(new Vector3(0, 0.6, 0)), 60, 1.2, [0.6, 0.9, 1.0]);
           audio.sfx("collectGolden", { pos: at(m), pitch: 1.4 });
-          hud.banner("the spirit glass wakes!");
+          hud.banner(t("play.spiritWakes"));
           break;
         }
         case "crack": {
           // An old plank creaks underfoot; the last crossing gets a warning.
           audio.sfx("brick", { pos: at(this.lemWorld(e.by)), pitch: 0.45 + e.left * 0.08, volume: 0.6 });
-          if (e.left === 0) hud.hint("that was the last crossing it could hold!", 2600);
+          if (e.left === 0) hud.hint(t("play.lastCrossing"), 2600);
           break;
         }
         case "crumble": {

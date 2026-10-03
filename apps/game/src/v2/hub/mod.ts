@@ -155,7 +155,7 @@ function queueRow(l: ModQueueResponse["levels"][number]): HTMLElement {
       {},
       h("div.mod-tags", {}, h("span", { class: `sp-pill ${l.status === "hidden" ? "peach" : l.status === "removed" ? "stone" : "sage"}` }, l.status === "hidden" ? "Hidden" : l.status === "removed" ? "Removed" : "Live"), l.reviewed ? h("span.sp-pill.sky", {}, "Reviewed") : null, l.featured ? h("span.sp-pill.gold", {}, "Featured") : null, h("span.code", {}, prettyCode(l.code))),
       h("h3", {}, l.title),
-      h("p.by", {}, "by ", h("b", {}, l.author.name), " · ", WORLD_INFO[l.world]?.name ?? l.world, " · ", `${l.plays} plays, ${l.likes} likes`),
+      h("p.by", {}, "by ", h("b", {}, l.author.name), " · ", l.world, " · ", `${l.plays} plays, ${l.likes} likes`),
       l.about ? h("p.about", {}, l.about) : null,
       h(
         "ul.reports",

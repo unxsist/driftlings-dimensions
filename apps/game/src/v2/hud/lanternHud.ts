@@ -2,12 +2,14 @@ import "./lanternHud.css";
 import type { Skill } from "@driftlings/pathsim";
 import { FELT_HEX, UI_SCALE_EVENT, disc, discButton, hungLantern, kitIcon, loadFonts, rig, skillFeltFor, uiScale, type FeltColor, type KitIcon } from "../ui/kit";
 import { onSettings, settings } from "../ui/settings";
+import { clock, num, onLocale, t, type Key } from "../i18n";
+import { skillName } from "../play/texts";
 
-export const SKILL_NAME: Record<Skill, string> = {
-  guide: "guide", builder: "builder", basher: "basher", digger: "digger", floater: "floater", climber: "climber", bomber: "bomber", wisp: "wisp", lantern: "lantern",
-  prism: "prism", kite: "kite",
-  raft: "raft",
-};
+/** The HUD's buttons and what each says on hover (and to a screen reader). */
+const TITLES: [string, Key][] = [
+  [".b-settings", "hud.settings"], [".b-map", "hud.map"], [".b-home", "hud.home"], [".rate", "hud.rate"], [".r-down", "hud.slower"], [".r-up", "hud.faster"],
+  [".b-speed", "hud.speed"], [".b-rewind", "hud.rewind"], [".b-restart", "hud.restart"], [".b-nuke", "hud.nuke"],
+];
 /** A skill's felt (ui/kit.ts), in the player's colour set. */
 const feltOf = (s: Skill): FeltColor => skillFeltFor(s, settings().access.colorSafe);
 /** A skill's colour (for rings and cursors): its felt's. */
@@ -74,6 +76,8 @@ export class LanternHud {
   private last: Partial<Record<string, string>> = {};
   /** Watches the level sign (its name and count set its width): the middle lantern keeps clear of it. */
   private signWatch = new ResizeObserver(() => this.hangMiddleLantern());
+  /** The level the HUD was set up for (its words are said again in another language). */
+  private shown: { world: string; name: string } = { world: "", name: "" };
 
   constructor(cb: HudCallbacks) {
     loadFonts();
@@ -98,11 +102,44 @@ export class LanternHud {
     };
     addEventListener("resize", fit);
     addEventListener(UI_SCALE_EVENT, fit);
+    onLocale(() => this.relabel());
+  }
+
+  /**
+   * Say everything again in the language now in use: the buttons' names, the skills on the
+   * shelf, the release dial and the sign (the counts follow on the next update). The level's
+   * world and name come from `setName` (the session knows them in every language).
+   */
+  relabel() {
+    if (!this.el.querySelector(".sign")) return;
+    for (const [sel, key] of TITLES) {
+      const b = this.el.querySelector<HTMLElement>(sel);
+      if (!b) continue;
+      b.title = t(key);
+      if (b.tagName === "BUTTON") b.setAttribute("aria-label", t(key));
+    }
+    const pause = this.q<HTMLButtonElement>(".b-pause");
+    pause.title = pause.ariaLabel = pause.dataset.k === "play" ? t("hud.play") : t("hud.pause");
+    this.q<HTMLElement>(".dial small").textContent = t("hud.release");
+    for (const [s, el] of this.skillEls) {
+      el.querySelector(".patch")!.setAttribute("aria-label", skillName(s));
+      el.querySelector(".nm")!.textContent = skillName(s);
+    }
+    this.last = {};
+    this.fitShelf();
+  }
+
+  /** The level's world and name on the sign (a language change brings new words for them). */
+  setName(world: string, name: string) {
+    this.shown = { world, name };
+    const w = this.el.querySelector(".sign .world"), n = this.el.querySelector(".sign .name");
+    if (w) w.textContent = world;
+    if (n) n.textContent = name;
   }
 
   setup(o: { world: string; name: string; driftlings: number; quota: number; skills: Partial<Record<Skill, number>>; hint?: string }) {
     this.skills = ORDER.filter((s) => (o.skills[s] ?? 0) > 0);
-    const world = o.world.replace(/^the /, "The ");
+    this.shown = { world: o.world, name: o.name };
     this.el.innerHTML = `
       <div class="beam sp-beam" data-anchor="beam" data-tie="0.48"></div>
       ${hungLantern({ anchor: "beam", left: "16px", drop: 22, size: 44, cls: "l1" })}
@@ -110,7 +147,7 @@ export class LanternHud {
       ${hungLantern({ anchor: "beam", right: "12px", drop: 128, size: 42, cls: "l3" })}
       <div class="sign sp-sign" data-hang="beam" data-eyes="42,-42" data-eye-y="20" data-drop="18" data-sway="0.35">
         <div class="hd">
-          <div class="tt"><div class="world">${world}</div><div class="name">${o.name}</div></div>
+          <div class="tt"><div class="world"></div><div class="name"></div></div>
           <div class="clock sp-tag"><span class="t">0:00</span><small class="p"></small></div>
         </div>
         <div class="faces"></div>
@@ -119,20 +156,20 @@ export class LanternHud {
       </div>
       <div class="perch sp-perch" data-hang="beam" data-eyes="27,-27" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
         <div class="discs">
-          ${discButton({ cls: "b-settings", color: "cream", icon: "gear", title: "Settings (Esc)" })}
-          ${discButton({ cls: "b-map", color: "sage", icon: "map", title: "Galaxy map" })}
-          ${discButton({ cls: "b-pause", color: "sky", icon: "pause", title: "Pause (Space)" })}
-          ${discButton({ cls: "b-home", color: "rose", icon: "home", title: "Main menu" })}
+          ${discButton({ cls: "b-settings", color: "cream", icon: "gear", title: "" })}
+          ${discButton({ cls: "b-map", color: "sage", icon: "map", title: "" })}
+          ${discButton({ cls: "b-pause", color: "sky", icon: "pause", title: "" })}
+          ${discButton({ cls: "b-home", color: "rose", icon: "home", title: "" })}
         </div>
       </div>
       <div class="shelf">
         <div class="over"><div class="hint sp-pill">${o.hint ?? ""}</div><div class="plaque sp-pill" hidden></div></div>
         <div class="side l">
           <div class="plank sp-shelf"></div>
-          <div class="rate" title="Release rate (− / +)">
-            ${discButton({ cls: "r-down", color: "stone", icon: "minus", title: "Release slower" })}
-            <div class="dial sp-disc" style="--disc:${disc("cream")}"><b class="v">50</b><small>release</small></div>
-            ${discButton({ cls: "r-up", color: "stone", icon: "plus", title: "Release faster" })}
+          <div class="rate">
+            ${discButton({ cls: "r-down", color: "stone", icon: "minus", title: "" })}
+            <div class="dial sp-disc" style="--disc:${disc("cream")}"><b class="v">50</b><small></small></div>
+            ${discButton({ cls: "r-up", color: "stone", icon: "plus", title: "" })}
           </div>
         </div>
         <div class="deck">
@@ -143,10 +180,10 @@ export class LanternHud {
         <div class="side r">
           <div class="plank sp-shelf"></div>
           <div class="ctl">
-            ${discButton({ cls: "b-speed", color: "peach", icon: "speed", title: "Fast forward (F)", badge: "1×" })}
-            ${discButton({ cls: "b-rewind", color: "sage", icon: "rewind", title: "Rewind 5 s (Z)", badge: "3" })}
-            ${discButton({ cls: "b-restart", color: "lilac", icon: "restart", title: "Restart (R)" })}
-            ${discButton({ cls: "b-nuke", color: "coral", icon: "nuke", title: "Nuke (N twice)" })}
+            ${discButton({ cls: "b-speed", color: "peach", icon: "speed", title: "", badge: "1×" })}
+            ${discButton({ cls: "b-rewind", color: "sage", icon: "rewind", title: "", badge: "3" })}
+            ${discButton({ cls: "b-restart", color: "lilac", icon: "restart", title: "" })}
+            ${discButton({ cls: "b-nuke", color: "coral", icon: "nuke", title: "" })}
           </div>
         </div>
       </div>`;
@@ -169,8 +206,8 @@ export class LanternHud {
       const el = document.createElement("div");
       el.className = "skill";
       const sparks = [[-4, 14], [88, 22], [72, -4], [8, 82], [92, 72]].map(([x, y], k) => `<span class="spark" style="left:${x}%;top:${y}%;animation-delay:${k * 0.3}s"></span>`).join("");
-      el.innerHTML = `<button class="patch sp-disc" aria-label="${SKILL_NAME[s]}"><i class="sp-ring"></i>${skillIcon(s)}</button>${sparks}
-        <span class="tag sp-tag">0</span><span class="key">${i + 1}</span><span class="nm sp-pill">${SKILL_NAME[s]}</span>`;
+      el.innerHTML = `<button class="patch sp-disc" aria-label="${skillName(s)}"><i class="sp-ring"></i>${skillIcon(s)}</button>${sparks}
+        <span class="tag sp-tag">0</span><span class="key">${i + 1}</span><span class="nm sp-pill">${skillName(s)}</span>`;
       const patch = el.querySelector(".patch") as HTMLButtonElement;
       // A long press (half a second) or a right click: how the skill works. The press then
       // doesn't pick it too.
@@ -219,6 +256,8 @@ export class LanternHud {
     this.el.querySelectorAll(".card-wrap").forEach((c) => c.remove());
     this.signWatch.disconnect();
     this.signWatch.observe(this.q(".sign"));
+    this.setName(o.world, o.name);
+    this.relabel();
   }
 
   /**
@@ -285,14 +324,11 @@ export class LanternHud {
       });
     }
     const extra = Math.max(0, st.saved - st.quota);
-    this.text(".count", `<b>${st.saved}</b> of ${st.quota} home${st.saved >= st.quota ? ` <span class="ok">✓${extra ? ` +${extra}` : ""}</span>` : ""}<span class="sub">${st.out < st.total ? `${st.out}/${st.total} out` : "all out"}${st.lost ? ` · ${st.lost} lost` : ""}</span>`, true);
+    this.text(".count", `${t("hud.count", { n: st.saved, quota: st.quota })}${st.saved >= st.quota ? ` <span class="ok">✓${extra ? ` +${extra}` : ""}</span>` : ""}<span class="sub">${st.out < st.total ? t("hud.out", { n: st.out, total: st.total }) : t("hud.allOut")}${st.lost ? ` · ${t("hud.lost", { n: st.lost })}` : ""}</span>`, true);
     // Cozy: the clock counts up against par (for the stars); it never runs out on you.
-    const mmss = (ticks: number) => {
-      const t = Math.max(0, Math.floor(ticks / 60));
-      return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-    };
+    const mmss = (ticks: number) => clock(ticks / 60);
     this.text(".clock .t", mmss(st.elapsed));
-    this.text(".clock .p", st.elapsed <= st.par ? `par ${mmss(st.par)}` : "no rush");
+    this.text(".clock .p", st.elapsed <= st.par ? t("hud.par", { time: mmss(st.par) }) : t("hud.noRush"));
     for (const [s, el] of this.skillEls) {
       const n = st.skills[s] ?? 0;
       const tag = el.querySelector(".tag") as HTMLElement;
@@ -305,7 +341,7 @@ export class LanternHud {
     if (pause.dataset.k !== pk) {
       pause.dataset.k = pk;
       (pause.querySelector(".sp-ic") as HTMLImageElement).src = `/ui/kit/icon_${pk}.webp`;
-      pause.title = pause.ariaLabel = st.paused ? "Play (Space)" : "Pause (Space)";
+      pause.title = pause.ariaLabel = st.paused ? t("hud.play") : t("hud.pause");
     }
     pause.classList.toggle("on", st.paused);
     this.text(".b-speed .badge", `${Math.max(1, Math.round(st.speed))}×`);
@@ -434,9 +470,9 @@ export class LanternHud {
 
   /** The results card. Returns it; its empty `.rank-slot` is for the run's ranking (filled later). */
   results(r: { passed: boolean; saved: number; quota: number; total: number; stars: number; score: number; timeText: string; rows: [string, string][]; note: string; best?: boolean }, actions: { retry(): void; next?(): void; map(): void; mapLabel?: string }): HTMLDivElement {
-    const title = r.passed ? (r.saved === r.total ? "Everyone's home!" : "Level complete!") : "Not quite…";
+    const title = r.passed ? (r.saved === r.total ? t("results.everyone") : t("results.complete")) : t("results.notQuite");
     // An earned star shines like the logo's: a pool of light on the felt round it, and a twinkle.
-    const star = (on: boolean, i: number) => `<span class="st${on ? " on" : ""}" style="--d:${0.3 + i * 0.25}s"><img src="/ui/${on ? "star_on" : "star_off"}.png" alt="${on ? "star" : ""}"></span>`;
+    const star = (on: boolean, i: number) => `<span class="st${on ? " on" : ""}" style="--d:${0.3 + i * 0.25}s"><img src="/ui/${on ? "star_on" : "star_off"}.png" alt="${on ? t("results.star") : ""}"></span>`;
     // Each line of the score on its own stitched felt strip, tinted and led by a felt dot in its colour.
     const dots: FeltColor[] = ["sage", "sky", "lilac", "peach", "pink", "teal"];
     const rows = r.rows.map(([k, v], i) => {
@@ -444,16 +480,16 @@ export class LanternHud {
       return `<div class="rw" style="--tint:var(--lf-${c})"><i class="dot sp-disc" style="--disc:${disc(c)}"></i><span class="k">${k}</span><span class="v">${v}</span></div>`;
     }).join("");
     const body = `
-      <div class="sub">${r.saved} of ${r.total} home · needed ${r.quota} · ${r.timeText}</div>
+      <div class="sub">${t("results.sub", { n: r.saved, total: r.total, quota: r.quota, time: r.timeText })}</div>
       <div class="stars${r.passed ? " won" : ""}">${[0, 1, 2].map((i) => star(r.passed && i < r.stars, i)).join("")}${r.passed ? confetti() : ""}</div>
       <div class="rows">${rows}</div>
-      <div class="total">${r.score.toLocaleString()}${r.best ? ' <small class="best">new best!</small>' : ""}</div>
+      <div class="total">${num(r.score)}${r.best ? ` <small class="best">${t("results.best")}</small>` : ""}</div>
       <div class="note">${r.note}</div>
       <div class="rank-slot" aria-live="polite"></div>
       <div class="actions">
-        <button class="sp-pill sage r-map">${kitIcon(actions.mapLabel ? "back" : "map", "bi")} ${actions.mapLabel ?? "Galaxy"}</button>
-        <button class="sp-pill sky r-retry">${kitIcon("restart", "bi")} Try again</button>
-        ${actions.next ? `<button class="sp-pill gold glow r-next">Next level ${kitIcon("play", "bi")}</button>` : ""}
+        <button class="sp-pill sage r-map">${kitIcon(actions.mapLabel ? "back" : "map", "bi")} ${actions.mapLabel ?? t("results.galaxy")}</button>
+        <button class="sp-pill sky r-retry">${kitIcon("restart", "bi")} ${t("results.retry")}</button>
+        ${actions.next ? `<button class="sp-pill gold glow r-next">${t("results.next")} ${kitIcon("play", "bi")}</button>` : ""}
       </div>`;
     const wrap = hudCard("results", title, body, this.el);
     // A bloom on the title sign, and a Driftling peeking over the top of the board.

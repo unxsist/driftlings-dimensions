@@ -1,10 +1,10 @@
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import { LState, type PathLevel, type PathSim, type Skill } from "@driftlings/pathsim";
-import { SKILL_NAME, skillColor, type LanternHud } from "../hud/lanternHud";
+import { skillColor, type LanternHud } from "../hud/lanternHud";
 import { settings } from "../ui/settings";
-import { tapWord } from "../ui/kit";
+import { t } from "../i18n";
 import { toPx, type Aim } from "./aim";
-import { INTRO, WHAT } from "./texts";
+import { intro, what } from "./texts";
 import type { SimDriftlings } from "../actors/simDriftlings";
 import type { PerspectiveCamera } from "three/webgpu";
 
@@ -31,7 +31,7 @@ const KIT_BADGE: Skill[] = ["guide", "builder", "basher", "digger"];
 function whyNotText(sim: PathSim, i: number, s: Skill): string | null {
   const why = sim.whyNot(i, s);
   if (!why) return null;
-  return why === "none-left" ? `no ${SKILL_NAME[s]}s left` : why === "already" ? "already has that" : why === "busy" ? "busy — wait a moment" : why === "guided" ? "a guide already stands there" : "out of reach";
+  return why === "none-left" ? t(`skill.${s}.noneLeft`) : why === "already" ? t("aim.already") : why === "busy" ? t("aim.busy") : why === "guided" ? t("aim.guided") : t("aim.reach");
 }
 
 /** The HUD's guidance line and target badge for this frame. */
@@ -41,18 +41,18 @@ export function guidance(s: HudSource): { text: string | null; tone: "ok" | "no"
   if (!selected || sim.finished) return { text: null, tone: "" };
   if (selected === "guide" && nearJunction >= 0) {
     const has = sim.guideAt(nearJunction) >= 0 || sim.posts[nearJunction]! >= 0;
-    if (target?.kind === "post") return { text: sim.guideAt(nearJunction) >= 0 ? "Let the guide go (it follows its own sign)" : "Pull up the signpost", tone: "ok" };
-    if (!has && sim.left("guide") <= 0) return { text: "No guides left — pull up a signpost to move it", tone: "no" };
-    if (target?.kind === "arrow") return { text: has ? "Point the signpost this way" : "Plant a signpost this way — the next driftling along stands guide", tone: "ok" };
-    return { text: has ? `${tapWord(true)} another arrow to re-point · ${tapWord()} the sign to pull it up` : `${tapWord(true)} an arrow to send everyone that way`, tone: "" };
+    if (target?.kind === "post") return { text: sim.guideAt(nearJunction) >= 0 ? t("aim.letGo") : t("aim.pullUp"), tone: "ok" };
+    if (!has && sim.left("guide") <= 0) return { text: t("aim.noGuides"), tone: "no" };
+    if (target?.kind === "arrow") return { text: has ? t("aim.pointHere") : t("aim.plantHere"), tone: "ok" };
+    return { text: has ? t("aim.repoint") : t("aim.arrow"), tone: "" };
   }
   if (target?.kind === "driftling") {
     const i = target.i;
-    if (selected === "guide" && sim.lem.state[i] === LState.GUIDE) return { text: "Let this guide go", tone: "ok" };
+    if (selected === "guide" && sim.lem.state[i] === LState.GUIDE) return { text: t("aim.letThisGo"), tone: "ok" };
     const no = whyNotText(sim, i, selected);
-    return no ? { text: no, tone: "no" } : { text: WHAT[selected], tone: "ok" };
+    return no ? { text: no, tone: "no" } : { text: what(selected), tone: "ok" };
   }
-  if (performance.now() - s.selectedAt < 2600) return { text: `${INTRO[selected]} · ${sim.left(selected)} left`, tone: "" };
+  if (performance.now() - s.selectedAt < 2600) return { text: `${intro(selected)} · ${t("aim.left", { n: sim.left(selected) })}`, tone: "" };
   return { text: null, tone: "" };
 }
 

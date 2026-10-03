@@ -1,6 +1,6 @@
 import { MathUtils, Vector2, Vector3, type WebGPURenderer } from "three/webgpu";
 import { PathSim, bakeLight, fingerprint, type LightGraph, type PathLevel, type QVec } from "@driftlings/pathsim";
-import { BASE_Y, compile, validate, type LevelSpec, type Problem } from "@driftlings/levels3";
+import { BASE_Y, PROBLEM_TEXT, compile, problemWords, validate, type LevelSpec, type Problem } from "@driftlings/levels3";
 import type { World } from "../world/world";
 import type { PlayControls } from "../play/controls";
 import { disposeObject } from "../world/dispose";
@@ -21,6 +21,7 @@ import { bounds, degree, edgePoints, lightPos, nodePos, pointAlong, slopes, TOO_
 import { keepOnMap, setKind } from "./ops";
 import { putIsland, type Island } from "./drafts";
 import { KIND } from "./kinds";
+import { num, t } from "../i18n";
 import type { MenuItem, Ptr, Tool, ToolId } from "./tools/tool";
 
 /** The gameplay key a kept clear holds for: the level's fingerprint, leaving out stars, par and the time limit (they change the score's bands, not the run). */
@@ -176,7 +177,8 @@ export class Editor implements OverlayHost {
         const level = compile(s).level;
         this.compiled = { level, key: clearKey(level) };
       } catch (e) {
-        this.problems.unshift({ code: "compile", level: "error", text: `This can't be played yet: ${(e as Error).message.replace(/^[^:]*: /, "")}` });
+        const error = (e as Error).message.replace(/^[^:]*: /, "");
+        this.problems.unshift({ code: "compile", level: "error", msg: "compile", params: { error }, text: problemWords(PROBLEM_TEXT, "compile", { error }) });
       }
     }
     this.light = this.lightPreview();
@@ -266,12 +268,12 @@ export class Editor implements OverlayHost {
       const at = new Vector3(p[0], p[1], p[2]);
       const isSel = sel?.kind === "node" && sel.name === name;
       const isHot = hover && (hover.kind === "node" || hover.kind === "knob") && hover.name === name;
-      if (n.entrance) out.push({ key: `n:${name}:role`, at, html: `<span class="in role ent">Way in</span>`, cls: "", dy: show.knobs ? 84 : 26 });
-      else if (n.exit) out.push({ key: `n:${name}:role`, at, html: `<span class="in role home">Home</span>`, cls: "", dy: show.knobs ? 74 : 26 });
+      if (n.entrance) out.push({ key: `n:${name}:role`, at, html: `<span class="in role ent">${t("inspect.wayIn")}</span>`, cls: "", dy: show.knobs ? 84 : 26 });
+      else if (n.exit) out.push({ key: `n:${name}:role`, at, html: `<span class="in role home">${t("create.home")}</span>`, cls: "", dy: show.knobs ? 74 : 26 });
       else if ((show.pucks || show.knobs) && (close || isSel || isHot || degree(s, name) >= 3)) {
         out.push({ key: `n:${name}`, at, html: `<span class="in name">${name}</span>`, cls: isSel ? "sel" : "", dy: show.knobs ? 74 : 24 });
       }
-      if (show.knobs && (isSel || isHot) && !n.void) out.push({ key: `n:${name}:h`, at, html: `<span class="in hbub">h ${fmtH(n.h)}</span>`, cls: "", dy: -14 });
+      if (show.knobs && (isSel || isHot) && !n.void) out.push({ key: `n:${name}:h`, at, html: `<span class="in hbub">${t("shape.h", { h: fmtH(n.h) })}</span>`, cls: "", dy: -14 });
     }
     // Links: their picture where they are (so a level reads at a glance).
     if (show.paths > 0.5) {
@@ -295,11 +297,11 @@ export class Editor implements OverlayHost {
             const up = (A?.h ?? 0) < (B?.h ?? 0);
             out.push({
               key: `steep:${k}`, at: new Vector3(p[0], p[1], p[2]), dy: 34, cls: "",
-              html: `<span class="in steep">too steep — make it a <b>${up ? "climb" : "drop"}</b>?</span>`,
+              html: `<span class="in steep">${up ? t("create.steepClimb") : t("create.steepDrop")}</span>`,
               onClick: () => {
                 this.doc.edit((sp) => setKind(sp, k, up ? "climb" : "drop"));
                 this.doc.select({ kind: "edge", index: k });
-                this.onToast(up ? "It's a climbing wall now: only climbers go up it." : "It's a cliff drop now: high drops need an umbrella.", "ok");
+                this.onToast(up ? t("create.nowClimb") : t("create.nowDrop"), "ok");
               },
             });
           }
@@ -739,7 +741,8 @@ export class Editor implements OverlayHost {
   }
 }
 
-export const fmtH = (h: number) => (Number.isInteger(h) ? String(h) : h.toFixed(1));
+/** A height as the editor writes it: whole steps plain, half steps to one place ("4", "4.5", or "4,5"). */
+export const fmtH = (h: number) => (Number.isInteger(h) ? num(h) : num(h, 1));
 
 /** Keep a level on the map after an edit that may have pushed it off the corner. */
 export function settle(spec: LevelSpec) {

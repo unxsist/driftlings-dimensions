@@ -1,6 +1,7 @@
 import { SIM_VERSION, encodeReplay } from "@driftlings/pathsim";
 import { discButton, disc, hungLantern, kitIcon, rig, type FeltColor } from "../../ui/kit";
-import { themeOf } from "../../world/theme";
+import { clock, num, onLocale, t } from "../../i18n";
+import { worldName } from "../../play/texts";
 import type { RunResult } from "../../play/types";
 import type { Editor } from "../editor";
 import type { ToolId } from "../tools/tool";
@@ -118,28 +119,28 @@ export class EditorUi {
       ${hungLantern({ anchor: "ce-beam", left: "14px", drop: 20, size: 40, cls: "l1" })}
       ${hungLantern({ anchor: "ce-beam", right: "16px", drop: 18, size: 38, cls: "l2" })}
       <div class="ce-sign sp-sign" data-hang="ce-beam" data-eyes="30,-30" data-eye-y="20" data-drop="16" data-sway="0.25" data-anchor="ce-sign" data-tie="0.86" data-tie-as="eye">
-        ${discButton({ cls: "b-back", color: "rose", icon: "home", title: "Back to the menu" })}
+        ${discButton({ cls: "b-back", color: "rose", icon: "home", title: t("create.backToMenu") })}
         <div class="tt"><div class="world"></div><div class="name"></div></div>
         <div class="hist">
-          <button class="sp-disc kd b-undo" title="Undo (⌘Z)" aria-label="Undo" style="--disc:${disc("cream")}">${TOOL_ART.undo}</button>
-          <button class="sp-disc kd b-redo" title="Redo (⇧⌘Z)" aria-label="Redo" style="--disc:${disc("cream")}">${TOOL_ART.redo}</button>
+          <button class="sp-disc kd b-undo" title="${t("create.undo")} (⌘Z)" aria-label="${t("create.undo")}" style="--disc:${disc("cream")}">${TOOL_ART.undo}</button>
+          <button class="sp-disc kd b-redo" title="${t("create.redo")} (⇧⌘Z)" aria-label="${t("create.redo")}" style="--disc:${disc("cream")}">${TOOL_ART.redo}</button>
         </div>
       </div>
       <div class="ce-status sp-sign" data-eyes="24,-24" data-eye-y="12" data-sway="0.3"><div class="ce-status-body" aria-live="polite"></div></div>
       <div class="ce-acts sp-sign" data-hang="ce-beam" data-eyes="28,-28" data-eye-y="18" data-drop="16" data-sway="0.25">
         <div class="row">
-          <button class="ce-big b-islands sp-pill cream" title="Your islands: new, open, copy, import, export">${TOOL_ART.islands}<span>My islands</span></button>
-          <button class="ce-big b-test sp-pill moss glow" title="Play it right here">${kitIcon("play", "ce-ic")}<span>Test</span></button>
-          <button class="ce-big b-share sp-pill gold" title="Share it with everyone">${TOOL_ART.publish}<span>Share</span></button>
+          <button class="ce-big b-islands sp-pill cream" title="${t("create.islandsTitle")}">${TOOL_ART.islands}<span>${t("isles.title")}</span></button>
+          <button class="ce-big b-test sp-pill moss glow" title="${t("create.testTitle")}">${kitIcon("play", "ce-ic")}<span>${t("create.test")}</span></button>
+          <button class="ce-big b-share sp-pill gold" title="${t("create.shareTitle")}">${TOOL_ART.publish}<span>${t("sheet.share")}</span></button>
         </div>
       </div>
-      <nav class="ce-rail sp-shelf" aria-label="Tools"><div class="ce-rail-in"></div></nav>
-      <aside class="ce-panel sp-panel" aria-label="Tool options">
-        <button class="ce-grip" aria-label="Show or hide the panel"><i></i></button>
+      <nav class="ce-rail sp-shelf" aria-label="${t("create.tools")}"><div class="ce-rail-in"></div></nav>
+      <aside class="ce-panel sp-panel" aria-label="${t("create.toolOptions")}">
+        <button class="ce-grip" aria-label="${t("create.grip")}"><i></i></button>
         <header class="ce-phead"></header>
         <div class="ce-pbody"></div>
       </aside>
-      <button class="ce-frame sp-disc" title="Look at the whole island (F)" aria-label="Look at the whole island" style="--disc:${disc("cream")}">${TOOL_ART.frame}</button>
+      <button class="ce-frame sp-disc" title="${t("create.frame")} (F)" aria-label="${t("create.frame")}" style="--disc:${disc("cream")}">${TOOL_ART.frame}</button>
       <div class="ce-tip sp-pill cream"></div>
       <div class="ce-toasts" aria-live="polite"></div>
       <div class="ce-menu sp-panel" hidden role="menu"></div>
@@ -257,14 +258,25 @@ export class EditorUi {
     ed.onMenu = (items, x, y) => this.menu(items, x, y);
     ed.ui = this;
     this.refresh("tool");
+    // Another language: the rail's names, and everything the panel and status say (the boards' own
+    // words, which are set as they're built, at the next visit).
+    onLocale(() => {
+      for (const [id, b] of this.railButtons) {
+        const tool = this.ed.tools[id], i = RAIL.indexOf(id);
+        b.title = `${tool.name} (${(i + 1) % 10})`;
+        b.setAttribute("aria-label", tool.name);
+        b.querySelector(".nm")!.textContent = tool.name;
+      }
+      this.refresh("tool");
+    });
   }
 
   private buildRail() {
     const rail = (this.railIn = this.el.querySelector<HTMLElement>(".ce-rail-in")!);
     RAIL.forEach((id, i) => {
-      const t = this.ed.tools[id];
-      const b = el("button", { class: "ce-tool", type: "button", title: `${t.name} (${(i + 1) % 10})`, "aria-label": t.name, "data-tool": id });
-      b.innerHTML = `<span class="d sp-disc" style="--disc:${disc(t.felt as FeltColor)}">${t.art}<i class="sp-ring"></i></span><span class="nm">${t.name}</span><span class="k">${(i + 1) % 10}</span><span class="bad" hidden></span>`;
+      const tool = this.ed.tools[id];
+      const b = el("button", { class: "ce-tool", type: "button", title: `${tool.name} (${(i + 1) % 10})`, "aria-label": tool.name, "data-tool": id });
+      b.innerHTML = `<span class="d sp-disc" style="--disc:${disc(tool.felt as FeltColor)}">${tool.art}<i class="sp-ring"></i></span><span class="nm">${tool.name}</span><span class="k">${(i + 1) % 10}</span><span class="bad" hidden></span>`;
       b.onclick = () => {
         this.ed.setTool(id);
         // Upright: tools that are mostly their panel open the drawer; map tools leave the island in view.
@@ -305,7 +317,7 @@ export class EditorUi {
       name.textContent = s.name;
       fitName(name);
     }
-    this.el.querySelector(".ce-sign .world")!.textContent = themeOf(s.world).name;
+    this.el.querySelector(".ce-sign .world")!.textContent = worldName(s.world);
     (this.el.querySelector(".b-undo") as HTMLButtonElement).disabled = !ed.doc.canUndo;
     (this.el.querySelector(".b-redo") as HTMLButtonElement).disabled = !ed.doc.canRedo;
     this.renderStatus();
@@ -357,15 +369,15 @@ export class EditorUi {
     if (f?.ok) {
       const heads = Math.min(f.total, 12);
       const home = Math.round((f.saved / Math.max(1, f.total)) * heads);
-      parts.push(`<div class="flow"><span class="heads">${Array.from({ length: heads }, (_, i) => `<i class="sp-head ${i < home ? "" : "ghost"}"></i>`).join("")}</span><span class="t">left alone, <b>${f.saved} of ${f.total}</b> get home <small>${f.quota} needed</small></span></div>`);
-    } else if (ed.problems.some((p) => p.level === "error")) parts.push(`<div class="flow"><span class="t warn">not playable yet: see the checklist</span></div>`);
-    else parts.push(`<div class="flow"><span class="t">playing it through…</span></div>`);
+      parts.push(`<div class="flow"><span class="heads">${Array.from({ length: heads }, (_, i) => `<i class="sp-head ${i < home ? "" : "ghost"}"></i>`).join("")}</span><span class="t">${t("status.leftAlone", { n: f.saved, total: f.total })} <small>${t("results.needed", { n: f.quota })}</small></span></div>`);
+    } else if (ed.problems.some((p) => p.level === "error")) parts.push(`<div class="flow"><span class="t warn">${t("status.notPlayable")}</span></div>`);
+    else parts.push(`<div class="flow"><span class="t">${t("status.playing")}</span></div>`);
     const clear = ed.record.clear;
     const chips: string[] = [];
-    if (grow !== "idle") chips.push(`<span class="chip grow">${grow === "growing" ? "the island is regrowing…" : "the island will regrow…"}</span>`);
-    if (clear && ed.clearValid()) chips.push(`<span class="chip ok">★ cleared: ${clear.score.toLocaleString()}</span>`);
-    else if (clear) chips.push(`<span class="chip old">clear out of date</span>`);
-    if (ed.record.published) chips.push(`<span class="chip shared">shared · ${ed.record.published.code}</span>`);
+    if (grow !== "idle") chips.push(`<span class="chip grow">${grow === "growing" ? t("status.regrowing") : t("status.willRegrow")}</span>`);
+    if (clear && ed.clearValid()) chips.push(`<span class="chip ok">★ ${t("status.cleared", { score: num(clear.score) })}</span>`);
+    else if (clear) chips.push(`<span class="chip old">${t("status.clearOld")}</span>`);
+    if (ed.record.published) chips.push(`<span class="chip shared">${t("isles.shared", { code: ed.record.published.code })}</span>`);
     parts.push(`<div class="chips">${chips.join("")}</div>`);
     this.statusBody.innerHTML = parts.join("");
   }
@@ -439,12 +451,12 @@ export class EditorUi {
   async test() {
     const ed = this.ed;
     if (ed.problems.some((p) => p.level === "error")) {
-      this.toast("It can't be played yet: the checklist says why.", "warn");
+      this.toast(t("create.cantTest"), "warn");
       ed.setTool("checklist");
       return;
     }
     if (this.tester.running) return;
-    this.toast(ed.island.pending ? "Letting the island finish growing…" : "Off you go!", "ok");
+    this.toast(ed.island.pending ? t("create.finishGrowing") : t("create.offYouGo"), "ok");
     // A fresh picture for My islands while we're at it (before the test takes the island over).
     const pic = await snapshot(ed, 320, 180);
     if (pic) {
@@ -457,7 +469,7 @@ export class EditorUi {
     } catch (e) {
       console.error(e);
       this.visible = true;
-      this.toast(`The test couldn't start: ${(e as Error).message}`, "bad");
+      this.toast(t("create.testFailed", { error: (e as Error).message }), "bad");
     }
   }
 
@@ -467,27 +479,27 @@ export class EditorUi {
     this.visible = true;
     this.refresh("tool");
     if (!best) {
-      this.toast("Back to editing. Win a test to keep a clear.", "ok");
+      this.toast(t("create.backNoWin"), "ok");
       return;
     }
     const valid = ed.clearValid(), old = ed.record.clear;
     if (valid && old && old.score >= best.score) {
-      this.toast(`A win! Your kept clear (${old.score.toLocaleString()}) is still your best.`, "ok");
+      this.toast(t("create.stillBest", { score: num(old.score) }), "ok");
       return;
     }
     this.modal((card, close) => {
       const stars = "★".repeat(best.stars) + "☆".repeat(3 - best.stars);
       card.append(
-        el("h2", {}, "You cleared it!"),
+        el("h2", {}, t("create.clearedIt")),
         el("div", { class: "ce-big-stars" }, stars),
-        note(`${best.saved} of ${best.total} home · <b>${best.score.toLocaleString()}</b> points · ${fmtTime(best.ticks)}`),
-        note("Keep this as your clear? It proves the island can be done: sharing needs one. It stays good until you change how the island plays (props, sky and meadows never matter).", "dim"),
+        note(t("create.clearLine", { n: best.saved, total: best.total, score: num(best.score), time: fmtTime(best.ticks) })),
+        note(t("create.keepAsk"), "dim"),
         el("div", { class: "ce-actions" },
-          pill("Keep this clear", () => {
+          pill(t("create.keepIt"), () => {
             this.keep(best);
             close();
           }, { color: "moss" }),
-          pill("Not this one", close, { color: "stone" })),
+          pill(t("create.notThis"), close, { color: "stone" })),
       );
     });
   }
@@ -500,7 +512,7 @@ export class EditorUi {
     void ed.save();
     ed.flow.request(ed.spec, replay, 0);
     this.refresh("tool");
-    this.toast(`Clear kept: ${r.score.toLocaleString()} points. Suggested stars are in Rules.`, "ok");
+    this.toast(t("create.kept", { score: num(r.score) }), "ok");
   }
 
   // ─── Share ────────────────────────────────────────────────────────────────
@@ -510,26 +522,26 @@ export class EditorUi {
     const errors = list.filter((c) => c.level === "error");
     if (errors.length || !ed.record.clear || !ed.clearValid()) {
       this.modal((card, close) => {
-        card.append(el("h2", {}, "Almost ready to share"),
-          note("A shared island needs:"),
+        card.append(el("h2", {}, t("share.almost")),
+          note(t("share.needs")),
           el("ul", { class: "ce-need" },
-            el("li", { class: errors.length ? "no" : "yes" }, errors.length ? `nothing red in the checklist (${errors.length} to fix)` : "nothing red in the checklist ✓"),
-            el("li", { class: ed.clearValid() ? "yes" : "no" }, ed.clearValid() ? "a kept clear ✓" : ed.record.clear ? "a clear for the island as it is now (test it again)" : "a kept clear: test it and win once")),
+            el("li", { class: errors.length ? "no" : "yes" }, errors.length ? t("share.redToFix", { n: errors.length }) : `${t("share.noRed")} ✓`),
+            el("li", { class: ed.clearValid() ? "yes" : "no" }, ed.clearValid() ? `${t("share.keptClear")} ✓` : ed.record.clear ? t("share.clearNow") : t("share.clearOnce"))),
           el("div", { class: "ce-actions" },
-            errors.length ? pill("Open the checklist", () => {
+            errors.length ? pill(t("share.openChecklist"), () => {
               close();
               ed.setTool("checklist");
-            }, { color: "teal" }) : pill("Test it", () => {
+            }, { color: "teal" }) : pill(t("share.testIt"), () => {
               close();
               void this.test();
             }, { color: "moss" }),
-            pill("Not now", close, { color: "stone" })));
+            pill(t("share.notNow"), close, { color: "stone" })));
       });
       return;
     }
     let closeIt = () => {};
     closeIt = this.modal((card) => {
-      card.append(el("h2", {}, "Sharing your island…"), note("Taking its picture and sending it to the community island."), el("div", { class: "ce-spin" }));
+      card.append(el("h2", {}, t("share.sharing")), note(t("share.sending")), el("div", { class: "ce-spin" }));
     });
     const out = await publish(ed);
     closeIt();
@@ -537,29 +549,26 @@ export class EditorUi {
     this.modal((card, close) => {
       if (out.ok) {
         const thumb = ed.record.thumb ? URL.createObjectURL(ed.record.thumb) : "";
-        const link = el("input", { class: "ce-link", readonly: "", value: out.url, "aria-label": "Share link" });
+        const link = el("input", { class: "ce-link", readonly: "", value: out.url, "aria-label": t("sheet.link") });
         card.append(
-          el("h2", {}, "Your island is out there!"),
+          el("h2", {}, t("share.outThere")),
           thumb ? el("img", { class: "ce-thumb", src: thumb, alt: "" }) : "",
-          note(`Anyone with the link can play it. Its code is <b>${out.code}</b>.`),
+          note(t("share.anyone", { code: out.code })),
           link,
           el("div", { class: "ce-actions" },
-            pill("Copy the link", () => {
-              void navigator.clipboard?.writeText(out.url).then(() => this.toast("Link copied.", "ok"), () => link.select());
+            pill(t("share.copyLink"), () => {
+              void navigator.clipboard?.writeText(out.url).then(() => this.toast(t("share.copied"), "ok"), () => link.select());
               link.select();
             }, { color: "gold" }),
-            pill("Lovely", close, { color: "moss" })),
+            pill(t("credits.ok"), close, { color: "moss" })),
         );
       } else {
-        card.append(el("h2", {}, out.why === "offline" ? "The community island is out of reach" : "Not shared yet"), note(out.message),
+        card.append(el("h2", {}, out.why === "offline" ? t("share.awayTitle") : t("share.notShared")), note(out.message),
           out.problems?.length ? el("ul", { class: "ce-need" }, ...out.problems.map((p) => el("li", { class: "no" }, p))) : "",
-          el("div", { class: "ce-actions" }, pill("Alright", close, { color: "stone" })));
+          el("div", { class: "ce-actions" }, pill(t("share.alright"), close, { color: "stone" })));
       }
     });
   }
 }
 
-export const fmtTime = (ticks: number) => {
-  const s = Math.ceil(ticks / 60);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
+export const fmtTime = (ticks: number) => clock(Math.ceil(ticks / 60));

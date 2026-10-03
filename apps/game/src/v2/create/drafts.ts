@@ -1,5 +1,5 @@
 import type { LevelSpec, World } from "@driftlings/levels3";
-import { themeOf } from "../world/theme";
+import { t } from "../i18n";
 
 /** A clear the maker kept: the run that proves the island can be done (and its score). */
 export interface KeptClear {
@@ -128,7 +128,7 @@ export function templateSpec(world: World, id = newId()): LevelSpec {
   return {
     format: 2,
     id,
-    name: `My ${themeOf(world).name.replace(/^The /, "")} island`,
+    name: t(`world.${world}.myIsland`),
     world,
     meta: { about: "" },
     hint: "",

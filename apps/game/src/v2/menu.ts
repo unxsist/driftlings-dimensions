@@ -8,7 +8,7 @@ import { Campfire } from "./world/campfire";
 import { CampfireFriends } from "./actors/campfireFriends";
 import { DriftlingParade } from "./actors/driftlings";
 import { PathView } from "./path/pathView";
-import { levelNames, loadLevel } from "./path/levelWorld";
+import { levelNames, levelTitle, loadLevel } from "./path/levelWorld";
 import { stageLevel } from "./path/stage";
 import { UI_SCALE_EVENT, headImg, kitIcon, loadFonts, uiScale, type FeltColor, type KitIcon } from "./ui/kit";
 import { openSettings } from "./ui/settingsPanel";
@@ -23,6 +23,7 @@ import { worldModels } from "./world/themeDecor";
 import { themeOf } from "./world/theme";
 import { initNet } from "./net";
 import { MenuView, type ViewAngle } from "./menuView";
+import { onLocale, t } from "./i18n";
 
 // A sign-in link may come back here (#auth=…): finish it, and send any queued runs.
 void initNet();
@@ -44,7 +45,7 @@ const stopModels = load.models("models");
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 load.begin("gpu");
 const rendererP = createRenderer(canvas).then((r) => (load.end("gpu"), r));
-load.begin("level", "Growing the island");
+load.begin("level", t("load.growing"));
 const { gen, def } = loadLevel("title-island");
 load.end("level");
 const { renderer, webgpu } = await rendererP;
@@ -53,10 +54,10 @@ const trails = gen.compiled.edges.filter((e) => e.kind === "walk").map((e) => e.
 const isl = gen.decor.island;
 const overview = new Vector3(isl.cx, def.heightAt(isl.cx, isl.cz), isl.cz);
 const driftlingsP = SimDriftlings.create("/assets/driftling.glb");
-load.begin("world", "Planting the island");
+load.begin("world", t("load.planting"));
 const world = await buildWorld({ renderer, webgpu, bridge: false, paths: trails, overview }, def);
 load.end("world");
-load.begin("actors", "Waking the Driftlings");
+load.begin("actors", t("load.waking"));
 const gate = bindSettings({ renderer, sun: world.sun, post: world.pipeline, world });
 const { rig } = world;
 const driftlings = await driftlingsP;
@@ -111,7 +112,8 @@ const playLevel = (name: string) => (location.href = `/play.html?level=${campaig
 /** One plank on the menu's signpost. */
 export interface MenuItem {
   id: string;
-  label: string;
+  /** The plank's words, if not its own (`menu.<id>` in the player's language). */
+  label?: string;
   /** The picture at the tag's left: a rendered icon, or a Driftling head. */
   icon: KitIcon | "head" | "heads";
   color: FeltColor;
@@ -130,14 +132,14 @@ export interface MenuItem {
  * module this page imports), which enables them live.
  */
 export const MENU_ITEMS: MenuItem[] = [
-  { id: "play", label: "Play", icon: "play", color: "moss", go: () => playLevel(firstUnstarred) },
+  { id: "play", icon: "play", color: "moss", go: () => playLevel(firstUnstarred) },
   // Before the first level there's nothing to go back to (and Play starts it), so no plank yet.
-  { id: "continue", label: "Continue", icon: "head", color: "sky", hidden: !last || !campaign.includes(last), go: () => last && playLevel(last) },
-  { id: "galaxy", label: "Galaxy", icon: "planet", color: "lilac", go: () => (location.href = "/galaxy.html") },
-  { id: "create", label: "Create", icon: "hammer", color: "butter", go: () => (location.href = "/create.html") },
-  { id: "community", label: "Community", icon: "heads", color: "pink", go: () => (location.href = "/community.html") },
-  { id: "settings", label: "Settings", icon: "gear", color: "teal", go: () => openSettings({ onClose: () => tagOf("settings")?.focus() }) },
-  { id: "credits", label: "Credits", icon: "book", color: "coral", go: () => credits() },
+  { id: "continue", icon: "head", color: "sky", hidden: !last || !campaign.includes(last), go: () => last && playLevel(last) },
+  { id: "galaxy", icon: "planet", color: "lilac", go: () => (location.href = "/galaxy.html") },
+  { id: "create", icon: "hammer", color: "butter", go: () => (location.href = "/create.html") },
+  { id: "community", icon: "heads", color: "pink", go: () => (location.href = "/community.html") },
+  { id: "settings", icon: "gear", color: "teal", go: () => openSettings({ onClose: () => tagOf("settings")?.focus() }) },
+  { id: "credits", icon: "book", color: "coral", go: () => credits() },
 ];
 
 /** Side by side (the logo top left, the signpost on the right), or stacked on an upright, narrow screen. */
@@ -152,16 +154,16 @@ const iconOf = (it: MenuItem) =>
  */
 const tagHtml = (it: MenuItem, i: number) =>
   `<button class="tag ${i % 2 ? "r" : "l"}${it.id === "play" ? " glow" : ""}${it.soon ? " soon" : ""}" data-id="${it.id}" data-felt="${it.soon || it.disabled ? "stone" : it.color}" style="--i:${i}" ${it.disabled || it.soon ? "disabled" : ""}>
-    <span class="lash" aria-hidden="true"></span>${iconOf(it)}<span class="lb">${it.label}</span>${it.soon ? '<span class="soon-tag sp-tag">soon</span>' : ""}</button>`;
+    <span class="lash" aria-hidden="true"></span>${iconOf(it)}<span class="lb">${it.label ?? t(`menu.${it.id}` as never)}</span>${it.soon ? `<span class="soon-tag sp-tag">${t("menu.soon")}</span>` : ""}</button>`;
 ui.innerHTML = `
-  <h1 class="title"><img class="logo" src="/ui/logo_driftlings.webp" alt="Driftlings: Dimensions"></h1>
+  <h1 class="title"><img class="logo" src="/ui/logo_driftlings.webp" alt="${t("page.menu")}"></h1>
   <div class="way">
     <div class="post" aria-hidden="true"></div>
     <i class="sp-plush sitter" aria-hidden="true"></i>
     <span class="flies" aria-hidden="true">${"<i></i>".repeat(7)}</span>
-    <nav class="menu" aria-label="Main menu"></nav>
+    <nav class="menu"></nav>
   </div>
-  <div class="foot">Driftlings: Dimensions · preview${last && campaign.includes(last) ? ` · last played: ${last.replace(/-/g, " ")}` : ""}</div>`;
+  <div class="foot"></div>`;
 document.body.appendChild(ui);
 const nav = ui.querySelector<HTMLElement>(".menu")!;
 const tagOf = (id: string) => ui.querySelector<HTMLButtonElement>(`.tag[data-id="${id}"]`);
@@ -182,7 +184,14 @@ function plantTags() {
   tags().forEach(wireTag);
   if (focused) tagOf(focused)?.focus();
 }
+/** The words that aren't on planks: the signpost's name for screen readers, and the foot line. */
+function sayMenu() {
+  nav.setAttribute("aria-label", t("menu.aria"));
+  const lastName = last && campaign.includes(last) ? levelTitle(last) : "";
+  ui.querySelector(".foot")!.textContent = t("menu.foot") + (lastName ? ` · ${t("menu.lastPlayed", { name: lastName })}` : "");
+}
 plantTags();
+sayMenu();
 
 /** Enable, re-label, re-target, show or hide a menu tag (the hook for Create and Community). */
 export function setMenuItem(id: string, change: Partial<Omit<MenuItem, "id">>) {
@@ -224,6 +233,12 @@ function fitMenu() {
   else frame.fit({ left: m, top: t.bottom + m, right: post.left - m, bottom: innerHeight - m }, { left: t.right + m, top: m, right: post.left - m, bottom: innerHeight - m });
 }
 fitMenu();
+// Another language: every plank and line says its words again.
+onLocale(() => {
+  plantTags();
+  sayMenu();
+  fitMenu();
+});
 addEventListener("resize", fitMenu);
 addEventListener(UI_SCALE_EVENT, fitMenu);
 void document.fonts?.ready.then(fitMenu);
@@ -250,12 +265,12 @@ addEventListener("pointerdown", () => void initAudio().then(() => {
 function credits() {
   const w = document.createElement("div");
   w.className = "card-wrap";
-  w.innerHTML = `<div class="card" role="dialog" aria-label="Credits"><div class="board sp-panel">
-    <h2>Credits</h2>
-    <p><b>Driftlings: Dimensions</b> — a love letter to the classic 1991 puzzle game by DMA Design, rebuilt as a cozy floating-island puzzle across the dimensions.</p>
-    <p>Design & direction — unxsist<br>Code, models & music — made together with Claude</p>
-    <p>Built with three.js (WebGPU), Blender and the Web Audio API.</p>
-    <div class="actions"><button class="sp-pill moss">${kitIcon("check", "bi")} Lovely</button></div>
+  w.innerHTML = `<div class="card" role="dialog" aria-label="${t("credits.title")}"><div class="board sp-panel">
+    <h2>${t("credits.title")}</h2>
+    <p>${t("credits.about")}</p>
+    <p>${t("credits.people")}</p>
+    <p>${t("credits.built")}</p>
+    <div class="actions"><button class="sp-pill moss">${kitIcon("check", "bi")} ${t("credits.ok")}</button></div>
   </div></div>`;
   ui.appendChild(w);
   const close = () => {
@@ -288,7 +303,7 @@ const warmSet = [world.scene, ...driftlings.specimens()];
 load.end("actors");
 stopModels();
 // The first frame compiles every shader (a second or so); the loading screen stays up over it.
-load.begin("shaders", "Lighting the lanterns");
+load.begin("shaders", t("load.lanterns"));
 let loaded = false;
 renderer.setAnimationLoop(() => {
   const now = performance.now();

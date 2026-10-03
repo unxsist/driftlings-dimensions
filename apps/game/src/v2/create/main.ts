@@ -14,6 +14,7 @@ import type { WorldDef } from "../world/worldDefs";
 import { initNet } from "../net";
 import { landmarksOf } from "../world/village";
 import { warmUp } from "../gfx/warmUp";
+import { t } from "../i18n";
 import { Editor } from "./editor";
 import { IslandGrower } from "./island";
 import { getIsland, lastIsland, listIslands, newId, putIsland, rememberIsland, templateSpec, type Island } from "./drafts";
@@ -72,12 +73,12 @@ load.begin("gpu");
 const { renderer, webgpu } = await createRenderer(canvas);
 load.end("gpu");
 
-load.begin("level", "Growing the island");
+load.begin("level", t("load.growing"));
 const island = new IslandGrower();
 const first = await island.growNow(record.spec);
 load.end("level");
 
-load.begin("world", "Planting the island");
+load.begin("world", t("load.planting"));
 const b0 = first.gen.decor.island;
 const world = await buildWorld({ renderer, webgpu, bridge: false, paths: [], overview: new Vector3(b0.cx, first.def.heightAt(b0.cx, b0.cz), b0.cz), lanterns: (record.spec.skills.lantern ?? 0) > 0, landmarks: landmarksOf(first.gen.level) }, first.def);
 load.end("world");
@@ -163,7 +164,7 @@ tester.warm();
 
 load.end("level");
 stopModels();
-load.begin("shaders", "Lighting the lanterns");
+load.begin("shaders", t("load.lanterns"));
 let loaded = false;
 let last = performance.now();
 let unprime: (() => void) | null = ed.overlay.prime();

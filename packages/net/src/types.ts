@@ -105,6 +105,10 @@ export interface Problem {
   code: string;
   /** Errors stop a level being published; warnings and notes don't. */
   level: "error" | "warn" | "info";
+  /** levels3's message key and what fills it (the game says it in the player's language); absent for the server's own checks. */
+  msg?: string;
+  params?: Record<string, string | number>;
+  /** The problem in English. */
   text: string;
   target?: ProblemTarget;
 }

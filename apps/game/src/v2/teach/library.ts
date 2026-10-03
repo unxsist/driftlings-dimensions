@@ -3,6 +3,7 @@ import type { Thing } from "@driftlings/levels3";
 import { hudCard, skillFelt, skillIcon } from "../hud/lanternHud";
 import { disc, kitIcon } from "../ui/kit";
 import { audio } from "../audio";
+import { t } from "../i18n";
 import { allLessons, seen, type Lesson } from "./demos";
 import { DemoWindow, entryOf } from "./demoWindow";
 import type { Teacher } from "./teacher";
@@ -29,9 +30,9 @@ export function openLibrary(o: {
   const body = `
     <div class="lib">
       <div class="lib-side">
-        <p class="lib-count">${met.length} of ${lessons.length} met so far</p>
-        <div class="lib-list" role="listbox" aria-label="Skills and mechanics">
-          ${lessons.map((l, i) => `<button class="lib-item${unlocked(l) ? "" : " locked"}" data-i="${i}" role="option" ${unlocked(l) ? "" : `aria-disabled="true" title="You'll meet this later"`}>${badge(l)}<span>${unlocked(l) ? l.name : "Not yet met"}</span></button>`).join("")}
+        <p class="lib-count">${t("lib.count", { n: met.length, total: lessons.length })}</p>
+        <div class="lib-list" role="listbox" aria-label="${t("lib.listLabel")}">
+          ${lessons.map((l, i) => `<button class="lib-item${unlocked(l) ? "" : " locked"}" data-i="${i}" role="option" ${unlocked(l) ? "" : `aria-disabled="true" title="${t("lib.later")}"`}>${badge(l)}<span>${unlocked(l) ? l.name : t("lib.notYet")}</span></button>`).join("")}
         </div>
       </div>
       <div class="lib-show">
@@ -40,8 +41,8 @@ export function openLibrary(o: {
         <p class="lib-text"></p>
       </div>
     </div>
-    <div class="actions"><button class="sp-pill gold glow c-back">${kitIcon("back", "bi")} Back to the game</button></div>`;
-  const wrap = hudCard("library", "How it works", body);
+    <div class="actions"><button class="sp-pill gold glow c-back">${kitIcon("back", "bi")} ${t("lib.back")}</button></div>`;
+  const wrap = hudCard("library", t("lib.title"), body);
   const slot = wrap.querySelector(".demo-slot") as HTMLElement;
   const name = wrap.querySelector(".lib-name") as HTMLElement, text = wrap.querySelector(".lib-text") as HTMLElement;
   const list = wrap.querySelector(".lib-list") as HTMLElement;
@@ -114,8 +115,8 @@ export function openLibrary(o: {
   const first = unlocked(lessons[start]!) ? start : lessons.findIndex(unlocked);
   if (first >= 0) pick(first, false);
   else {
-    name.textContent = "Nothing met yet";
-    slot.replaceWith(Object.assign(document.createElement("div"), { className: "lib-locked", textContent: "Play a level to meet your first skill" }));
+    name.textContent = t("lib.nothing");
+    slot.replaceWith(Object.assign(document.createElement("div"), { className: "lib-locked", textContent: t("lib.playFirst") }));
   }
   (wrap.querySelector(".c-back") as HTMLButtonElement).focus({ focusVisible: false, preventScroll: true } as FocusOptions);
   return close;

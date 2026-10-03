@@ -3,9 +3,9 @@ import type { Editor } from "../editor";
 import { edgePoints, nearestOn } from "../geometry";
 import { TOOL_ART } from "../icons";
 import { edgeName, round } from "../ops";
-import { CATALOG, SHELVES, catalogEntry, type CatalogPart, type Shelf } from "../../world/kitCatalog";
+import { CATALOG, SHELVES, catalogEntry, partName, shelfName, type CatalogPart, type Shelf } from "../../world/kitCatalog";
 import { chips, el, note, pill, section, slider } from "../ui/widgets";
-import { tapWord, touchScreen } from "../../ui/kit";
+import { num, t } from "../../i18n";
 import type { Hit } from "../overlay";
 import type { MenuItem, Ptr, Tool } from "./tool";
 
@@ -22,7 +22,9 @@ type Armed = { kind: "part"; part: CatalogPart } | { kind: "treasure" } | { kind
  */
 export class DressTool implements Tool {
   readonly id = "dress" as const;
-  readonly name = "Dress";
+  get name() {
+    return t("create.tool.dress");
+  }
   readonly art = TOOL_ART.dress!;
   readonly felt = "pink" as const;
   /** Points show while placing lantern posts (they go on points). */
@@ -40,10 +42,13 @@ export class DressTool implements Tool {
   constructor(private ed: Editor) {}
 
   help() {
-    if (this.armed?.kind === "part") return `${tapWord(true)} the island to set down a ${this.armed.part.name.toLowerCase()} · Esc when you're done`;
-    if (this.armed?.kind === "treasure") return `${tapWord(true)} a path to put a treasure on it (the first Driftling past collects it)`;
-    if (this.armed?.kind === "lantern") return `${tapWord(true)} a point to give it a lantern post (or take it away)`;
-    return touchScreen() ? "Pick something from the shelves · tap a prop to move, turn or size it" : "Pick something from the shelves · drag a prop to move it, its gold ring to turn and size it";
+    if (this.armed?.kind === "part") {
+      const name = partName(this.armed.part);
+      return t("dress.helpPart", { name, lname: name.toLowerCase() });
+    }
+    if (this.armed?.kind === "treasure") return t("dress.helpTreasure");
+    if (this.armed?.kind === "lantern") return t("dress.helpLantern");
+    return t("dress.help");
   }
 
   leave() {
@@ -58,7 +63,7 @@ export class DressTool implements Tool {
 
   private shelves(): Shelf[] {
     const parts = CATALOG[this.ed.spec.world];
-    return SHELVES.map((s) => s.id).filter((id) => parts.some((p) => p.shelf === id));
+    return SHELVES.filter((id) => parts.some((p) => p.shelf === id));
   }
 
   hover(p: Ptr): Hit | null {
@@ -155,7 +160,7 @@ export class DressTool implements Tool {
     const ed = this.ed, a = this.armed;
     if (a?.kind === "part") {
       const g = ed.groundUnder(p);
-      if (!g || !g.onIsland) return ed.onToast("Props stand on the island: set it down on the ground.", "warn");
+      if (!g || !g.onIsland) return ed.onToast(t("dress.onGround"), "warn");
       const spec = this.ghostSpec([g.p.x, g.p.z]);
       let index = 0;
       ed.doc.edit((s) => {
@@ -169,12 +174,12 @@ export class DressTool implements Tool {
     }
     if (a?.kind === "treasure") {
       const e = ed.edgeAt(p) ?? this.nearPath(p);
-      if (!e) return ed.onToast("Treasures lie on paths: tap a path.", "warn");
+      if (!e) return ed.onToast(t("dress.onPath"), "warn");
       ed.doc.edit((s) => {
         const pts = edgePoints(s, s.edges[e.index]!);
         (s.collectibles ??= []).push({ edge: edgeName(s.edges[e.index]!), at: Math.round(nearestOn(pts, e.at[0], e.at[2]).t * 1000) / 1000 });
       });
-      ed.onToast("A treasure: the first Driftling past collects it.", "ok");
+      ed.onToast(t("dress.treasureToast"), "ok");
       return;
     }
     if (a?.kind === "lantern") {
@@ -187,8 +192,8 @@ export class DressTool implements Tool {
       });
       return;
     }
-    const t = ed.handleAt(p, ["treasure"]);
-    if (t?.kind === "treasure") return ed.doc.select({ kind: "treasure", index: t.index });
+    const tr = ed.handleAt(p, ["treasure"]);
+    if (tr?.kind === "treasure") return ed.doc.select({ kind: "treasure", index: tr.index });
     const i = ed.propAt(p);
     ed.doc.select(i !== null ? { kind: "prop", index: i } : null);
   }
@@ -248,9 +253,9 @@ export class DressTool implements Tool {
     if (i === null) return null;
     ed.doc.select({ kind: "prop", index: i });
     return [
-      { label: "Turn a quarter", run: () => ed.doc.edit((s) => (s.props![i]!.rot = ((s.props![i]!.rot ?? 0) + 90) % 360)) },
-      { label: "Copy it", run: () => this.duplicate(i) },
-      { label: "Delete", danger: true, run: () => this.remove() },
+      { label: t("dress.quarter"), run: () => ed.doc.edit((s) => (s.props![i]!.rot = ((s.props![i]!.rot ?? 0) + 90) % 360)) },
+      { label: t("dress.copyIt"), run: () => this.duplicate(i) },
+      { label: t("create.delete"), danger: true, run: () => this.remove() },
     ];
   }
 
@@ -259,30 +264,30 @@ export class DressTool implements Tool {
     if (sel?.kind === "prop" && s.props?.[sel.index]) {
       const i = sel.index, pr = s.props[i]!;
       const info = catalogEntry(pr.kit, pr.part);
-      box.append(section(info?.name ?? pr.part,
-        slider({ label: "Turn", value: pr.rot ?? 0, min: 0, max: 359, step: 1, format: (v) => `${Math.round(v)}°`, onInput: (v) => ed.doc.live((sp) => (sp.props![i]!.rot = Math.round(v))), onChange: () => ed.doc.end() }),
-        slider({ label: "Size", value: pr.scale ?? 1, min: 0.3, max: 3, step: 0.05, format: (v) => `×${v.toFixed(2)}`, onInput: (v) => ed.doc.live((sp) => (sp.props![i]!.scale = Math.round(v * 100) / 100)), onChange: () => ed.doc.end() }),
-        slider({ label: "Lift", value: pr.y ?? 0, min: -1, max: 8, step: 0.1, format: (v) => (v ? `${v.toFixed(1)} up` : "on the ground"), onInput: (v) => ed.doc.live((sp) => {
+      box.append(section(info ? partName(info) : pr.part,
+        slider({ label: t("dress.turn"), value: pr.rot ?? 0, min: 0, max: 359, step: 1, format: (v) => `${Math.round(v)}°`, onInput: (v) => ed.doc.live((sp) => (sp.props![i]!.rot = Math.round(v))), onChange: () => ed.doc.end() }),
+        slider({ label: t("dress.size"), value: pr.scale ?? 1, min: 0.3, max: 3, step: 0.05, format: (v) => `×${num(v, 2)}`, onInput: (v) => ed.doc.live((sp) => (sp.props![i]!.scale = Math.round(v * 100) / 100)), onChange: () => ed.doc.end() }),
+        slider({ label: t("dress.lift"), value: pr.y ?? 0, min: -1, max: 8, step: 0.1, format: (v) => (v ? t("dress.up", { v: num(v, 1) }) : t("dress.onTheGround")), onInput: (v) => ed.doc.live((sp) => {
           const q = sp.props![i]!;
           if (Math.abs(v) < 0.05) delete q.y;
           else q.y = Math.round(v * 10) / 10;
         }), onChange: () => ed.doc.end() }),
         el("div", { class: "ce-actions" },
-          pill("Copy", () => this.duplicate(i), { color: "sky" }),
-          pill("Delete", () => this.remove(), { color: "rose" }),
-          pill("Done", () => ed.doc.select(null), { color: "stone" })),
+          pill(t("create.copy"), () => this.duplicate(i), { color: "sky" }),
+          pill(t("create.delete"), () => this.remove(), { color: "rose" }),
+          pill(t("create.done"), () => ed.doc.select(null), { color: "stone" })),
       ));
       return;
     }
     if (sel?.kind === "treasure") {
-      box.append(section("A treasure", note("A golden acorn on the path: the first Driftling past collects it (it adds to the score). Drag it along the paths."),
-        el("div", { class: "ce-actions" }, pill("Delete", () => this.remove(), { color: "rose" }))));
+      box.append(section(t("dress.aTreasure"), note(t("dress.treasureNote")),
+        el("div", { class: "ce-actions" }, pill(t("create.delete"), () => this.remove(), { color: "rose" }))));
       return;
     }
     const shelves = this.shelves();
     box.append(section("", chips({
       cls: "ce-shelves",
-      options: [...shelves.map((id) => ({ id: id as Shelf | "special", label: SHELVES.find((x) => x.id === id)!.name })), { id: "special", label: "Treasures & lanterns", color: "gold" }],
+      options: [...shelves.map((id) => ({ id: id as Shelf | "special", label: shelfName(id) })), { id: "special", label: t("dress.special"), color: "gold" }],
       value: this.shelf,
       onPick: (id) => {
         this.shelf = id;
@@ -298,28 +303,28 @@ export class DressTool implements Tool {
     };
     if (this.shelf === "special") {
       grid.append(
-        card("Treasure", TOOL_ART.treasure!, this.armed?.kind === "treasure", () => this.arm(this.armed?.kind === "treasure" ? null : { kind: "treasure" }), "On a path: the first Driftling past collects it"),
-        card("Lantern post", TOOL_ART.lantern!, this.armed?.kind === "lantern", () => this.arm(this.armed?.kind === "lantern" ? null : { kind: "lantern" }), "On a point: a warm lantern on a post"),
+        card(t("dress.treasure"), TOOL_ART.treasure!, this.armed?.kind === "treasure", () => this.arm(this.armed?.kind === "treasure" ? null : { kind: "treasure" }), t("dress.treasureTitle")),
+        card(t("dress.lanternPost"), TOOL_ART.lantern!, this.armed?.kind === "lantern", () => this.arm(this.armed?.kind === "lantern" ? null : { kind: "lantern" }), t("dress.lanternTitle")),
       );
     } else {
       for (const part of CATALOG[s.world].filter((p) => p.shelf === this.shelf)) {
         const key = `${part.kit}/${part.part}`;
         const thumb = partThumbs.get(key);
         const on = this.armed?.kind === "part" && this.armed.part === part;
-        grid.append(card(part.name, thumb ? `<img src="${thumb}" alt="">` : TOOL_ART.dress!, on, () => this.arm(on ? null : { kind: "part", part })));
+        grid.append(card(partName(part), thumb ? `<img src="${thumb}" alt="">` : TOOL_ART.dress!, on, () => this.arm(on ? null : { kind: "part", part })));
       }
     }
-    box.append(section(this.armed ? "Placing" : "Pick something to place", grid));
+    box.append(section(this.armed ? t("dress.placing") : t("dress.pick"), grid));
     if (this.armed?.kind === "part") {
       box.append(section("",
-        slider({ label: "Turn", value: this.rot, min: 0, max: 359, step: 1, format: (v) => `${Math.round(v)}°`, onChange: (v) => (this.rot = v), onInput: (v) => (this.rot = v) }),
-        slider({ label: "Size", value: this.scale, min: 0.3, max: 3, step: 0.05, format: (v) => `×${v.toFixed(2)}`, onChange: (v) => (this.scale = v), onInput: (v) => (this.scale = v) }),
-        el("div", { class: "ce-actions" }, pill("Done placing", () => this.cancel(), { color: "stone" })),
+        slider({ label: t("dress.turn"), value: this.rot, min: 0, max: 359, step: 1, format: (v) => `${Math.round(v)}°`, onChange: (v) => (this.rot = v), onInput: (v) => (this.rot = v) }),
+        slider({ label: t("dress.size"), value: this.scale, min: 0.3, max: 3, step: 0.05, format: (v) => `×${num(v, 2)}`, onChange: (v) => (this.scale = v), onInput: (v) => (this.scale = v) }),
+        el("div", { class: "ce-actions" }, pill(t("dress.donePlacing"), () => this.cancel(), { color: "stone" })),
       ));
     }
     const auto = s.decor?.auto ?? "full";
-    box.append(section("Scenery the island grows by itself", chips({
-      options: [{ id: "full", label: "Plenty" }, { id: "light", label: "A little" }, { id: "none", label: "None" }],
+    box.append(section(t("dress.scenery"), chips({
+      options: [{ id: "full", label: t("dress.plenty") }, { id: "light", label: t("dress.aLittle") }, { id: "none", label: t("dress.none") }],
       value: auto,
       onPick: (id) => ed.doc.edit((sp) => {
         sp.decor ??= {};
@@ -327,7 +332,7 @@ export class DressTool implements Tool {
         else sp.decor.auto = id;
         if (!Object.keys(sp.decor).length) delete sp.decor;
       }),
-    }), note(`${s.props?.length ?? 0} placed by hand · ${s.collectibles?.length ?? 0} treasures`, "dim")));
+    }), note(`${t("dress.byHand", { n: s.props?.length ?? 0 })} · ${t("dress.treasures", { n: s.collectibles?.length ?? 0 })}`, "dim")));
   }
 
   private arm(a: Armed) {

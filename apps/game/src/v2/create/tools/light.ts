@@ -6,7 +6,7 @@ import { lightPos, type V3 } from "../geometry";
 import { TOOL_ART } from "../icons";
 import { deleteBeacon, freshName, round, snapH, toggleLane, toggleSource } from "../ops";
 import { chips, el, note, pill, section, stepper, toggle } from "../ui/widgets";
-import { tapWord } from "../../ui/kit";
+import { t } from "../../i18n";
 import type { Hit } from "../overlay";
 import type { MenuItem, Ptr, Tool } from "./tool";
 
@@ -18,7 +18,9 @@ import type { MenuItem, Ptr, Tool } from "./tool";
  */
 export class LightTool implements Tool {
   readonly id = "light" as const;
-  readonly name = "Light";
+  get name() {
+    return t("create.tool.light");
+  }
   readonly art = TOOL_ART.light!;
   readonly felt = "lilac" as const;
   readonly show = { light: true, pucks: true, paths: 0.8 };
@@ -30,8 +32,8 @@ export class LightTool implements Tool {
   constructor(private ed: Editor) {}
 
   help() {
-    if (this.mode === "lane") return this.laneFrom ? `${tapWord(true)} another light point: a lane joins them · ${tapWord()} a lane's ends again to take it away` : `${tapWord(true)} a beacon or a path point to start a lane of light`;
-    return `${tapWord(true)} the ground to stand a beacon · drag beacons to move them · ${tapWord()} one to pick it`;
+    if (this.mode === "lane") return this.laneFrom ? t("light.helpLaneTo") : t("light.helpLane");
+    return t("light.help");
   }
 
   leave() {
@@ -79,7 +81,7 @@ export class LightTool implements Tool {
       if (!g) return;
       const h = Math.max(-20, Math.min(40, snapH(g.y - 1.2 * ed.overlay.s - BASE_Y)));
       ed.doc.live((s) => (s.beacons![L.name]!.h = h));
-      ed.bubbles = [{ key: "lift", at: new Vector3(L.base.x, BASE_Y + h, L.base.z), html: `<span class="in bubble">beacon h ${fmtH(h)}</span>`, cls: "", dy: 80 }];
+      ed.bubbles = [{ key: "lift", at: new Vector3(L.base.x, BASE_Y + h, L.base.z), html: `<span class="in bubble">${t("light.beaconH", { h: fmtH(h) })}</span>`, cls: "", dy: 80 }];
     } else if (this.moving) {
       const name = this.moving, b = ed.spec.beacons![name]!;
       const g = ed.groundUnder(p, BASE_Y + b.h);
@@ -162,15 +164,15 @@ export class LightTool implements Tool {
     if (!name) return null;
     this.select(name);
     const ed = this.ed;
-    const items: MenuItem[] = [{ label: ed.spec.light?.sources.includes(name) ? "Stop shining on its own" : "Shine on its own (a source)", run: () => ed.doc.edit((s) => toggleSource(s, name)) }];
-    if (ed.spec.beacons?.[name]) items.push({ label: "Delete beacon", danger: true, run: () => this.remove() });
+    const items: MenuItem[] = [{ label: ed.spec.light?.sources.includes(name) ? t("light.stopShining") : t("light.shine"), run: () => ed.doc.edit((s) => toggleSource(s, name)) }];
+    if (ed.spec.beacons?.[name]) items.push({ label: t("light.deleteBeacon"), danger: true, run: () => this.remove() });
     return items;
   }
 
   panel(box: HTMLElement) {
     const ed = this.ed, s = ed.spec, sel = ed.sel;
     box.append(section("", chips({
-      options: [{ id: "beacon", label: "Beacons", color: "lilac" }, { id: "lane", label: "Lanes of light", color: "butter" }],
+      options: [{ id: "beacon", label: t("light.beacons"), color: "lilac" }, { id: "lane", label: t("light.lanes"), color: "butter" }],
       value: this.mode,
       onPick: (id) => {
         this.cancel();
@@ -179,7 +181,7 @@ export class LightTool implements Tool {
       },
     })));
     box.append(section("", toggle({
-      label: "Preview with prisms", sub: "as if a prism stood on every prism spot",
+      label: t("light.preview"), sub: t("light.previewSub"),
       on: ed.prismPreview,
       onChange: (on) => {
         ed.prismPreview = on;
@@ -190,21 +192,21 @@ export class LightTool implements Tool {
     const name = sel?.kind === "beacon" ? sel.name : sel?.kind === "node" ? sel.name : null;
     if (name) {
       const isBeacon = !!s.beacons?.[name];
-      const sec = section(isBeacon ? `Beacon “${name}”` : `Point “${name}”`,
-        toggle({ label: "Shines on its own", sub: "a light source: beams go out along all its lanes", on: !!s.light?.sources.includes(name), onChange: () => ed.doc.edit((sp) => toggleSource(sp, name)) }),
+      const sec = section(isBeacon ? t("light.beacon", { name }) : t("light.point", { name }),
+        toggle({ label: t("light.shinesOwn"), sub: t("light.shinesOwnSub"), on: !!s.light?.sources.includes(name), onChange: () => ed.doc.edit((sp) => toggleSource(sp, name)) }),
       );
-      if (isBeacon) sec.append(stepper({ label: "Height", value: s.beacons![name]!.h, min: -20, max: 40, step: 0.5, format: fmtH, onChange: (v) => ed.doc.edit((sp) => (sp.beacons![name]!.h = v)) }));
-      else sec.append(toggle({ label: "Prism spot", sub: "a prism set down here splits the light every way", on: !!s.nodes[name]?.facet, onChange: (on) => ed.doc.edit((sp) => (on ? (sp.nodes[name]!.facet = true) : delete sp.nodes[name]!.facet)) }));
+      if (isBeacon) sec.append(stepper({ label: t("create.height"), value: s.beacons![name]!.h, min: -20, max: 40, step: 0.5, format: fmtH, onChange: (v) => ed.doc.edit((sp) => (sp.beacons![name]!.h = v)) }));
+      else sec.append(toggle({ label: t("create.prismSpot"), sub: t("light.prismSub"), on: !!s.nodes[name]?.facet, onChange: (on) => ed.doc.edit((sp) => (on ? (sp.nodes[name]!.facet = true) : delete sp.nodes[name]!.facet)) }));
       const lanes = (s.light?.lanes ?? []).filter((l) => l.includes(name));
-      sec.append(note(lanes.length ? `Lanes to: ${lanes.map((l) => (l[0] === name ? l[1] : l[0])).join(", ")}` : "No lanes yet: switch to “Lanes of light” to join it up.", "dim"));
-      if (isBeacon) sec.append(el("div", { class: "ce-actions" }, pill("Delete beacon", () => this.remove(), { color: "rose" })));
+      sec.append(note(lanes.length ? t("light.lanesTo", { list: lanes.map((l) => (l[0] === name ? l[1] : l[0])).join(", ") }) : t("light.noLanes"), "dim"));
+      if (isBeacon) sec.append(el("div", { class: "ce-actions" }, pill(t("light.deleteBeacon"), () => this.remove(), { color: "rose" })));
       box.append(sec);
       return;
     }
-    box.append(section("Light",
-      note("Beams run along <b>lanes</b> between light points. A point carries light <b>straight on</b> (within about 60°) or stops it; a <b>prism</b> set down at a prism spot splits it every way."),
-      note("Lit points power <b>crystal doors</b>, <b>lifts</b> and <b>runes</b> (choose which in Links). Give the level prisms in Rules.", "dim"),
-      note(`${Object.keys(s.beacons ?? {}).length} beacons · ${(s.light?.lanes ?? []).length} lanes · ${(s.light?.sources ?? []).length} sources`, "dim"),
+    box.append(section(t("create.tool.light"),
+      note(t("light.note1")),
+      note(t("light.note2"), "dim"),
+      note(t("light.counts", { beacons: Object.keys(s.beacons ?? {}).length, lanes: (s.light?.lanes ?? []).length, sources: (s.light?.sources ?? []).length }), "dim"),
     ));
   }
 }

@@ -2,10 +2,11 @@ import { TPS, type EdgeKind } from "@driftlings/pathsim";
 import { WORLD_KINDS, dryNeeded, perLowTide, sandbarLength, tideCycle } from "@driftlings/levels3";
 import type { Editor } from "../editor";
 import { TOOL_ART } from "../icons";
-import { KIND, POWERED } from "../kinds";
+import { KIND, POWERED, kindName, kindWhat } from "../kinds";
 import { flipEdge, isOneWay, setKind } from "../ops";
 import { choose, el, note, pill, section, stepper, toggle } from "../ui/widgets";
-import { tapWord } from "../../ui/kit";
+import { num, t } from "../../i18n";
+import { worldPlain } from "../../play/texts";
 import type { Hit } from "../overlay";
 import type { MenuItem, Ptr, Tool } from "./tool";
 
@@ -18,7 +19,9 @@ import type { MenuItem, Ptr, Tool } from "./tool";
  */
 export class LinksTool implements Tool {
   readonly id = "links" as const;
-  readonly name = "Links";
+  get name() {
+    return t("create.tool.links");
+  }
   readonly art = TOOL_ART.links!;
   readonly felt = "peach" as const;
   /** Light points show while there's light to power doors, lifts and runes with. */
@@ -33,8 +36,10 @@ export class LinksTool implements Tool {
   constructor(private ed: Editor) {}
 
   help() {
-    if (this.picking) return this.picking.what === "pad" ? `${tapWord(true)} the point where a guide will stand to hold the gate open` : `${tapWord(true)} the light point (a beacon or a lit point) that powers it`;
-    return this.armed ? `${tapWord(true)} paths to make them a ${KIND[this.armed].name.toLowerCase()} · Esc to stop` : `Pick a kind on the right, then ${tapWord()} paths to make them that · ${tapWord()} a link to change it`;
+    if (this.picking) return this.picking.what === "pad" ? t("links.helpPad") : t("links.helpPower");
+    if (!this.armed) return t("links.help");
+    const name = kindName(this.armed);
+    return t("links.helpArmed", { name, lname: name.toLowerCase() });
   }
 
   leave() {
@@ -63,7 +68,7 @@ export class LinksTool implements Tool {
         } else {
           e.power = name;
           // A path point that powers something must be a light point: it joins the light.
-          if (s.nodes[name] && !s.light?.sources.includes(name) && !s.light?.lanes.some((l) => l.includes(name))) ed.onToast(`“${name}” needs a light lane to it (Light tool) to carry light.`, "warn");
+          if (s.nodes[name] && !s.light?.sources.includes(name) && !s.light?.lanes.some((l) => l.includes(name))) ed.onToast(t("links.needsLane", { name }), "warn");
         }
       });
       this.picking = null;
@@ -109,7 +114,7 @@ export class LinksTool implements Tool {
     if (!e) return null;
     ed.doc.select({ kind: "edge", index: e.index });
     const legal = WORLD_KINDS[ed.spec.world];
-    return legal.map((k) => ({ label: KIND[k].name, icon: `<svg viewBox="0 0 24 24">${KIND[k].icon}</svg>`, run: () => ed.doc.edit((s) => setKind(s, e.index, k)) }));
+    return legal.map((k) => ({ label: kindName(k), icon: `<svg viewBox="0 0 24 24">${KIND[k].icon}</svg>`, run: () => ed.doc.edit((s) => setKind(s, e.index, k)) }));
   }
 
   panel(box: HTMLElement) {
@@ -118,8 +123,8 @@ export class LinksTool implements Tool {
     const pal = el("div", { class: "ce-kinds" });
     for (const k of legal) {
       const info = KIND[k];
-      const b = el("button", { class: `ce-kind ${this.armed === k ? "on" : ""}`, type: "button", title: info.what, style: `--k:${info.color}` });
-      b.innerHTML = `<i class="sw"><svg viewBox="0 0 24 24">${info.icon}</svg></i><span class="nm">${info.name}</span><span class="wh">${info.what}</span>`;
+      const b = el("button", { class: `ce-kind ${this.armed === k ? "on" : ""}`, type: "button", title: kindWhat(k), style: `--k:${info.color}` });
+      b.innerHTML = `<i class="sw"><svg viewBox="0 0 24 24">${info.icon}</svg></i><span class="nm">${kindName(k)}</span><span class="wh">${kindWhat(k)}</span>`;
       b.onclick = () => {
         this.armed = this.armed === k ? null : k;
         this.picking = null;
@@ -134,20 +139,20 @@ export class LinksTool implements Tool {
       };
       pal.append(b);
     }
-    box.append(section(this.armed ? `Painting: ${KIND[this.armed].name}` : "Pick a kind", note(`${tapWord(true)} a kind, then ${tapWord()} paths to make them that. The ${s.world === "meadow" ? "Meadow" : "world"} offers these:`, "dim"), pal));
+    box.append(section(this.armed ? t("links.painting", { name: kindName(this.armed) }) : t("links.pickKind"), note(t("links.offers", { world: worldPlain(s.world) }), "dim"), pal));
     const sel = ed.sel;
     if (sel?.kind !== "edge" || !s.edges[sel.index]) return;
-    const k = sel.index, e = s.edges[k]!, kind = e.kind ?? "walk", info = KIND[kind];
+    const k = sel.index, e = s.edges[k]!, kind = e.kind ?? "walk";
     const lights = [...Object.keys(s.beacons ?? {}), ...Object.keys(s.nodes).filter((n) => s.light?.sources.includes(n) || s.light?.lanes.some((l) => l.includes(n)))];
-    const sec = section(`This link: ${info.name}`, note(`${info.what} <span class="dim">“${e.from}” → “${e.to}”.</span>`));
-    if (this.picking) sec.append(note(this.picking.what === "pad" ? `${tapWord(true)} the point a guide will stand on (it becomes a switch stone).` : `${tapWord(true)} a beacon or a lit point.`, "ce-ask"), el("div", { class: "ce-actions" }, pill("Never mind", () => this.cancel(), { color: "stone" })));
-    if (isOneWay(kind)) sec.append(el("div", { class: "ce-actions" }, pill("Turn it round", () => ed.doc.edit((sp) => flipEdge(sp, k)), { title: "Driftlings go the other way along it" })));
-    if (kind === "crumble") sec.append(stepper({ label: "Crossings", sub: "how many it holds before it falls", value: e.crossings ?? 3, min: 1, max: 99, onChange: (v) => ed.doc.edit((sp) => (sp.edges[k]!.crossings = v)) }));
+    const sec = section(t("links.this", { name: kindName(kind) }), note(`${kindWhat(kind)} <span class="dim">${t("links.fromTo", { from: e.from, to: e.to })}</span>`));
+    if (this.picking) sec.append(note(this.picking.what === "pad" ? t("links.askPad") : t("links.askPower"), "ce-ask"), el("div", { class: "ce-actions" }, pill(t("create.neverMind"), () => this.cancel(), { color: "stone" })));
+    if (isOneWay(kind)) sec.append(el("div", { class: "ce-actions" }, pill(t("create.turnRound"), () => ed.doc.edit((sp) => flipEdge(sp, k)), { title: t("links.turnTitle") })));
+    if (kind === "crumble") sec.append(stepper({ label: t("links.crossings"), sub: t("links.crossingsSub"), value: e.crossings ?? 3, min: 1, max: 99, onChange: (v) => ed.doc.edit((sp) => (sp.edges[k]!.crossings = v)) }));
     if (kind === "gate") {
       const pads = Object.keys(s.nodes).filter((n) => s.nodes[n]!.switch);
       sec.append(
-        choose({ label: "Switch stone", sub: "a guide here holds it open", value: e.pad ?? "", options: [{ id: "", label: "— none yet —" }, ...pads.map((n) => ({ id: n, label: n }))], onChange: (v) => ed.doc.edit((sp) => (v ? (sp.edges[k]!.pad = v) : delete sp.edges[k]!.pad)) }),
-        el("div", { class: "ce-actions" }, pill("Pick a point on the map", () => {
+        choose({ label: t("create.switchStone"), sub: t("links.switchSub"), value: e.pad ?? "", options: [{ id: "", label: t("links.noneYet") }, ...pads.map((n) => ({ id: n, label: n }))], onChange: (v) => ed.doc.edit((sp) => (v ? (sp.edges[k]!.pad = v) : delete sp.edges[k]!.pad)) }),
+        el("div", { class: "ce-actions" }, pill(t("links.pickOnMap"), () => {
           this.picking = { what: "pad", edge: k };
           ed.onRefresh("tool");
         }, { color: "butter" })),
@@ -155,17 +160,17 @@ export class LinksTool implements Tool {
     }
     if (POWERED.includes(kind)) {
       sec.append(
-        choose({ label: "Powered by", sub: kind === "door" ? "open while it's lit" : "works while it's lit", value: e.power ?? "", options: [{ id: "", label: kind === "door" ? "— none yet —" : "— nothing (always on) —" }, ...lights.map((n) => ({ id: n, label: n }))], onChange: (v) => ed.doc.edit((sp) => (v ? (sp.edges[k]!.power = v) : delete sp.edges[k]!.power)) }),
-        el("div", { class: "ce-actions" }, pill("Pick a light point", () => {
+        choose({ label: t("links.poweredBy"), sub: kind === "door" ? t("links.openWhileLit") : t("links.worksWhileLit"), value: e.power ?? "", options: [{ id: "", label: kind === "door" ? t("links.noneYet") : t("links.alwaysOn") }, ...lights.map((n) => ({ id: n, label: n }))], onChange: (v) => ed.doc.edit((sp) => (v ? (sp.edges[k]!.power = v) : delete sp.edges[k]!.power)) }),
+        el("div", { class: "ce-actions" }, pill(t("links.pickLight"), () => {
           this.picking = { what: "power", edge: k };
           ed.onRefresh("tool");
         }, { color: "lilac" })),
       );
-      if (!lights.length) sec.append(note("Make light points with the <b>Light</b> tool first (Crystal Caverns).", "dim"));
+      if (!lights.length) sec.append(note(t("links.lightFirst"), "dim"));
     }
     if (kind === "tide") this.tideSettings(sec, k);
-    if (kind === "lift") sec.append(toggle({ label: "Float stone", sub: "Anyone floats up (not only wisp-bearers)", on: !!e.stone, onChange: (on) => ed.doc.edit((sp) => (on ? (sp.edges[k]!.stone = true) : delete sp.edges[k]!.stone)) }));
-    if (kind !== "walk") sec.append(el("div", { class: "ce-actions" }, pill("Make it a plain path", () => ed.doc.edit((sp) => setKind(sp, k, "walk")), { color: "sage" })));
+    if (kind === "lift") sec.append(toggle({ label: t("links.floatStone"), sub: t("links.floatStoneSub"), on: !!e.stone, onChange: (on) => ed.doc.edit((sp) => (on ? (sp.edges[k]!.stone = true) : delete sp.edges[k]!.stone)) }));
+    if (kind !== "walk") sec.append(el("div", { class: "ce-actions" }, pill(t("links.plain"), () => ed.doc.edit((sp) => setKind(sp, k, "walk")), { color: "sage" })));
     box.append(sec);
   }
 
@@ -182,16 +187,16 @@ export class LinksTool implements Tool {
       const phase = e.tide?.phase;
       sp.edges[k]!.tide = { period: p, dry: Math.min(d, p - 0.5), ...(phase !== undefined && phase < p ? { phase } : {}) };
     });
-    const secs = (v: number) => `${Math.round(v * 10) / 10} s`;
+    const secs = (v: number) => t("create.secs", { s: num(Math.round(v * 10) / 10) });
     sec.append(
-      stepper({ label: "Tide", sub: "comes in every", value: period, min: 2, max: 120, format: secs, onChange: (v) => set(v, dry) }),
-      stepper({ label: "Low tide", sub: "the sand stays dry for", value: dry, min: 0.5, max: 119.5, step: 0.5, format: secs, onChange: (v) => set(Math.max(period, Math.ceil(v + 0.5)), v) }),
+      stepper({ label: t("links.tide"), sub: t("links.tideSub"), value: period, min: 2, max: 120, format: secs, onChange: (v) => set(v, dry) }),
+      stepper({ label: t("links.lowTide"), sub: t("links.lowTideSub"), value: dry, min: 0.5, max: 119.5, step: 0.5, format: secs, onChange: (v) => set(Math.max(period, Math.ceil(v + 0.5)), v) }),
     );
     if (len === null) return;
     const need = dryNeeded(len);
     const file = perLowTide(cycle, len);
     sec.append(cycle.dry >= need
-      ? note(`The slowest Driftling crosses in ${secs(Math.ceil((need * 10) / TPS) / 10)}; ${file === 1 ? "only one waiting Driftling gets" : `about ${file} waiting Driftlings get`} across each low tide.`, "dim")
-      : note(`Too short to cross: the slowest Driftling needs ${secs(Math.ceil((need * 10) / TPS) / 10)} of dry sand.`, "ce-ask"));
+      ? note(t("links.crossIn", { time: secs(Math.ceil((need * 10) / TPS) / 10), n: file }), "dim")
+      : note(t("links.tooShort", { time: secs(Math.ceil((need * 10) / TPS) / 10) }), "ce-ask"));
   }
 }

@@ -4,6 +4,9 @@ import { ApiError, OfflineError, ensureAccount, publishLevel, serverStatus, shar
 import type { Editor } from "./editor";
 import { putIsland } from "./drafts";
 import { bounds } from "./geometry";
+import { problemText } from "./problems";
+import { failText } from "../hub/sheet";
+import { t } from "../i18n";
 
 /**
  * A picture of the island for its card: the camera framed on the whole island from a pleasant
@@ -77,9 +80,9 @@ export type PublishOutcome =
  */
 export async function publish(ed: Editor): Promise<PublishOutcome> {
   const spec = structuredClone(ed.spec);
-  if (ed.problems.some((p) => p.level === "error")) return { ok: false, why: "errors", message: "Fix the red lines in the checklist first." };
+  if (ed.problems.some((p) => p.level === "error")) return { ok: false, why: "errors", message: t("share.fixRed") };
   const clear = ed.record.clear;
-  if (!clear) return { ok: false, why: "no-clear", message: "Clear your island once first: test it, bring enough home, and keep the clear." };
+  if (!clear) return { ok: false, why: "no-clear", message: t("share.noClear") };
   let level;
   try {
     level = compile(spec).level;
@@ -89,14 +92,14 @@ export async function publish(ed: Editor): Promise<PublishOutcome> {
   let claimed;
   try {
     const v = verifyReplay(level, decodeReplay(clear.replay));
-    if (!v.passed) return { ok: false, why: "stale-clear", message: "You've changed the island since your clear, and it no longer wins: test it again and keep a new clear." };
+    if (!v.passed) return { ok: false, why: "stale-clear", message: t("share.staleLoses") };
     claimed = { saved: v.saved, score: v.score, ticks: v.ticks };
   } catch {
-    return { ok: false, why: "stale-clear", message: "Your kept clear doesn't fit this version of the island: test it again." };
+    return { ok: false, why: "stale-clear", message: t("share.staleOld") };
   }
   const status = await serverStatus(true);
-  if (status === "offline") return { ok: false, why: "offline", message: "The community island is out of reach right now. Your island is safe here: try again in a while." };
-  if (status === "outdated") return { ok: false, why: "outdated", message: "The game has been updated: reload the page to share." };
+  if (status === "offline") return { ok: false, why: "offline", message: t("share.offline") };
+  if (status === "outdated") return { ok: false, why: "outdated", message: t("share.outdated") };
   const thumbP = snapshot(ed);
   try {
     await ensureAccount();
@@ -117,11 +120,11 @@ export async function publish(ed: Editor): Promise<PublishOutcome> {
     await putIsland(ed.record);
     return { ok: true, code: res.code, url, thumb };
   } catch (e) {
-    if (e instanceof OfflineError) return { ok: false, why: "offline", message: "The community island is out of reach right now. Your island is safe here: try again in a while." };
+    if (e instanceof OfflineError) return { ok: false, why: "offline", message: t("share.offline") };
     if (e instanceof ApiError) {
-      const problems = (e.data.problems ?? []).map((p) => p.text);
-      return { ok: false, why: "refused", message: e.message, problems };
+      const problems = (e.data.problems ?? []).map(problemText);
+      return { ok: false, why: "refused", message: failText(e, "share"), problems };
     }
-    return { ok: false, why: "refused", message: (e as Error).message };
+    return { ok: false, why: "refused", message: t("fail.what.share") };
   }
 }

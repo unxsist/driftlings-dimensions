@@ -11,13 +11,15 @@ import { createRenderer } from "../gfx/renderer";
 import { fade } from "../gfx/tslUtil";
 import { buildPipeline, look } from "../gfx/pipeline";
 import { bindSettings } from "../ui/applySettings";
-import { discButton, hungLantern, loadFonts, rig, tapWord, touchScreen } from "../ui/kit";
+import { discButton, hungLantern, loadFonts, rig } from "../ui/kit";
+import { num, onLocale, t } from "../i18n";
+import { worldName } from "../play/texts";
 import { openSettings } from "../ui/settingsPanel";
 import { onSettings, settings } from "../ui/settings";
 import { bestOf, unlocked } from "../ui/progress";
-import { levelNames, levelText } from "../path/levelWorld";
-import { loadKit, partNow } from "../world/kits";
+import { levelNames, levelText, levelTitle } from "../path/levelWorld";
 import { parseSpec } from "@driftlings/levels3";
+import { loadKit, partNow } from "../world/kits";
 import { DriftlingParade } from "../actors/driftlings";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { loading } from "../ui/loading";
@@ -146,7 +148,7 @@ const DRESS: Record<string, { names: string[]; scale: number }> = {
 const worldKits = new Map<string, Map<string, Object3D>>();
 const spinners: Object3D[] = [];
 const waterfalls: Mesh[] = [];
-load.begin("world", "Charting the galaxy");
+load.begin("world", t("load.galaxy"));
 const kitList = ["meadow", "crystal", "cloud", "mushroom", "cove"] as const;
 (await Promise.all(kitList.map((id) => loadKit(id)))).forEach((k, i) => worldKits.set(kitList[i]!, k));
 
@@ -608,18 +610,18 @@ ui.innerHTML = `
     <div class="beam sp-beam" data-anchor="beam" data-tie="0.48"></div>
     ${hungLantern({ anchor: "beam", left: "16px", drop: 22, size: 44, cls: "l1" })}${hungLantern({ anchor: "beam", right: "12px", drop: 128, size: 42, cls: "l3" })}
     <div class="sign sp-sign" data-hang="beam" data-eyes="38,-38" data-eye-y="18" data-drop="18" data-sway="0.35">
-      <h1>The Galaxy</h1><p>pick a world, then a lantern</p><i class="sp-bloom sb" aria-hidden="true"></i><i class="sp-sprig sr" aria-hidden="true"></i></div>
+      <h1></h1><p></p><i class="sp-bloom sb" aria-hidden="true"></i><i class="sp-sprig sr" aria-hidden="true"></i></div>
     <div class="perch sp-perch" data-hang="beam" data-eyes="27,-27" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
       <div class="discs">
-        ${discButton({ cls: "b-set", color: "cream", icon: "gear", title: "Settings" })}
-        ${discButton({ cls: "b-all", color: "lilac", icon: "planet", title: "See every world" })}
-        ${discButton({ cls: "b-home", color: "rose", icon: "home", title: "Main menu" })}
+        ${discButton({ cls: "b-set", color: "cream", icon: "gear", title: "" })}
+        ${discButton({ cls: "b-all", color: "lilac", icon: "planet", title: "" })}
+        ${discButton({ cls: "b-home", color: "rose", icon: "home", title: "" })}
       </div>
     </div>
   </div>
   <div class="labels"></div>
   <div class="card sp-panel" hidden></div>
-  <div class="hint sp-pill">${(touchScreen() ? ["Drag to look round", "pinch to zoom", "tap a world to fly there"] : ["Drag to look round", "scroll to zoom", "click a world to fly there"]).map((p) => `<span>${p}</span>`).join(" · ")}</div>`;
+  <div class="hint sp-pill"></div>`;
 document.body.appendChild(ui);
 rig(ui);
 (ui.querySelector(".b-home") as HTMLButtonElement).onclick = () => (location.href = "/");
@@ -627,7 +629,6 @@ rig(ui);
 (ui.querySelector(".b-set") as HTMLButtonElement).onclick = () => openSettings();
 const labels = ui.querySelector(".labels") as HTMLDivElement;
 const card = ui.querySelector(".card") as HTMLDivElement;
-const levelTitle = (n: string) => parseSpec(levelText(n)).name;
 // The tags keep clear of the HUD wherever it ends up (the perch moves on narrow screens).
 const tags = new GalaxyTags(labels, () => [...ui.querySelectorAll(".top .beam, .top .sign, .top .perch, .top .hang-lantern, .hint")]);
 /** Where a world's tag is tied: on top of its home island, or under it (the island bobs with its world). */
@@ -640,18 +641,38 @@ const mysteryOutline = mystery.userData.outline as Vector3[];
 const mysteryTie: TagTie = (below) => mystery.position.clone().setY(mysteryOutline.reduce((y, p) => (below ? Math.min(y, p.y) : Math.max(y, p.y)), below ? Infinity : -Infinity));
 const worldLabels = worlds.map((w) => {
   const el = document.createElement("div");
-  const stars = w.shrines.reduce((s, x) => s + (x.level ? bestOf(x.level)?.stars ?? 0 : 0), 0);
   // Each world's label in its own felt (the logo's colours); a world still to come stays stone.
   el.className = `wl sp-pill ${w.open ? WORLD_FELT[w.id] ?? "cream" : "stone locked"}`;
-  el.innerHTML = `${w.name}<small>${w.open ? `${stars} / ${w.shrines.filter((s) => s.level).length * 3} stars` : "coming soon"}</small>`;
   el.onclick = () => flyTo(w);
   tags.add(el, worldTie(w));
   return { w, el };
 });
 const mysteryLabel = document.createElement("div");
 mysteryLabel.className = "wl sp-pill lilac mystery";
-mysteryLabel.innerHTML = `???<small>something waits at the edge</small>`;
 tags.add(mysteryLabel, mysteryTie);
+
+/** The shrine the card was last made for (it says its words again for another shrine, or language). */
+let carded: Shrine | null = null;
+/** Every word on the map, in the player's language (said again when it changes). */
+function sayGalaxy() {
+  ui.querySelector(".sign h1")!.textContent = t("galaxy.title");
+  ui.querySelector(".sign p")!.textContent = t("galaxy.sub");
+  for (const [cls, key] of [[".b-set", "galaxy.settings"], [".b-all", "galaxy.all"], [".b-home", "galaxy.home"]] as const) {
+    const b = ui.querySelector<HTMLElement>(cls)!;
+    b.title = t(key);
+    b.setAttribute("aria-label", t(key));
+  }
+  ui.querySelector(".hint")!.innerHTML = t("galaxy.hint").split(" · ").map((p) => `<span>${p}</span>`).join(" · ");
+  for (const { w, el } of worldLabels) {
+    const stars = w.shrines.reduce((s, x) => s + (x.level ? bestOf(x.level)?.stars ?? 0 : 0), 0);
+    el.innerHTML = `${worldName(w.id)}<small>${w.open ? t("galaxy.stars", { n: stars, max: w.shrines.filter((s) => s.level).length * 3 }) : t("galaxy.soon")}</small>`;
+  }
+  mysteryLabel.innerHTML = `???<small>${t("galaxy.mystery")}</small>`;
+  // The card says its words again the next time it's shown.
+  carded = null;
+}
+sayGalaxy();
+onLocale(sayGalaxy);
 
 // ─── Framing: the overview, and each world close up, fit the open sky ──────
 /** What a shot of these worlds must show whole: their islands and room for their tags (and in the overview,
@@ -708,7 +729,6 @@ addEventListener("resize", () => {
   framedFor = null;
 });
 
-let carded: Shrine | null = null;
 function showCard(s: Shrine | null) {
   card.hidden = !s;
   // Rebuilt only when the hovered shrine changes (it's asked every frame).
@@ -718,12 +738,11 @@ function showCard(s: Shrine | null) {
   }
   carded = s;
   const best = s.level ? bestOf(s.level) : null;
-  const title = s.level ? levelTitle(s.level) : "A lantern yet to be lit";
-  const worldName = worlds.find((w) => w.id === s.world)!.name;
-  card.innerHTML = `<h3>${title}</h3><div class="n">${worldName} · ${s.slot + 1} of ${worlds.find((w) => w.id === s.world)!.shrines.length}</div>
+  const title = s.level ? levelTitle(s.level) : t("galaxy.unlit");
+  card.innerHTML = `<h3>${title}</h3><div class="n">${t("galaxy.slot", { world: worldName(s.world), n: s.slot + 1, total: worlds.find((w) => w.id === s.world)!.shrines.length })}</div>
     <div class="stars">${[0, 1, 2].map((i) => `<img src="/ui/${i < (best?.stars ?? 0) ? "star_on" : "star_off"}.png" alt="">`).join("")}</div>
-    ${best ? `<div class="best">best ${best.score.toLocaleString()} · ${best.saved} home</div>` : ""}
-    <div class="go ${s.lit ? "" : "no"}">${!s.level ? "coming soon" : s.lit ? `${tapWord()} to play` : "earn a star on the one before"}</div>`;
+    ${best ? `<div class="best">${t("galaxy.best", { score: num(best.score), n: best.saved })}</div>` : ""}
+    <div class="go ${s.lit ? "" : "no"}">${!s.level ? t("galaxy.soon") : s.lit ? t("galaxy.toPlay") : t("galaxy.earn")}</div>`;
 }
 
 // ─── Input ──────────────────────────────────────────────────────────────────
@@ -859,7 +878,7 @@ let last = performance.now();
 load.end("world");
 stopModels();
 // The first frame compiles every shader (a second or so); the loading screen stays up over it.
-load.begin("shaders", "Lighting the lanterns");
+load.begin("shaders", t("load.lanterns"));
 let loaded = false;
 /** When the first frame was drawn (until the loading screen has gone, a re-frame cuts rather than glides). */
 let firstFrame = 0;

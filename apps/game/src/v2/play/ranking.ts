@@ -1,6 +1,7 @@
 import type { LeaderboardEntry, LevelKey } from "@driftlings/net";
 import { ApiError, leaderboard, submitRun } from "../net";
 import type { RunResult } from "./types";
+import { num, t } from "../i18n";
 
 /**
  * The ranking on the results card: a passed run goes to the community server (which plays it
@@ -9,7 +10,7 @@ import type { RunResult } from "./types";
  * that didn't pass, aren't sent; the board still shows.
  */
 export function fillRanking(slot: HTMLElement, r: RunResult, levelKey: LevelKey) {
-  const line = el("p", "rank-line", "Asking the community board…");
+  const line = el("p", "rank-line", t("rank.asking"));
   slot.replaceChildren(line);
   slot.classList.add("busy");
   const send = r.passed && !r.solved && r.seed === 1 && !!r.fingerprint;
@@ -19,23 +20,21 @@ export function fillRanking(slot: HTMLElement, r: RunResult, levelKey: LevelKey)
   sent
     .then(async (out) => {
       if (out?.queued) {
-        line.textContent = "Saved: we'll send your run to the board when the community is back.";
+        line.textContent = t("rank.queued");
         return;
       }
       if (out && !out.queued) {
         line.textContent = out.rank === null
-          ? "Not on the board yet."
+          ? t("rank.notYet")
           : out.improved
-            ? `Your best yet: number ${out.rank} of ${out.total} on this island's board.`
-            : `Number ${out.rank} of ${out.total} on the board (your best is ${(out.best?.score ?? out.score).toLocaleString()}).`;
-      } else if (!send) line.textContent = r.solved ? "The island's own solution isn't ranked." : "Bring enough home to join the board.";
+            ? t("rank.best", { rank: out.rank, total: out.total })
+            : t("rank.placed", { rank: out.rank, total: out.total, best: out.best?.score ?? out.score });
+      } else if (!send) line.textContent = r.solved ? t("rank.solved") : t("rank.notEnough");
       const board = await leaderboard(levelKey, { around: "me", limit: 5 }).catch(() => null);
       if (board && board.top.length) slot.append(list(board.top, board.me, board.around ?? []));
     })
     .catch((e: unknown) => {
-      line.textContent = e instanceof ApiError && e.code === "sim_outdated"
-        ? "This game is out of date for the board: reload to update."
-        : "The community board is out of reach right now.";
+      line.textContent = e instanceof ApiError && e.code === "sim_outdated" ? t("rank.outdated") : t("rank.away");
     })
     .finally(() => slot.classList.remove("busy"));
 }
@@ -45,7 +44,7 @@ function list(top: LeaderboardEntry[], me: LeaderboardEntry | undefined, around:
   const ol = el("ol", "rank-list");
   const row = (e: LeaderboardEntry) => {
     const li = el("li", me && e.playerId === me.playerId ? "me" : "");
-    li.append(el("span", "rk sp-tag", String(e.rank)), el("span", "nm", e.name), el("span", "sc", e.score.toLocaleString()));
+    li.append(el("span", "rk sp-tag", String(e.rank)), el("span", "nm", e.name), el("span", "sc", num(e.score)));
     return li;
   };
   ol.append(...top.map(row));

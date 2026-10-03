@@ -6,7 +6,7 @@ import { nodePos, viaHeight } from "../geometry";
 import { TOOL_ART } from "../icons";
 import { snapH } from "../ops";
 import { el, note, pill, section, toggle } from "../ui/widgets";
-import { tapWord } from "../../ui/kit";
+import { t } from "../../i18n";
 import type { Hit } from "../overlay";
 import { nodeInspector, setViaH, viaInspector } from "./inspect";
 import type { MenuItem, Ptr, Tool } from "./tool";
@@ -22,7 +22,9 @@ const KNOB = 1.5, VIA_KNOB = 1.1;
  */
 export class ShapeTool implements Tool {
   readonly id = "shape" as const;
-  readonly name = "Shape";
+  get name() {
+    return t("create.tool.shape");
+  }
   readonly art = TOOL_ART.shape!;
   readonly felt = "sky" as const;
   readonly show = { knobs: true, pucks: true, lands: false, paths: 1 };
@@ -32,7 +34,7 @@ export class ShapeTool implements Tool {
   constructor(private ed: Editor) {}
 
   help() {
-    return this.lifting ? "Drag up or down: half a step at a time · the paths re-tint as you go" : `Drag a knob up or down to lift a point · ${tapWord()} to pick · ${tapWord()} several to lift them together`;
+    return this.lifting ? t("shape.helpLifting") : t("shape.help");
   }
 
   hover(p: Ptr): Hit | null {
@@ -100,10 +102,10 @@ export class ShapeTool implements Tool {
       nb.sort((a, b) => dist(s.nodes[a]!.at, pos) - dist(s.nodes[b]!.at, pos));
       const other = nb[0];
       const diff = other ? h - s.nodes[other]!.h : 0;
-      txt = `h ${fmtH(h)}${other ? ` · ${diff === 0 ? "level with" : `${diff > 0 ? "+" : "−"}${fmtH(Math.abs(diff))} from`} ${other}` : ""}`;
+      txt = `${t("shape.h", { h: fmtH(h) })}${other ? ` · ${diff === 0 ? t("shape.levelWith", { other }) : t("shape.from", { d: `${diff > 0 ? "+" : "−"}${fmtH(Math.abs(diff))}`, other })}` : ""}`;
     } else if (L.hit.kind === "viaKnob") {
       h = viaHeight(s, L.hit.edge, L.hit.k).h;
-      txt = `bend h ${fmtH(snapH(h))}`;
+      txt = t("shape.bendH", { h: fmtH(snapH(h)) });
     } else return;
     ed.bubbles = [{ key: "lift", at: new Vector3(L.base.x, BASE_Y + h, L.base.z), html: `<span class="in bubble">${txt}</span>`, cls: "", dy: 96 }];
     ed.relabel();
@@ -159,12 +161,12 @@ export class ShapeTool implements Tool {
   menu(p: Ptr): MenuItem[] | null {
     const ed = this.ed;
     const h = ed.handleAt(p, ["knob", "node", "viaKnob"]);
-    if (h?.kind === "viaKnob") return [{ label: "Smooth (automatic height)", run: () => ed.doc.edit((s) => setViaH(s, h.edge, h.k, undefined)) }];
+    if (h?.kind === "viaKnob") return [{ label: t("create.smooth"), run: () => ed.doc.edit((s) => setViaH(s, h.edge, h.k, undefined)) }];
     if (h && (h.kind === "knob" || h.kind === "node")) {
       ed.doc.select({ kind: "node", name: h.name });
       return [
-        { label: "Up half a step", run: () => this.lift(0.5) },
-        { label: "Down half a step", run: () => this.lift(-0.5) },
+        { label: t("shape.upHalf"), run: () => this.lift(0.5) },
+        { label: t("shape.downHalf"), run: () => this.lift(-0.5) },
       ];
     }
     return null;
@@ -172,32 +174,32 @@ export class ShapeTool implements Tool {
 
   panel(box: HTMLElement) {
     const ed = this.ed, sel = ed.sel;
-    box.append(section("", toggle({ label: "Pick several", sub: `${tapWord(true)} points to add them; lift them together`, on: this.several, onChange: (on) => {
+    box.append(section("", toggle({ label: t("shape.several"), sub: t("shape.severalSub"), on: this.several, onChange: (on) => {
       this.several = on;
       if (!on) ed.multi.clear();
       ed.onRefresh("tool");
     } })));
     if (ed.multi.size > 1) {
-      box.append(section(`${ed.multi.size} points picked`,
+      box.append(section(t("shape.picked", { n: ed.multi.size }),
         note([...ed.multi].join(", ")),
         el("div", { class: "ce-actions" },
-          pill("Up ½", () => this.lift(0.5), { color: "sky" }),
-          pill("Down ½", () => this.lift(-0.5), { color: "stone" }),
-          pill("Up 1", () => this.lift(1), { color: "sky" }),
-          pill("Down 1", () => this.lift(-1), { color: "stone" })),
+          pill(t("shape.up", { d: "½" }), () => this.lift(0.5), { color: "sky" }),
+          pill(t("shape.down", { d: "½" }), () => this.lift(-0.5), { color: "stone" }),
+          pill(t("shape.up", { d: "1" }), () => this.lift(1), { color: "sky" }),
+          pill(t("shape.down", { d: "1" }), () => this.lift(-1), { color: "stone" })),
       ));
       return;
     }
     if (sel?.kind === "node") return nodeInspector(ed, box, sel.name);
     if (sel?.kind === "via") return viaInspector(ed, box, sel.edge, sel.k);
     const hs = [...new Set(Object.values(ed.spec.nodes).filter((n) => !n.void).map((n) => n.h))].sort((a, b) => a - b);
-    box.append(section("Heights",
-      note("Each point has a knob on a stalk: drag it up to raise the land there, down to lower it. Paths turn <b style='color:#c79a10'>butter</b> where they get steep and <b style='color:#d9566a'>rose</b> where they're too steep to walk."),
-      note("Tiers a step or more apart become cliffs. Join them with a <b>climb</b>, a <b>drop</b> or a <b>lift</b> (Links).", "dim"),
-      hs.length ? note(`The tiers in this level: ${hs.map(fmtH).join(" · ")}`, "dim") : null,
+    box.append(section(t("shape.heights"),
+      note(t("shape.note1")),
+      note(t("shape.note2"), "dim"),
+      hs.length ? note(t("shape.tiers", { list: hs.map(fmtH).join(" · ") }), "dim") : null,
       el("div", { class: "ce-actions" },
-        pill("Lift everything ½", () => this.all(0.5), { color: "sky", title: "Every point up half a step" }),
-        pill("Lower everything ½", () => this.all(-0.5), { color: "stone", title: "Every point down half a step" })),
+        pill(t("shape.liftAll"), () => this.all(0.5), { color: "sky", title: t("shape.liftAllTitle") }),
+        pill(t("shape.lowerAll"), () => this.all(-0.5), { color: "stone", title: t("shape.lowerAllTitle") })),
     ));
   }
 }

@@ -4,7 +4,7 @@ import { degree } from "../geometry";
 import { edgeRef } from "../ops";
 import { TOOL_ART } from "../icons";
 import { chips, note, section } from "../ui/widgets";
-import { tapWord } from "../../ui/kit";
+import { t } from "../../i18n";
 import type { Hit } from "../overlay";
 import type { Ptr, Tool } from "./tool";
 
@@ -15,7 +15,9 @@ import type { Ptr, Tool } from "./tool";
  */
 export class WaysTool implements Tool {
   readonly id = "ways" as const;
-  readonly name = "Ways";
+  get name() {
+    return t("create.tool.ways");
+  }
   readonly art = TOOL_ART.ways!;
   readonly felt = "butter" as const;
   readonly show = { pucks: true, arrows: true, paths: 1 };
@@ -23,7 +25,7 @@ export class WaysTool implements Tool {
   constructor(private ed: Editor) {}
 
   help() {
-    return `${tapWord(true)} an arrow at a junction: unguided Driftlings go that way · ${tapWord()} the junction to choose per way they arrive`;
+    return t("ways.help");
   }
 
   hover(p: Ptr): Hit | null {
@@ -49,9 +51,9 @@ export class WaysTool implements Tool {
     const ed = this.ed, s = ed.spec, sel = ed.sel;
     const junctions = Object.keys(s.nodes).filter((n) => degree(s, n) >= 3);
     if (sel?.kind !== "node" || degree(s, sel.name) < 3) {
-      box.append(section("Junction ways",
-        note("Where paths meet, Driftlings nobody guides take the junction's <b>default way</b>. Gold arrows are ways you chose; pale ones are the game's own pick (the straightest way on)."),
-        note(junctions.length ? `This level has ${junctions.length} junction${junctions.length > 1 ? "s" : ""}: ${junctions.join(", ")}.` : "No junctions yet: join a path into the middle of another (Paths) to make one.", "dim"),
+      box.append(section(t("ways.title"),
+        note(t("ways.note")),
+        note(junctions.length ? t("ways.junctions", { n: junctions.length, list: junctions.join(", ") }) : t("ways.none"), "dim"),
       ));
       return;
     }
@@ -61,18 +63,18 @@ export class WaysTool implements Tool {
       const e = s.edges[k]!;
       return e.from === node ? e.to : e.from;
     };
-    const sec = section(`At “${node}”`, note("For each way Driftlings can arrive, where they go on:", "dim"));
+    const sec = section(t("ways.at", { node }), note(t("ways.perArrival"), "dim"));
     for (const [inc, w] of ways) {
-      sec.append(note(`Coming from <b>${other(inc)}</b>`, "ce-way"));
+      sec.append(note(t("ways.from", { node: other(inc) }), "ce-way"));
       sec.append(chips({
         options: [
           ...at.filter((k) => k !== inc).map((k) => ({ id: String(k), label: `→ ${other(k)}`, color: "butter" as const })),
-          { id: "auto", label: "The game decides", color: "stone" as const },
+          { id: "auto", label: t("ways.auto"), color: "stone" as const },
         ],
         value: w.own ? String(w.to) : "auto",
         onPick: (id) => ed.doc.edit((sp) => setWay(sp, node, inc, id === "auto" ? null : Number(id))),
       }));
-      if (!w.own) sec.append(note(`(the straightest way: → ${other(w.to)})`, "dim"));
+      if (!w.own) sec.append(note(t("ways.straightest", { node: other(w.to) }), "dim"));
     }
     box.append(sec);
   }

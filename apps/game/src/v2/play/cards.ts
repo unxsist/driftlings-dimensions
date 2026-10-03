@@ -6,12 +6,13 @@ import { openSettings } from "../ui/settingsPanel";
 import { settings } from "../ui/settings";
 import { hasSeen, markSeen } from "../ui/progress";
 import { audio } from "../audio";
-import { levelNames, levelText } from "../path/levelWorld";
+import { levelHintOf, levelNames, levelText, levelTitle } from "../path/levelWorld";
 import { lessonsOf, type Lesson } from "../teach/demos";
 import { DemoWindow, entryOf } from "../teach/demoWindow";
 import { openLibrary } from "../teach/library";
 import type { Teacher } from "../teach/teacher";
-import { STORY, WORLD_NAME } from "./texts";
+import { worldName, worldStory } from "./texts";
+import { clock, t } from "../i18n";
 
 /** What the cards need from the session they sit over. */
 export interface CardHost {
@@ -76,18 +77,21 @@ export class Cards {
     const lessons = this.freshLessons();
     const fresh: NewThing[] = lessons.map((l) => ({ skill: l.skill, color: l.color, icon: l.icon, name: l.name, text: l.text }));
     const keys = lessons.map((l) => l.id);
-    const story = hasSeen(`world:${spec.world}`) ? undefined : STORY[spec.world];
+    const story = hasSeen(`world:${spec.world}`) ? undefined : worldStory(spec.world);
     keys.push(`world:${spec.world}`);
     const inWorld = levelNames().filter((n) => parseSpec(levelText(n)).world === spec.world);
     const n = Math.max(1, inWorld.indexOf(key) + 1);
     const par = Math.round(level.parTime / 60);
+    // A campaign level speaks the player's language; a community island its maker's.
+    const campaign = levelNames().includes(key);
+    const name = campaign ? levelTitle(key) : level.name, hint = campaign ? levelHintOf(key, level.hint) : level.hint;
     // Every new thing's demos, one after another (a skill's own, then the link it works on).
     const shows = lessons.flatMap((l, li) => l.demos.map((k) => ({ entry: entryOf(k), li })));
     let win: DemoWindow | null = null;
     this.holding = true;
     this.cardOpen = introCard({
-      world: WORLD_NAME[spec.world] ?? spec.world, n, name: level.name, total: level.driftlings, quota: level.saveQuota,
-      par: `${Math.floor(par / 60)}:${String(par % 60).padStart(2, "0")}`, hint: level.hint, story, fresh,
+      world: worldName(spec.world), n, name, total: level.driftlings, quota: level.saveQuota,
+      par: clock(par), hint, story, fresh,
       onHow: () => this.showLibrary(lessons[win ? shows[win.index]!.li : 0]?.thing),
       onSlot: (slot) => {
         if (!shows.length) return;
@@ -105,7 +109,7 @@ export class Cards {
           slot.closest(".card-wrap")?.classList.add("has-demo");
         }
         win = new DemoWindow(this.h.teacher, slot, shows.map((s) => s.entry), {
-          label: "How it works",
+          label: t("lib.title"),
           // The "New here" line of the demo on show lights up; a click on a line shows its demo.
           onChange: (i) => rows.forEach((r, k) => r.classList.toggle("on", k === shows[i]!.li)),
         });
@@ -122,7 +126,7 @@ export class Cards {
         win?.dispose();
         markSeen(keys);
         audio.sfx("uiClick");
-        if (level.hint && settings().gameplay.hints) hud.hint(level.hint, 9000);
+        if (hint && settings().gameplay.hints) hud.hint(hint, 9000);
         // The page eases from the opening view in to play (play3.ts).
         dispatchEvent(new Event("driftlings:intro-go"));
       },

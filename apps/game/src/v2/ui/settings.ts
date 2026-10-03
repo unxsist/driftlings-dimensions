@@ -1,4 +1,5 @@
 import { SAVE_PREFIX, migrateSaves } from "./saves";
+import { detectLocale, type Locale } from "../i18n/locales";
 export type CamScheme = "strategy" | "orbit" | "glade";
 export interface CamPrefs {
   scheme: CamScheme;
@@ -84,6 +85,8 @@ export interface Gameplay {
   autoPause: boolean;
   /** Start levels at 2× speed. */
   fastStart: boolean;
+  /** The language the game speaks (first guessed from the browser's). */
+  language: Locale;
 }
 export interface Access {
   uiScale: number;
@@ -116,18 +119,12 @@ export const DEFAULT_KEYS: Record<Action, string> = {
   skill1: "1", skill2: "2", skill3: "3", skill4: "4", skill5: "5", skill6: "6", skill7: "7", skill8: "8",
   mute: "m", volUp: "]", volDown: "[", musicToggle: "j", ambienceToggle: "b",
 };
-export const ACTION_NAME: Record<Action, string> = {
-  pause: "Pause", speed: "Fast forward", rewind: "Rewind 5 s", restart: "Restart", nuke: "Nuke (press twice)", rateDown: "Release slower", rateUp: "Release faster",
-  panUp: "Pan forward", panDown: "Pan back", panLeft: "Pan left", panRight: "Pan right", turnLeft: "Turn left", turnRight: "Turn right", menu: "Menu / settings",
-  skill1: "Skill 1", skill2: "Skill 2", skill3: "Skill 3", skill4: "Skill 4", skill5: "Skill 5", skill6: "Skill 6", skill7: "Skill 7", skill8: "Skill 8",
-  mute: "Mute all", volUp: "Volume up", volDown: "Volume down", musicToggle: "Music on / off", ambienceToggle: "Ambience on / off",
-};
 
 export const DEFAULTS: Settings = {
   graphics: { preset: "high", ...PRESETS.high, ...COLOUR_DEFAULTS, fpsCap: 0, stats: "off" },
   audio: { master: 0.8, music: 0.7, sfx: 0.85, voices: 0.8, ambience: 0.7, muteInBackground: true, spatial: true, menuSounds: true },
   controls: { camera: { ...DEFAULT_PREFS }, keys: { ...DEFAULT_KEYS } },
-  gameplay: { aimSlowmo: true, showDefaults: true, hints: true, autoPause: true, fastStart: false },
+  gameplay: { aimSlowmo: true, showDefaults: true, hints: true, autoPause: true, fastStart: false, language: detectLocale() },
   access: { uiScale: 1, reduceMotion: false, screenShake: true, highContrast: false, colorSafe: false },
 };
 
@@ -202,8 +199,3 @@ export function actionOf(key: string): Action | null {
   return null;
 }
 
-/** How a key reads on a keycap. */
-export function keyLabel(k: string): string {
-  const names: Record<string, string> = { " ": "Space", escape: "Esc", arrowup: "↑", arrowdown: "↓", arrowleft: "←", arrowright: "→", backspace: "⌫", enter: "Enter", tab: "Tab", shift: "Shift", control: "Ctrl", alt: "Alt", meta: "⌘" };
-  return names[k] ?? (k.length === 1 ? k.toUpperCase() : k[0]!.toUpperCase() + k.slice(1));
-}

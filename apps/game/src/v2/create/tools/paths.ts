@@ -4,7 +4,7 @@ import { edgePoints, nearestOn, nodePos, type V3 } from "../geometry";
 import { TOOL_ART } from "../icons";
 import { addEdge, addNode, addVia, deleteEdges, deleteNode, deleteVia, keepOnMap, round, snapH, splitEdge } from "../ops";
 import { el, note, pill, section } from "../ui/widgets";
-import { tapWord } from "../../ui/kit";
+import { t } from "../../i18n";
 import type { Hit } from "../overlay";
 import { edgeInspector, nodeInspector, setRole, viaInspector } from "./inspect";
 import type { MenuItem, Ptr, Tool } from "./tool";
@@ -20,7 +20,9 @@ type Start = { kind: "node"; name: string } | { kind: "new"; at: [number, number
  */
 export class PathsTool implements Tool {
   readonly id = "paths" as const;
-  readonly name = "Paths";
+  get name() {
+    return t("create.tool.paths");
+  }
   readonly art = TOOL_ART.paths!;
   readonly felt = "sage" as const;
   readonly show = { pucks: true, beads: true, treasures: true, brooks: true, paths: 1 };
@@ -37,9 +39,7 @@ export class PathsTool implements Tool {
   }
 
   help() {
-    const t = tapWord(true), t2 = tapWord();
-    if (this.start) return `${t} to bend · ${t2} a point or a path to join · ${t2} the last bend again to end there · Esc stops`;
-    return `${t} a point or the ground to start a path · drag points and bends to move them · ${t2} a path twice to branch off it`;
+    return this.start ? t("paths.helpDrawing") : t("paths.help");
   }
 
   leave() {
@@ -253,7 +253,7 @@ export class PathsTool implements Tool {
     ed.draft = null;
     if (made) {
       ed.doc.select({ kind: "edge", index: Number(made) });
-      if (!endName) ed.onToast("A new path. Drag its points to move them; give it heights with Shape.", "ok");
+      if (!endName) ed.onToast(t("paths.newToast"), "ok");
     }
     ed.overlay.rebuild();
     ed.onRefresh("tool");
@@ -287,19 +287,19 @@ export class PathsTool implements Tool {
     if (h?.kind === "node") {
       ed.doc.select({ kind: "node", name: h.name });
       return [
-        { label: "Make it the way in", run: () => setRole(ed, h.name, "entrance") },
-        { label: "Make it home", run: () => setRole(ed, h.name, "exit") },
-        { label: "Draw a path from here", run: () => this.tap(p) },
-        { label: "Delete point", danger: true, run: () => this.remove() },
+        { label: t("paths.makeWayIn"), run: () => setRole(ed, h.name, "entrance") },
+        { label: t("paths.makeHome"), run: () => setRole(ed, h.name, "exit") },
+        { label: t("paths.drawFrom"), run: () => this.tap(p) },
+        { label: t("create.deletePoint"), danger: true, run: () => this.remove() },
       ];
     }
     // Near a bend: its own lines first, then the path's (a bend sits on a path).
     const bend: MenuItem[] = [];
     if (h?.kind === "via") {
       ed.doc.select({ kind: "via", edge: h.edge, k: h.k });
-      bend.push({ label: "Delete bend", danger: true, run: () => ed.doc.edit((s) => deleteVia(s, h.edge, h.k)) });
+      bend.push({ label: t("create.deleteBend"), danger: true, run: () => ed.doc.edit((s) => deleteVia(s, h.edge, h.k)) });
       const v = ed.spec.edges[h.edge]?.via?.[h.k];
-      if (v && v[2] !== undefined) bend.push({ label: "Smooth this bend's height", run: () => ed.doc.edit((s) => (s.edges[h.edge]!.via![h.k] = [v[0], v[1]])) });
+      if (v && v[2] !== undefined) bend.push({ label: t("paths.smoothBend"), run: () => ed.doc.edit((s) => (s.edges[h.edge]!.via![h.k] = [v[0], v[1]])) });
     }
     const e = ed.edgeAt(p);
     if (!e) return bend.length ? bend : null;
@@ -307,19 +307,19 @@ export class PathsTool implements Tool {
       if (!bend.length) ed.doc.select({ kind: "edge", index: e.index });
       return [
         ...bend,
-        { label: "Split here (a new point)", run: () => ed.doc.edit((s) => splitEdge(s, e.index, e.at[0], e.at[2], Math.round((e.at[1] - BASE_Y) * 10) / 10)) },
-        { label: "Add a bend here", run: () => ed.doc.edit((s) => addVia(s, e.index, e.at[0], e.at[2])) },
-        { label: "Branch off from here", run: () => {
+        { label: t("paths.split"), run: () => ed.doc.edit((s) => splitEdge(s, e.index, e.at[0], e.at[2], Math.round((e.at[1] - BASE_Y) * 10) / 10)) },
+        { label: t("paths.addBend"), run: () => ed.doc.edit((s) => addVia(s, e.index, e.at[0], e.at[2])) },
+        { label: t("paths.branch"), run: () => {
           this.start = { kind: "split", edge: e.index, at: [e.at[0], e.at[2]], h: Math.round((e.at[1] - BASE_Y) * 10) / 10 };
           this.bends = [];
           this.redraft();
           ed.overlay.rebuild();
         } },
-        { label: "Change what it is…", run: () => {
+        { label: t("create.changeKind"), run: () => {
           ed.setTool("links");
           ed.doc.select({ kind: "edge", index: e.index });
         } },
-        { label: "Delete path", danger: true, run: () => {
+        { label: t("create.deletePath"), danger: true, run: () => {
           ed.doc.edit((s) => deleteEdges(s, [e.index]));
           ed.doc.select(null);
         } },
@@ -330,11 +330,11 @@ export class PathsTool implements Tool {
   panel(box: HTMLElement) {
     const ed = this.ed, sel = ed.sel;
     if (this.start) {
-      box.append(section("Drawing a path",
-        note(`${tapWord(true)} the ground to bend it, a point to join it, or a path to make a fork. ${this.bends.length ? `${this.bends.length} bend${this.bends.length > 1 ? "s" : ""} so far.` : ""}`),
+      box.append(section(t("paths.drawing"),
+        note(`${t("paths.drawingNote")}${this.bends.length ? ` ${t("paths.bendsSoFar", { n: this.bends.length })}` : ""}`),
         el("div", { class: "ce-actions" },
-          pill("End here", () => this.finish(), { color: "moss", title: "End at a new point on the last bend (Enter)" }),
-          pill("Stop", () => this.cancel(), { color: "stone", title: "Stop drawing (Esc)" })),
+          pill(t("paths.endHere"), () => this.finish(), { color: "moss", title: t("paths.endHereTitle") }),
+          pill(t("create.stop"), () => this.cancel(), { color: "stone", title: t("paths.stopTitle") })),
       ));
       return;
     }
@@ -342,7 +342,7 @@ export class PathsTool implements Tool {
     if (sel?.kind === "edge") {
       edgeInspector(ed, box, sel.index);
       const e = ed.spec.edges[sel.index];
-      if (e) box.append(el("div", { class: "ce-actions" }, pill("Add a bend in the middle", () => ed.doc.edit((s) => {
+      if (e) box.append(el("div", { class: "ce-actions" }, pill(t("paths.addBendMiddle"), () => ed.doc.edit((s) => {
         const pts = edgePoints(s, s.edges[sel.index]!);
         const m = pts[Math.floor(pts.length / 2)]!;
         addVia(s, sel.index, m[0], m[2]);
@@ -350,10 +350,10 @@ export class PathsTool implements Tool {
       return;
     }
     if (sel?.kind === "via") return viaInspector(ed, box, sel.edge, sel.k);
-    box.append(section("Paths",
-      note("Driftlings walk only on paths. Draw them from the <b>way in</b> (the portal) to <b>home</b> (the lantern tree); the island grows around them."),
-      note(`${tapWord(true)} anywhere to start a path, then ${tapWord()} to bend it. ${tapWord(true)} a point or another path to join up: a path you join in the middle becomes a fork.`),
-      note("Paths can rise and fall gently. A rose-red stretch is too steep to walk: lift its ends with <b>Shape</b>, or make it a climb or a drop with <b>Links</b>.", "dim"),
+    box.append(section(t("create.tool.paths"),
+      note(t("paths.note1")),
+      note(t("paths.note2")),
+      note(t("paths.note3"), "dim"),
     ));
   }
 

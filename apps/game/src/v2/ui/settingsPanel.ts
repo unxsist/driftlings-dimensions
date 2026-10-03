@@ -1,24 +1,20 @@
 import "./settingsPanel.css";
 import type { Skill } from "@driftlings/pathsim";
 import { ICONS, disc, hungLantern, kitIcon, loadFonts, plain, rig, skillFeltFor, type FeltColor, type KitIcon } from "./kit";
-import { ACTION_NAME, DEFAULTS, DEFAULT_KEYS, PRESETS, keyLabel, saveSettings, settings, type Action, type Preset, type Settings } from "./settings";
+import { DEFAULTS, DEFAULT_KEYS, PRESETS, saveSettings, settings, type Action, type Preset, type Settings } from "./settings";
+import { LOCALES, LOCALE_NAMES, num, onLocale, pct as percent, t } from "../i18n";
 
 type Tab = "graphics" | "audio" | "controls" | "gameplay" | "access" | "account";
 /** The tabs, each in its own felt (the logo's colours): its tab and the plaques on its board. */
-const TABS: { id: Tab; name: string; icon: string; felt: FeltColor }[] = [
-  { id: "graphics", name: "Graphics", icon: ICONS.eye, felt: "sky" },
-  { id: "audio", name: "Audio", icon: ICONS.sound, felt: "pink" },
-  { id: "controls", name: "Controls", icon: ICONS.controller, felt: "lilac" },
-  { id: "gameplay", name: "Gameplay", icon: ICONS.leaf, felt: "moss" },
-  { id: "access", name: "Accessibility", icon: ICONS.person, felt: "butter" },
-  { id: "account", name: "Account", icon: ICONS.driftling, felt: "teal" },
+const TABS: { id: Tab; icon: string; felt: FeltColor }[] = [
+  { id: "graphics", icon: ICONS.eye, felt: "sky" },
+  { id: "audio", icon: ICONS.sound, felt: "pink" },
+  { id: "controls", icon: ICONS.controller, felt: "lilac" },
+  { id: "gameplay", icon: ICONS.leaf, felt: "moss" },
+  { id: "access", icon: ICONS.person, felt: "butter" },
+  { id: "account", icon: ICONS.driftling, felt: "teal" },
 ];
 const FILL = ["moss", "rose", "sky", "butter", "lilac", "peach"];
-const SCHEME_HELP = {
-  orbit: "Drag to turn round the view · scroll or pinch to zoom · right-drag or Shift-drag to pan · double-click the ground to look there.",
-  strategy: "Right-drag to turn · scroll or pinch to zoom · Space-drag or the screen edges to pan.",
-  glade: "Drag the ground to move it · right-drag to turn · scroll or pinch to zoom.",
-};
 /** The keys that matter while playing (Gameplay tab); Controls lists them all. */
 const PLAY_KEYS: Action[] = ["pause", "speed", "rewind", "restart", "nuke", "rateDown", "rateUp", "menu"];
 const AUDIO_KEYS: Action[] = ["mute", "volUp", "volDown", "musicToggle", "ambienceToggle"];
@@ -36,6 +32,15 @@ const EMBROIDERY = `<svg class="emb" viewBox="0 0 240 130" aria-hidden="true" fi
   <path d="M170 22c0-7 10-8 13-3 3-5 12-3 11 3 6 0 6 8 0 8h-21c-5 0-6-7-3-8z" stroke="#8fb6d8"/>
   <g stroke="#f3a6c0" stroke-dasharray="0"><circle cx="62" cy="114" r="3"/><circle cx="160" cy="114" r="3"/><circle cx="214" cy="116" r="3"/></g>
 </svg>`;
+
+/** How a key reads on a keycap (named keys in the player's language). */
+function keyLabel(k: string): string {
+  const named: Record<string, string> = {
+    " ": t("settings.k.space"), escape: t("settings.k.esc"), enter: t("settings.k.enter"), tab: t("settings.k.tab"), shift: t("settings.k.shift"), control: t("settings.k.ctrl"),
+    alt: "Alt", meta: "⌘", arrowup: "↑", arrowdown: "↓", arrowleft: "←", arrowright: "→", backspace: "⌫",
+  };
+  return named[k] ?? (k.length === 1 ? k.toUpperCase() : k[0]!.toUpperCase() + k.slice(1));
+}
 
 let lastTab: Tab = "graphics";
 
@@ -56,7 +61,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
   const root = document.createElement("div");
   root.className = "ls lf";
   root.setAttribute("role", "dialog");
-  root.setAttribute("aria-label", "Settings");
+  root.setAttribute("aria-label", t("settings.title"));
   document.body.appendChild(root);
   const rigging = rig(root);
 
@@ -69,6 +74,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     watch.disconnect();
     rigging.destroy();
     stopAccount?.();
+    stopLocale();
     root.remove();
     opts.onClose?.();
   };
@@ -109,9 +115,10 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       <img class="knob" src="/ui/kit/knob.webp" alt="" style="left:${((v - min) / (max - min)) * 100}%"></div>`;
   // On is moss felt with cream letters, Off plain stone felt with brown ink (red would read as an error).
   const toggle = (key: string, on: boolean) =>
-    `<button class="tg sp-pill ${on ? "moss on" : "stone"}" role="switch" aria-checked="${on}" data-t="${key}"><span class="st">${on ? "On" : "Off"}</span><img class="knob" src="/ui/kit/knob.webp" alt=""></button>`;
-  const seg = (key: string, options: [string, string][], v: string) =>
-    `<div class="sg" data-seg="${key}">${options.map(([id, name]) => `<button data-v="${id}" class="sp-pill ${id === v ? "moss on" : "stone"}">${name}</button>`).join("")}</div>`;
+    `<button class="tg sp-pill ${on ? "moss on" : "stone"}" role="switch" aria-checked="${on}" data-t="${key}"><span class="st">${on ? t("settings.on") : t("settings.off")}</span><img class="knob" src="/ui/kit/knob.webp" alt=""></button>`;
+  /** A row of choices; `own`: each named in its own language (the language list), and marked so. */
+  const seg = (key: string, options: [string, string][], v: string, own = false) =>
+    `<div class="sg" data-seg="${key}">${options.map(([id, name]) => `<button data-v="${id}" class="sp-pill ${id === v ? "moss on" : "stone"}"${own ? ` lang="${id}"` : ""}>${name}</button>`).join("")}</div>`;
   let fi = 0;
   /** A row's words: the label and its subline (on a narrow board they part, the subline running under the control). */
   const lbl = (label: string, sub: string) => `<span class="txt"><span class="lbl">${label}</span>${sub ? `<small class="sub">${sub}</small>` : ""}</span>`;
@@ -127,9 +134,9 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     const felt = TABS.find((t) => t.id === tab)?.felt ?? "cream";
     return `<h3 class="plq sp-pill ${felt}" data-felt="${felt}"><span class="ic">${plain(icon, "currentColor", 2.4)}</span>${title}<i class="sp-sprig"></i></h3>`;
   };
-  const keyRow = (k: Action) => `<div class="krow"><span>${ACTION_NAME[k]}</span><button class="kc sp-key ${listening === k ? "listening" : ""}" data-key="${k}">${listening === k ? "press a key…" : draft.controls.keys[k] ? keyLabel(draft.controls.keys[k]) : "—"}</button></div>`;
-  const pct = (v: number) => `${Math.round(v * 100)}%`;
-  const times = (v: number) => `${v.toFixed(1)}×`;
+  const keyRow = (k: Action) => `<div class="krow"><span>${t(`settings.key.${k}`)}</span><button class="kc sp-key ${listening === k ? "listening" : ""}" data-key="${k}">${listening === k ? t("settings.pressKey") : draft.controls.keys[k] ? keyLabel(draft.controls.keys[k]) : "—"}</button></div>`;
+  const pct = (v: number) => percent(v);
+  const times = (v: number) => `${num(v, 1)}×`;
   const signed = (v: number) => `${v >= 0 ? "+" : ""}${Math.round(v * 100)}`;
 
   const FMT: Record<string, (v: number) => string> = {};
@@ -141,121 +148,124 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       ["graphics.wind", pct], ["graphics.haze", pct], ["graphics.sharpen", pct], ["graphics.grain", pct], ["graphics.exposure", pct], ["graphics.saturation", signed], ["graphics.contrast", pct], ["graphics.warmth", signed],
       ["audio.master", pct], ["audio.music", pct], ["audio.sfx", pct], ["audio.voices", pct], ["audio.ambience", pct],
       ["controls.camera.rotate", times], ["controls.camera.zoom", times], ["controls.camera.pan", times], ["access.uiScale", pct]].forEach(([k, f]) => reg(k as string, f as (v: number) => string));
+    const off = t("settings.off");
     switch (tab) {
       case "graphics":
         return `<div class="cols">
           <div class="col">
-            ${head(ICONS.spark, "Quality")}
-            ${grow(ICONS.star, "Preset", seg("graphics.preset", [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"], ["custom", "Custom"]], g.preset))}
-            ${srow(ICONS.eye, "Render scale", "graphics.renderScale", g.renderScale, 0.5, 1, pct, "of your screen's resolution")}
-            ${grow(ICONS.plus, "Upscaling", seg("graphics.upscaler", [["bilinear", "Smooth"], ["fsr", "FSR (sharp)"]], g.upscaler), "when rendering below 100%")}
-            ${grow(ICONS.eye, "Anti-aliasing", seg("graphics.antialias", [["off", "Off"], ["fxaa", "FXAA"], ["smaa", "SMAA"], ["msaa", "MSAA 4×"], ["taa", "TAA"]], g.antialias), "smooth jagged edges")}
-            ${grow(ICONS.planet, "Shadows", seg("graphics.shadows", [["off", "Off"], ["low", "Low"], ["medium", "Med"], ["high", "High"], ["ultra", "Ultra"]], g.shadows))}
-            ${trow(ICONS.planet, "Soft shadows", "graphics.softShadows", g.softShadows)}
-            ${trow(ICONS.eye, "Ambient occlusion", "graphics.ao", g.ao, "soft shading in creases and under things")}
-            ${grow(ICONS.ff, "Frame rate cap", seg("graphics.fpsCap", [["0", "Off"], ["30", "30"], ["60", "60"], ["120", "120"]], String(g.fpsCap)))}
-            ${grow(ICONS.ff, "Performance stats", seg("graphics.stats", [["off", "Off"], ["fps", "FPS"], ["full", "Full"]], g.stats), "or press F3")}
-            ${head(ICONS.leaf, "World")}
-            ${srow(ICONS.leaf, "Grass", "graphics.grass", g.grass, 0.2, 1.5, pct, "density")}
-            ${srow(ICONS.wind, "Wind", "graphics.wind", g.wind, 0, 2, pct, "in the grass")}
-            ${srow(ICONS.planet, "Haze", "graphics.haze", g.haze, 0, 1.6, pct, "distance fog")}
+            ${head(ICONS.spark, t("settings.g.quality"))}
+            ${grow(ICONS.star, t("settings.g.preset"), seg("graphics.preset", [["low", t("settings.g.low")], ["medium", t("settings.g.medium")], ["high", t("settings.g.high")], ["ultra", t("settings.g.ultra")], ["custom", t("settings.g.custom")]], g.preset))}
+            ${srow(ICONS.eye, t("settings.g.renderScale"), "graphics.renderScale", g.renderScale, 0.5, 1, pct, t("settings.g.renderScaleSub"))}
+            ${grow(ICONS.plus, t("settings.g.upscaling"), seg("graphics.upscaler", [["bilinear", t("settings.g.smooth")], ["fsr", t("settings.g.fsr")]], g.upscaler), t("settings.g.upscalingSub"))}
+            ${grow(ICONS.eye, t("settings.g.aa"), seg("graphics.antialias", [["off", off], ["fxaa", "FXAA"], ["smaa", "SMAA"], ["msaa", "MSAA 4×"], ["taa", "TAA"]], g.antialias), t("settings.g.aaSub"))}
+            ${grow(ICONS.planet, t("settings.g.shadows"), seg("graphics.shadows", [["off", off], ["low", t("settings.g.low")], ["medium", t("settings.g.med")], ["high", t("settings.g.high")], ["ultra", t("settings.g.ultra")]], g.shadows))}
+            ${trow(ICONS.planet, t("settings.g.softShadows"), "graphics.softShadows", g.softShadows)}
+            ${trow(ICONS.eye, t("settings.g.ao"), "graphics.ao", g.ao, t("settings.g.aoSub"))}
+            ${grow(ICONS.ff, t("settings.g.fpsCap"), seg("graphics.fpsCap", [["0", off], ["30", "30"], ["60", "60"], ["120", "120"]], String(g.fpsCap)))}
+            ${grow(ICONS.ff, t("settings.g.stats"), seg("graphics.stats", [["off", off], ["fps", "FPS"], ["full", t("settings.g.full")]], g.stats), t("settings.g.statsSub"))}
+            ${head(ICONS.leaf, t("settings.g.world"))}
+            ${srow(ICONS.leaf, t("settings.g.grass"), "graphics.grass", g.grass, 0.2, 1.5, pct, t("settings.g.grassSub"))}
+            ${srow(ICONS.wind, t("settings.g.wind"), "graphics.wind", g.wind, 0, 2, pct, t("settings.g.windSub"))}
+            ${srow(ICONS.planet, t("settings.g.haze"), "graphics.haze", g.haze, 0, 1.6, pct, t("settings.g.hazeSub"))}
           </div>
           <div class="col">
-            ${head(ICONS.spark, "Look")}
-            ${grow(ICONS.eye, "Depth of field", seg("graphics.dof", [["tilt", "Tilt-shift"], ["lens", "Lens"], ["off", "Off"]], g.dof), "the miniature blur, or a real lens")}
-            ${srow(ICONS.eye, "Blur strength", "graphics.dofStrength", g.dofStrength, 0, 2, pct)}
-            ${srow(ICONS.spark, "Bloom", "graphics.bloom", g.bloom, 0, 1.5, pct, "soft glow round lights")}
-            ${srow(ICONS.star, "God rays", "graphics.godrays", g.godrays, 0, 1, pct, "sun shafts")}
-            ${srow(ICONS.eye, "Vignette", "graphics.vignette", g.vignette, 0, 1, pct)}
-            ${srow(ICONS.plus, "Sharpen", "graphics.sharpen", g.sharpen, 0, 1, pct)}
-            ${srow(ICONS.spark, "Film grain", "graphics.grain", g.grain, 0, 0.3, pct)}
-            ${head(ICONS.sun, "Colour")}
-            ${srow(ICONS.sun, "Brightness", "graphics.exposure", g.exposure, 0.6, 1.6, pct)}
-            ${srow(ICONS.spark, "Saturation", "graphics.saturation", g.saturation, -0.5, 0.8, signed)}
-            ${srow(ICONS.eye, "Contrast", "graphics.contrast", g.contrast, 0.7, 1.4, pct)}
-            ${srow(ICONS.sun, "Warmth", "graphics.warmth", g.warmth, -0.2, 0.3, signed)}
+            ${head(ICONS.spark, t("settings.g.look"))}
+            ${grow(ICONS.eye, t("settings.g.dof"), seg("graphics.dof", [["tilt", t("settings.g.tilt")], ["lens", t("settings.g.lens")], ["off", off]], g.dof), t("settings.g.dofSub"))}
+            ${srow(ICONS.eye, t("settings.g.blur"), "graphics.dofStrength", g.dofStrength, 0, 2, pct)}
+            ${srow(ICONS.spark, t("settings.g.bloom"), "graphics.bloom", g.bloom, 0, 1.5, pct, t("settings.g.bloomSub"))}
+            ${srow(ICONS.star, t("settings.g.godrays"), "graphics.godrays", g.godrays, 0, 1, pct, t("settings.g.godraysSub"))}
+            ${srow(ICONS.eye, t("settings.g.vignette"), "graphics.vignette", g.vignette, 0, 1, pct)}
+            ${srow(ICONS.plus, t("settings.g.sharpen"), "graphics.sharpen", g.sharpen, 0, 1, pct)}
+            ${srow(ICONS.spark, t("settings.g.grain"), "graphics.grain", g.grain, 0, 0.3, pct)}
+            ${head(ICONS.sun, t("settings.g.colour"))}
+            ${srow(ICONS.sun, t("settings.g.brightness"), "graphics.exposure", g.exposure, 0.6, 1.6, pct)}
+            ${srow(ICONS.spark, t("settings.g.saturation"), "graphics.saturation", g.saturation, -0.5, 0.8, signed)}
+            ${srow(ICONS.eye, t("settings.g.contrast"), "graphics.contrast", g.contrast, 0.7, 1.4, pct)}
+            ${srow(ICONS.sun, t("settings.g.warmth"), "graphics.warmth", g.warmth, -0.2, 0.3, signed)}
           </div></div>`;
       case "audio":
         return `<div class="cols">
           <div class="col">
-            ${head(ICONS.sound, "Audio Settings")}
-            ${srow(ICONS.sound, "Master", "audio.master", a.master, 0, 1, pct)}
-            ${srow(ICONS.music, "Music", "audio.music", a.music, 0, 1, pct)}
-            ${srow(ICONS.spark, "Effects", "audio.sfx", a.sfx, 0, 1, pct)}
-            ${srow(ICONS.voice, "Voices", "audio.voices", a.voices, 0, 1, pct)}
-            ${srow(ICONS.wind, "Ambience", "audio.ambience", a.ambience, 0, 1, pct)}
+            ${head(ICONS.sound, t("settings.a.head"))}
+            ${srow(ICONS.sound, t("settings.a.master"), "audio.master", a.master, 0, 1, pct)}
+            ${srow(ICONS.music, t("settings.a.music"), "audio.music", a.music, 0, 1, pct)}
+            ${srow(ICONS.spark, t("settings.a.sfx"), "audio.sfx", a.sfx, 0, 1, pct)}
+            ${srow(ICONS.voice, t("settings.a.voices"), "audio.voices", a.voices, 0, 1, pct)}
+            ${srow(ICONS.wind, t("settings.a.ambience"), "audio.ambience", a.ambience, 0, 1, pct)}
             <div class="divider"><i></i></div>
-            ${trow(ICONS.mute, "Quiet in the background", "audio.muteInBackground", a.muteInBackground, "Mutes all sound when you switch to another window.")}
-            ${trow(ICONS.headphones, "Spatial audio", "audio.spatial", a.spatial, "Sounds come from where they happen on the island (best with headphones).")}
-            ${trow(ICONS.bell, "Menu sounds", "audio.menuSounds", a.menuSounds, "Soft taps when you hover and click in the menus.")}
+            ${trow(ICONS.mute, t("settings.a.quiet"), "audio.muteInBackground", a.muteInBackground, t("settings.a.quietSub"))}
+            ${trow(ICONS.headphones, t("settings.a.spatial"), "audio.spatial", a.spatial, t("settings.a.spatialSub"))}
+            ${trow(ICONS.bell, t("settings.a.menuSounds"), "audio.menuSounds", a.menuSounds, t("settings.a.menuSoundsSub"))}
           </div>
           <div class="col">
-            ${head(ICONS.keys, "Audio keys")}
+            ${head(ICONS.keys, t("settings.a.keys"))}
             <div class="keys one">${AUDIO_KEYS.map(keyRow).join("")}</div>
             <div class="note-card small">${EMBROIDERY}
-              <p>Each world has its own tune, and the islands hum along: brooks, wind in the grass, the night.</p></div>
+              <p>${t("settings.a.note")}</p></div>
           </div></div>`;
       case "controls": {
         const acts = (Object.keys(DEFAULT_KEYS) as Action[]).filter((a) => !AUDIO_KEYS.includes(a));
         return `<div class="cols">
           <div class="col">
-            ${head(ICONS.eye, "Camera")}
-            ${grow(ICONS.planet, "Style", seg("controls.camera.scheme", [["orbit", "Orbit"], ["strategy", "Strategy"], ["glade", "Glade"]], c.camera.scheme))}
-            <p class="scheme-help">${SCHEME_HELP[c.camera.scheme]}</p>
-            ${srow(ICONS.restart, "Turn speed", "controls.camera.rotate", c.camera.rotate, 0.3, 2.5, times)}
-            ${srow(ICONS.plus, "Zoom speed", "controls.camera.zoom", c.camera.zoom, 0.3, 2.5, times)}
-            ${srow(ICONS.map, "Pan speed", "controls.camera.pan", c.camera.pan, 0.3, 2.5, times)}
-            ${trow(ICONS.eye, "Invert tilt", "controls.camera.invertY", c.camera.invertY)}
-            ${trow(ICONS.map, "Pan at screen edges", "controls.camera.edgePan", c.camera.edgePan, "strategy style")}
+            ${head(ICONS.eye, t("settings.c.camera"))}
+            ${grow(ICONS.planet, t("settings.c.style"), seg("controls.camera.scheme", [["orbit", t("settings.c.orbit")], ["strategy", t("settings.c.strategy")], ["glade", t("settings.c.glade")]], c.camera.scheme))}
+            <p class="scheme-help">${t(`settings.c.help.${c.camera.scheme}`)}</p>
+            ${srow(ICONS.restart, t("settings.c.turnSpeed"), "controls.camera.rotate", c.camera.rotate, 0.3, 2.5, times)}
+            ${srow(ICONS.plus, t("settings.c.zoomSpeed"), "controls.camera.zoom", c.camera.zoom, 0.3, 2.5, times)}
+            ${srow(ICONS.map, t("settings.c.panSpeed"), "controls.camera.pan", c.camera.pan, 0.3, 2.5, times)}
+            ${trow(ICONS.eye, t("settings.c.invert"), "controls.camera.invertY", c.camera.invertY)}
+            ${trow(ICONS.map, t("settings.c.edgePan"), "controls.camera.edgePan", c.camera.edgePan, t("settings.c.edgePanSub"))}
           </div>
           <div class="col">
-            ${head(ICONS.keys, "Keybindings")}
+            ${head(ICONS.keys, t("settings.c.keys"))}
             <div class="keys">${acts.map(keyRow).join("")}</div>
-            <p class="note">Click a key to change it. Space pauses too; arrow keys always pan. <button class="reset" data-resetkeys>Reset keys</button></p>
+            <p class="note">${t("settings.c.note")} <button class="reset" data-resetkeys>${t("settings.c.reset")}</button></p>
           </div></div>`;
       }
       case "gameplay":
         return `<div class="cols">
           <div class="col">
-            ${head(ICONS.leaf, "Play")}
-            ${trow(ICONS.eye, "Slow time while aiming", "gameplay.aimSlowmo", p.aimSlowmo, "Time eases a little while a skill hovers over a Driftling.")}
-            ${trow(ICONS.map, "Show junction defaults", "gameplay.showDefaults", p.showDefaults, "The faint golden chevrons.")}
-            ${trow(ICONS.book, "Tips", "gameplay.hints", p.hints, "How-to-play notes on the first levels.")}
-            ${trow(ICONS.pause, "Pause when away", "gameplay.autoPause", p.autoPause, "When the window loses focus.")}
-            ${trow(ICONS.ff, "Start at double speed", "gameplay.fastStart", p.fastStart)}
+            ${head(ICONS.leaf, t("settings.p.play"))}
+            ${trow(ICONS.eye, t("settings.p.slowmo"), "gameplay.aimSlowmo", p.aimSlowmo, t("settings.p.slowmoSub"))}
+            ${trow(ICONS.map, t("settings.p.defaults"), "gameplay.showDefaults", p.showDefaults, t("settings.p.defaultsSub"))}
+            ${trow(ICONS.book, t("settings.p.tips"), "gameplay.hints", p.hints, t("settings.p.tipsSub"))}
+            ${trow(ICONS.pause, t("settings.p.away"), "gameplay.autoPause", p.autoPause, t("settings.p.awaySub"))}
+            ${trow(ICONS.ff, t("settings.p.fast"), "gameplay.fastStart", p.fastStart)}
           </div>
           <div class="col">
-            ${head(ICONS.keys, "Play keys")}
+            ${head(ICONS.voice, t("settings.p.language"))}
+            ${grow(ICONS.voice, t("settings.p.languageRow"), seg("gameplay.language", LOCALES.map((l) => [l, LOCALE_NAMES[l]] as [string, string]), p.language, true))}
+            ${head(ICONS.keys, t("settings.p.keys"))}
             <div class="keys one">${PLAY_KEYS.map(keyRow).join("")}</div>
-            <p class="note">No timer runs out on you here: the clock only counts up, for the stars.</p>
+            <p class="note">${t("settings.p.note")}</p>
           </div></div>`;
       case "account":
         return `<div class="cols">
           <div class="col">
-            ${head(ICONS.driftling, "You")}
-            <div class="hb-account inline acct-slot"><p class="muted">Finding your account…</p></div>
+            ${head(ICONS.driftling, t("settings.acc.you"))}
+            <div class="hb-account inline acct-slot"><p class="muted">${t("settings.acc.finding")}</p></div>
           </div>
           <div class="col">
-            ${head(ICONS.planet, "The community")}
+            ${head(ICONS.planet, t("settings.acc.community"))}
             <div class="note-card">${EMBROIDERY}
-              <p>Your cozy name goes on the leaderboards and on the islands you share.</p>
-              <p>It lives on this device. Link an email, Google or Discord account to keep it, your scores and your islands on every device.</p></div>
+              <p>${t("settings.acc.note1")}</p>
+              <p>${t("settings.acc.note2")}</p></div>
           </div></div>`;
       case "access":
         return `<div class="cols">
           <div class="col">
-            ${head(ICONS.person, "Comfort")}
-            ${srow(ICONS.plus, "Interface size", "access.uiScale", x.uiScale, 0.8, 1.4, pct)}
-            ${trow(ICONS.wind, "Reduce motion", "access.reduceMotion", x.reduceMotion, "Still lanterns and signs, a gentler camera.")}
-            ${trow(ICONS.nuke, "Screen shake", "access.screenShake", x.screenShake)}
-            ${trow(ICONS.eye, "High contrast", "access.highContrast", x.highContrast, "Bolder rings round Driftlings and targets.")}
-            ${trow(ICONS.star, "Colour-safe skills", "access.colorSafe", x.colorSafe, "Skill colours that stay distinct for colour-blind players.")}
+            ${head(ICONS.person, t("settings.x.comfort"))}
+            ${srow(ICONS.plus, t("settings.x.uiScale"), "access.uiScale", x.uiScale, 0.8, 1.4, pct)}
+            ${trow(ICONS.wind, t("settings.x.motion"), "access.reduceMotion", x.reduceMotion, t("settings.x.motionSub"))}
+            ${trow(ICONS.nuke, t("settings.x.shake"), "access.screenShake", x.screenShake)}
+            ${trow(ICONS.eye, t("settings.x.contrast"), "access.highContrast", x.highContrast, t("settings.x.contrastSub"))}
+            ${trow(ICONS.star, t("settings.x.colourSafe"), "access.colorSafe", x.colorSafe, t("settings.x.colourSafeSub"))}
           </div>
           <div class="col">
-            ${head(ICONS.eye, "Preview")}
+            ${head(ICONS.eye, t("settings.x.preview"))}
             <div class="note-card preview">
               <div class="pv-discs">${PREVIEW.map((s) => `<span class="sp-disc" style="--disc:${disc(skillFeltFor(s, x.colorSafe))}">${kitIcon(s as KitIcon)}</span>`).join("")}</div>
-              <p>The skill shelf in your colours. Text and buttons grow with the interface size.</p>
+              <p>${t("settings.x.previewNote")}</p>
             </div>
           </div></div>`;
     }
@@ -265,7 +275,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     const scroll = root.querySelector(".board > .scroll")?.scrollTop ?? 0;
     root.innerHTML = `
       <div class="frame">
-        <div class="tabs" role="tablist">${TABS.map((t) => `<button class="tab sp-tab ${t.id === tab ? "on" : ""}" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}" data-felt="${t.felt}">${plain(t.icon, "#fffaf0", 2.7)}<span>${t.name}</span>${t.id === tab ? '<i class="sp-bloom tb"></i>' : ""}</button>`).join("")}<i class="sp-plush peek" aria-hidden="true"></i></div>
+        <div class="tabs" role="tablist">${TABS.map((tb) => `<button class="tab sp-tab ${tb.id === tab ? "on" : ""}" role="tab" aria-selected="${tb.id === tab}" data-tab="${tb.id}" data-felt="${tb.felt}">${plain(tb.icon, "#fffaf0", 2.7)}<span>${t(`settings.tab.${tb.id}`)}</span>${tb.id === tab ? '<i class="sp-bloom tb"></i>' : ""}</button>`).join("")}<i class="sp-plush peek" aria-hidden="true"></i></div>
         <div class="box">
           <div class="board sp-panel"><div class="scroll">${body()}</div></div>
           <div class="logs sp-frame hollow"></div>
@@ -275,10 +285,10 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
           <i class="sp-bloom d1" aria-hidden="true"></i><i class="sp-books d2" aria-hidden="true"></i><i class="sp-plush d3" aria-hidden="true"></i>
         </div>
         <div class="foot">
-            <button class="back sp-sign">${kitIcon("back", "fi")} Back</button>
-            ${tab === "account" ? "" : `<button class="small sp-pill stone" data-resettab>Defaults for this tab</button>`}
-            <button class="small peek sp-pill stone" title="Hold to see the game">${plain(ICONS.eye, "#4a3526", 2.2)} Hold to peek</button>
-            <button class="apply sp-pill moss">${kitIcon("check", "fi")} Apply<span class="more"> Changes</span></button>
+            <button class="back sp-sign">${kitIcon("back", "fi")} ${t("settings.back")}</button>
+            ${tab === "account" ? "" : `<button class="small sp-pill stone" data-resettab>${t("settings.resetTab")}</button>`}
+            <button class="small peek sp-pill stone" title="${t("settings.peekTitle")}">${plain(ICONS.eye, "#4a3526", 2.2)} ${t("settings.peek")}</button>
+            <button class="apply sp-pill moss">${kitIcon("check", "fi")} ${t("settings.apply")}<span class="more"> ${t("settings.applyMore")}</span></button>
         </div>
       </div>`;
     const b = root.querySelector<HTMLElement>(".board > .scroll");
@@ -310,7 +320,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       stopAccount?.();
       stopAccount = net.onAccount(paint);
     } catch {
-      slot.innerHTML = '<p class="muted">Your account is out of reach right now.</p>';
+      slot.innerHTML = `<p class="muted">${t("settings.acc.away")}</p>`;
     }
   }
 
@@ -454,6 +464,8 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
   }
 
   render();
+  // A new language (picked on the Gameplay tab, say) says everything again.
+  const stopLocale = onLocale(() => render());
   // The felt font can arrive after the first layout, and it changes what fits.
   void document.fonts?.ready.then(() => {
     if (!root.isConnected) return;

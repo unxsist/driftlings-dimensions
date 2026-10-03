@@ -4,7 +4,7 @@ import type { Editor } from "../editor";
 import { fmtH } from "../editor";
 import { lightPos, type V3 } from "../geometry";
 import { TOOL_ART } from "../icons";
-import { deleteBeacon, freshName, round, snapH, toggleLane, toggleSource } from "../ops";
+import { deleteBeacon, freshName, idWord, round, snapH, toggleLane, toggleSource } from "../ops";
 import { chips, el, note, pill, section, stepper, toggle } from "../ui/widgets";
 import { t } from "../../i18n";
 import type { Hit } from "../overlay";
@@ -128,7 +128,7 @@ export class LightTool implements Tool {
     const h = snapH((g.onIsland ? g.p.y : BASE_Y) - BASE_Y + 1.5);
     let made = "";
     ed.doc.edit((s) => {
-      made = freshName(s, "beacon");
+      made = freshName(s, idWord("beacon"));
       (s.beacons ??= {})[made] = { at, h };
       // The first beacon shines on its own: something to start from.
       if (!s.light?.sources.length) toggleSource(s, made);

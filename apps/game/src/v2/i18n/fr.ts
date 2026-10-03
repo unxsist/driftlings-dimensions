@@ -1,4 +1,4 @@
-import type { Pack } from "./types";
+import type { Pack } from "./types.ts";
 
 /**
  * Français. Tutoiement, douillet et léger, jamais une traduction mot à mot. Les mots fixes sont
@@ -523,8 +523,8 @@ const fr: Pack = {
     "sheet.cleared": "Réussite",
     "sheet.shared": "Partagée",
     "sheet.code": "Code de l'île",
-    "sheet.like": "Coup de cœur",
-    "sheet.liked": "Coup de cœur donné",
+    "sheet.like": "J'aime",
+    "sheet.liked": "Aimée",
     "sheet.share": "Partager",
     "sheet.play": "Jouer",
     "sheet.report": "Signaler cette île",
@@ -667,6 +667,12 @@ const fr: Pack = {
     "create.nowClimb": "C'est maintenant un mur d'escalade : seuls les grimpeurs le montent.",
     "create.nowDrop": "C'est maintenant une chute : une grande chute demande un parapluie.",
     "create.kinder": "Restons gentils : change ces mots, s'il te plaît.",
+    "create.id.point": "point",
+    "create.id.fork": "fourche",
+    "create.id.beacon": "balise",
+    "create.id.path": "chemin",
+    "create.id.start": "entree",
+    "create.id.home": "maison",
     "create.cantTest": "On ne peut pas encore y jouer : les vérifications disent pourquoi.",
     "create.finishGrowing": "On laisse l'île finir de pousser…",
     "create.offYouGo": "En route !",

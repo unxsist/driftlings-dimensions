@@ -1,4 +1,4 @@
-import type { Pack } from "./types";
+import type { Pack } from "./types.ts";
 
 /**
  * Deutsch. Mit „du“, gemütlich und freundlich, nie Wort für Wort übersetzt. Die festen Begriffe
@@ -460,7 +460,7 @@ const de: Pack = {
     "galaxy.unlit": "Eine Laterne, die noch brennen will",
     "galaxy.slot": "{world} · {n} von {total}",
     "galaxy.best": "Rekord {score} · {n} daheim",
-    "galaxy.toPlay": "{tap:tippen|klicken} zum Spielen",
+    "galaxy.toPlay": "{tap:Zum Spielen tippen|Zum Spielen klicken}",
     "galaxy.earn": "verdien erst einen Stern im Level davor",
 
     // ─── Die Community ───────────────────────────────────────────────────────
@@ -667,6 +667,12 @@ const de: Pack = {
     "create.nowClimb": "Jetzt ist es eine Kletterwand: Nur Kletterer kommen hinauf.",
     "create.nowDrop": "Jetzt ist es ein Abgrund: Für einen tiefen Sturz braucht man einen Schirm.",
     "create.kinder": "Bleiben wir freundlich: Ändere bitte diese Worte.",
+    "create.id.point": "punkt",
+    "create.id.fork": "gabel",
+    "create.id.beacon": "leuchtfeuer",
+    "create.id.path": "weg",
+    "create.id.start": "eingang",
+    "create.id.home": "zuhause",
     "create.cantTest": "Das lässt sich noch nicht spielen: Die Checkliste sagt, warum.",
     "create.finishGrowing": "Die Insel wächst noch fertig …",
     "create.offYouGo": "Los geht's!",
@@ -746,7 +752,7 @@ const de: Pack = {
     "paths.endHere": "Hier enden",
     "paths.endHereTitle": "An einem neuen Punkt beim letzten Knick enden (Eingabe)",
     "paths.stopTitle": "Zeichnen beenden (Esc)",
-    "paths.addBendMiddle": "Einen Knick in der Mitte",
+    "paths.addBendMiddle": "Knick in der Mitte einfügen",
     "paths.note1": "Driftlings laufen nur auf Wegen. Zeichne sie vom <b>Eingang</b> (dem Portal) bis nach <b>Hause</b> (zum Laternenbaum); die Insel wächst drumherum.",
     "paths.note2": "{tap:Tippe|Klick} irgendwohin, um einen Weg zu beginnen, und dann für Knicke. {tap:Tippe|Klick} auf einen Punkt oder einen anderen Weg, um anzuschließen: Ein Weg, den du in der Mitte triffst, wird zur Abzweigung.",
     "paths.note3": "Wege dürfen sanft steigen und fallen. Ein rosaroter Abschnitt ist zu steil zum Laufen: Heb seine Enden mit <b>Form</b> an, oder mach mit <b>Verbindungen</b> eine Kletterwand oder einen Abgrund daraus.",

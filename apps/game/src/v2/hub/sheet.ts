@@ -1,6 +1,6 @@
 import type { LeaderboardEntry, LevelCard, ReportReason } from "@driftlings/net";
 import { LIMITS } from "@driftlings/net";
-import { ICONS, plain, touchScreen } from "../ui/kit";
+import { ICONS, fitRow, plain, touchScreen } from "../ui/kit";
 import { ApiError, OfflineError, getLevel, leaderboard, account, reportLevel, shareUrl, toggleLike } from "../net";
 import { HEART, WORLD_INFO, byLine, difficultyPill, thumb, worldBadge, worldChip } from "./cards";
 import { art, button, count, h, toast, trapFocus } from "./dom";
@@ -83,6 +83,8 @@ export function openSheet(card: LevelCard, opts: SheetOptions): () => void {
   document.documentElement.classList.add("hb-sheet-open");
   const untrap = trapFocus(wrap);
   play.focus();
+  fitActions();
+  void document.fonts?.ready.then(fitActions);
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -121,11 +123,18 @@ export function openSheet(card: LevelCard, opts: SheetOptions): () => void {
     .then((b) => paintBoard(b.top, b.me, b.around ?? [], b.total))
     .catch(() => board.replaceChildren(h("p.muted", {}, t("sheet.boardAway"))));
 
+  /** Play, Like and Share stay one row (set a little tighter where a language's words are long). */
+  function fitActions() {
+    const row = likeBtn.parentElement;
+    if (row?.isConnected) fitRow(row);
+  }
+
   function paintLike() {
     likeBtn.setAttribute("aria-pressed", String(liked));
     likeBtn.classList.toggle("on", liked);
     likeBtn.querySelector(".lb")!.textContent = liked ? t("sheet.liked") : t("sheet.like");
     likesNum.textContent = count(cur.likes);
+    fitActions();
   }
 
   async function like() {

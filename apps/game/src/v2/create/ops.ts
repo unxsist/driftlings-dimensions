@@ -1,5 +1,6 @@
 import type { EdgeKind } from "@driftlings/pathsim";
 import { ONE_WAY, type EdgeSpec, type LevelSpec } from "@driftlings/levels3";
+import { t } from "../i18n";
 
 /**
  * Changes to a level spec that keep it whole: points renamed, removed or split keep the junction
@@ -24,6 +25,9 @@ export function edgeRef(spec: LevelSpec, ref: string, at?: string): number {
 const taken = (spec: LevelSpec, n: string) => !!spec.nodes[n] || !!spec.beacons?.[n];
 
 /** A fresh name: `base1`, `base2`… */
+/** The word a new point, fork, beacon or path is named after ("point1"), in the player's language (letters a–z only). */
+export const idWord = (kind: "point" | "fork" | "beacon" | "path" | "start" | "home"): string => t(`create.id.${kind}`);
+
 export function freshName(spec: LevelSpec, base: string): string {
   for (let k = 1; ; k++) if (!taken(spec, `${base}${k}`)) return `${base}${k}`;
 }
@@ -78,7 +82,7 @@ function writeRefs(spec: LevelSpec, r: Refs) {
 
 function freshEdgeName(spec: LevelSpec) {
   for (let k = 1; ; k++) {
-    const n = `path${k}`;
+    const n = `${idWord("path")}${k}`;
     if (!spec.edges.some((e) => e.name === n) && !spec.nodes[n]) return n;
   }
 }
@@ -94,7 +98,7 @@ function withRefs(spec: LevelSpec, f: (r: Refs) => void) {
 
 // ─── Points ──────────────────────────────────────────────────────────────────
 
-export function addNode(spec: LevelSpec, at: [number, number], h: number, base = "point"): string {
+export function addNode(spec: LevelSpec, at: [number, number], h: number, base = idWord("point")): string {
   const name = freshName(spec, base);
   spec.nodes[name] = { at: [round(at[0]), round(at[1])], h };
   return name;
@@ -164,7 +168,7 @@ export function renameNode(spec: LevelSpec, from: string, to: string): boolean {
  */
 export function splitEdge(spec: LevelSpec, k: number, x: number, z: number, h: number): string {
   const e = spec.edges[k]!;
-  const name = freshName(spec, "fork");
+  const name = freshName(spec, idWord("fork"));
   const A = spec.nodes[e.from]!, B = spec.nodes[e.to]!;
   const poly: [number, number][] = [A.at, ...(e.via ?? []).map((v) => [v[0], v[1]] as [number, number]), B.at];
   // Where along the bends' line the split falls (by segment).

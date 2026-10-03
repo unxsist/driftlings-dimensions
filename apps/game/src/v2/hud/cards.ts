@@ -1,5 +1,5 @@
 import type { Skill } from "@driftlings/pathsim";
-import { disc, kitIcon, touchScreen, type FeltColor } from "../ui/kit";
+import { disc, fitText, kitIcon, touchScreen, type FeltColor } from "../ui/kit";
 import { hudCard, skillFelt, skillIcon } from "./lanternHud";
 import { list, t } from "../i18n";
 
@@ -77,13 +77,16 @@ export function introCard(o: {
   const body = `
     <div class="sub">${t("intro.sub", { world: o.world, n: o.n })}</div>
     ${o.story ? `<p class="story">${o.story}</p>` : ""}
-    <div class="goal">${t("intro.goal", { quota: o.quota, total: o.total })} <span class="par">· ${t("intro.par", { par: o.par })}</span></div>
+    <div class="goal">${t("intro.goal", { quota: o.quota, total: o.total })} <span class="par"><span class="sep">· </span>${t("intro.par", { par: o.par })}</span></div>
     ${o.hint ? `<p class="lhint">${t("intro.quote", { hint: o.hint })}</p>` : ""}
     <div class="demo-slot"></div>
     ${fresh || o.onHow ? `<div class="new"><div class="nh">${fresh ? t("intro.new") : t("lib.title")}${o.onHow ? `<button class="c-how sp-disc" style="--disc:${disc("butter")}" title="${t("lib.title")}" aria-label="${t("lib.title")}">?</button>` : ""}</div>${fresh}</div>` : ""}
     <div class="actions"><button class="sp-pill gold glow c-go">${t("intro.go")} ${kitIcon("play", "bi")}</button></div>
     ${touchScreen() ? "" : `<div class="tiny">${t("intro.tiny")}</div>`}`;
   const wrap = hudCard("intro", o.name, body);
+  // Where the goal is too long for the par to follow it on its line, the par goes under it.
+  const goal = wrap.querySelector<HTMLElement>(".goal"), par = goal?.querySelector<HTMLElement>(".par");
+  if (goal && par && par.offsetTop > goal.offsetTop + 6) par.classList.add("own-line");
   const how = wrap.querySelector<HTMLButtonElement>(".c-how");
   if (how && o.onHow) how.onclick = () => o.onHow!();
   o.onSlot?.(wrap.querySelector(".demo-slot") as HTMLElement);
@@ -103,6 +106,8 @@ export function pauseCard(a: { resume(): void; restart(): void; settings(): void
       <button class="sp-pill pink c-galaxy">${kitIcon("map", "bi")} ${t("pause.galaxy")}</button>
     </div>`;
   const wrap = hudCard("pause", t("pause.title"), body);
+  // Each button's words on one line (a long language's are set a little smaller).
+  wrap.querySelectorAll<HTMLElement>(".actions.col button").forEach((b) => fitText(b));
   (wrap.querySelector(".c-resume") as HTMLButtonElement).focus({ focusVisible: false, preventScroll: true } as FocusOptions);
   return wire(wrap, { ".c-resume": a.resume, ".c-restart": a.restart, ".c-settings": a.settings, ".c-galaxy": a.galaxy, ...(a.how ? { ".c-how-p": a.how } : {}) }, { escape: a.resume });
 }

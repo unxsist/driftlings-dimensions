@@ -1,5 +1,6 @@
 import type { LevelSpec, World } from "@driftlings/levels3";
 import { t } from "../i18n";
+import { idWord } from "./ops";
 
 /** A clear the maker kept: the run that proves the island can be done (and its score). */
 export interface KeptClear {
@@ -125,6 +126,7 @@ const START_SKILLS: Record<World, LevelSpec["skills"]> = {
  * it, in the chosen world. Everything else is the maker's.
  */
 export function templateSpec(world: World, id = newId()): LevelSpec {
+  const start = idWord("start"), home = idWord("home");
   return {
     format: 2,
     id,
@@ -140,10 +142,10 @@ export function templateSpec(world: World, id = newId()): LevelSpec {
     stars: [7000, 9000],
     skills: { ...START_SKILLS[world] },
     nodes: {
-      start: { at: [12, 24], h: 0, entrance: true },
-      home: { at: [38, 24], h: 0.5, exit: true },
+      [start]: { at: [12, 24], h: 0, entrance: true },
+      [home]: { at: [38, 24], h: 0.5, exit: true },
     },
-    edges: [{ from: "start", to: "home", via: [[19, 21.5], [29, 26.5]] }],
+    edges: [{ from: start, to: home, via: [[19, 21.5], [29, 26.5]] }],
     lands: [{ at: [24, 33], r: 5, h: 0.4 }],
     decor: { auto: "full" },
   };

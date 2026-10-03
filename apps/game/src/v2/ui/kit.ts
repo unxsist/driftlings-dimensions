@@ -233,7 +233,31 @@ export const spRope = (left: string, top: number, height: number) => `<span clas
 /** A cluster of felt flowers (position it with a class). */
 export const spFlowers = (cls = "") => `<i class="sp-bloom ${cls}" aria-hidden="true"></i>`;
 
+/**
+ * Words on a fixed-size piece of felt or wood that would run past its edge are set a little
+ * smaller (a pixel at a time, down to `min` of their size) until they fit on their line. For
+ * labels whose length depends on the language. Returns whether they fit.
+ */
+export function fitText(el: HTMLElement, min = 0.75): boolean {
+  el.style.fontSize = "";
+  const base = parseFloat(getComputedStyle(el).fontSize) || 16;
+  let size = base;
+  while (el.scrollWidth > el.clientWidth + 1 && size > base * min) el.style.fontSize = `${(size -= 1)}px`;
+  return el.scrollWidth <= el.clientWidth + 1;
+}
+
+/**
+ * A row of buttons that would wrap onto a second line is made `.tight` (smaller words and less
+ * room round them, in its CSS) so it stays one row where it can.
+ */
+export function fitRow(row: HTMLElement, cls = "tight") {
+  row.classList.remove(cls);
+  const wraps = () => {
+    const kids = [...row.children].filter((c) => (c as HTMLElement).offsetParent !== null) as HTMLElement[];
+    return kids.length > 1 && kids[kids.length - 1]!.offsetTop > kids[0]!.offsetTop + 4;
+  };
+  if (wraps()) row.classList.add(cls);
+}
+
 /** True on a touch screen without a mouse (a tablet): help text says "tap" and "pinch". */
 export const touchScreen = (): boolean => matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
-/** "tap" on a touch screen, else "click": for player-facing help text. */
-export const tapWord = (capital = false): string => (touchScreen() ? (capital ? "Tap" : "tap") : capital ? "Click" : "click");

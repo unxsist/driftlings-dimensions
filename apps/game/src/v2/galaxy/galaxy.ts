@@ -651,6 +651,8 @@ const mysteryLabel = document.createElement("div");
 mysteryLabel.className = "wl sp-pill lilac mystery";
 tags.add(mysteryLabel, mysteryTie);
 
+/** The HUD's sign and button perch on screen (the shrine card keeps off them). */
+const hudBoxes = () => [...ui.querySelectorAll(".top .sign, .top .perch")].map((e) => e.getBoundingClientRect());
 /** The shrine the card was last made for (it says its words again for another shrine, or language). */
 let carded: Shrine | null = null;
 /** Every word on the map, in the player's language (said again when it changes). */
@@ -931,8 +933,13 @@ renderer.setAnimationLoop(() => {
   showCard(hover);
   if (hover) {
     const p = project(hover.pos.clone().add(new Vector3(0, 1.4, 0)));
-    const hw = card.offsetWidth / 2, top = card.offsetHeight + 22;
-    card.style.translate = `${MathUtils.clamp(p.x, hw + 8, innerWidth - hw - 8)}px ${Math.max(p.y, top + 8)}px`;
+    const hw = card.offsetWidth / 2, ch = card.offsetHeight, top = ch + 22;
+    const x = MathUtils.clamp(p.x, hw + 8, innerWidth - hw - 8);
+    let y = Math.max(p.y, top + 8);
+    // Never under the sign or the buttons: over them, the card goes below the shrine instead.
+    const under = (yy: number) => hudBoxes().some((b) => b.left < x + hw && b.right > x - hw && yy - top < b.bottom && yy > b.top);
+    if (under(y) && p.y + 30 + ch < innerHeight - 8) y = p.y + 30 + top;
+    card.style.translate = `${x}px ${y}px`;
   }
   canvas.style.cursor = hover ? (hover.lit ? "pointer" : "help") : drag && drag.moved > 6 ? "grabbing" : "grab";
   pipeline.render();

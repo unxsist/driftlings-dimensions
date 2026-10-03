@@ -2,7 +2,7 @@ import "./settingsPanel.css";
 import type { Skill } from "@driftlings/pathsim";
 import { ICONS, disc, hungLantern, kitIcon, loadFonts, plain, rig, skillFeltFor, type FeltColor, type KitIcon } from "./kit";
 import { DEFAULTS, DEFAULT_KEYS, PRESETS, saveSettings, settings, type Action, type Preset, type Settings } from "./settings";
-import { LOCALES, LOCALE_NAMES, num, onLocale, pct as percent, t } from "../i18n";
+import { LOCALES, LOCALE_NAMES, locale, num, onLocale, pct as percent, t } from "../i18n";
 
 type Tab = "graphics" | "audio" | "controls" | "gameplay" | "access" | "account";
 /** The tabs, each in its own felt (the logo's colours): its tab and the plaques on its board. */
@@ -55,6 +55,8 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
   loadFonts();
   const original = structuredClone(settings());
   let draft: Settings = structuredClone(original);
+  // The language row shows the one in use (`?lang=` can differ from the saved one); picking another saves it.
+  draft.gameplay.language = locale();
   let tab: Tab = lastTab;
   let listening: Action | null = null;
 

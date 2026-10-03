@@ -1,4 +1,4 @@
-import type { Pack } from "./types";
+import type { Pack } from "./types.ts";
 
 /**
  * Nederlands. Informeel ("je"), warm en speels, zoals een knus Nederlands spel: nooit letterlijk
@@ -667,6 +667,12 @@ const nl: Pack = {
     "create.nowClimb": "Het is nu een klimwand: alleen klimmers kunnen erop.",
     "create.nowDrop": "Het is nu een afgrond: bij een hoge val heb je een paraplu nodig.",
     "create.kinder": "Laten we het gezellig houden: verander deze woorden alsjeblieft.",
+    "create.id.point": "punt",
+    "create.id.fork": "splitsing",
+    "create.id.beacon": "baken",
+    "create.id.path": "pad",
+    "create.id.start": "ingang",
+    "create.id.home": "thuis",
     "create.cantTest": "Het kan nog niet gespeeld worden: de checklist zegt waarom.",
     "create.finishGrowing": "Het eiland groeit nog even uit…",
     "create.offYouGo": "Hup, daar ga je!",
@@ -746,7 +752,7 @@ const nl: Pack = {
     "paths.endHere": "Hier stoppen",
     "paths.endHereTitle": "Stop bij een nieuw punt op de laatste bocht (Enter)",
     "paths.stopTitle": "Stoppen met tekenen (Esc)",
-    "paths.addBendMiddle": "Een bocht in het midden",
+    "paths.addBendMiddle": "Bocht in het midden maken",
     "paths.note1": "Driftlings lopen alleen over paden. Teken ze van de <b>ingang</b> (het portaal) naar <b>thuis</b> (de lantaarnboom); het eiland groeit eromheen.",
     "paths.note2": "{tap:Tik|Klik} ergens om een pad te beginnen, en {tap:tik|klik} dan voor bochten. {tap:Tik|Klik} op een punt of een ander pad om aan te sluiten: een pad dat je in het midden raakt, wordt een splitsing.",
     "paths.note3": "Paden mogen zachtjes stijgen en dalen. Een roze stuk is te steil om te lopen: til de uiteinden op met <b>Vorm</b>, of maak er een klimwand of afgrond van met <b>Verbindingen</b>.",

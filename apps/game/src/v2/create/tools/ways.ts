@@ -1,7 +1,7 @@
 import type { LevelSpec } from "@driftlings/levels3";
 import type { Editor } from "../editor";
 import { degree } from "../geometry";
-import { edgeRef } from "../ops";
+import { edgeRef, idWord } from "../ops";
 import { TOOL_ART } from "../icons";
 import { chips, note, section } from "../ui/widgets";
 import { t } from "../../i18n";
@@ -89,8 +89,9 @@ function setWay(s: LevelSpec, node: string, inc: number, to: number | null) {
     if (twins === 1 && !s.edges.some((x) => x.name === other)) return other;
     if (!e.name) {
       let n = 1;
-      while (s.edges.some((x) => x.name === `path${n}`) || s.nodes[`path${n}`]) n++;
-      e.name = `path${n}`;
+      const word = idWord("path");
+      while (s.edges.some((x) => x.name === `${word}${n}`) || s.nodes[`${word}${n}`]) n++;
+      e.name = `${word}${n}`;
     }
     return e.name;
   };

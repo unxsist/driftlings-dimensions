@@ -51,6 +51,10 @@ describe("the language tables", () => {
         expect(bad).toEqual([]);
       });
 
+      it("names the editor's new points with plain letters (a level's names allow only those)", () => {
+        for (const k of ["point", "fork", "beacon", "path", "start", "home"] as const) expect(pack.ui[`create.id.${k}`]).toMatch(/^[a-z]{1,16}$/);
+      });
+
       it("says no word left empty, but where English leaves room", () => {
         const empty = Object.entries(pack.ui as Record<string, Msg>).filter(([k, m]) => forms(m).some((f) => !f.trim()) && k !== "settings.applyMore");
         expect(empty.map(([k]) => k)).toEqual([]);

@@ -1,5 +1,5 @@
 import type { CAMPAIGN3, DemoKey, ProblemKey } from "@driftlings/levels3";
-import type { en } from "./en";
+import type { en } from "./en.ts";
 
 /**
  * The shape every language's tables take. English (`en.ts`) is the source: its keys are the keys,

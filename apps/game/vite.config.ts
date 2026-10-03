@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from "vite";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { bootScript } from "./src/v2/i18n/boot";
+import { bootScript } from "./src/v2/i18n/boot.ts";
 
 /** Dev only: the level-graph page saves level files straight back to packages/levels3/levels. */
 function levelSaver(): Plugin {

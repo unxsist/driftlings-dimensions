@@ -1,8 +1,9 @@
-import { LOCALES, type Locale } from "./locales";
-import type { Key, Pack } from "./types";
-import nl from "./nl";
-import fr from "./fr";
-import de from "./de";
+// Loaded by vite.config.ts as well as the app, so its imports name their files whole.
+import { LOCALES, type Locale } from "./locales.ts";
+import type { Key, Pack } from "./types.ts";
+import nl from "./nl.ts";
+import fr from "./fr.ts";
+import de from "./de.ts";
 
 /**
  * The pages' first words (the title and the loading screen's line, marked `data-i18n` in each

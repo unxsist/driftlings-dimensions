@@ -38,8 +38,9 @@ export type Skill = (typeof SKILLS)[number];
  *   48 ticks. Two-way unless `oneWay`; with `power`, it only works while that point is lit.
  * - updraft: a rising column of wind; only kite-bearers ride it up (one way; Cloud Sea).
  * - tide: a low path across a sandbar that floods and drains on a fixed cycle (`tide`). Dry, anyone
- *   walks it. Flooded, walkers wait at the shore until it drains, anyone on it when it floods is
- *   washed back to the shore it set off from, and a raft-bearer paddles across (Coral Cove).
+ *   walks it. Flooded, walkers wait at the shore until it drains; anyone out on the sand when it
+ *   floods is washed back to the shore it stepped on from (whichever way it's heading by then); a
+ *   raft-bearer paddles across, even one handed its raft while being washed back (Coral Cove).
  * - lagoon: water all the time; only raft-bearers paddle across (two-way; Coral Cove).
  *
  * A lift with `power` is open to everyone while its light point is lit (and needs a wisp

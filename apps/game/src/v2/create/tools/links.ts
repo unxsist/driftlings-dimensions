@@ -1,5 +1,5 @@
-import type { EdgeKind } from "@driftlings/pathsim";
-import { WORLD_KINDS } from "@driftlings/levels3";
+import { TPS, type EdgeKind } from "@driftlings/pathsim";
+import { WORLD_KINDS, dryNeeded, sandbarLength, tideCycle } from "@driftlings/levels3";
 import type { Editor } from "../editor";
 import { TOOL_ART } from "../icons";
 import { KIND, POWERED } from "../kinds";
@@ -13,7 +13,8 @@ import type { MenuItem, Ptr, Tool } from "./tool";
  * Links: what a stretch of path is. Pick a kind from the palette (only what belongs in this
  * level's world), then tap paths to make them that. Each kind says what it does in play. A picked
  * link shows its own settings: turn a one-way link round, how many crossings a crumbling path
- * holds, which switch stone holds a gate open, which light point powers a door, lift or rune.
+ * holds, which switch stone holds a gate open, which light point powers a door, lift or rune, how
+ * often a sandbar's tide comes in and how long it stays dry.
  */
 export class LinksTool implements Tool {
   readonly id = "links" as const;
@@ -162,8 +163,34 @@ export class LinksTool implements Tool {
       );
       if (!lights.length) sec.append(note("Make light points with the <b>Light</b> tool first (Crystal Caverns).", "dim"));
     }
+    if (kind === "tide") this.tideSettings(sec, k);
     if (kind === "lift") sec.append(toggle({ label: "Float stone", sub: "Anyone floats up (not only wisp-bearers)", on: !!e.stone, onChange: (on) => ed.doc.edit((sp) => (on ? (sp.edges[k]!.stone = true) : delete sp.edges[k]!.stone)) }));
     if (kind !== "walk") sec.append(el("div", { class: "ce-actions" }, pill("Make it a plain path", () => ed.doc.edit((sp) => setKind(sp, k, "walk")), { color: "sage" })));
     box.append(sec);
+  }
+
+  /**
+   * A sandbar's tide: how often the water comes in, and how long the sand stays dry, against how
+   * long the slowest Driftling needs to cross it (shown as the usual tide until it's changed).
+   */
+  private tideSettings(sec: HTMLElement, k: number) {
+    const ed = this.ed, s = ed.spec, e = s.edges[k]!;
+    const len = sandbarLength(s.nodes[e.from], s.nodes[e.to], e.via);
+    const cycle = tideCycle(e.tide, len ?? 0);
+    const period = e.tide?.period ?? cycle.period / TPS, dry = e.tide?.dry ?? cycle.dry / TPS;
+    const set = (p: number, d: number) => ed.doc.edit((sp) => {
+      const phase = e.tide?.phase;
+      sp.edges[k]!.tide = { period: p, dry: Math.min(d, p - 0.5), ...(phase !== undefined && phase < p ? { phase } : {}) };
+    });
+    const secs = (v: number) => `${Math.round(v * 10) / 10} s`;
+    sec.append(
+      stepper({ label: "Tide", sub: "comes in every", value: period, min: 2, max: 120, format: secs, onChange: (v) => set(v, dry) }),
+      stepper({ label: "Low tide", sub: "the sand stays dry for", value: dry, min: 0.5, max: 119.5, step: 0.5, format: secs, onChange: (v) => set(Math.max(period, Math.ceil(v + 0.5)), v) }),
+    );
+    if (len === null) return;
+    const need = dryNeeded(len);
+    sec.append(cycle.dry >= need
+      ? note(`The slowest Driftling crosses in ${secs(Math.ceil((need * 10) / TPS) / 10)}.`, "dim")
+      : note(`Too short to cross: the slowest Driftling needs ${secs(Math.ceil((need * 10) / TPS) / 10)} of dry sand.`, "ce-ask"));
   }
 }

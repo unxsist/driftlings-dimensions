@@ -6,8 +6,9 @@ import { settings } from "../ui/settings";
  * The kits' living materials (tools/blender/props_mushroom_f.py). Parts drawn with them carry
  * their colours in COLOR_0, so one material serves a whole kit of colours:
  *  - `vfelt`: felt in the vertex colour.
- *  - `vglow`: glows in the vertex colour, breathing slowly; the breath rolls across the island
- *    in a soft wave.
+ *  - `vsoft`: felt that glows softly in its own colour (the giant caps, toadstools, spots).
+ *  - `vglow`: glows in the vertex colour.
+ * The glows breathe slowly, and the breath rolls across the island in a soft wave.
  * Both sway where COLOR_0.a is below 1 (lantern bottoms, moss strands, chimes, flower heads):
  * the vertex shader moves them, so swaying parts still merge into the static batches. One clock
  * drives it all, and it stops while motion is reduced.
@@ -15,8 +16,9 @@ import { settings } from "../ui/settings";
 
 /** Seconds of forest life (frozen while motion is reduced). */
 export const lifeClock = uniform(0);
-/** How bright the vertex-coloured glow is. */
+/** How bright the vertex-coloured glow is (vglow), and the soft glow (vsoft). */
 export const glowLevel = uniform(2.4);
+export const softLevel = uniform(0.5);
 /** How far a vertex of full sway weight moves (world units). */
 const SWAY = 0.075;
 
@@ -24,7 +26,7 @@ const living = new Map<string, Material>();
 
 /** The living stand-in for a kit material (made once per material), or null if it isn't one. */
 export function livenKitMaterial(mat: MeshStandardMaterial): Material | null {
-  if (mat.name !== "vfelt" && mat.name !== "vglow") return null;
+  if (mat.name !== "vfelt" && mat.name !== "vsoft" && mat.name !== "vglow") return null;
   const had = living.get(mat.uuid);
   if (had) return had;
   const m = new MeshStandardNodeMaterial();
@@ -44,11 +46,11 @@ export function livenKitMaterial(mat: MeshStandardMaterial): Material | null {
   const sz = sin(t.mul(1.23).add(ph.mul(1.3)).add(1.7)).mul(0.6).add(sin(t.mul(0.57).add(ph.mul(0.7))).mul(0.4));
   const w = float(1).sub(vc.a).mul(SWAY);
   m.positionNode = p.add(vec3(sx.mul(w), float(0), sz.mul(w)));
-  if (mat.name === "vglow") {
+  if (mat.name !== "vfelt") {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const q: any = positionWorld;
     const breath = sin(t.mul(0.85).add(q.x.mul(0.31)).add(q.z.mul(0.23)).add(q.y.mul(0.4))).mul(0.2).add(1);
-    m.emissiveNode = vc.rgb.mul(glowLevel).mul(breath);
+    m.emissiveNode = vc.rgb.mul(mat.name === "vglow" ? glowLevel : softLevel).mul(breath);
   }
   living.set(mat.uuid, m);
   return m;

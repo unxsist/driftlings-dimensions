@@ -12,6 +12,7 @@ import { themeOf } from "./theme";
 import { scatterTheme, themedBigs, tintRock } from "./themeDecor";
 import { buildGrotto } from "./grotto";
 import { buildVillage, type Landmarks } from "./village";
+import { buildForestLife } from "./forestLife";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { placeProps } from "./placedProps";
 import { disposeObject } from "./dispose";
@@ -197,6 +198,9 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   if (grotto) root.add(grotto.group);
   const village = theme.id === "mushroom" && !o.noVillage ? await buildVillage(def, o.paths, pathDist, o.landmarks) : null;
   if (village) root.add(village);
+  // And its small life: frogs, snails, moths, spores.
+  const forestLife = theme.id === "mushroom" ? await buildForestLife(def, pathDist, village?.userData.frogSpots ?? []) : null;
+  if (forestLife) root.add(forestLife.group);
   const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
     const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
     return sp.clone().setY(sp.y + 1.1);
@@ -256,6 +260,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       grass.setTramplers(driftlings);
       grass.compute(renderer);
       themeUpdate(dt);
+      forestLife?.update(t, dt);
       grotto?.update(t, rig.camera.position);
       butterflies.update(t, dt, driftlings);
       if (++fireflyTick % 3 === 0) fireflies.attract = shell.pickGround(cursor);

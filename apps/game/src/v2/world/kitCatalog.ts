@@ -101,6 +101,31 @@ const MUSHROOM: CatalogPart[] = [
   P("mushroom", "glow_plants", "Glow plants", "plants"),
   P("mushroom", "shelf_fungi", "Shelf fungi", "plants"),
   P("mushroom", "moss_rock", "Mossy rock", "rocks"),
+  P("mushroom", "toadstool_indigo", "Indigo toadstool", "trees"),
+  P("mushroom", "toadstool_amber", "Orange toadstools", "trees"),
+  P("mushroom", "toadstool_trio", "Bell caps", "trees"),
+  P("mushroom", "parasol_mushroom", "Green parasol", "trees"),
+  P("mushroom", "hollow_tree", "Hollow tree", "trees"),
+  P("mushroom", "treehouse", "Treehouse", "buildings"),
+  P("mushroom", "market_stall", "Market stall", "buildings"),
+  P("mushroom", "well", "Well", "buildings"),
+  P("mushroom", "little_bridge", "Little bridge", "buildings"),
+  P("mushroom", "tea_table", "Tea party", "odds"),
+  P("mushroom", "lantern_garland", "Lantern garland", "lights"),
+  P("mushroom", "firefly_jar", "Firefly jars", "lights"),
+  P("mushroom", "wind_bells", "Wind bells", "lights"),
+  P("mushroom", "lily_pond", "Lily pond", "plants"),
+  P("mushroom", "glow_flowers", "Glow flowers", "plants"),
+  P("mushroom", "glow_vines", "Glow vines", "plants"),
+  P("mushroom", "coral_fungi", "Coral fungi", "plants"),
+  P("mushroom", "puffballs", "Puffballs", "plants"),
+  P("mushroom", "cap_cluster", "Toadstool cluster", "plants"),
+  P("mushroom", "fairy_ring", "Fairy ring", "plants"),
+  P("mushroom", "moss_curtain", "Moss curtain", "plants"),
+  P("mushroom", "shelf_trunk", "Fungus trunk", "trees"),
+  P("mushroom", "mossy_log", "Mossy log", "rocks"),
+  P("mushroom", "frog", "Frog", "creatures"),
+  P("mushroom", "snail", "Snail", "creatures"),
 ];
 
 const ODDS: CatalogPart[] = [
@@ -137,6 +162,7 @@ const WITH: Record<string, { part: string; hub?: string }[]> = {
   mushroom_house_b: [{ part: "mushroom_house_b_window" }],
   mushroom_house_c: [{ part: "mushroom_house_c_window" }],
   lantern_string_frame: [{ part: "lantern_string_bulbs" }],
+  frog: [{ part: "frog_sac" }],
 };
 
 /** A fresh copy of a kit part with its pieces put on (null if the kit or part isn't there). */

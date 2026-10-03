@@ -1,8 +1,9 @@
 """The Mushroom Forest come alive (built by props_mushroom.py into assets/mushroom.glb): new giants in the
 logo's colours, and the forest floor's life.
 
-Every part here is drawn with just two materials, so a whole island of them costs two draw calls:
+Every part here is drawn with just three materials, so a whole island of them costs three draw calls:
   vfelt   white felt; COLOR_0.rgb is the colour (with baked occlusion)
+  vsoft   felt that glows softly in its own colour, like the old caps (giant caps, toadstools, spots)
   vglow   glows in its own colour: the game reads COLOR_0.rgb as the emissive colour, and breathes it
 COLOR_0.a is the sway weight, inverted: 1 = still, lower = sways more (lantern bottoms, moss strands, chimes,
 flower heads). The game moves those vertices in its vertex shader (world/kitLife.ts), so swaying parts still
@@ -37,12 +38,14 @@ TAU = 2 * math.pi
 P = None  # props_mushroom, set by register()
 
 # ---------------------------------------------------------------- tinted materials
-SPECS = {}      # temporary material name -> (linear rgb, glow)
+SPECS = {}      # temporary material name -> (linear rgb, glow: False, "soft" or True)
 _BY_KEY = {}
+TARGET = {False: "vfelt", "soft": "vsoft", True: "vglow"}
 
 
 def tm(hexc, glow=False):
-    """A temporary per-colour material; finish_t() bakes it into COLOR_0 and swaps in vfelt / vglow."""
+    """A temporary per-colour material (glow: False, "soft" or True); finish_t() bakes it into COLOR_0 and
+    swaps in vfelt / vsoft / vglow."""
     key = (hexc.lower(), glow)
     if key in _BY_KEY:
         return _BY_KEY[key]
@@ -56,6 +59,7 @@ def tm(hexc, glow=False):
 
 def materials(M):
     M["vfelt"] = P.pbr("vfelt", (1.0, 1.0, 1.0), rough=0.82)
+    M["vsoft"] = P.pbr("vsoft", (1.0, 1.0, 1.0), rough=0.7, emissive=(0.3, 0.3, 0.3))
     M["vglow"] = P.pbr("vglow", (1.0, 1.0, 1.0), rough=0.5, emissive=(1.0, 1.0, 1.0))
 
 
@@ -122,7 +126,7 @@ def finish_t(ob, dist=0.3, strength=0.65, rays=22, ground=True, lift=1.0):
             k = min(1.0, ao[i] * lift)
             return (k, k, k, a)
         rgb, glow = spec
-        k = 1.0 if glow else min(1.0, ao[i] * lift)
+        k = 1.0 if glow is True else min(1.0, ao[i] * lift)
         return (rgb[0] * k, rgb[1] * k, rgb[2] * k, a)
     P.set_point_colors(ob, col)
     if sw:
@@ -132,33 +136,35 @@ def finish_t(ob, dist=0.3, strength=0.65, rays=22, ground=True, lift=1.0):
     keep = []
     for m in me.materials:
         if m and m.name in SPECS:
-            m = M["vglow"] if SPECS[m.name][1] else M["vfelt"]
+            m = M[TARGET[SPECS[m.name][1]]]
         if m not in keep:
             keep.append(m)
     remap = []
     for m in me.materials:
         if m and m.name in SPECS:
-            m = M["vglow"] if SPECS[m.name][1] else M["vfelt"]
+            m = M[TARGET[SPECS[m.name][1]]]
         remap.append(keep.index(m))
-    for p in me.polygons:
-        p.material_index = remap[p.material_index]
-    me.materials.clear()
+    idx = [remap[p.material_index] for p in me.polygons]
+    me.materials.clear()  # (this resets every face's slot: set them again after)
     for m in keep:
         me.materials.append(m)
+    for p, i in zip(me.polygons, idx):
+        p.material_index = i
     return ob
 
 
 def preview_glow():
-    """Previews: vglow emits its vertex colour (the game does the same)."""
-    m = bpy.data.materials.get("vglow")
-    if not m or not m.use_nodes:
-        return
-    nt = m.node_tree
-    bsdf = nt.nodes.get("Principled BSDF")
-    ca = nt.nodes.new("ShaderNodeVertexColor")
-    ca.layer_name = "COLOR_0"
-    nt.links.new(ca.outputs["Color"], bsdf.inputs["Emission Color"])
-    bsdf.inputs["Emission Strength"].default_value = 2.4
+    """Previews: vglow and vsoft emit their vertex colour (the game does the same)."""
+    for name, k in (("vglow", 2.4), ("vsoft", 0.45)):
+        m = bpy.data.materials.get(name)
+        if not m or not m.use_nodes:
+            continue
+        nt = m.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        ca = nt.nodes.new("ShaderNodeVertexColor")
+        ca.layer_name = "COLOR_0"
+        nt.links.new(ca.outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = k
 
 
 # ---------------------------------------------------------------- shared shapes
@@ -166,9 +172,9 @@ def blob(name, loc, size, hexc, glow=False, seg=(10, 6), lumpy=0.0, seed=0, rot=
     return P.blob(name, loc, size, tm(hexc, glow), seg=seg, lumpy=lumpy, seed=seed, rot=rot)
 
 
-def toadstool(name, h, cr, cap, gill, stem="#f4e6d4", spots=None, lean=(0.0, 0.0), seed=0, seg=10, cap_glow=False, n_spots=3):
+def toadstool(name, h, cr, cap, gill, stem="#f4e6d4", spots=None, lean=(0.0, 0.0), seed=0, seg=10, cap_glow="soft", n_spots=3):
     """A little toadstool with a glowing underside: cap colour, gill glow colour, spot colour (hex)."""
-    sp = (n_spots, tm(spots, spots in GLOW_SPOTS)) if spots else None
+    sp = (n_spots, tm(spots, True if spots in GLOW_SPOTS else "soft")) if spots else None
     return P.small_mushroom(name, h, cr, tm(cap, cap_glow), tm(gill, True), tm(stem), lean=lean, seg=seg, spots=sp, seed=seed)
 
 
@@ -185,7 +191,7 @@ def bracket_t(name, R, top, under, seed=0, seg=14):
         lobe = 1 + 0.08 * math.sin(3 * phi + ph) + 0.04 * math.sin(7 * phi + ph * 2)
         ridge = 0.03 * math.sin(r * 14 + ph) if 1 <= i <= 3 else 0.0
         return r * R * lobe, (z + ridge) * R
-    return P.lathe_m(name, prof, seg, [tm(top), tm(under, True)], band=[0, 0, 0, 1, 1, 1], radial_fn=rf)
+    return P.lathe_m(name, prof, seg, [tm(top, "soft"), tm(under, True)], band=[0, 0, 0, 1, 1, 1], radial_fn=rf)
 
 
 def stick_bracket(b, hit, d, R, tilt=-0.12):
@@ -232,7 +238,7 @@ def big_cap(name, prof, cap, under, capR, seg=48, seed=0, wob=1.0, rim_glow_from
         if i >= n - 4 and i < n - 1:
             zz += 0.05 * capR / 2.8 * math.cos(phi * 28)
         return r * k, zz
-    return P.lathe_m(name, prof, seg, [tm(cap), tm(under, True)], band=band, radial_fn=rf)
+    return P.lathe_m(name, prof, seg, [tm(cap, "soft"), tm(under, True)], band=band, radial_fn=rf)
 
 
 def drips(name, cap_ob, centre, R, n, hexc, seed, z_from):
@@ -348,7 +354,7 @@ def toadstool_amber(M):
     cap = big_cap("ta_cap", prof, "#ff6a1a", "#ffb050", 1.82, seg=44, seed=11, rim_glow_from=6)
     cap.data.transform(Matrix.Translation(c1) @ Matrix.Rotation(math.radians(-6), 4, 'Y'))
     parts.append(cap)
-    parts += P.scatter_spots(cap, "ta_spot", 12, (0.09, 0.2), tm("#fff2dc"), 13, 3.9, c1 + Vector((0, 0, 3.6)), seg=(10, 3))
+    parts += P.scatter_spots(cap, "ta_spot", 12, (0.09, 0.2), tm("#fff2dc", "soft"), 13, 3.9, c1 + Vector((0, 0, 3.6)), seg=(10, 3))
     # its sibling, leaning away, gold
     spine2 = [(0, 0, -0.2), (-0.12, -0.02, 0.9), (-0.38, -0.05, 1.8), (-0.62, -0.06, 2.3)]
     s2 = gnarl("ta_stem2", P.T.chain(spine2, [0.42, 0.3, 0.28, 0.3]) + [P.T.ell((0, 0, 0.12), 0.5, 0.48, 0.3)], "#fbe8d0",
@@ -361,7 +367,7 @@ def toadstool_amber(M):
     cap2 = big_cap("ta_cap2", prof2, "#ffb21f", "#ffe07a", 1.1, seg=36, seed=12, rim_glow_from=5)
     cap2.data.transform(Matrix.Translation(c2) @ Matrix.Rotation(math.radians(-14), 4, 'Y') @ Matrix.Rotation(math.radians(5), 4, 'X'))
     parts.append(cap2)
-    parts += P.scatter_spots(cap2, "ta_spot2", 8, (0.07, 0.14), tm("#fff2dc"), 14, 2.4, c2 + Vector((0, 0, 2.3)), seg=(10, 3))
+    parts += P.scatter_spots(cap2, "ta_spot2", 8, (0.07, 0.14), tm("#fff2dc", "soft"), 14, 2.4, c2 + Vector((0, 0, 2.3)), seg=(10, 3))
     parts += drips("ta_drip", cap, c1, 1.7, 6, "#ffb050", 6, 2.0)
     parts.append(blob("ta_moss", (-0.4, -0.2, 0.05), (1.0, 0.7, 0.16), "#2f9a4a", seg=(14, 6), lumpy=0.3, seed=3))
     for k, (x, y, h, cr, c, g) in enumerate([(0.9, -0.8, 0.42, 0.18, "#ff6a1a", "#ffb050"), (-0.6, -1.2, 0.3, 0.13, "#ff4fb0", "#ff9ae8"),
@@ -383,7 +389,7 @@ def bell_cap(name, base, R, H, cap, rim, tilt=(0.0, 0.0), seg=28, seed=0):
     def rf(i, r, z, phi):
         f = 0.5 + 0.5 * math.cos(phi * 14 + ph)
         return r * (1 + 0.04 * math.sin(3 * phi + ph) + (0.025 * f if i in (4, 5) else 0)), z + (0.04 * f * R if i in (5, 6) else 0)
-    c = P.lathe_m(name, prof, seg, [tm(cap), tm(rim, True)], band=[0, 0, 0, 0, 1, 1, 1, 1, 1], radial_fn=rf)
+    c = P.lathe_m(name, prof, seg, [tm(cap, "soft"), tm(rim, True)], band=[0, 0, 0, 0, 1, 1, 1, 1, 1], radial_fn=rf)
     c.data.transform(Matrix.Translation(Vector(base)) @ Matrix.Rotation(tilt[0], 4, 'X') @ Matrix.Rotation(tilt[1], 4, 'Y'))
     return c
 
@@ -409,7 +415,7 @@ def toadstool_trio(M):
         cap_o = bell_cap(f"tt_cap{k}", (0, 0, 0), R, Hh, cap, rim, seed=k)
         cap_o.data.transform(Matrix.Translation(top - ax * Hh * 0.25) @ P.orient(ax))
         parts.append(cap_o)
-        parts += P.scatter_spots(cap_o, f"tt_dot{k}", 5, (0.04, 0.08), tm("#fff4ff"), k + 40, top.z - Hh * 0.1, top + ax * Hh * 0.3, seg=(8, 3))
+        parts += P.scatter_spots(cap_o, f"tt_dot{k}", 5, (0.04, 0.08), tm("#fff4ff", "soft"), k + 40, top.z - Hh * 0.1, top + ax * Hh * 0.3, seg=(8, 3))
     for k, (x, y, h, cr, c, g) in enumerate([(-0.9, 0.5, 0.4, 0.16, "#8a3cf0", "#c79aff"), (0.9, 0.55, 0.3, 0.12, "#2fa8f5", "#7af5ff"),
                                               (-0.2, -0.8, 0.26, 0.11, "#ff3fa8", "#ff9ae8")]):
         o = toadstool(f"tt_kid{k}", h, cr, c, g, seed=k + 50, seg=8)
@@ -449,7 +455,7 @@ def parasol_mushroom(M):
             if hit[0] is None:
                 continue
             s = 0.14 - ring * 0.018
-            sc = blob(f"pm_sc{ring}_{k}", (0, 0, 0), (s * 1.1, s * 0.75, s * 0.28), "#2a8a2a", seg=(6, 3))
+            sc = blob(f"pm_sc{ring}_{k}", (0, 0, 0), (s * 1.1, s * 0.75, s * 0.28), "#2f8a1f", "soft", seg=(6, 3))
             sc.data.transform(Matrix.Translation(hit[0]) @ P.orient(hit[1]) @ Matrix.Rotation(a, 4, 'Z'))
             parts.append(sc)
     parts.append(blob("pm_umbo", (0.08, 0, 5.12), (0.36, 0.36, 0.14), "#1f6e2a", seg=(12, 5)))

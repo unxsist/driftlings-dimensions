@@ -210,7 +210,7 @@ def treehouse(M):
     roof = F.big_cap("th_roof", cprof, "#d43fbf", "#ff8ae0", 1.32, seg=36, seed=4, wob=0.6, rim_glow_from=6)
     roof.data.transform(Matrix.Translation((0.15, 0.25, deck_z + 1.1)) @ Matrix.Rotation(math.radians(-5), 4, 'X'))
     parts.append(roof)
-    parts += P.scatter_spots(roof, "th_spot", 9, (0.08, 0.17), tm(CREAM), 5, deck_z + 1.4, Vector((0.15, 0.25, deck_z + 1.4)), seg=(10, 3))
+    parts += P.scatter_spots(roof, "th_spot", 9, (0.08, 0.17), tm(CREAM, "soft"), 5, deck_z + 1.4, Vector((0.15, 0.25, deck_z + 1.4)), seg=(10, 3))
     # the rail: posts round the edge (open at the ladder), a sagging rope strung with lanterns
     rail = []
     angs = [a for a in [-math.pi / 2 + 0.45 + k * (TAU - 0.9) / 8 for k in range(9)]]
@@ -392,7 +392,7 @@ def well(M):
     cprof = [(0, 2.62), (0.35, 2.58), (0.7, 2.45), (0.95, 2.25), (1.08, 2.04), (1.1, 1.94), (1.02, 1.9), (0.7, 1.95), (0.3, 2.0), (0, 2.02)]
     roof = F.big_cap("wl_roof", cprof, "#2fa8f5", "#7af5ff", 1.1, seg=32, seed=8, wob=0.6, rim_glow_from=6)
     parts.append(roof)
-    parts += P.scatter_spots(roof, "wl_spot", 8, (0.07, 0.15), tm("#ffffff"), 9, 2.2, Vector((0, 0, 2.1)), seg=(10, 3))
+    parts += P.scatter_spots(roof, "wl_spot", 8, (0.07, 0.15), tm("#ffffff", "soft"), 9, 2.2, Vector((0, 0, 2.1)), seg=(10, 3))
     parts.append(F.blob("wl_step", (0.0, -0.95, 0.04), (0.35, 0.18, 0.07), STONE, seg=(10, 4), lumpy=0.15, seed=3))
     P.dbg(parts)
     ob = P.join(parts, "well")

@@ -156,7 +156,7 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
           const cells = mx_worley_noise_vec2(face.mul(vec2(0.7, 1.15)).add(vec2(n1.mul(0.4), n2.mul(0.08))));
           const joint = fade(0.03, 0.14, cells.y.sub(cells.x));
           const dome = float(1.05).sub(cells.x.mul(0.28));
-          col.mulAssign(mix(float(1), joint.mul(0.42).add(0.58).mul(dome), blocky));
+          col.mulAssign(mix(float(1), joint.mul(0.32).add(0.68).mul(dome), blocky));
         });
         col.mulAssign(float(1).sub(fade(-0.15, -0.85, up).mul(rooty).mul(0.28)));
       });

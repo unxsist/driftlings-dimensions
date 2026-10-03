@@ -18,7 +18,8 @@ interface Spot {
  * Life hanging under the island (docs/art/ref/ui-hud-lantern-felt.png: "roots and vines hanging
  * underneath"): tree roots dangling from the root's belly, ivy spilling over the rim and down
  * its cliffs, beards of moss, a few trickles of water, and each world's own: glowing crystal
- * drips in the Crystal Caverns, shelf fungi glowing on the Mushroom forest's rock.
+ * drips in the Crystal Caverns, shelf fungi glowing on the Mushroom forest's rock, coral growing
+ * on the Coral Cove's ledges and shells stuck to its faces.
  *
  * The spots come from the terrain's own mesh (downward faces under the rim, cliff faces just
  * under the lip), picked by a hash of where they are, so a level always grows the same. Every
@@ -36,22 +37,22 @@ export class HangingLife {
     this.group.name = "hanging-life";
     const root = def.root;
     if (!root) return;
-    const { under, rim, face } = findSpots(chunks, def, root.rim);
+    const { under, rim, face, ledge } = findSpots(chunks, def, root.rim);
     const R = Math.max(def.island.rx, def.island.rz);
-    const crystal = theme.id === "crystal", mushroom = theme.id === "mushroom", cloud = theme.id === "cloud";
+    const crystal = theme.id === "crystal", mushroom = theme.id === "mushroom", cloud = theme.id === "cloud", cove = theme.id === "cove";
     const depth = Math.max(4, root.rim - root.bottom);
     this.blossom = float(theme.id === "meadow" ? 1 : 0);
 
     // Tree roots from the belly: long ones out near the rim, shorter deeper in.
     const roots: number[][] = [];
-    pick(under, Math.round(R * (crystal ? 2.5 : 5)), 1.0, 11).forEach((s, k) => {
+    pick(under, Math.round(R * (crystal ? 2.5 : cove ? 3 : 5)), 1.0, 11).forEach((s, k) => {
       const h = hash(s.p.x, s.p.y, s.p.z, 3);
       const high = 1 - Math.min(1, Math.max(0, (root.rim - s.p.y - depth * 0.1) / (depth * 0.6)));
       roots.push([s.p.x, s.p.y + 0.2, s.p.z, h * 6.28, (1.5 + hash(s.p.x, k, s.p.z, 5) * 5) * (0.5 + high * 0.8), 0.06 + h * h * 0.12, 0.6 + hash(k, s.p.y, 1, 7) * 1.4, h * 40]);
     });
     // Ivy over the rim and down the cliffs, and beards of moss under the belly.
     const ivy: number[][] = [];
-    if (o.rimIvy !== false) pick(rim, Math.round(R * (cloud ? 14 : 20)), 0.36, 13).forEach((s, k) => {
+    if (o.rimIvy !== false) pick(rim, Math.round(R * (cove ? 5 : cloud ? 14 : 20)), cove ? 0.8 : 0.36, 13).forEach((s, k) => {
       const out = s.n.clone().setY(0).normalize();
       const h = hash(s.p.x, s.p.z, k, 17);
       const room = s.p.y - (spotBelow(def, s.p, out) ?? -1e9) - 0.4;
@@ -88,6 +89,25 @@ export class HangingLife {
       });
       if (caps.length) this.group.add(this.strands(caps, shelfGeometry(), "shelf"));
     }
+    // Coral on the Coral Cove's ledges (little fans of fingers growing up and out), and shells
+    // stuck to its rock faces.
+    if (cove) {
+      const coral: number[][] = [], shells: number[][] = [];
+      pick(ledge, Math.round(R * 4), 0.8, 59).forEach((s, k) => {
+        const h = hash(s.p.x, k, s.p.z, 61);
+        for (let j = 0; j < 3 + Math.floor(h * 3); j++) {
+          const hj = hash(k, j, s.p.y, 67);
+          coral.push([s.p.x + (hj - 0.5) * 0.3, s.p.y - 0.05, s.p.z + (h - 0.5) * 0.3, h * 6.28 + j * 1.25, -(0.5 + hj * 0.8) * (0.8 + h * 0.6), 0.07 + hj * 0.05, 1.4, h * 40]);
+        }
+      });
+      pick(face, Math.round(R * 3), 0.9, 71).forEach((s, k) => {
+        const out = s.n.clone().setY(0).normalize();
+        const h = hash(s.p.x, k, s.p.z, 73);
+        shells.push([s.p.x - out.x * 0.03, s.p.y, s.p.z - out.z * 0.03, Math.atan2(out.x, out.z), 0, 0.12 + h * 0.12, 0, h * 40]);
+      });
+      if (coral.length) this.group.add(this.strands(coral, strandGeometry(5, 6, 0, 0), "coral"));
+      if (shells.length) this.group.add(this.strands(shells, shelfGeometry(), "shell"));
+    }
     // A few trickles of water falling from the belly, catching the light.
     const trickles: number[][] = [];
     pick(under.filter((s) => root.rim - s.p.y < depth * 0.45), Math.max(2, Math.round(R / 5)), 6, 43).forEach((s, k) => {
@@ -102,7 +122,7 @@ export class HangingLife {
   }
 
   /** Strands of one kind: [x, y, z, yaw, length, radius, bend, phase] each. */
-  private strands(list: number[][], geo: InstancedBufferGeometry, kind: "root" | "ivy" | "crystal" | "shelf" | "water"): Mesh {
+  private strands(list: number[][], geo: InstancedBufferGeometry, kind: "root" | "ivy" | "crystal" | "shelf" | "coral" | "shell" | "water"): Mesh {
     const a = new Float32Array(list.length * 4), b = new Float32Array(list.length * 4);
     list.forEach((s, k) => {
       a.set(s.slice(0, 4), k * 4);
@@ -122,7 +142,7 @@ export class HangingLife {
     const yaw: N = spot.w, c: N = cos(yaw), s: N = sin(yaw);
     const turn = (v: N) => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s)));
     // The sway: the breeze swinging the strand's free end most (crystals and fungi hold still).
-    const swing: N = { root: 0.05, ivy: 0.09, water: 0.02, crystal: 0, shelf: 0 }[kind];
+    const swing: N = { root: 0.05, ivy: 0.09, water: 0.02, crystal: 0, shelf: 0, coral: 0, shell: 0 }[kind];
     const clk: N = this.clock;
     const breeze: N = vec3(sin(clk.mul(0.9).add(phase).add(t.mul(1.8))), 0, cos(clk.mul(0.7).add(phase.mul(1.3)).add(t.mul(1.4))).mul(0.6)).mul(t.mul(t).mul(len).mul(swing));
     m.positionNode = spot.xyz.add(turn(local)).add(breeze);
@@ -137,7 +157,7 @@ export class HangingLife {
       // Leaves in the world's moss greens, the odd pale blossom (Meadow), the stem darker.
       const greens: N = mix(palette.mossA, palette.mossB, n);
       const bloom: N = smoothstep(0.86, 0.9, n).mul(isLeaf).mul(this.blossom);
-      m.colorNode = mix(mix(palette.grassC, greens, isLeaf), color("#f7e4c2"), bloom);
+      m.colorNode = mix(mix(mix(palette.mossA, palette.bladeRootA, 0.55), greens, isLeaf), color("#f7e4c2"), bloom);
       m.emissiveNode = palette.bladeGlow.mul(isLeaf.mul(0.04));
     } else if (kind === "crystal") {
       // Violet, cyan and rose crystal, glowing from within (the bloom catches the tips).
@@ -145,6 +165,16 @@ export class HangingLife {
       const col: N = mix(mix(color("#8f6bff"), color("#45e0f0"), smoothstep(0.2, 0.45, hue)), color("#ff7ac8"), smoothstep(0.7, 0.85, hue));
       m.colorNode = col.mul(0.6);
       m.emissiveNode = col.mul(t.mul(1.6).add(0.5));
+    } else if (kind === "coral") {
+      // Coral-pink, rose and peach fingers, paler at their tips.
+      const hue: N = phase.mul(0.31).fract();
+      const col: N = mix(mix(color("#ff7e6a"), color("#ff8cb4"), smoothstep(0.3, 0.45, hue)), color("#ffb46a"), smoothstep(0.7, 0.85, hue));
+      m.colorNode = mix(col, color("#ffe6d2"), smoothstep(0.7, 1, t).mul(0.6));
+      m.emissiveNode = col.mul(0.12);
+    } else if (kind === "shell") {
+      // Cream and peach scallops, ridged from the hinge out.
+      const ridges: N = sin(ring.x.mul(22)).mul(0.5).add(0.5);
+      m.colorNode = mix(color("#fff2e2"), color("#ffc0a0"), phase.mul(0.43).fract()).mul(float(0.82).add(ridges.mul(0.18)));
     } else if (kind === "shelf") {
       // Shelf fungi: a teal or magenta glow under their caps.
       const hue: N = phase.mul(0.29).fract();
@@ -192,10 +222,11 @@ function spotBelow(def: WorldDef, p: Vector3, out: Vector3): number | null {
 
 /**
  * Spots on the rock from the terrain mesh: `under` faces down under the rim (the root's belly),
- * `rim` faces out just under the lip of the land, `face` faces out lower on the root.
+ * `rim` faces out just under the lip of the land, `face` faces out lower on the root, `ledge`
+ * faces up on the root's ledges.
  */
 function findSpots(chunks: ChunkMesh[], def: WorldDef, rimY: number) {
-  const under: Spot[] = [], rim: Spot[] = [], face: Spot[] = [];
+  const under: Spot[] = [], rim: Spot[] = [], face: Spot[] = [], ledge: Spot[] = [];
   for (const c of chunks) {
     const P = c.positions, Nn = c.normals, M = c.mats;
     for (let v = 0; v < P.length / 3; v += 3) {
@@ -204,6 +235,7 @@ function findSpots(chunks: ChunkMesh[], def: WorldDef, rimY: number) {
       const x = P[v * 3]!, y = P[v * 3 + 1]!, z = P[v * 3 + 2]!;
       const nx = Nn[v * 3]!, ny = Nn[v * 3 + 1]!, nz = Nn[v * 3 + 2]!;
       if (ny < -0.55 && y < rimY - 0.6) under.push({ p: new Vector3(x, y, z), n: new Vector3(nx, ny, nz) });
+      else if (ny > 0.55 && y < rimY - 1.5) ledge.push({ p: new Vector3(x, y, z), n: new Vector3(nx, ny, nz) });
       else if (Math.abs(ny) < 0.45) {
         const land = def.heightAt(x - nx * 0.7, z - nz * 0.7);
         const below = land - y;
@@ -212,7 +244,7 @@ function findSpots(chunks: ChunkMesh[], def: WorldDef, rimY: number) {
       }
     }
   }
-  return { under, rim, face };
+  return { under, rim, face, ledge };
 }
 
 /** Up to `want` of the spots, spread out (no two within `gap`), chosen by their hash. */

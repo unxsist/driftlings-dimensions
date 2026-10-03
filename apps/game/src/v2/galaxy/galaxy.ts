@@ -480,6 +480,8 @@ function updateCamera(dt: number) {
 
 // ─── UI ─────────────────────────────────────────────────────────────────────
 const ui = document.createElement("div");
+/** The felt each world's label is made of. */
+const WORLD_FELT: Record<string, string> = { meadow: "moss", crystal: "lilac", cloud: "sky", mushroom: "pink", frost: "teal", cove: "coral" };
 ui.className = "gx lf";
 ui.innerHTML = `
   <div class="top">
@@ -509,7 +511,8 @@ const levelTitle = (n: string) => parseSpec(levelText(n)).name;
 const worldLabels = worlds.map((w) => {
   const el = document.createElement("div");
   const stars = w.shrines.reduce((s, x) => s + (x.level ? bestOf(x.level)?.stars ?? 0 : 0), 0);
-  el.className = `wl sp-pill ${w.open ? "cream" : "stone locked"}`;
+  // Each world's label in its own felt (the logo's colours); a world still to come stays stone.
+  el.className = `wl sp-pill ${w.open ? WORLD_FELT[w.id] ?? "cream" : "stone locked"}`;
   el.innerHTML = `${w.name}<small>${w.open ? `${stars} / ${w.shrines.filter((s) => s.level).length * 3} stars` : "coming soon"}</small>`;
   el.onclick = () => flyTo(w);
   labels.appendChild(el);

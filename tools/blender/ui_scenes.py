@@ -54,10 +54,12 @@ def wanted(name):
 
 
 # The felt palette: the CSS tokens in src/v2/ui/lantern.css (--lf-*), plus a few felt-only tints.
+# Fourth pass: as vivid as the logo (apps/game/public/ui/logo_driftlings.webp): leaf green,
+# violet-magenta, indigo, sky blue, gold — saturated felt that pops against the wood.
 PAL = {
-    "cream": "#f2dfc0", "sage": "#a3c27a", "moss": "#6a9a44", "rose": "#e58a86", "pink": "#ec9ab4",
-    "sky": "#86b4dc", "lilac": "#a993dc", "butter": "#f2c766", "peach": "#f0a77a", "coral": "#e47c66",
-    "teal": "#72c4b8", "stone": "#dcc8ae", "slate": "#93a3cf", "gold": "#f4bd3e",
+    "cream": "#fbe5bd", "sage": "#86cc3e", "moss": "#3f9a22", "rose": "#ff5d7a", "pink": "#ff6fc4",
+    "sky": "#3eabff", "lilac": "#a65cf2", "butter": "#ffcc22", "peach": "#ff9a45", "coral": "#ff5638",
+    "teal": "#14c9b8", "stone": "#e6d0ae", "slate": "#6c78f0", "gold": "#ffbe12",
 }
 # Felt reads lighter than its swatch under the key light: a touch deeper so it lands on the token.
 DEEPEN = {"cream": 0.0, "stone": 0.02}
@@ -702,6 +704,384 @@ def books(name="books", k=140):
     shoot(name, trim=True)
 
 
+# ---------------------------------------------------------------- the main menu's wayfinder
+# The menu is a signpost on a little floating islet (the game's own guide sign): the post with a
+# lantern on a bracket (wayfinder), the arrow planks the menu items sit on (wayplank) and the rope
+# that lashes each plank to the post (waylash). Y is up on screen, Z toward the viewer.
+# Layout numbers the CSS relies on (menu.css): see WAY below.
+WAY = {"k": 195, "x0": -1.95, "x1": 1.95, "y0": -2.45, "y1": 7.55, "top_cut": 5.4, "bottom_cut": 2.5, "islet_top": 0.3}
+
+
+def vertical_wood(name="vwood"):
+    """The carved wood with its grain running up and down (posts)."""
+    m = carved_wood(name)
+    mp = next(n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (2.6, 0.05, 1.0)
+    return m
+
+
+def displace(ob, amp, freq, seed=0.0):
+    """Push every vertex along its normal by noise: lumpy rock, a hand-made wobble."""
+    ob.data.update()
+    for v in ob.data.vertices:
+        v.co += v.normal * (noise.noise(v.co * freq + Vector((seed, seed * 0.7, 0.3))) * amp)
+    ob.data.update()
+    return ob
+
+
+def stone_mat(name="islet_rock"):
+    """Warm grey-brown stone in soft noise bands (the menu islet's root)."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes.get("Principled BSDF")
+    tc = node(nt, "ShaderNodeTexCoord")
+    n = node(nt, "ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value = 2.4
+    n.inputs["Detail"].default_value = 8.0
+    nt.links.new(tc.outputs["Object"], n.inputs["Vector"])
+    r = node(nt, "ShaderNodeValToRGB")
+    r.color_ramp.elements[0].position = 0.35
+    r.color_ramp.elements[0].color = (*srgb("#6c5c56"), 1)
+    r.color_ramp.elements[1].position = 0.7
+    r.color_ramp.elements[1].color = (*srgb("#a38d7c"), 1)
+    nt.links.new(n.outputs["Fac"], r.inputs["Fac"])
+    nt.links.new(r.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.92
+    return m
+
+
+def paper_lantern(centre, h=0.62):
+    """A small glowing paper lantern hanging on its axis (Y up), wooden caps, a red tassel."""
+    paper = emit_mat("lantern_paper", "#ffad4a", strength=2.2)
+    paper.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (*srgb("#ffd08a"), 1)
+    wood = pbr("lantern_wood", srgb("#5a3d27"), rough=0.7)
+    rib = pbr("lantern_rib", srgb("#b5652f"), rough=0.8)
+    tas = pbr("lantern_tassel", srgb("#c9443a"), rough=0.9)
+    s = h / 1.44
+    prof = [(0.34 * s, 0.72 * s), (0.52 * s, 0.6 * s), (0.62 * s, 0.3 * s), (0.64 * s, 0.0), (0.62 * s, -0.3 * s), (0.52 * s, -0.6 * s), (0.34 * s, -0.72 * s)]
+    objs = [lathe("lbody", prof, seg=40, mat=paper, radial_fn=lambda rr, zz, phi: (rr * (1 + 0.035 * abs(math.sin(phi * 6))), zz))]
+    for k in range(6):
+        a = TAU * k / 6
+        objs.append(tube(f"lrib{k}", [Vector((math.cos(a) * rr * 1.04, math.sin(a) * rr * 1.04, zz)) for rr, zz in prof], 0.008, rib, res=5))
+    for z in (0.78 * s, -0.78 * s):
+        objs.append(lathe("lcap", [(0.0, z + 0.05 * s), (0.3 * s, z + 0.05 * s), (0.36 * s, z), (0.3 * s, z - 0.05 * s), (0.0, z - 0.05 * s)], seg=28, mat=wood))
+    for k in range(7):
+        a = TAU * k / 7
+        objs.append(tube(f"ltas{k}", [Vector((math.cos(a) * 0.035, math.sin(a) * 0.035, -0.84 * s)), Vector((math.cos(a) * 0.05, math.sin(a) * 0.05, -1.15 * s))], 0.009, tas, res=3))
+    for o in objs:
+        # Lathe axis (Z) → screen up (Y), then into place.
+        o.data.transform(Matrix.Translation(centre) @ Matrix.Rotation(-math.pi / 2, 4, 'X'))
+        o.data.update()
+    return objs
+
+
+def flower_head(at, r, col, rng, centre_mat):
+    pm = felt_mat(f"wf_pet_{col}", col, fuzz=0.4)
+    out = []
+    for p in range(5):
+        a = TAU * p / 5 + rng.uniform(0, 1)
+        out.append(blob("wfp", (at[0] + math.cos(a) * r, at[1] + math.sin(a) * r, at[2]), (r, r * 0.55, r * 0.22), a, pm))
+    out.append(uvsphere("wfc", 1.0, (10, 8), (at[0], at[1], at[2] + r * 0.15), (r * 0.45, r * 0.45, r * 0.3), mat=centre_mat))
+    return out
+
+
+def wayfinder(name="wayfinder"):
+    """The menu's signpost: a post on a mossy floating islet, a lantern on a bracket, ivy."""
+    scene()
+    W = WAY
+    rng = random.Random(17)
+    before = set(bpy.data.objects)
+    # ── The islet: a felt-grass cushion on a craggy rock root that narrows to a point. ──
+    rk = stone_mat()
+    grass = felt_mat("islet_grass", "#6f9c38", fuzz=1.0)
+    grass2 = felt_mat("islet_grass2", "#8db44a", fuzz=1.0)
+    mossm = felt_mat("islet_moss", "#5f8f32", fuzz=1.0)
+    lobes = [((0.0, -0.36, 0.0), (1.52, 0.52, 0.98)), ((0.14, -0.86, 0.02), (1.14, 0.56, 0.8)), ((-0.1, -1.32, 0.04), (0.76, 0.52, 0.58)),
+             ((0.08, -1.74, 0.0), (0.42, 0.42, 0.34)), ((-0.02, -2.08, 0.0), (0.16, 0.3, 0.14))]
+    for i, (c, sc) in enumerate(lobes):
+        displace(uvsphere(f"lobe{i}", 1.0, (32, 20), c, sc, mat=rk), 0.07 + 0.02 * (i < 2), 2.4, i * 3.1)
+    # Moss on the ledges: little fuzzy clumps on the upward faces of the lobes.
+    clumps = []
+    for i, (c, sc) in enumerate(lobes[:4]):
+        for k in range(26):
+            a = rng.uniform(0.15 * math.pi, 0.85 * math.pi) if rng.random() < 0.5 else rng.uniform(-0.2, 0.2) + (0 if rng.random() < 0.5 else math.pi)
+            x, z = math.cos(a) * sc[0] * 0.98, math.sin(a) * sc[2] * 0.98
+            clumps.append(uvsphere("mc", rng.uniform(0.035, 0.07), (8, 6), (c[0] + x, c[1] + sc[1] * 0.25, c[2] + z), mat=mossm))
+    if clumps:
+        mc = join(clumps, "ledge_moss")
+        add_fuzz(mc, count=3000, length=0.026)
+    top = uvsphere("cushion", 1.0, (40, 14), (0, -0.04, 0), (1.62, 0.21, 1.0), mat=grass)
+    displace(top, 0.025, 3.0, 2.0)
+    add_fuzz(top, count=12000, length=0.035)
+    # The rim: grass drooping over the edge in uneven tufts (front half: the back is hidden).
+    for k in range(70):
+        a = rng.uniform(-0.15, math.pi + 0.15)
+        x, z = math.cos(a) * 1.58, math.sin(a) * 0.97
+        out = Vector((math.cos(a), 0, math.sin(a) * 0.6)).normalized()
+        L = rng.uniform(0.12, 0.3)
+        for b in range(3):
+            j = Vector((rng.uniform(-0.04, 0.04), 0, rng.uniform(-0.03, 0.03)))
+            p0 = Vector((x, -0.06, z)) + j
+            tube("rim", [p0, p0 + out * 0.08 + Vector((0, 0.02, 0)), p0 + out * 0.13 + Vector((0, -L * 0.6, 0)), p0 + out * 0.14 + Vector((0, -L, 0))], 0.02, grass if (k + b) % 3 else grass2, res=3, taper=(1.0, 0.25))
+    # Grass tufts and flowers on top; a few pebbles and two little red mushrooms.
+    blade = felt_mat("blade", "#7fae45", fuzz=0.3)
+    for k in range(34):
+        a, rr = rng.uniform(0, TAU), math.sqrt(rng.random()) * 0.95
+        x, z = math.cos(a) * rr * 1.5, math.sin(a) * rr * 0.9
+        if abs(x) < 0.32 and abs(z) < 0.3:
+            continue
+        for b in range(4):
+            lean = rng.uniform(-0.35, 0.35)
+            tube("bl", [Vector((x, 0.12, z)), Vector((x + lean * 0.08, 0.22 + rng.uniform(0, 0.08), z)), Vector((x + lean * 0.18, 0.3 + rng.uniform(0, 0.12), z + 0.02))], 0.012, blade, res=3, taper=(1.0, 0.2))
+    centre = pbr("wf_centre", srgb("#f2c14e"), rough=0.7)
+    for k in range(16):
+        a, rr = rng.uniform(0, TAU), 0.35 + math.sqrt(rng.random()) * 0.6
+        x, z = math.cos(a) * rr * 1.5, math.sin(a) * rr * 0.92
+        flower_head((x, 0.28 + rng.uniform(0, 0.08), z), rng.uniform(0.045, 0.07), ["#ffffff", "#f7a8c4", "#ffd66b", "#c9a4f5"][k % 4], rng, centre)
+    stone = pbr("pebble", srgb("#9a8c84"), rough=0.9)
+    for k in range(5):
+        a = rng.uniform(0, TAU)
+        displace(uvsphere("peb", 1.0, (12, 8), (math.cos(a) * 1.1, 0.14, math.sin(a) * 0.62), (rng.uniform(0.08, 0.14), 0.06, 0.08), mat=stone), 0.01, 6, k)
+    cap = pbr("mush_cap", srgb("#d8463a"), rough=0.6)
+    stem = pbr("mush_stem", srgb("#f3e6cf"), rough=0.8)
+    for k, (x, z, s) in enumerate([(-1.18, 0.42, 1.0), (-1.02, 0.6, 0.7)]):
+        lathe(f"ms{k}", [(0.0, 0.0), (0.035 * s, 0.0), (0.03 * s, 0.14 * s), (0.0, 0.14 * s)], seg=12, mat=stem).data.transform(Matrix.Translation((x, 0.1, z)) @ Matrix.Rotation(-math.pi / 2, 4, 'X'))
+        lathe(f"mc{k}", [(0.0, 0.2 * s), (0.08 * s, 0.17 * s), (0.11 * s, 0.12 * s), (0.0, 0.12 * s)], seg=16, mat=cap).data.transform(Matrix.Translation((x, 0.1, z)) @ Matrix.Rotation(-math.pi / 2, 4, 'X'))
+    # Roots and ivy hanging from under the rim.
+    root = pbr("root", srgb("#6b4a2e"), rough=0.85)
+    leaf = felt_mat("ivy", "#5f9136", fuzz=0.4)
+    leaf2 = felt_mat("ivy2", "#7fae45", fuzz=0.4)
+    for k in range(11):
+        a = rng.uniform(0.1, math.pi - 0.1)
+        x0, z0 = math.cos(a) * 1.2, math.sin(a) * 0.72
+        y0 = -0.45 - rng.uniform(0, 0.5)
+        L = rng.uniform(0.5, 1.3)
+        pts = [Vector((x0 + math.sin(t * 5 + k) * 0.05, y0 - t * L, z0 + 0.06)) for t in [i / 6 for i in range(7)]]
+        if k % 3:
+            tube(f"root{k}", pts, 0.022, root, res=5, taper=(1.0, 0.15))
+        else:
+            tube(f"ivy{k}", pts, 0.01, root, res=4)
+            for i, p in enumerate(pts[1:]):
+                blob(f"iv{k}{i}", (p.x + (0.05 if i % 2 else -0.05), p.y, p.z + 0.03), (0.07, 0.045, 0.015), rng.uniform(0, 6), leaf if i % 2 else leaf2)
+    # Tilt the islet toward the viewer so its grassy top shows.
+    tilt = Matrix.Rotation(0.33, 4, 'X')
+    for o in set(bpy.data.objects) - before:
+        if o.type == 'MESH':
+            o.data.transform(tilt)
+            o.data.update()
+    # ── The post, its cap, the bracket arm and the lantern. ──
+    bk = bark_mat("post_bark")
+    # Its grain runs up the post (the bark material streaks along X): swap the mappings' axes.
+    for n in bk.node_tree.nodes:
+        if n.bl_idname == "ShaderNodeMapping":
+            sx, sy, sz = n.inputs["Scale"].default_value
+            n.inputs["Scale"].default_value = (sy, sx, sz)
+    # A little deeper and warmer than the HUD's logs: it stands in front of the bright sky.
+    bsdf = bk.node_tree.nodes.get("Principled BSDF")
+    lk = bsdf.inputs["Base Color"].links
+    if lk:
+        mul = node(bk.node_tree, "ShaderNodeMix")
+        mul.data_type = 'RGBA'
+        mul.blend_type = 'MULTIPLY'
+        mul.inputs["Factor"].default_value = 1.0
+        mul.inputs[7].default_value = (*srgb("#c9a283"), 1)
+        bk.node_tree.links.new(lk[0].from_socket, mul.inputs[6])
+        bk.node_tree.links.new(mul.outputs[2], bsdf.inputs["Base Color"])
+    hw = bark_mat("arm_bark")
+    log_mesh("post", Vector((0, -0.25, 0)), Vector((0, 7.02, 0)), 0.23, bk, seed=5, seg=32, wobble=0.03)
+    end_rings("post_rings", Vector((0, 7.025, 0)), Vector((0, 1, 0)), 0.23)
+    # Two knots and a shallow carved notch, so the post reads as an old timber.
+    for k, y in enumerate((2.9, 4.6)):
+        displace(uvsphere(f"knot{k}", 1.0, (12, 8), (0.21 * (1 if k else -1), y, 0.08), (0.07, 0.1, 0.06), mat=bk), 0.01, 8, k)
+    roof = pbr("cap_wood", srgb("#6b4429"), rough=0.8)
+    capo = outline_prism("cap", [(-0.46, 0.0), (0.46, 0.0), (0.0, 0.4)], 0.62, roof, bevel=0.05, segs=3)
+    capo.location = (0, 7.0, -0.31)
+    uvsphere("finial", 0.08, (12, 8), (0, 7.44, 0.0), mat=roof)
+    mt = []
+    for k in range(40):
+        t = rng.random()
+        x = -0.44 + 0.88 * t
+        y = 7.0 + 0.4 * (1 - abs(x) / 0.46)
+        mt.append(uvsphere("cm", rng.uniform(0.03, 0.05), (8, 6), (x, y + 0.01, rng.uniform(-0.2, 0.26)), mat=mossm))
+    cmoss = join(mt, "cap_moss")
+    add_fuzz(cmoss, count=1500, length=0.022)
+    log_mesh("arm", Vector((0.1, 6.62, 0)), Vector((1.86, 6.62, 0)), 0.085, hw, seed=7, seg=16, wobble=0.012)
+    log_mesh("brace", Vector((0.15, 6.0, 0)), Vector((0.85, 6.6, 0)), 0.06, hw, seed=9, seg=12, wobble=0.01)
+    rmat = rope_mat("arm_rope")
+    lash("arm_lash", Vector((0.26, 6.62, 0)), Vector((1, 0, 0)), 0.085, rmat, turns=3, pitch=0.05, rope_r=0.02)
+    iron = pbr("iron", srgb("#4a3b33"), rough=0.6, metal=0.6)
+    # A hook and a short chain down to the lantern.
+    hx = 1.72
+    for i in range(4):
+        cy = 6.5 - i * 0.07
+        pts = [Vector((hx + math.cos(a) * 0.025 * (1 if i % 2 else 0.25), cy + math.sin(a) * 0.04, math.cos(a) * 0.025 * (0.25 if i % 2 else 1))) for a in [TAU * j / 12 for j in range(13)]]
+        tube(f"link{i}", pts, 0.008, iron, res=3)
+    paper_lantern(Vector((hx, 6.0, 0.0)))
+    # Ivy climbing the post's foot.
+    stemm = pbr("ivy_stem", srgb("#56602c"), rough=0.8)
+    hel = [Vector((math.sin(t) * 0.27, 0.15 + t * 0.21, math.cos(t) * 0.25)) for t in [i * 0.35 for i in range(32)]]
+    tube("ivy_stem", hel, 0.014, stemm, res=4)
+    for i, p in enumerate(hel[1:]):
+        if p.z < -0.05:
+            continue
+        for s in (-1, 1):
+            blob(f"pl{i}{s}", (p.x + s * 0.07, p.y + 0.02, p.z + 0.05), (0.085, 0.055, 0.016), rng.uniform(0, 6), leaf if (i + (s > 0)) % 2 else leaf2)
+    cam(W["x1"] - W["x0"], W["y1"] - W["y0"], W["k"], center=((W["x0"] + W["x1"]) / 2, (W["y0"] + W["y1"]) / 2))
+    shoot(name, q=88)
+
+
+def wayplank(name="wayplank", seed=1):
+    """An arrow-shaped sign plank, pointing right (CSS mirrors it to point left): carved edges, a
+    squared-off back end; 3.0 × 0.56 units, the tip the last 0.45."""
+    scene()
+    wm = carved_wood("wood", grain=1.1)
+    L, H, tip = 3.0, 0.56, 0.45
+    x0, x1 = -L / 2, L / 2
+    out = [(x0 + 0.06, -H / 2), (x1 - tip, -H / 2), (x1 - 0.04, -0.035), (x1, 0.0), (x1 - 0.04, 0.035), (x1 - tip, H / 2), (x0 + 0.06, H / 2), (x0, H / 2 - 0.06), (x0 + 0.02, 0.05), (x0, -H / 2 + 0.06)]
+    rngw = random.Random(seed)
+    pts = []
+    for (ax, ay), (bx, by) in zip(out, out[1:] + out[:1]):
+        n = max(2, int(math.hypot(bx - ax, by - ay) / 0.05))
+        for i in range(n):
+            t = i / n
+            pts.append((ax + (bx - ax) * t + rngw.uniform(-0.006, 0.006), ay + (by - ay) * t + rngw.uniform(-0.006, 0.006)))
+    b = outline_prism("plank", pts, 0.2, wm, bevel=0.07, segs=5)
+    b.data.update()
+    # A carved line inset along the face (the sign-maker's groove), darker in the cut.
+    cut = pbr("groove", srgb("#7a5234"), rough=0.9)
+    ins = [(x0 + 0.17, -H / 2 + 0.11), (x1 - tip - 0.02, -H / 2 + 0.11), (x1 - 0.17, 0.0), (x1 - tip - 0.02, H / 2 - 0.11), (x0 + 0.17, H / 2 - 0.11)]
+    # Many points per side, so the curve follows the straight cuts (no overshoot at the corners).
+    gp = []
+    for (ax, ay), (bx, by) in zip(ins, ins[1:] + ins[:1]):
+        n = max(2, int(math.hypot(bx - ax, by - ay) / 0.03))
+        gp += [Vector((ax + (bx - ax) * i / n, ay + (by - ay) * i / n, 0.205)) for i in range(n)]
+    tube("groove", gp + gp[:1], 0.012, cut, res=1)
+    for v in b.data.vertices:
+        if v.co.z > 0.1:
+            v.co.z += noise.noise(Vector((v.co.x * 0.8, v.co.y * 3.0, seed))) * 0.02
+    b.data.update()
+    shade_smooth(b)
+    tilt = 0.38
+    edge = 0.2 * math.sin(tilt)
+    hh = H * math.cos(tilt) + edge
+    U.ortho_cam(L + 0.14, hh + 0.14, res=(int(round((L + 0.14) * 200)), int(round((hh + 0.14) * 200))), center=(0, edge / (2 * math.cos(tilt))), tilt=tilt)
+    shoot(name, q=88)
+
+
+def paint_mat(name, hexcol, seed=1):
+    """Sign paint on wood: the colour with brush streaks along the plank, worn through to the
+    wood along the bevelled edges in patches (object-space masks; the plank is 3.0 × 0.56)."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes.get("Principled BSDF")
+    tc = node(nt, "ShaderNodeTexCoord")
+    sep = node(nt, "ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+    # Brush streaks: noise stretched along X.
+    mp = node(nt, "ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (0.6, 9.0, 1.0)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    st = node(nt, "ShaderNodeTexNoise")
+    st.inputs["Scale"].default_value = 3.0
+    st.inputs["Detail"].default_value = 6.0
+    nt.links.new(mp.outputs["Vector"], st.inputs["Vector"])
+    paint = node(nt, "ShaderNodeValToRGB")
+    c = srgb(hexcol)
+    paint.color_ramp.elements[0].color = (c[0] * 0.86, c[1] * 0.86, c[2] * 0.86, 1)
+    paint.color_ramp.elements[1].color = (*c, 1)
+    nt.links.new(st.outputs["Fac"], paint.inputs["Fac"])
+    # The wood underneath.
+    wn = node(nt, "ShaderNodeTexNoise")
+    wn.inputs["Scale"].default_value = 2.0
+    wn.inputs["Detail"].default_value = 10.0
+    mp2 = node(nt, "ShaderNodeMapping")
+    mp2.inputs["Scale"].default_value = (0.08, 3.0, 1.0)
+    nt.links.new(tc.outputs["Object"], mp2.inputs["Vector"])
+    nt.links.new(mp2.outputs["Vector"], wn.inputs["Vector"])
+    wood = node(nt, "ShaderNodeValToRGB")
+    wood.color_ramp.elements[0].color = (*srgb("#a86a3a"), 1)
+    wood.color_ramp.elements[1].color = (*srgb("#e2b27a"), 1)
+    nt.links.new(wn.outputs["Fac"], wood.inputs["Fac"])
+    # Wear: near the long edges (|y| → 0.28) and on the top of the bevel (z), patchy.
+    ay = node(nt, "ShaderNodeMath", operation='ABSOLUTE')
+    nt.links.new(sep.outputs["Y"], ay.inputs[0])
+    edge = node(nt, "ShaderNodeMapRange")
+    edge.inputs["From Min"].default_value = 0.2
+    edge.inputs["From Max"].default_value = 0.27
+    nt.links.new(ay.outputs[0], edge.inputs["Value"])
+    pn = node(nt, "ShaderNodeTexNoise")
+    pn.inputs["Scale"].default_value = 7.0
+    pn.noise_dimensions = '4D'
+    pn.inputs["W"].default_value = seed
+    nt.links.new(tc.outputs["Object"], pn.inputs["Vector"])
+    patch = node(nt, "ShaderNodeMapRange")
+    patch.inputs["From Min"].default_value = 0.5
+    patch.inputs["From Max"].default_value = 0.64
+    nt.links.new(pn.outputs["Fac"], patch.inputs["Value"])
+    wear = node(nt, "ShaderNodeMath", operation='MULTIPLY')
+    nt.links.new(edge.outputs["Result"], wear.inputs[0])
+    nt.links.new(patch.outputs["Result"], wear.inputs[1])
+    mix = node(nt, "ShaderNodeMix")
+    mix.data_type = 'RGBA'
+    nt.links.new(wear.outputs[0], mix.inputs["Factor"])
+    nt.links.new(paint.outputs["Color"], mix.inputs[6])
+    nt.links.new(wood.outputs["Color"], mix.inputs[7])
+    nt.links.new(mix.outputs[2], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.58
+    return m
+
+
+def wayplank_paint(name, hexcol, seed=1):
+    """wayplank, painted (the menu's planks): the colour of its item, a cream inlay line."""
+    scene()
+    pm = paint_mat("paint", hexcol, seed)
+    L, H, tip = 3.0, 0.56, 0.45
+    x0, x1 = -L / 2, L / 2
+    out = [(x0 + 0.06, -H / 2), (x1 - tip, -H / 2), (x1 - 0.04, -0.035), (x1, 0.0), (x1 - 0.04, 0.035), (x1 - tip, H / 2), (x0 + 0.06, H / 2), (x0, H / 2 - 0.06), (x0 + 0.02, 0.05), (x0, -H / 2 + 0.06)]
+    rngw = random.Random(seed)
+    pts = []
+    for (ax, ay), (bx, by) in zip(out, out[1:] + out[:1]):
+        n = max(2, int(math.hypot(bx - ax, by - ay) / 0.05))
+        for i in range(n):
+            t = i / n
+            pts.append((ax + (bx - ax) * t + rngw.uniform(-0.006, 0.006), ay + (by - ay) * t + rngw.uniform(-0.006, 0.006)))
+    b = outline_prism("plank", pts, 0.2, pm, bevel=0.07, segs=5)
+    b.data.update()
+    for v in b.data.vertices:
+        if v.co.z > 0.1:
+            v.co.z += noise.noise(Vector((v.co.x * 0.8, v.co.y * 3.0, seed))) * 0.02
+    b.data.update()
+    shade_smooth(b)
+    cream = pbr("inlay", srgb("#fff3d6"), rough=0.5)
+    ins = [(x0 + 0.17, -H / 2 + 0.11), (x1 - tip - 0.02, -H / 2 + 0.11), (x1 - 0.17, 0.0), (x1 - tip - 0.02, H / 2 - 0.11), (x0 + 0.17, H / 2 - 0.11)]
+    gp = []
+    for (ax, ay), (bx, by) in zip(ins, ins[1:] + ins[:1]):
+        n = max(2, int(math.hypot(bx - ax, by - ay) / 0.03))
+        gp += [Vector((ax + (bx - ax) * i / n, ay + (by - ay) * i / n, 0.205)) for i in range(n)]
+    tube("inlay", gp + gp[:1], 0.011, cream, res=1)
+    tilt = 0.38
+    edge = 0.2 * math.sin(tilt)
+    hh = H * math.cos(tilt) + edge
+    U.ortho_cam(L + 0.14, hh + 0.14, res=(int(round((L + 0.14) * 200)), int(round((hh + 0.14) * 200))), center=(0, edge / (2 * math.cos(tilt))), tilt=tilt)
+    shoot(name, q=88)
+
+
+def waylash(name="waylash"):
+    """Rope wound round a plank where it crosses the post: three tight turns and a crossing."""
+    scene()
+    rm = rope_mat()
+    # Three turns, each slanting across the plank's face (a helix), bulging toward the viewer.
+    for k, x in enumerate((-0.085, 0.0, 0.085)):
+        pts = [Vector((x + 0.1 * math.sin(a), math.sin(a) * 0.37, 0.05 + max(0.0, math.cos(a)) * 0.12)) for a in [-math.pi / 2 + math.pi * j / 16 for j in range(17)]]
+        tube(f"turn{k}", pts, 0.036, rm, res=6)
+    # The rope's end tucked under, with a frayed tail.
+    tube("tail", [Vector((0.13, -0.3, 0.12)), Vector((0.18, -0.42, 0.1)), Vector((0.2, -0.5, 0.06))], 0.024, rm, res=4, taper=(1.0, 0.3))
+    U.ortho_cam(0.6, 1.1, res=(120, 220), center=(0.02, -0.03), tilt=0.25)
+    shoot(name, q=90, trim=True)
+
+
 def main():
     jobs = []
     for c, hx in PAL.items():
@@ -709,7 +1089,7 @@ def main():
     jobs.append(("ring_gold", ring_gold))
     for c in ("cream", "peach", "pink", "lilac", "sky", "slate", "sage", "moss", "butter", "stone", "gold", "rose", "coral", "teal"):
         jobs.append((f"pill_{c}", lambda c=c: pill(f"pill_{c}", PAL[c])))
-    for c in ("stone", "moss"):
+    for c in ("stone", "moss", "sky", "pink", "lilac", "butter", "teal", "coral", "peach"):
         jobs.append((f"tab_{c}", lambda c=c: tab(f"tab_{c}", PAL[c] if c != "stone" else "#e3d1b6")))
     jobs += [
         ("panel", panel),
@@ -731,7 +1111,13 @@ def main():
         ("bloom", bloom),
         ("sprig", sprig),
         ("books", books),
+        ("wayfinder", wayfinder),
+        ("wayplank", lambda: wayplank("wayplank", 1)),
+        ("wayplank_b", lambda: wayplank("wayplank_b", 7)),
+        ("waylash", waylash),
     ]
+    for i, c in enumerate(("moss", "sky", "lilac", "butter", "pink", "teal", "coral", "cream", "stone")):
+        jobs.append((f"wayplank_{c}", lambda c=c, i=i: wayplank_paint(f"wayplank_{c}", PAL[c], i + 1)))
     for name, fn in jobs:
         if wanted(name):
             print("BUILD", name, flush=True)

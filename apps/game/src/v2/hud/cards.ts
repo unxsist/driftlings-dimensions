@@ -94,11 +94,11 @@ export function pauseCard(a: { resume(): void; restart(): void; settings(): void
   const body = `
     <div class="sub">The Driftlings are waiting for you</div>
     <div class="actions col">
-      <button class="sp-pill cream glow c-resume">${kitIcon("play", "bi")} Carry on</button>
-      <button class="sp-pill cream c-restart">${kitIcon("restart", "bi")} Start again</button>
-      ${a.how ? `<button class="sp-pill cream c-how-p">${kitIcon("book", "bi")} How it works</button>` : ""}
-      <button class="sp-pill cream c-settings">${kitIcon("gear", "bi")} Settings</button>
-      <button class="sp-pill sage c-galaxy">${kitIcon("map", "bi")} Back to the galaxy</button>
+      <button class="sp-pill moss glow c-resume">${kitIcon("play", "bi")} Carry on</button>
+      <button class="sp-pill sky c-restart">${kitIcon("restart", "bi")} Start again</button>
+      ${a.how ? `<button class="sp-pill lilac c-how-p">${kitIcon("book", "bi")} How it works</button>` : ""}
+      <button class="sp-pill teal c-settings">${kitIcon("gear", "bi")} Settings</button>
+      <button class="sp-pill pink c-galaxy">${kitIcon("map", "bi")} Back to the galaxy</button>
     </div>`;
   const wrap = hudCard("pause", "Paused", body);
   (wrap.querySelector(".c-resume") as HTMLButtonElement).focus({ focusVisible: false } as FocusOptions);

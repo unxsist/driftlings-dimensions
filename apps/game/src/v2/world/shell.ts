@@ -163,6 +163,21 @@ export async function buildShell(o: ShellOptions) {
       palette.cloudBright.value.copy(dusk(theme.colors.cloudBright, theme.sky.dusk.hor, 0.35, 0.92));
       palette.cloudShade.value.copy(dusk(theme.colors.cloudShade, theme.sky.dusk.zen, 0.55, 0.7));
       sky.below.value.copy(dusk(theme.sky.below, theme.sky.dusk.mid, 0.65, 0.62));
+      // Past mid-day, toward the world's clear noon sky (the main menu): blue sky, crisp clouds.
+      const noon = theme.sky.noon, n = noon ? MathUtils.smoothstep(t, 0.55, 0.75) : 0;
+      // A bright noon picture is all above the dusk bloom threshold: raise it, or it veils everything.
+      look.bloomThreshold.value = 0.85 + 0.6 * n;
+      if (noon && n > 0) {
+        sky.zenith.value.lerp(tmpA.set(noon.zen), n);
+        sky.mid.value.lerp(tmpA.set(noon.mid), n);
+        sky.horizon.value.lerp(tmpA.set(noon.hor), n);
+        sky.below.value.lerp(tmpA.set(noon.below), n);
+        palette.fog.value.lerp(tmpA.set(noon.fog), n);
+        palette.cloudLit.value.lerp(tmpA.set(noon.cloudLit), n);
+        palette.cloudBright.value.lerp(tmpA.set("#ffffff"), n);
+        palette.cloudShade.value.lerp(tmpA.set(noon.cloudShade), n);
+        sun.color.lerp(tmpA.set(noon.sun), n);
+      }
     }
     for (const l of lightListeners) l(k, d);
   }

@@ -5,10 +5,12 @@ import { createRenderer } from "./gfx/renderer";
 import { buildWorld } from "./world/world";
 import { SimDriftlings } from "./actors/simDriftlings";
 import { Campfire } from "./world/campfire";
+import { CampfireFriends } from "./actors/campfireFriends";
+import { DriftlingParade } from "./actors/driftlings";
 import { PathView } from "./path/pathView";
 import { levelNames, loadLevel } from "./path/levelWorld";
 import { stageLevel } from "./path/stage";
-import { headImg, hungLantern, kitIcon, loadFonts, rig as rigUi, type FeltColor, type KitIcon } from "./ui/kit";
+import { headImg, kitIcon, loadFonts, type FeltColor, type KitIcon } from "./ui/kit";
 import { openSettings } from "./ui/settingsPanel";
 import { bindSettings } from "./ui/applySettings";
 import { settings } from "./ui/settings";
@@ -26,8 +28,9 @@ void initNet();
 
 /**
  * The main menu: the title island, alive — driftlings stroll from the portal over the brook to the
- * lantern-tree home, a campfire crackles in the glade, the camera drifts round at dusk — with
- * the felt banner and the hanging menu tags over it.
+ * lantern-tree home, friends sit round a crackling campfire, the camera drifts round at dusk — with
+ * the logo over the sky and the menu as a wayfinder: a signpost on a little floating islet of its
+ * own, a plank for every way you can go.
  */
 const Q = 1024;
 const DT = 1 / 60;
@@ -63,20 +66,19 @@ const fireAt = new Vector3(24, def.heightAt(24, 33), 33);
 const fire = new Campfire(fireAt);
 fire.group.scale.setScalar(1.5);
 world.scene.add(fire.group);
+// Friends round the fire, the camera's side left open so the flames show.
+const friends = new CampfireFriends(await DriftlingParade.load("/assets/driftling.glb"), fireAt, def.heightAt, { count: 4, radius: 1.7, open: 0.12 });
+world.scene.add(friends.group);
 
 // The view: the island sits to the right of the menu, the camera drifting slowly round it.
-// Close on the lantern tree and the portal, low, like the menu mockup's treehouse scene.
-const mid = new Vector3(18, def.heightAt(18, 23) + 1.5, 23);
-const focusFor = (yaw: number) => {
-  // Slide the focus to the camera's left so the island sits right of the menu.
-  // Slide the focus to the camera's right so the island sits left of the banner and menu.
-  const shift = innerWidth > 900 ? -8 : 0;
-  return mid.clone().add(new Vector3(-Math.cos(yaw) * shift, 0, Math.sin(yaw) * shift));
-};
+// Low and close on the lantern tree and the campfire, with the sky (and its far islands) above.
+const PITCH = -0.24;
+const mid = new Vector3(17, def.heightAt(17, 27) + 1.5, 27);
+const focusFor = (_yaw: number) => mid.clone();
 rig.goal.copy(focusFor(0));
 rig.target.copy(rig.goal);
-rig.zoom = rig.zoomGoal = 0.5;
-rig.pitchBias = -0.06;
+rig.zoom = rig.zoomGoal = 0.48;
+rig.pitchBias = PITCH;
 let yaw = 0;
 let drift = 0;
 
@@ -97,7 +99,7 @@ const firstUnstarred = campaign.find((n) => !(bestOf(n)?.stars)) ?? campaign[0]!
 const last = lastPlayed();
 const playLevel = (name: string) => (location.href = `/play.html?level=${campaign.indexOf(name) + 1}`);
 
-/** One felt tag on the menu's rope chain. */
+/** One plank on the menu's signpost. */
 export interface MenuItem {
   id: string;
   label: string;
@@ -116,46 +118,33 @@ export interface MenuItem {
  * module this page imports), which enables them live.
  */
 export const MENU_ITEMS: MenuItem[] = [
-  { id: "play", label: "Play", icon: "play", color: "cream", go: () => playLevel(firstUnstarred) },
-  { id: "continue", label: "Continue", icon: "head", color: "cream", disabled: !last || !campaign.includes(last), go: () => last && playLevel(last) },
-  { id: "galaxy", label: "Galaxy", icon: "planet", color: "pink", go: () => (location.href = "/galaxy.html") },
-  { id: "create", label: "Create", icon: "hammer", color: "cream", go: () => (location.href = "/create.html") },
-  { id: "community", label: "Community", icon: "heads", color: "cream", go: () => (location.href = "/community.html") },
-  { id: "settings", label: "Settings", icon: "gear", color: "cream", go: () => openSettings({ onClose: () => tagOf("settings")?.focus() }) },
-  { id: "credits", label: "Credits", icon: "book", color: "lilac", go: () => credits() },
+  { id: "play", label: "Play", icon: "play", color: "moss", go: () => playLevel(firstUnstarred) },
+  { id: "continue", label: "Continue", icon: "head", color: "sky", disabled: !last || !campaign.includes(last), go: () => last && playLevel(last) },
+  { id: "galaxy", label: "Galaxy", icon: "planet", color: "lilac", go: () => (location.href = "/galaxy.html") },
+  { id: "create", label: "Create", icon: "hammer", color: "butter", go: () => (location.href = "/create.html") },
+  { id: "community", label: "Community", icon: "heads", color: "pink", go: () => (location.href = "/community.html") },
+  { id: "settings", label: "Settings", icon: "gear", color: "teal", go: () => openSettings({ onClose: () => tagOf("settings")?.focus() }) },
+  { id: "credits", label: "Credits", icon: "book", color: "coral", go: () => credits() },
 ];
 
 const ui = document.createElement("div");
 ui.className = "mm lf";
 const iconOf = (it: MenuItem) =>
   it.icon === "head" ? headImg("home", "ic") : it.icon === "heads" ? `<span class="ic heads">${headImg("home")}${headImg("home")}${headImg("home")}</span>` : kitIcon(it.icon, "ic");
+/** A plank: the first points left (toward the island, the way in), then they alternate. */
 const tagHtml = (it: MenuItem, i: number) =>
-  `<button class="tag sp-pill ${it.soon ? "stone" : it.color}${it.id === "play" ? " glow" : ""}${it.soon ? " soon" : ""}" data-id="${it.id}" ${it.disabled || it.soon ? "disabled" : ""}
-    data-hang="${i === 0 ? "banner" : `mt${i - 1}`}" data-anchor="mt${i}" data-tie="0.86" data-tie-as="eye" data-eyes="13%,87%" data-eye-y="9" data-sway="0">
-    ${iconOf(it)}<span class="lb">${it.label}</span>${it.soon ? '<span class="soon-tag sp-tag">soon</span>' : ""}</button>`;
+  `<button class="tag ${i % 2 ? "r" : "l"}${it.id === "play" ? " glow" : ""}${it.soon ? " soon" : ""}" data-id="${it.id}" data-felt="${it.soon ? "stone" : it.color}" style="--i:${i}" ${it.disabled || it.soon ? "disabled" : ""}>
+    <span class="lash" aria-hidden="true"></span>${iconOf(it)}<span class="lb">${it.label}</span>${it.soon ? '<span class="soon-tag sp-tag">soon</span>' : ""}</button>`;
 ui.innerHTML = `
-  <div class="fg">
-    <div class="fbranch sp-branch" data-anchor="fgbranch" data-knots="0"></div>
-    ${hungLantern({ anchor: "fgbranch", left: "2vw", drop: 96, size: 64, cls: "bokeh", sway: 1.2 })}
-    ${hungLantern({ anchor: "fgbranch", left: "8vw", drop: 30, size: 74, cls: "bokeh" })}
-    ${hungLantern({ anchor: "fgbranch", left: "14vw", drop: 70, size: 52, cls: "bokeh far", sway: 1.4 })}
-    ${hungLantern({ anchor: "fgbranch", left: "21vw", drop: 4, size: 46, cls: "bokeh far", sway: 1.6 })}
-    ${hungLantern({ anchor: "fgbranch", left: "29vw", drop: 34, size: 38, cls: "bokeh far", sway: 1.9 })}
-    <i class="sp-bloom bokeh-fl l"></i><i class="sp-bloom bokeh-fl r"></i>
-  </div>
-  <div class="col">
-    <div class="branch sp-branch" data-anchor="branch" data-tie="0.42"></div>
+  <h1 class="title"><img class="logo" src="/ui/logo_driftlings.webp" alt="Driftlings: Dimensions"></h1>
+  <div class="way">
+    <div class="post" aria-hidden="true"></div>
     <i class="sp-plush sitter" aria-hidden="true"></i>
-    ${hungLantern({ anchor: "branch", right: "-6px", drop: 70, size: 50, sway: 1.8 })}
-    <div class="banner sp-banner" data-hang="branch" data-anchor="banner" data-tie="0.905" data-tie-as="eye" data-eyes="8.4%,91.6%" data-eye-y="10%" data-eyelets="0" data-sway="0">
-      <img class="logo" src="/ui/logo_driftlings.webp" alt="Driftlings: Dimensions">
-      <i class="sp-bloom bl"></i><i class="sp-sprig br"></i>
-    </div>
+    <span class="flies" aria-hidden="true">${"<i></i>".repeat(7)}</span>
     <nav class="menu" aria-label="Main menu">${MENU_ITEMS.map(tagHtml).join("")}</nav>
   </div>
   <div class="foot">Driftlings: Dimensions · preview${last && campaign.includes(last) ? ` · last played: ${last.replace(/-/g, " ")}` : ""}</div>`;
 document.body.appendChild(ui);
-rigUi(ui);
 const tagOf = (id: string) => ui.querySelector<HTMLButtonElement>(`.tag[data-id="${id}"]`);
 const tags = () => [...ui.querySelectorAll<HTMLButtonElement>(".tag")];
 function wireTag(t: HTMLButtonElement) {
@@ -183,12 +172,15 @@ export function setMenuItem(id: string, change: Partial<Omit<MenuItem, "id">>) {
   wireTag(fresh);
 }
 
-/** The menu column shrinks to fit short screens (resize only). */
+/** The signpost (and on narrow screens the logo over it) shrinks to fit short screens (resize only). */
 function fitMenu() {
-  const col = ui.querySelector<HTMLElement>(".col")!;
-  // offsetHeight is in the column's own (unzoomed) px; the UI scale multiplies on top.
+  const way = ui.querySelector<HTMLElement>(".way")!;
+  const title = ui.querySelector<HTMLElement>(".title")!;
+  // offsetHeight is in the element's own (unzoomed) px; the UI scale multiplies on top.
   const k = settings().access.uiScale || 1;
-  col.style.setProperty("--fit", String(Math.min(1, (innerHeight - 14) / (col.offsetHeight * k), (innerWidth - 24) / (col.offsetWidth * k))));
+  const narrow = innerWidth <= 900;
+  const room = innerHeight - 16 - (narrow ? title.getBoundingClientRect().bottom + 12 : 0);
+  way.style.setProperty("--fit", String(Math.min(1, room / (way.offsetHeight * k), (innerWidth - 24) / (way.offsetWidth * k))));
 }
 fitMenu();
 addEventListener("resize", fitMenu);
@@ -216,8 +208,7 @@ addEventListener("pointerdown", () => void initAudio().then(() => {
 function credits() {
   const w = document.createElement("div");
   w.className = "card-wrap";
-  w.innerHTML = `<div class="cbranch sp-branch" data-anchor="cbranch"></div>
-    <div class="card" role="dialog" aria-label="Credits" data-hang="cbranch" data-eyes="22%,78%" data-eye-y="18" data-sway="0.3"><div class="board sp-panel">
+  w.innerHTML = `<div class="card" role="dialog" aria-label="Credits"><div class="board sp-panel">
     <h2>Credits</h2>
     <p><b>Driftlings: Dimensions</b> — a love letter to the classic 1991 puzzle game by DMA Design, rebuilt as a cozy floating-island puzzle across the dimensions.</p>
     <p>Design & direction — unxsist<br>Code, models & music — made together with Claude</p>
@@ -279,12 +270,13 @@ renderer.setAnimationLoop(() => {
   yaw = Math.sin(drift * 0.07) * 0.2 + 0.12;
   rig.yaw = yaw + mouse.x * 0.08;
   rig.goal.copy(focusFor(rig.yaw));
-  rig.pitchBias = 0.04 - mouse.y * 0.03;
+  rig.pitchBias = PITCH - mouse.y * 0.03;
   driftlings.update(view, Math.min(1, acc / DT), t, dt, 1);
   world.update(t, dt, driftlings.positions(), { x: 2, y: 2 } as never);
   entrance.update(t, dt, rig.camera.position);
   for (const h of homes) h.tree.update(dt, t);
   fire.update(t);
+  friends.update(t, dt, still());
   const unwarm = warmSet.length ? warmUp(world.scene, warmSet.splice(0)) : null;
   world.render();
   unwarm?.();

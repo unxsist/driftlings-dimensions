@@ -135,3 +135,16 @@
 .ls .note-card.small { display: grid; grid-template-columns: 46% 1fr; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 14px; font-size: 14px; }
 .ls .note-card.small .emb { width: 100%; margin: 0; }
 .ls .note-card.small p { margin: 0; }
+
+/* Colour: every tab in its own felt (the logo's colours), cream letters outlined in brown; the
+   one that's open stands taller and glows. Its board's plaques take its colour too. */
+.ls .tab { color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 2px rgba(70, 32, 14, 0.85); }
+.ls .tab:not(.on) { filter: saturate(0.8) brightness(0.96) drop-shadow(0 3px 4px rgba(40, 25, 10, 0.3)); }
+.ls .tab[data-felt="sky"] { border-image-source: url(/ui/kit/tab_sky.webp); }
+.ls .tab[data-felt="pink"] { border-image-source: url(/ui/kit/tab_pink.webp); }
+.ls .tab[data-felt="lilac"] { border-image-source: url(/ui/kit/tab_lilac.webp); }
+.ls .tab[data-felt="moss"] { border-image-source: url(/ui/kit/tab_moss.webp); }
+.ls .tab[data-felt="butter"] { border-image-source: url(/ui/kit/tab_butter.webp); }
+.ls .tab[data-felt="teal"] { border-image-source: url(/ui/kit/tab_teal.webp); }
+.ls .plq { color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 2px rgba(70, 32, 14, 0.85); }
+.ls .plq .ic svg { color: #fffaf0; filter: drop-shadow(0 1px 0 rgba(70, 32, 14, 0.6)); }

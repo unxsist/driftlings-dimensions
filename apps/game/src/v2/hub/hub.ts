@@ -70,7 +70,7 @@ function syncUrl() {
 const toMenu = () => (location.href = "/");
 const tabs = h("div.tabs", { role: "tablist", "aria-label": "Which islands" });
 const tabBtns = TABS.map((t) => {
-  const b = button("button.tab", { role: "tab", id: `tab-${t.id}`, "aria-controls": "islands", onclick: () => pickTab(t.id) }, art(plain(t.icon, "currentColor", 2.2)), h("span", {}, t.name));
+  const b = button("button.tab", { role: "tab", id: `tab-${t.id}`, "aria-controls": "islands", "data-tab": t.id, onclick: () => pickTab(t.id) }, art(plain(t.icon, "currentColor", 2.2)), h("span", {}, t.name));
   tabs.append(b);
   return b;
 });

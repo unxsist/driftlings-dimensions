@@ -51,6 +51,11 @@ export interface WorldDef {
   pathMap?: { dist: Float32Array; nx: number; nz: number; cell: number };
   /** Moss on up-facing stone, 0..1 (default 0.85). */
   stoneMoss?: number;
+  /**
+   * The rock the island hangs from (levels3 root.ts): the world y of its top (just under the
+   * lowest land) and of its lowest point, and how tall its strata are.
+   */
+  root?: { rim: number; bottom: number; band: number };
   /** Islands you can walk under: the underside's height (the camera can look up at it). */
   underAt?(x: number, z: number): number;
   /** The exit hangs upside down under the island. */

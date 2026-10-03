@@ -46,6 +46,11 @@ export class DensityField {
   readonly cx: number;
   readonly cy: number;
   readonly cz: number;
+  /**
+   * The world cell row of the field's first row: 0, or below zero when an island's root hangs
+   * beneath the play space. Cell coordinates stay field-local; meshes and bakes add this.
+   */
+  readonly oy: number;
   private chunks: Chunk[];
   private dirty = new Set<number>();
   /**
@@ -54,10 +59,11 @@ export class DensityField {
    */
   overlay: ((x: number, y: number, z: number) => number) | null = null;
 
-  constructor(nx: number, ny: number, nz: number) {
+  constructor(nx: number, ny: number, nz: number, oy = 0) {
     this.nx = nx;
     this.ny = ny;
     this.nz = nz;
+    this.oy = oy;
     this.cx = Math.ceil(nx / CHUNK);
     this.cy = Math.ceil(ny / CHUNK);
     this.cz = Math.ceil(nz / CHUNK);
@@ -103,6 +109,37 @@ export class DensityField {
     if (m !== undefined) c.m![i] = m;
     c.version++;
     this.markDirtyAround(x, y, z);
+  }
+
+  /** Write a cell without marking anything dirty (baking a fresh field). */
+  put(x: number, y: number, z: number, d: number, m: number): void {
+    const c = this.chunks[this.chunkIndex(x >> 5, y >> 5, z >> 5)]!;
+    this.materialize(c);
+    const i = (x & 31) + ((z & 31) << 5) + ((y & 31) << 10);
+    c.d![i] = d;
+    c.m![i] = m;
+  }
+
+  /**
+   * True when a chunk can't hold any surface: it and every neighbour the mesher reads from
+   * are uniform, and all the same side (all air or all solid). Meshing it gives nothing.
+   */
+  quiet(ci: number): boolean {
+    const [cx, cy, cz] = this.chunkCoords(ci);
+    let sign = 0;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = cx + dx, y = cy + dy, z = cz + dz;
+          // Outside the field reads as air.
+          const out = x < 0 || y < 0 || z < 0 || x >= this.cx || y >= this.cy || z >= this.cz;
+          const c = out ? null : this.chunks[this.chunkIndex(x, y, z)]!;
+          if (c?.d) return false;
+          const s = !c || c.fill <= 0 ? -1 : 1;
+          if (sign && s !== sign) return false;
+          sign = s;
+        }
+    return true;
   }
 
   /** A changed cell can affect the mesh of neighbouring chunks (surface nets reads a 1-cell border). */
@@ -153,7 +190,8 @@ export class DensityField {
 
   /**
    * Copy a chunk's region plus a 1-cell border on the high side into flat arrays for the
-   * mesher (which runs in a worker and must not touch the field directly).
+   * mesher (which runs in a worker and must not touch the field directly). The origin is in
+   * world cells (the field's `oy` added), so the mesh comes out in world units.
    */
   extract(ci: number): { d: Int8Array; m: Uint8Array; origin: [number, number, number]; size: number } {
     const [cx, cy, cz] = this.chunkCoords(ci);
@@ -168,7 +206,7 @@ export class DensityField {
           d[i] = this.get(ox + x, oy + y, oz + z);
           m[i] = this.mat(ox + x, oy + y, oz + z);
         }
-    return { d, m, origin: [ox, oy, oz], size: S };
+    return { d, m, origin: [ox, oy + this.oy, oz], size: S };
   }
 
   /** Raw chunk access for serialization (not for gameplay code). */
@@ -186,7 +224,7 @@ export class DensityField {
   }
 
   clone(): DensityField {
-    const f = new DensityField(this.nx, this.ny, this.nz);
+    const f = new DensityField(this.nx, this.ny, this.nz, this.oy);
     this.chunks.forEach((c, i) => f.setRawChunk(i, c.d ? c.d.slice() : null, c.m ? c.m.slice() : null, c.fill, c.fillMat));
     return f;
   }

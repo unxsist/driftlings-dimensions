@@ -17,6 +17,7 @@ import { landmarksOf } from "./world/village";
 import type { AttachOptions, PlayMode } from "./play/types";
 import { fillRanking } from "./play/ranking";
 import { getLevel, initNet, recordPlay } from "./net";
+import { cutaway } from "./gfx/cutaway";
 
 /**
  * The play page: which level the URL asks for (`?level=` a campaign number or name, `?file=` any
@@ -127,7 +128,7 @@ let session = await attach({ driftlings: driftlingsP });
 const s = () => session.debug;
 const w = window as unknown as Record<string, unknown>;
 w.__v2 = {
-  ...world, world, gen, cam: controls.cam,
+  ...world, world, gen, cam: controls.cam, cutaway,
   get arrows() { return s().arrows; },
   get hud() { return s().hud; },
   get driftlings() { return s().driftlings; },

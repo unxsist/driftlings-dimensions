@@ -1,7 +1,7 @@
-import { Group, Vector2, Vector3, Vector4, type Mesh, type Object3D } from "three/webgpu";
+import { Group, Vector2, Vector3, Vector4, type Mesh, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
 import { fbm } from "@driftlings/field";
 import { Terrain } from "../terrain/terrain";
-import { setPathMap, terrainLook } from "../terrain/terrainMaterial";
+import { setPathMap, setRootLook, terrainLook } from "../terrain/terrainMaterial";
 import { LanternLights, MAX_LANTERNS, SpiritMotes, lanternUniforms, spiritMaterial } from "./spirit";
 import { Fireflies } from "./particles";
 import { heightOf, loadRocks, loadTree, placeTree, swayTrees, type Tree } from "./props";
@@ -11,6 +11,7 @@ import type { WorldDef } from "./worldDefs";
 import { themeOf } from "./theme";
 import { scatterTheme, themedBigs, tintRock } from "./themeDecor";
 import { buildGrotto } from "./grotto";
+import { HangingLife } from "./roots";
 import { buildVillage, type Landmarks } from "./village";
 import { buildCaverns } from "./crystalDecor";
 import { livenMerge, tickCaverns } from "./cavernGlow";
@@ -69,6 +70,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   terrainLook.pathDirt.value = def.pathMap ? theme.pathDirt ?? 0 : 0;
   terrainLook.cliffStone.value = theme.cliffStone ?? 0;
   setPathMap(def.pathMap);
+  // The low haze kept under the root's tip (a teaching demo's stand-in shell has none).
+  if (shell.hazeFloor) shell.hazeFloor.value = def.root ? def.root.bottom + 1 : 3;
   const q = new URLSearchParams(location.search);
   const { scene, rig, center, renderer } = shell;
   const root = new Group();
@@ -78,7 +81,10 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   // Start parsing the models while the terrain is baked and meshed (they're downloading already).
   const treeP = loadTree(), bigsP = themedBigs(theme), rockP = loadRocks();
   const propsP = def.props?.length ? placeProps(def.props, groundHeight) : null;
-  const terrain = o.terrain ?? new Terrain((await def.field).slice());
+  const terrain = o.terrain ?? new Terrain((await def.field).slice(), undefined, def.root?.rim);
+  // The rock the island hangs from: its strata and shading, and its batches.
+  setRootLook(terrain.material as MeshStandardNodeMaterial, def.root);
+  terrain.rootTop = def.root?.rim ?? -Infinity;
   const spiritBytes = def.spiritFieldUrl ? new Uint8Array(await (await fetch(def.spiritFieldUrl)).arrayBuffer()) : null;
   root.add(terrain.group);
   // Spirit levels: the spirit structures, meshed like terrain and drawn as aurora glass.
@@ -243,6 +249,10 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   standing.push(...scatter.placed, ...(caverns?.placed ?? []), ...(def.props ?? []).map((p) => ({ name: p.part, x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) })));
   const homestead = !o.noVillage && q.get("homestead") !== "0" ? await buildHomestead({ def, theme, paths: o.paths, pathDist, standing, marks: o.landmarks ?? def.landmarks }) : null;
   if (homestead) root.add(homestead);
+  // Roots and the world's own life hanging under the island; ivy over the rim and down the
+  // cliffs too, where no homestead hangs its own curtains there.
+  const hanging = new HangingLife(terrain.latest, def, theme, { rimIvy: !homestead });
+  root.add(hanging.group);
   const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
     const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
     return sp.clone().setY(sp.y + 1.1);
@@ -305,6 +315,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       grass.setTramplers(driftlings);
       grass.compute(renderer);
       themeUpdate(dt);
+      hanging.update(t);
       forestLife?.update(t, dt);
       grotto?.update(t, rig.camera.position);
       tickCaverns(t);

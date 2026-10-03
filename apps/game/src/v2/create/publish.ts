@@ -87,7 +87,8 @@ export async function publish(ed: Editor): Promise<PublishOutcome> {
   try {
     level = compile(spec).level;
   } catch (e) {
-    return { ok: false, why: "errors", message: (e as Error).message };
+    const error = (e as Error).message.replace(/^[^:]*: /, "");
+    return { ok: false, why: "errors", message: problemText({ code: "compile", msg: "compile", params: { error }, text: error }) };
   }
   let claimed;
   try {

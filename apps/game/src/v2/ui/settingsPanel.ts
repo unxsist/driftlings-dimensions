@@ -347,10 +347,20 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       const first = pills?.firstElementChild as HTMLElement | null, last = pills?.lastElementChild as HTMLElement | null;
       if (!first || !last) continue;
       const wraps = () => last.offsetTop > first.offsetTop + 4;
+      const sub = row.querySelector<HTMLElement>(".txt .sub");
       row.classList.remove("stack", "tight");
-      if (wraps()) row.classList.add("stack");
+      if (wraps() || (sub && sub.offsetHeight > 2.6 * (parseFloat(getComputedStyle(sub).lineHeight) || 16))) row.classList.add("stack");
       // Still two lines under the label: the pills a little closer, so they stay one row where they can.
       if (wraps()) row.classList.add("tight");
+    }
+    for (const row of root.querySelectorAll<HTMLElement>(".row:not(.wide)")) {
+      const lbl = row.querySelector<HTMLElement>(".txt .lbl"), ribbon = row.querySelector<HTMLElement>(":scope > .ss");
+      if (!lbl || !ribbon) continue;
+      lbl.style.fontSize = "";
+      const base = parseFloat(getComputedStyle(lbl).fontSize) || 20;
+      let size = base;
+      const cramped = () => row.scrollWidth > row.clientWidth + 1 || ribbon.offsetWidth < 110;
+      while (cramped() && size > base * 0.75) lbl.style.fontSize = `${(size -= 1)}px`;
     }
   }
 

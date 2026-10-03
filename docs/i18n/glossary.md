@@ -32,6 +32,7 @@ same way. English is the source (`apps/game/src/v2/i18n/en.ts`); the translation
 | default way (at a junction) | standaardrichting | direction par défaut | Standardrichtung |
 | star | ster | étoile | Stern |
 | par (time) | streeftijd | temps visé | Richtzeit |
+| par (on the HUD's small clock) | doel | objectif | Ziel |
 | score | score | score | Punkte |
 | level | level | niveau | Level |
 | treasure | schat | trésor | Schatz |
@@ -118,7 +119,8 @@ same way. English is the source (`apps/game/src/v2/i18n/en.ts`); the translation
 | maker | maker | créateur | Erbauer |
 | cozy name (your player name) | koosnaam | petit nom | Spitzname |
 | Guest | Gast | Invité | Gast |
-| like · liked | hartje · hartje gegeven | coup de cœur · coup de cœur donné | Herz · Herz gegeben |
+| likes (the count) | hartjes | coups de cœur | Herzen |
+| Like · Liked (the button) | Hartje · Hartje gegeven | J'aime · Aimée | Herz geben · Herz gegeben |
 | plays | keer gespeeld | parties | Spiele |
 | leaderboard | ranglijst | classement | Bestenliste |
 | Featured | Uitgelicht | À la une | Empfohlen |
@@ -134,3 +136,7 @@ same way. English is the source (`apps/game/src/v2/i18n/en.ts`); the translation
 | Play · Continue · Galaxy · Settings · Credits | Spelen · Verder · Sterrenstelsel · Instellingen · Makers | Jouer · Continuer · Galaxie · Réglages · Crédits | Spielen · Weiter · Galaxie · Einstellungen · Mitwirkende |
 | settings tabs | Beeld · Geluid · Besturing · Spel · Toegankelijkheid · Account | Graphismes · Son · Commandes · Jeu · Accessibilité · Compte | Grafik · Audio · Steuerung · Spiel · Barrierefreiheit · Konto |
 | Language (setting) | Taal | Langue | Sprache |
+| pinch (to zoom) | knijpen | pincer | mit zwei Fingern |
+
+The languages are always listed by their own names, whatever the game speaks: English,
+Nederlands, Français, Deutsch (no flags).

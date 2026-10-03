@@ -49,7 +49,7 @@ export class RulesTool implements Tool {
     const worlds = el("div", { class: "ce-worlds" });
     for (const w of WORLDS) {
       const b = el("button", { class: `ce-world sp-disc ${s.world === w.id ? "on" : ""}`, type: "button", style: `--disc:${disc(w.felt)}`, title: worldName(w.id) });
-      b.innerHTML = `<span>${worldPlain(w.id)}</span>`;
+      b.innerHTML = `<span>${t(`world.${w.id}.disc`)}</span>`;
       b.onclick = () => {
         if (s.world === w.id) return;
         ed.doc.edit((sp) => (sp.world = w.id));

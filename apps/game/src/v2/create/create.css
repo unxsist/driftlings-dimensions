@@ -178,7 +178,7 @@
 .ce .ce-worlds { display: grid; grid-template-columns: repeat(4, minmax(0, 96px)); gap: 6px; justify-content: start; }
 .ce .ce-world { aspect-ratio: 1; min-width: 0; border: 0; display: grid; place-items: center; text-align: center; font-family: var(--lf-title); font-weight: 600; font-size: 11.5px; line-height: 1.05; color: var(--lf-ink-strong); padding: 6px; transition: transform 0.2s; }
 .ce .ce-world.on { transform: scale(1.06); filter: drop-shadow(0 0 8px rgba(255, 200, 90, 0.9)); }
-.ce .ce-world span { background: rgba(255, 248, 234, 0.85); border-radius: 8px; padding: 2px 3px; max-width: 100%; hyphens: auto; overflow-wrap: break-word; }
+.ce .ce-world span { background: rgba(255, 248, 234, 0.85); border-radius: 8px; padding: 2px 3px; max-width: 100%; hyphens: manual; overflow-wrap: break-word; }
 
 /* Dress: shelves of parts. */
 .ce .ce-parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

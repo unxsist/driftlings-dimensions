@@ -42,6 +42,10 @@
 .hb .tabs { position: relative; display: flex; gap: 6px; justify-content: center; align-items: flex-end; z-index: 3; height: 64px; padding: 0 60px; margin-bottom: -18px; }
 .hb .tab { display: flex; align-items: center; gap: 8px; height: 54px; padding: 0 18px; font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: var(--lf-ink-strong); border-style: solid; border-width: 16px 22px 6px; border-color: transparent; border-image: url(/ui/kit/tab_stone.webp) 64 72 8 fill / 16px 22px 6px stretch; filter: drop-shadow(0 3px 4px rgba(40, 25, 10, 0.3)); transition: transform 0.2s, filter 0.2s; }
 .hb .tab > * { margin-top: -12px; }
+.hb .tab { white-space: nowrap; }
+.hb .tabs.tight { gap: 2px; }
+.hb .tabs.tight .tab { padding: 0 6px; }
+.hb .tabs.tight .tab .ic { display: none; }
 .hb .tab .ic { width: 21px; height: 21px; color: #6b4b2e; }
 .hb .tab:hover:not(:disabled) { transform: translateY(-3px); }
 .hb .tab:focus-visible { outline: none; transform: translateY(-3px); filter: drop-shadow(0 0 4px #fff3c0) drop-shadow(0 0 10px rgba(255, 200, 100, 0.9)); }

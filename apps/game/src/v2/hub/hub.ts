@@ -70,6 +70,13 @@ const tabBtns = TABS.map((tb) => {
   tabs.append(b);
   return b;
 });
+/** The tabs' names each on one line: where a language's don't all fit, the row goes a little tighter (no icons). */
+function fitTabs() {
+  tabs.classList.remove("tight");
+  if (tabs.scrollWidth > tabs.clientWidth + 1) tabs.classList.add("tight");
+}
+new ResizeObserver(fitTabs).observe(tabs);
+void document.fonts?.ready.then(fitTabs);
 tabs.addEventListener("keydown", (e) => {
   const k = tabBtns.indexOf(document.activeElement as HTMLButtonElement);
   if (k < 0 || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;

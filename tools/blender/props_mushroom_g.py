@@ -145,11 +145,12 @@ def hollow_tree(M):
             top, under = [("#25b8c8", "#6af5ff"), ("#ff8a1f", "#ffcf4a")][k % 2]
             parts.append(F.stick_bracket(F.bracket_t(f"ht_br{k}", R, top, under, seed=k + 31, seg=12), hit, d, R))
     # the canopy: soft teal-green felt clouds round the branch ends
-    for k, (hexc, blobs) in enumerate([("#1f8a5f", [(2.0, 0.2, 5.8, 1.0), (0.4, -0.9, 6.2, 0.9), (-1.0, -0.6, 6.0, 0.8)]),
-                                        ("#2aa36a", [(-1.7, 0.6, 5.9, 1.05), (0.2, 0.2, 6.7, 1.2)]),
-                                        ("#17795a", [(-0.1, 1.3, 6.3, 0.95), (1.1, 0.9, 6.2, 0.8)])]):
+    for k, (hexc, blobs) in enumerate([("#20a87a", [(2.0, 0.2, 5.8, 1.0), (0.4, -0.9, 6.2, 0.9), (-1.0, -0.6, 6.0, 0.8)]),
+                                        ("#38c48a", [(-1.7, 0.6, 5.9, 1.05), (0.2, 0.2, 6.7, 1.2)]),
+                                        ("#1a9a86", [(-0.1, 1.3, 6.3, 0.95), (1.1, 0.9, 6.2, 0.8)])]):
         els = [P.T.ell((x, y, z), s * 1.05, s, s * 0.72) for x, y, z, s in blobs]
         can = F.gnarl(f"ht_can{k}", els, hexc, res=0.08, voxel=0.07, iters=3, faces=520)
+        can.data.materials[0] = tm(hexc, "soft")
         for v in can.data.vertices:
             v.co += v.normal * noise.noise(v.co * 1.6 + Vector((k, 0, 0))) * 0.12
         parts.append(can)

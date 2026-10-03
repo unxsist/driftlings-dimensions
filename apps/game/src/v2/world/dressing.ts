@@ -13,6 +13,8 @@ import { scatterTheme, themedBigs, tintRock } from "./themeDecor";
 import { buildGrotto } from "./grotto";
 import { HangingLife } from "./roots";
 import { buildVillage, type Landmarks } from "./village";
+import { buildCaverns } from "./crystalDecor";
+import { livenMerge, tickCaverns } from "./cavernGlow";
 import { buildForestLife, planForestLife } from "./forestLife";
 import { propFootprints } from "./kitCatalog";
 import { buildCloudDecor } from "./cloudDecor";
@@ -52,6 +54,9 @@ const GRASS_MAX = 1.5;
 const PROP_ROOM: Record<string, number> = {
   cottage: 2.7, windmill_body: 2.4, pine_a: 1.0, pine_b: 1.2, fence: 1.05, picket_fence: 1.05, lantern_post: 0.5, boulder_a: 0.7, boulder_b: 1.0,
   sheep: 0.6, beehive_skep: 0.5, beehive_box: 0.5, well: 1.0, garden_patch: 1.3, washing_line: 1.55,
+  // the Crystal Caverns' (caverns.glb)
+  crystal_spire: 1.6, gem_arch: 2.3, dwarf_door: 2.0, miner_tent: 1.5, light_fall: 1.6, crystal_pool: 1.4, campfire_kettle: 1.3, lantern_line: 2.4,
+  bat_roost: 1.3, geode_open: 1.2, ore_vein_rock: 1.0, mossy_stalagmite: 0.9, crate_stack: 0.9, barrels: 0.8, pickaxe_rack: 0.9,
 };
 
 /**
@@ -166,7 +171,9 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
     r.rotation.y = rr() * 6.28;
     statics.add(r);
   }
-  mergeStatic(statics);
+  // (The Crystal Caverns' giant crystals keep their glow live: they shimmer.)
+  if (theme.id === "crystal") livenMerge(statics);
+  else mergeStatic(statics);
 
   // Grass is scattered at the densest setting; the density setting draws a share of it.
   // The Mushroom forest's Driftlings live in villages: built before the grass, which keeps off
@@ -236,11 +243,16 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const grotto = theme.id === "crystal" ? await buildGrotto(def, renderer) : null;
   if (grotto) root.add(grotto.group);
   if (village) root.add(village);
+  // The Crystal Caverns are lived in: gem clumps, glowing plants, a miners' camp, bats, glow-worms…
+  const caverns = theme.id === "crystal" && !o.noVillage
+    ? await buildCaverns({ def, paths: o.paths, pathDist, marks: o.landmarks ?? def.landmarks, walls: terrain.chunks, standing: [...standing, ...scatter.placed, ...handProps] })
+    : null;
+  if (caverns) root.add(caverns.group);
   // And its small life: frogs, snails, moths, spores.
   const forestLife = lifePlan ? await buildForestLife(def, lifePlan) : null;
   if (forestLife) root.add(forestLife.group);
-  standing.push(...scatter.placed, ...(cloudGardens?.standing ?? []), ...(def.props ?? []).map((p) => ({ name: p.part, x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) })));
   // Homesteads round the homes and junctions, and lush rims: every world but the Mushroom forest.
+  standing.push(...scatter.placed, ...(caverns?.placed ?? []), ...(cloudGardens?.standing ?? []), ...(def.props ?? []).map((p) => ({ name: p.part, x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) })));
   const homestead = !o.noVillage && q.get("homestead") !== "0" ? await buildHomestead({ def, theme, paths: o.paths, pathDist, standing, marks: o.landmarks ?? def.landmarks }) : null;
   if (homestead) root.add(homestead);
   // Roots and the world's own life hanging under the island; ivy over the rim and down the
@@ -319,6 +331,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       movers(dt);
       cloudGardens?.update(dt);
       grotto?.update(t, rig.camera.position);
+      tickCaverns(t);
+      caverns?.update(t, dt);
       butterflies.update(t, dt, driftlings);
       if (++fireflyTick % 3 === 0) fireflies.attract = shell.pickGround(cursor);
     },

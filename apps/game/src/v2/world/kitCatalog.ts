@@ -1,4 +1,4 @@
-import type { Object3D } from "three/webgpu";
+import type { Mesh, Object3D } from "three/webgpu";
 import type { World } from "@driftlings/levels3";
 import { partNow, type KitName } from "./kits";
 import type { PieceMotion } from "./kitMovers";
@@ -73,6 +73,39 @@ const CRYSTAL: CatalogPart[] = [
   P("crystal", "mine_cart", "Mine cart", "odds"),
   P("crystal", "rail", "Rail", "odds"),
   P("crystal", "lantern_post", "Miner's lamp post", "lights"),
+];
+
+/** The Crystal Caverns' living cave and miners' camp (caverns.glb). */
+const CAVERNS: CatalogPart[] = [
+  P("caverns", "crystal_spire", "Crystal spire", "trees", { reach: 1.7 }),
+  P("caverns", "amethyst_cluster", "Amethyst cluster", "crystals", { reach: 0.7 }),
+  P("caverns", "aquamarine_cluster", "Aquamarine cluster", "crystals", { reach: 0.7 }),
+  P("caverns", "rose_quartz_cluster", "Rose quartz", "crystals", { reach: 0.7 }),
+  P("caverns", "citrine_cluster", "Citrine cluster", "crystals", { reach: 0.6 }),
+  P("caverns", "geode_open", "Open geode", "crystals", { reach: 1.3 }),
+  P("caverns", "gem_pebbles", "Gem pebbles", "crystals", { reach: 0.6 }),
+  P("caverns", "floating_gem_a", "Floating amethyst", "crystals", { lift: 1.8 }),
+  P("caverns", "floating_gem_b", "Floating aquamarine", "crystals", { lift: 1.6 }),
+  P("caverns", "floating_gem_c", "Floating citrine", "crystals", { lift: 1.4 }),
+  P("caverns", "gem_arch", "Gem arch", "rocks", { reach: 2.4 }),
+  P("caverns", "ore_vein_rock", "Gold-veined rock", "rocks", { reach: 1.0 }),
+  P("caverns", "mossy_stalagmite", "Mossy stalagmite", "rocks", { reach: 0.8 }),
+  P("caverns", "crystal_pool", "Crystal pool", "rocks", { reach: 1.4 }),
+  P("caverns", "light_fall", "Fall of light", "lights", { reach: 1.5 }),
+  P("caverns", "crystal_lantern", "Crystal lantern", "lights", { reach: 0.6 }),
+  P("caverns", "lantern_line", "Lantern line", "lights", { reach: 2.5 }),
+  P("caverns", "cave_mushrooms", "Cave mushrooms", "plants", { reach: 0.6 }),
+  P("caverns", "glow_ferns", "Glowing ferns", "plants", { reach: 0.8 }),
+  P("caverns", "crystal_flowers", "Crystal flowers", "plants", { reach: 0.4 }),
+  P("caverns", "glow_threads", "Glow-worm threads", "creatures", { lift: 2.4, reach: 0.5 }),
+  P("caverns", "bat_roost", "Bat roost", "creatures", { reach: 1.2 }),
+  P("caverns", "miner_tent", "Miner's tent", "buildings", { reach: 1.6 }),
+  P("caverns", "dwarf_door", "Dwarf's door", "buildings", { reach: 2.0 }),
+  P("caverns", "campfire_kettle", "Campfire and kettle", "odds", { reach: 1.4 }),
+  P("caverns", "crate_stack", "Crates", "odds", { reach: 0.9 }),
+  P("caverns", "barrels", "Barrels", "odds", { reach: 0.8 }),
+  P("caverns", "pickaxe_rack", "Pickaxe rack", "odds", { reach: 0.9 }),
+  P("caverns", "rail_buffer", "Rail buffer", "odds", { reach: 0.8 }),
 ];
 
 const CLOUD: CatalogPart[] = [
@@ -247,14 +280,14 @@ const pick = (names: string[]) => [...HOMESTEAD, ...GREENERY].filter((p) => name
 /** What each world's makers find in the catalogue (their own world's kit first, odds and ends after). */
 export const CATALOG: Record<World, CatalogPart[]> = {
   meadow: [...MEADOW, ...HOMESTEAD, ...GREENERY, ...ODDS],
-  crystal: [...CRYSTAL, ...CAMP, ...pick(["barrel", "crate", "crates_stack", "woodpile", "bucket", "cart", "log_bench", "fern", "ivy_hang", "ivy_short"]), ...ODDS],
+  crystal: [...CRYSTAL, ...CAVERNS, ...CAMP, ...pick(["barrel", "crate", "crates_stack", "woodpile", "bucket", "cart", "log_bench", "fern", "ivy_hang", "ivy_short"]), ...ODDS],
   cloud: [...CLOUD, ...TERRACE, ...pick(["barrel", "crate", "crates_stack", "bucket", "flower_pot", "flower_pot_b", "planter", "bush_b", "lupins", "ivy_hang", "ivy_short"]), ...ODDS],
   mushroom: [...MUSHROOM, ...pick(["barrel", "crate", "crates_stack", "bucket", "log_bench", "woodpile"]), ...ODDS],
   cove: [...COVE, ...pick(["barrel", "crate", "crates_stack", "bucket", "log_bench"]), ...ODDS],
 };
 
 /** Every part of every world (for "other worlds" and for looking a placed prop up). */
-export const ALL_PARTS: CatalogPart[] = [...MEADOW, ...CRYSTAL, ...CLOUD, ...MUSHROOM, ...COVE, ...ODDS, ...HOMESTEAD, ...GREENERY, ...TERRACE, ...CAMP];
+export const ALL_PARTS: CatalogPart[] = [...MEADOW, ...CRYSTAL, ...CAVERNS, ...CLOUD, ...MUSHROOM, ...COVE, ...ODDS, ...HOMESTEAD, ...GREENERY, ...TERRACE, ...CAMP];
 
 /** The catalogue entry for a placed prop ("props_meadow" or "meadow"), if it's listed. */
 export function catalogEntry(kit: string, part: string): CatalogPart | undefined {
@@ -267,8 +300,11 @@ export function propFootprints(props: { kit: string; part: string; at: [number, 
   return (props ?? []).map((p) => ({ x: p.at[0], z: p.at[1], r: (catalogEntry(p.kit, p.part)?.reach ?? 1.2) * (p.scale ?? 1) }));
 }
 
-/** Pieces that belong with a part (sharing its pivot, or mounted on a hub), and how they move. */
-const WITH: Record<string, { part: string; hub?: string; move?: PieceMotion }[]> = {
+/**
+ * Pieces that belong with a part (sharing its pivot, or mounted on a hub; `glow`: it only glows, no
+ * shadow; `move`: how it moves, world/kitMovers.ts).
+ */
+const WITH: Record<string, { part: string; hub?: string; glow?: boolean; move?: PieceMotion }[]> = {
   windmill_body: [{ part: "windmill_blades", hub: "windmill_hub" }],
   cottage: [{ part: "cottage_window" }],
   mushroom_house_a: [{ part: "mushroom_house_a_window" }],
@@ -278,6 +314,10 @@ const WITH: Record<string, { part: string; hub?: string; move?: PieceMotion }[]>
   beach_hut: [{ part: "beach_hut_window" }],
   beach_hut_b: [{ part: "beach_hut_b_window" }],
   lantern_string_frame: [{ part: "lantern_string_bulbs" }],
+  crystal_pool: [{ part: "crystal_pool_glow", glow: true }],
+  light_fall: [{ part: "light_fall_glow", glow: true }],
+  campfire_kettle: [{ part: "campfire_kettle_glow", glow: true }],
+  dwarf_door: [{ part: "dwarf_door_window", glow: true }],
   frog: [{ part: "frog_sac" }],
   // The Cloud Sea's moving pieces (world/kitMovers.ts moves them).
   bell_tower: [{ part: "bell_tower_bell", hub: "bell_hub", move: { kind: "swing", axis: "x", speed: 1.5, amp: 0.14 } }],
@@ -298,6 +338,7 @@ export function assemblePart(parts: Map<string, Object3D> | undefined, name: str
     const hub = w.hub ? parts?.get(w.hub) : null;
     if (hub) piece.position.copy(hub.position);
     if (w.part === "windmill_blades") piece.userData.dynamic = true;
+    if (w.glow) piece.traverse((c) => ((c as Mesh).isMesh ? ((c as Mesh).castShadow = false) : null));
     if (w.move) {
       piece.userData.dynamic = true;
       piece.userData.motion = { ...w.move };

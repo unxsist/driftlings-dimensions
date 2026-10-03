@@ -3,9 +3,10 @@ import { loadKit, type KitName } from "./kits";
 import { assemblePart } from "./kitCatalog";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { lighthouseLamp } from "./lighthouse";
+import { livenMerge } from "./cavernGlow";
 import type { PropPlacement } from "./worldDefs";
 
-const KITS: KitName[] = ["meadow", "crystal", "cloud", "mushroom", "items", "clutter",
+const KITS: KitName[] = ["meadow", "crystal", "caverns", "cloud", "mushroom", "items", "clutter",
   "cove",
 ];
 
@@ -43,6 +44,7 @@ export async function placeProps(props: PropPlacement[], heightAt: (x: number, z
       if (lamp) group.add(lamp);
     }
   }
-  if (group.children.length) mergeStatic(group);
+  // The Crystal Caverns' glowing parts keep glowing live (gems shimmer, flames flicker…).
+  if (group.children.length) (kits.some((k) => k === "crystal" || k === "caverns") ? livenMerge : mergeStatic)(group);
   return group;
 }

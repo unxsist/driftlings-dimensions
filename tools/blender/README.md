@@ -29,6 +29,7 @@ node tools/blender/inspect_glb.mjs apps/game/public/assets/*.glb   # names, tris
 | `compare_v4b.py` | V4 readability check: the first V4 (`--v4a`) vs the readable V4 at in-game size (`previews/v4b_readability.png`) |
 | `props_tree.py` | tree + `tex/leaf.png` |
 | `props_rocks.py`, `props_mushrooms.py`, `props_flowers.py` (flowers + butterfly), `props_bridge.py` | props |
+| `props_farisles.py` | the far islands in the sky (`farisles.glb`): castle village, windmill hamlet, temple, spire, forest isle and small ones, each with `*_window` glass and `*_fall<k>` waterfall lips; `COLOR_0` = albedo × occlusion, alpha = surface class |
 | `inspect_glb.mjs` | GLB verifier (plain Node, no deps) |
 
 ## Conventions

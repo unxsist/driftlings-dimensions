@@ -4,6 +4,7 @@
 // spirit bridge there is lit and a guide points to it); south crosses low spirit glass to a
 // second bounce that joins the way up.
 {
+  format: 2,
   id: "v3-moonlit-spires",
   name: "Moonlit Spires",
   world: "mushroom",
@@ -69,5 +70,13 @@
     // A guide at the fork sends everyone south; the next one carries a lantern to the glass.
     { driftling: 0, guide: "a", point: "a2" },
     { driftling: 1, skill: "lantern" },
+  ],
+  // Dressing (the Mushroom Forest art pass): an old hollow tree, a treehouse on the high caps, a moss curtain, a fairy ring, a log.
+  props: [
+    { kit: 'mushroom', part: 'hollow_tree', at: [34.8, 36.6], rot: 121, scale: 0.95 },
+    { kit: 'mushroom', part: 'treehouse', at: [48.1, 29.9], rot: -125, scale: 0.95 },
+    { kit: 'mushroom', part: 'moss_curtain', at: [17, 46.7], rot: 115 },
+    { kit: 'mushroom', part: 'fairy_ring', at: [55.5, 29.1], rot: 0 },
+    { kit: 'mushroom', part: 'mossy_log', at: [28.9, 47.5], rot: -9 },
   ],
 }

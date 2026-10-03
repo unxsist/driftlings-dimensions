@@ -49,6 +49,7 @@ node tools/blender/inspect_glb.mjs apps/game/public/assets/*.glb   # names, tris
 | tree `trunk`/`canopy`/`leaves` | canopy darker inside and lighter/warmer at the tips; bark darker at the roots | **wind weight**: 0 at the trunk base up to 1 at the canopy rim (for vertex sway) |
 | rocks | mottling + contact darkening | **moss mask** (tops) |
 | mushrooms | tint | **emissive mask**: 1 on the gills, 0.35 on the cap dots (glow at dusk) |
+| mushroom kit, `vfelt` / `vsoft` / `vglow` parts | the colour itself (× baked AO, except on `vglow`) | **sway**, inverted: 1 still, lower sways more (the game moves it in the vertex shader, `world/kitLife.ts`) |
 | flowers | tint | **wind weight**: 0 at the root up to 1 at the head |
 | bridge / plank | per-plank tint, grain | **edge mask**: 1 at plank edges and ends |
 | butterfly wings | the full wing pattern (the wing material is white) | 0 |
@@ -230,3 +231,5 @@ Review sheets: `docs/gateE/art/*.jpg`. Scripts print `TRIS` and `HUB` lines; hub
 | `props_cloud_e.py` (via `props_cloud.py`) | `updraft_vent` + `vent_hub`, `kite_post` | Rune swirls use the kit's emissive `rune`. |
 | `props_items.py` | `kite`, `kite_back` | `kite`: grip at the origin like the other hand items. `kite_back`: origin at V5's slot_back head (outfit convention). |
 | `props_mushroom_e.py` (via `props_mushroom.py`) | `mushroom_house_a/b/c` + `*_window`, `lantern_string_frame` + `lantern_string_bulbs`, `lantern_string_a_hub` / `_b_hub`, `glow_fence` | Window parts share the house's pivot (emissive `window_glow`, lantern paper `glow`). `lantern_string` itself is unchanged. |
+| `props_mushroom_f.py` (via `props_mushroom.py`) | `toadstool_indigo`, `toadstool_amber`, `toadstool_trio`, `parasol_mushroom`, `shelf_trunk`, `puffballs`, `coral_fungi`, `fairy_ring`, `mossy_log`, `moss_curtain`, `glow_flowers`, `glow_vines`, `cap_cluster`, `frog` + `frog_sac`, `snail`, `moth_body` + `moth_wing` | Drawn with three shared materials: `vfelt` (felt), `vsoft` (felt with a soft glow), `vglow` (glow), all coloured by COLOR_0, so a whole island of them is three batches. Temporary per-colour materials (`tm()`) are baked into COLOR_0 by `finish_t()`. |
+| `props_mushroom_g.py` (via `props_mushroom.py`) | `hollow_tree`, `treehouse`, `market_stall`, `tea_table`, `well`, `little_bridge`, `lantern_garland`, `firefly_jar`, `wind_bells`, `lily_pond` + `lily_pond_pad_hub` | The same three materials. Lanterns, chimes and moss strands carry sway weights. |

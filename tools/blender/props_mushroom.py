@@ -1245,6 +1245,7 @@ def setup_previews():
     except Exception as e:
         print("look:", e)
     add_bloom()
+    F.preview_glow()
 
 
 def render_part(ob, direction, scale):
@@ -1265,8 +1266,11 @@ def render_part(ob, direction, scale):
 def main():
     ensure_dirs()
     reset()
+    global MATS
     M = make_materials()
     E.materials(M)
+    F.materials(M)
+    MATS = M
     objs = []
     for name, fn in PARTS:
         if ONLY and name not in ONLY:
@@ -1304,6 +1308,11 @@ def main():
 
 import props_mushroom_e as E      # noqa: E402  (Gate E: mushroom village houses, lantern string hubs, glow fence)
 E.register(sys.modules[__name__])
+import props_mushroom_f as F      # noqa: E402  (the forest come alive: new giants, the forest floor, creatures)
+F.register(sys.modules[__name__])
+import props_mushroom_g as G      # noqa: E402  (the villages lived in: a hollow tree, a treehouse, a stall, tea, a well, a pond…)
+G.register(sys.modules[__name__], F)
+MATS = {}
 
 
 if __name__ == "__main__":

@@ -22,6 +22,8 @@ export interface CatalogPart {
   lift?: number;
   /** A typical size when first placed (default 1). */
   scale?: number;
+  /** How far it spreads round its pivot at size 1 (default 1.2): scattered props keep clear of it. */
+  reach?: number;
 }
 
 export const SHELVES: { id: Shelf; name: string }[] = [
@@ -102,6 +104,31 @@ const MUSHROOM: CatalogPart[] = [
   P("mushroom", "glow_plants", "Glow plants", "plants"),
   P("mushroom", "shelf_fungi", "Shelf fungi", "plants"),
   P("mushroom", "moss_rock", "Mossy rock", "rocks"),
+  P("mushroom", "toadstool_indigo", "Indigo toadstool", "trees", { reach: 2.2 }),
+  P("mushroom", "toadstool_amber", "Orange toadstools", "trees", { reach: 2.2 }),
+  P("mushroom", "toadstool_trio", "Bell caps", "trees", { reach: 1.6 }),
+  P("mushroom", "parasol_mushroom", "Green parasol", "trees", { reach: 1.4 }),
+  P("mushroom", "hollow_tree", "Hollow tree", "trees", { reach: 2.6 }),
+  P("mushroom", "treehouse", "Treehouse", "buildings", { reach: 2.4 }),
+  P("mushroom", "market_stall", "Market stall", "buildings", { reach: 1.6 }),
+  P("mushroom", "well", "Well", "buildings", { reach: 1.3 }),
+  P("mushroom", "little_bridge", "Little bridge", "buildings", { reach: 1.7 }),
+  P("mushroom", "tea_table", "Tea party", "odds", { reach: 1.1 }),
+  P("mushroom", "lantern_garland", "Lantern garland", "lights", { reach: 3.2 }),
+  P("mushroom", "firefly_jar", "Firefly jars", "lights"),
+  P("mushroom", "wind_bells", "Wind bells", "lights"),
+  P("mushroom", "lily_pond", "Lily pond", "plants", { reach: 1.9 }),
+  P("mushroom", "glow_flowers", "Glow flowers", "plants"),
+  P("mushroom", "glow_vines", "Glow vines", "plants"),
+  P("mushroom", "coral_fungi", "Coral fungi", "plants"),
+  P("mushroom", "puffballs", "Puffballs", "plants"),
+  P("mushroom", "cap_cluster", "Toadstool cluster", "plants"),
+  P("mushroom", "fairy_ring", "Fairy ring", "plants", { reach: 1.6 }),
+  P("mushroom", "moss_curtain", "Moss curtain", "plants", { reach: 1.8 }),
+  P("mushroom", "shelf_trunk", "Fungus trunk", "trees"),
+  P("mushroom", "mossy_log", "Mossy log", "rocks", { reach: 1.4 }),
+  P("mushroom", "frog", "Frog", "creatures"),
+  P("mushroom", "snail", "Snail", "creatures"),
 ];
 
 /** Coral Cove (props_cove.py). */
@@ -194,6 +221,11 @@ export function catalogEntry(kit: string, part: string): CatalogPart | undefined
   return ALL_PARTS.find((p) => p.kit === k && p.part === part);
 }
 
+/** Where a level's hand-placed props stand and how far they spread (for keeping other props clear). */
+export function propFootprints(props: { kit: string; part: string; at: [number, number]; scale?: number }[] | undefined): { x: number; z: number; r: number }[] {
+  return (props ?? []).map((p) => ({ x: p.at[0], z: p.at[1], r: (catalogEntry(p.kit, p.part)?.reach ?? 1.2) * (p.scale ?? 1) }));
+}
+
 /** Pieces that belong with a part (sharing its pivot, or mounted on a hub). */
 const WITH: Record<string, { part: string; hub?: string }[]> = {
   windmill_body: [{ part: "windmill_blades", hub: "windmill_hub" }],
@@ -205,6 +237,7 @@ const WITH: Record<string, { part: string; hub?: string }[]> = {
   beach_hut: [{ part: "beach_hut_window" }],
   beach_hut_b: [{ part: "beach_hut_b_window" }],
   lantern_string_frame: [{ part: "lantern_string_bulbs" }],
+  frog: [{ part: "frog_sac" }],
 };
 
 /** A fresh copy of a kit part with its pieces put on (null if the kit or part isn't there). */

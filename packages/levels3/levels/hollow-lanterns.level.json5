@@ -9,6 +9,7 @@
 // off the old ledge). One lantern lights every glass it walks onto. Thirty Driftlings; the
 // boardwalk takes twelve, so the rest must come round through the stem.
 {
+  format: 2,
   id: 'v3-hollow-lanterns',
   name: 'Hollow Lanterns',
   world: 'mushroom',
@@ -109,5 +110,14 @@
     { driftling: 13, skill: 'bomber', near: 'wall', within: 5.6 },
     // When the last has gone by, the guide follows them through the stem.
     { driftling: 0, release: true, after: { tick: 2800 } },
+  ],
+  // Dressing (the Mushroom Forest art pass): the hollow tree the level is named for, a treehouse, a moss curtain, a fairy ring, a log, jars of fireflies.
+  props: [
+    { kit: 'mushroom', part: 'hollow_tree', at: [53.5, 32.6], rot: 121 },
+    { kit: 'mushroom', part: 'treehouse', at: [11.5, 36.5], rot: 8, scale: 0.95 },
+    { kit: 'mushroom', part: 'moss_curtain', at: [36.7, 27.2], rot: 135 },
+    { kit: 'mushroom', part: 'fairy_ring', at: [12.9, 29.5], rot: 0 },
+    { kit: 'mushroom', part: 'mossy_log', at: [21.3, 37.3], rot: 17 },
+    { kit: 'mushroom', part: 'firefly_jar', at: [49.3, 26.4], rot: -176, scale: 1.2 },
   ],
 }

@@ -86,7 +86,7 @@ export interface WorldStyle {
   reverb: number;
   /** echo send 0..1 */
   echo: number;
-  ambience?: "rain" | "wind" | "cave" | "night";
+  ambience?: "rain" | "wind" | "cave" | "night" | "waves";
   /** overall loudness trim for this world (default 1) */
   mix?: number;
 }

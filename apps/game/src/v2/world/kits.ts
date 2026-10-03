@@ -1,13 +1,15 @@
 import { Box3, Color, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three/webgpu";
 import { loadModel } from "../gfx/assets";
-import { livingMaterial } from "./livingMaterials";
+import { livenKitMaterial } from "./kitLife";
 
 /**
  * The Blender prop kits (tools/blender/props_<kit>.py → /assets/<kit>.glb): named parts, each
  * with its pivot at the base centre. Loaded once, cloned per use. A kit that isn't there (yet)
  * just yields nothing, and callers fall back to their own simple shapes.
  */
-export type KitName = "meadow" | "crystal" | "cloud" | "mushroom" | "items" | "galaxy" | "clutter";
+export type KitName = "meadow" | "crystal" | "cloud" | "mushroom" | "items" | "galaxy" | "clutter"
+  // Coral Cove: the world kit, and the raft gear (small, so any level can carry rafts).
+  | "cove" | "raft";
 
 const cache = new Map<KitName, Promise<Map<string, Object3D>>>();
 
@@ -33,13 +35,13 @@ function prepare(root: Object3D) {
       // Glowing bits: let them bloom a little.
       if (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.05) mat.emissiveIntensity = Math.max(mat.emissiveIntensity ?? 1, 2.2);
     }
-    // Silk flutters and water flows (world/livingMaterials.ts): their moving stand-ins, shared.
-    const living = mats.map((mat) => livingMaterial(mat as MeshStandardMaterial));
-    if (living.some(Boolean)) {
-      const swapped = mats.map((mat, k) => living[k] ?? mat);
-      for (const mat of swapped) kitShared.add(mat);
-      m.material = Array.isArray(m.material) ? swapped : swapped[0]!;
-    }
+    // Vertex-coloured felt and glow (they breathe and sway): world/kitLife.ts.
+    const live = (mt: MeshStandardMaterial) => {
+      const l = livenKitMaterial(mt);
+      if (l) kitShared.add(l);
+      return l ?? mt;
+    };
+    m.material = Array.isArray(m.material) ? (m.material as MeshStandardMaterial[]).map(live) : live(m.material as MeshStandardMaterial);
   });
 }
 

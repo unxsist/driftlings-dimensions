@@ -11,7 +11,7 @@ Silk flutters in the game (world/livingMaterials.ts): give each cloth piece a FL
 vertex (0 where it's tied on, 1 at the free edge) with `silk_sheet(..., weight=)` or `flutter()`;
 it's exported as 1 - alpha of COLOR_0. Everything else has alpha 1 (still).
 
-Water: M["water"] surfaces flow and ripple in the game (the material is swapped by name).
+Water: M["water"] (material `fountain_water`) surfaces flow and ripple in the game (swapped by name).
 Glow: M["glow_warm"] is a warm lantern glow (emissive, no AO), M["rune"] the violet-blue rune glow.
 Gold: M["gold"] is the gold trim (metallic, so it keeps a material of its own).
 
@@ -76,7 +76,7 @@ def add_materials(M):
         M["s_" + k] = s
     M["gold"] = pbr("gold", srgb("#f7b52c"), rough=0.3, metal=0.6)
     M["glow_warm"] = pbr("glow_warm", srgb("#ffd27a"), rough=0.5, emissive=srgb("#ffb444"))
-    M["water"] = pbr("water", srgb("#3cb4f2"), rough=0.08)
+    M["water"] = pbr("fountain_water", srgb("#3cb4f2"), rough=0.08)
     return M
 
 

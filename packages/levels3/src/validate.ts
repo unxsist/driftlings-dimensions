@@ -34,6 +34,7 @@ export const WORLD_KINDS: Record<World, readonly EdgeKind[]> = {
   crystal: ["walk", "bridge", "tunnel", "dig", "blast", "drop", "climb", "lift", "crumble", "gate", "cart", "door", "rune"],
   cloud: ["walk", "bridge", "tunnel", "dig", "blast", "drop", "climb", "lift", "crumble", "gate", "gust", "updraft"],
   mushroom: ["walk", "bridge", "tunnel", "dig", "blast", "drop", "climb", "lift", "crumble", "gate", "spirit", "bounce"],
+  cove: ["walk", "bridge", "tunnel", "dig", "blast", "drop", "climb", "lift", "crumble", "gate", "tide", "lagoon"],
 };
 
 const WORLDS = Object.keys(WORLD_KINDS) as World[];
@@ -47,6 +48,7 @@ const KIND_WORD: Partial<Record<EdgeKind, string>> = {
   walk: "path", bridge: "bridge gap", tunnel: "tunnel wall", dig: "dig floor", blast: "crumbly wall", drop: "drop", climb: "climbing wall",
   lift: "lift", spirit: "spirit bridge", bounce: "bounce mushroom", cart: "mine cart", gust: "gust", crumble: "crumbling path", gate: "gate",
   door: "crystal door", rune: "rune", updraft: "updraft",
+  tide: "tide crossing", lagoon: "lagoon",
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -72,7 +74,7 @@ export function validate(spec: LevelSpec): Problem[] {
   if (typeof s.name !== "string" || !s.name.trim()) err("name", "Give the level a name.");
   else if (s.name.length > CAPS.name) err("name", `Keep the name to ${CAPS.name} letters or fewer.`);
   if (s.hint !== undefined && (typeof s.hint !== "string" || s.hint.length > CAPS.hint)) err("hint", `Keep the hint to ${CAPS.hint} letters or fewer.`);
-  if (!WORLDS.includes(s.world as World)) err("world", "Pick a world: Meadow, Crystal Caverns, Cloud Sea or Mushroom Forest.");
+  if (!WORLDS.includes(s.world as World)) err("world", "Pick a world: Meadow, Crystal Caverns, Cloud Sea, Mushroom Forest or Coral Cove.");
   const world = WORLDS.includes(s.world as World) ? (s.world as World) : null;
   if (s.meta !== undefined) {
     const m = s.meta;
@@ -205,6 +207,15 @@ export function validate(spec: LevelSpec): Problem[] {
       if (!lightNames.has(String(e.power))) err("power", `Path ${k + 1} is powered by ${q(String(e.power))}, but that isn't a light point (a beacon, or a point on a light lane).`, t);
     }
     if (kind === "lift" && e.power !== undefined && e.stone) warn("power-stone", "A lift with power doesn't need a float stone too.", t);
+    // Tide crossings: a cycle of 2 s to 2 min, dry for part of it.
+    if (e.tide !== undefined) {
+      const td = e.tide;
+      if (kind !== "tide") warn("tide-kind", "Only a tide crossing has a tide: this path ignores it.", t);
+      else if (!isObj(td) || !isNum(td.period) || !isNum(td.dry) || (td.phase !== undefined && !isNum(td.phase))) err("tide", "A tide needs a period and a dry time, in seconds.", t);
+      else if (td.period < 2 || td.period > 120) err("tide", "A tide comes and goes every 2 to 120 seconds.", t);
+      else if (td.dry < 0.5 || td.dry > td.period - 0.5) err("tide", "The sandbar must be dry for part of the tide, and under water for the rest.", t);
+      else if (td.phase !== undefined && (td.phase < 0 || td.phase >= td.period)) err("tide", "A tide's phase runs from 0 up to its period.", t);
+    }
     if (kind === "updraft" && ok && isNum((nodes[e.to as string] as Record<string, unknown>).h) && isNum((nodes[e.from as string] as Record<string, unknown>).h) && (nodes[e.to as string] as { h: number }).h <= (nodes[e.from as string] as { h: number }).h) {
       warn("updraft-down", "An updraft only carries Driftlings up: make its far end higher.", t);
     }

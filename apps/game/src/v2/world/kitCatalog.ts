@@ -1,7 +1,7 @@
 import type { Object3D } from "three/webgpu";
 import type { World } from "@driftlings/levels3";
 import { partNow, type KitName } from "./kits";
-import type { Life } from "./kitLife";
+import type { PieceMotion } from "./kitMovers";
 
 /**
  * Every kit part a level's maker can place by hand (LevelSpec v2 `props`), with a friendly name
@@ -23,6 +23,8 @@ export interface CatalogPart {
   lift?: number;
   /** A typical size when first placed (default 1). */
   scale?: number;
+  /** How far it spreads round its pivot at size 1 (default 1.2): scattered props keep clear of it. */
+  reach?: number;
 }
 
 export const SHELVES: { id: Shelf; name: string }[] = [
@@ -143,6 +145,59 @@ const MUSHROOM: CatalogPart[] = [
   P("mushroom", "glow_plants", "Glow plants", "plants"),
   P("mushroom", "shelf_fungi", "Shelf fungi", "plants"),
   P("mushroom", "moss_rock", "Mossy rock", "rocks"),
+  P("mushroom", "toadstool_indigo", "Indigo toadstool", "trees", { reach: 2.2 }),
+  P("mushroom", "toadstool_amber", "Orange toadstools", "trees", { reach: 2.2 }),
+  P("mushroom", "toadstool_trio", "Bell caps", "trees", { reach: 1.6 }),
+  P("mushroom", "parasol_mushroom", "Green parasol", "trees", { reach: 1.4 }),
+  P("mushroom", "hollow_tree", "Hollow tree", "trees", { reach: 2.6 }),
+  P("mushroom", "treehouse", "Treehouse", "buildings", { reach: 2.4 }),
+  P("mushroom", "market_stall", "Market stall", "buildings", { reach: 1.6 }),
+  P("mushroom", "well", "Well", "buildings", { reach: 1.3 }),
+  P("mushroom", "little_bridge", "Little bridge", "buildings", { reach: 1.7 }),
+  P("mushroom", "tea_table", "Tea party", "odds", { reach: 1.1 }),
+  P("mushroom", "lantern_garland", "Lantern garland", "lights", { reach: 3.2 }),
+  P("mushroom", "firefly_jar", "Firefly jars", "lights"),
+  P("mushroom", "wind_bells", "Wind bells", "lights"),
+  P("mushroom", "lily_pond", "Lily pond", "plants", { reach: 1.9 }),
+  P("mushroom", "glow_flowers", "Glow flowers", "plants"),
+  P("mushroom", "glow_vines", "Glow vines", "plants"),
+  P("mushroom", "coral_fungi", "Coral fungi", "plants"),
+  P("mushroom", "puffballs", "Puffballs", "plants"),
+  P("mushroom", "cap_cluster", "Toadstool cluster", "plants"),
+  P("mushroom", "fairy_ring", "Fairy ring", "plants", { reach: 1.6 }),
+  P("mushroom", "moss_curtain", "Moss curtain", "plants", { reach: 1.8 }),
+  P("mushroom", "shelf_trunk", "Fungus trunk", "trees"),
+  P("mushroom", "mossy_log", "Mossy log", "rocks", { reach: 1.4 }),
+  P("mushroom", "frog", "Frog", "creatures"),
+  P("mushroom", "snail", "Snail", "creatures"),
+];
+
+/** Coral Cove (props_cove.py). */
+const COVE: CatalogPart[] = [
+  P("cove", "palm_a", "Palm", "trees"),
+  P("cove", "palm_b", "Tall leaning palm", "trees"),
+  P("cove", "palm_short", "Young palm", "trees"),
+  P("cove", "lighthouse", "Lighthouse", "buildings"),
+  P("cove", "beach_hut", "Beach hut", "buildings"),
+  P("cove", "beach_hut_b", "Striped beach hut", "buildings"),
+  P("cove", "boardwalk", "Boardwalk", "buildings"),
+  P("cove", "pier", "Pier", "buildings"),
+  P("cove", "hammock", "Hammock", "buildings"),
+  P("cove", "parasol", "Beach parasol", "odds"),
+  P("cove", "rowboat", "Rowboat", "odds"),
+  P("cove", "buoy", "Buoy", "odds"),
+  P("cove", "sandcastle", "Sandcastle", "odds"),
+  P("cove", "tide_post", "Tide post", "odds"),
+  P("cove", "tiki_lantern", "Tiki lantern", "lights"),
+  P("cove", "coral_a", "Branching coral", "plants"),
+  P("cove", "coral_b", "Fan coral", "plants"),
+  P("cove", "coral_c", "Cushion coral", "plants"),
+  P("cove", "dune_grass", "Dune grass", "plants"),
+  P("cove", "tidepool_rocks", "Tide pool", "rocks"),
+  P("cove", "driftwood", "Driftwood", "rocks"),
+  P("cove", "shells", "Shells", "creatures"),
+  P("cove", "starfish", "Starfish", "creatures"),
+  P("cove", "crab", "Crab", "creatures"),
 ];
 
 const ODDS: CatalogPart[] = [
@@ -195,10 +250,11 @@ export const CATALOG: Record<World, CatalogPart[]> = {
   crystal: [...CRYSTAL, ...CAMP, ...pick(["barrel", "crate", "crates_stack", "woodpile", "bucket", "cart", "log_bench", "fern", "ivy_hang", "ivy_short"]), ...ODDS],
   cloud: [...CLOUD, ...TERRACE, ...pick(["barrel", "crate", "crates_stack", "bucket", "flower_pot", "flower_pot_b", "planter", "bush_b", "lupins", "ivy_hang", "ivy_short"]), ...ODDS],
   mushroom: [...MUSHROOM, ...pick(["barrel", "crate", "crates_stack", "bucket", "log_bench", "woodpile"]), ...ODDS],
+  cove: [...COVE, ...pick(["barrel", "crate", "crates_stack", "bucket", "log_bench"]), ...ODDS],
 };
 
 /** Every part of every world (for "other worlds" and for looking a placed prop up). */
-export const ALL_PARTS: CatalogPart[] = [...MEADOW, ...CRYSTAL, ...CLOUD, ...MUSHROOM, ...ODDS, ...HOMESTEAD, ...GREENERY, ...TERRACE, ...CAMP];
+export const ALL_PARTS: CatalogPart[] = [...MEADOW, ...CRYSTAL, ...CLOUD, ...MUSHROOM, ...COVE, ...ODDS, ...HOMESTEAD, ...GREENERY, ...TERRACE, ...CAMP];
 
 /** The catalogue entry for a placed prop ("props_meadow" or "meadow"), if it's listed. */
 export function catalogEntry(kit: string, part: string): CatalogPart | undefined {
@@ -206,21 +262,30 @@ export function catalogEntry(kit: string, part: string): CatalogPart | undefined
   return ALL_PARTS.find((p) => p.kit === k && p.part === part);
 }
 
+/** Where a level's hand-placed props stand and how far they spread (for keeping other props clear). */
+export function propFootprints(props: { kit: string; part: string; at: [number, number]; scale?: number }[] | undefined): { x: number; z: number; r: number }[] {
+  return (props ?? []).map((p) => ({ x: p.at[0], z: p.at[1], r: (catalogEntry(p.kit, p.part)?.reach ?? 1.2) * (p.scale ?? 1) }));
+}
+
 /** Pieces that belong with a part (sharing its pivot, or mounted on a hub), and how they move. */
-const WITH: Record<string, { part: string; hub?: string; life?: Life }[]> = {
+const WITH: Record<string, { part: string; hub?: string; move?: PieceMotion }[]> = {
   windmill_body: [{ part: "windmill_blades", hub: "windmill_hub" }],
   cottage: [{ part: "cottage_window" }],
   mushroom_house_a: [{ part: "mushroom_house_a_window" }],
   mushroom_house_b: [{ part: "mushroom_house_b_window" }],
   mushroom_house_c: [{ part: "mushroom_house_c_window" }],
+  lighthouse: [{ part: "lighthouse_window" }],
+  beach_hut: [{ part: "beach_hut_window" }],
+  beach_hut_b: [{ part: "beach_hut_b_window" }],
   lantern_string_frame: [{ part: "lantern_string_bulbs" }],
-  // The Cloud Sea's moving pieces (world/kitLife.ts moves them).
-  bell_tower: [{ part: "bell_tower_bell", hub: "bell_hub", life: { kind: "swing", axis: "x", speed: 1.5, amp: 0.1 } }],
-  turbine: [{ part: "turbine_rotor", hub: "turbine_hub", life: { kind: "spin", axis: "z", speed: 0.22 } }],
-  weather_vane: [{ part: "weather_vane_arrow", hub: "vane_hub", life: { kind: "vane", axis: "y", speed: 0.25, amp: 0.35 } }],
-  chime_post: [{ part: "chime_post_chimes", hub: "chime_hub", life: { kind: "swing", axis: "z", speed: 1.3, amp: 0.09 } }],
-  airship: [{ part: "airship_prop", hub: "airship_hub", life: { kind: "spin", axis: "x", speed: 1.6 } }],
-  balloon_tether: [{ part: "balloon", hub: "tether_hub", life: { kind: "bob", speed: 0.7, amp: 0.18 } }],
+  frog: [{ part: "frog_sac" }],
+  // The Cloud Sea's moving pieces (world/kitMovers.ts moves them).
+  bell_tower: [{ part: "bell_tower_bell", hub: "bell_hub", move: { kind: "swing", axis: "x", speed: 1.5, amp: 0.14 } }],
+  turbine: [{ part: "turbine_rotor", hub: "turbine_hub", move: { kind: "spin", axis: "z", speed: 0.22 } }],
+  weather_vane: [{ part: "weather_vane_arrow", hub: "vane_hub", move: { kind: "vane", axis: "y", speed: 0.25, amp: 0.35 } }],
+  chime_post: [{ part: "chime_post_chimes", hub: "chime_hub", move: { kind: "swing", axis: "z", speed: 1.3, amp: 0.09 } }],
+  airship: [{ part: "airship_prop", hub: "airship_hub", move: { kind: "spin", axis: "x", speed: 1.6 } }],
+  balloon_tether: [{ part: "balloon", hub: "tether_hub", move: { kind: "bob", speed: 0.7, amp: 0.18 } }],
 };
 
 /** A fresh copy of a kit part with its pieces put on (null if the kit or part isn't there). */
@@ -233,9 +298,9 @@ export function assemblePart(parts: Map<string, Object3D> | undefined, name: str
     const hub = w.hub ? parts?.get(w.hub) : null;
     if (hub) piece.position.copy(hub.position);
     if (w.part === "windmill_blades") piece.userData.dynamic = true;
-    if (w.life) {
+    if (w.move) {
       piece.userData.dynamic = true;
-      piece.userData.life = { ...w.life };
+      piece.userData.motion = { ...w.move };
     }
     o.add(piece);
   }

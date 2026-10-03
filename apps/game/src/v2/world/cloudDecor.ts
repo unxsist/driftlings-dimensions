@@ -6,7 +6,7 @@ import { mergeStatic } from "../gfx/mergeStatic";
 import { settings } from "../ui/settings";
 import { makePetals } from "./petals";
 import type { Landmarks } from "./village";
-import type { Standing } from "./homestead";
+import type { Footprint, Standing } from "./homestead";
 import type { WorldDef } from "./worldDefs";
 
 /**
@@ -18,12 +18,14 @@ import type { WorldDef } from "./worldDefs";
  * by and kites fly on long strings from its rim.
  *
  * Everything on the island keeps off the paths, the junctions and the cliffs' lips, and is merged
- * into a few meshes (silk and water keep moving in their shaders, world/livingMaterials.ts; rotors,
- * bells and vanes are moved by world/kitLife.ts). The sky life is a handful of single-material
+ * into a few meshes (silk and water keep moving in their shaders, world/kitLife.ts; rotors, bells
+ * and vanes are moved by world/kitMovers.ts). The sky life is a handful of single-material
  * objects that cast no shadow. At most three small lights (braziers, the rotunda's lantern).
  */
 export interface CloudDecor {
   group: Group;
+  /** What the gardens put where (for the scatter and the homesteads to keep clear of). */
+  standing: Standing[];
   update(dt: number): void;
 }
 
@@ -45,11 +47,10 @@ const MAX_LIGHTS = 3;
 const VIEW = { x: Math.sin(0.8), z: Math.cos(0.8) };
 
 /**
- * Dress a Cloud Sea island. `standing`: what already stands on it (trees, rocks, the scatter, the
- * level's props): the gardens keep clear of it, and add their own footprints to it (the homesteads,
- * world/homestead.ts, come after and keep clear of them).
+ * Dress a Cloud Sea island, clear of what stands on it already (`around`: rocks, the level's own
+ * props). What it places comes back as `standing`.
  */
-export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDist: (x: number, z: number) => number, marks?: Landmarks, standing: Standing[] = []): Promise<CloudDecor | null> {
+export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDist: (x: number, z: number) => number, marks?: Landmarks, around: Footprint[] = []): Promise<CloudDecor | null> {
   const parts = await loadKit("cloud");
   if (!["rotunda", "banner_silk", "pennant_string"].some((n) => parts.has(n))) return null;
   const g = new Group();
@@ -69,7 +70,8 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
   const taken: { x: number; z: number; r: number }[] = def.trees.map(([x, z]) => ({ x, z, r: 1.6 }));
   for (const h of homes) taken.push({ x: h.x, z: h.z, r: 3.4 });
   for (const n of nodes) taken.push({ x: n.x, z: n.z, r: 1.2 });
-  for (const s of standing) taken.push({ x: s.x, z: s.z, r: s.r * 0.8 });
+  for (const s of around) taken.push({ x: s.x, z: s.z, r: s.r * 0.8 });
+  const standing: Standing[] = [];
   // Every way the Driftlings go (lifts and gusts too), the portals, the level's own set pieces.
   for (const w of marks?.ways ?? []) taken.push({ x: w.x, z: w.z, r: 1.2 });
   for (const e of marks?.entrances ?? []) taken.push({ x: e.x, z: e.z, r: 2.6 });
@@ -405,6 +407,7 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
   place(0);
   return {
     group: g,
+    standing,
     update(dt: number) {
       if (settings().access.reduceMotion) return;
       clock += dt;

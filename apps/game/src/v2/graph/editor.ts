@@ -43,6 +43,8 @@ const KINDS: { id: EdgeKind; name: string; color: string; what: string }[] = [
   { id: "door", name: "crystal door", color: "#b48cf2", what: "A crystal door: open only while the light point powering it is lit." },
   { id: "rune", name: "runes", color: "#8c7cf0", what: "Teleport runes: anyone warps across in a moment (powered ones only while lit)." },
   { id: "updraft", name: "updraft", color: "#a9d8f0", what: "A rising wind (one way, up): only driftlings with a kite ride it." },
+  { id: "tide", name: "tide", color: "#5fd8cc", what: "A sandbar the sea floods and drains: dry, anyone walks it; flooded, they wait (rafts paddle over)." },
+  { id: "lagoon", name: "lagoon", color: "#2aa8c8", what: "Deep water: only driftlings with a raft paddle across." },
 ];
 const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k])) as Record<EdgeKind, (typeof KINDS)[number]>;
 const ONE_WAY: EdgeKind[] = ["drop", "dig", "climb", "lift", "bounce", "cart", "gust", "updraft"];
@@ -963,7 +965,7 @@ function levelBlock(open: boolean) {
   return `<details class="blk sp-panel" ${open ? "open" : ""}><summary>The level</summary>
     <div class="f"><span>Name</span><input type="text" id="lName" value="${spec.name}" style="width:170px"></div>
     <div class="f"><span>Tip shown at the start</span></div><input type="text" id="lHint" value="${(spec.hint ?? "").replace(/"/g, "&quot;")}">
-    <h3>World</h3>${chips("world", [["meadow", "meadow"], ["crystal", "crystal"], ["cloud", "cloud"], ["mushroom", "mushroom"]], spec.world)}
+    <h3>World</h3>${chips("world", [["meadow", "meadow"], ["crystal", "crystal"], ["cloud", "cloud"], ["mushroom", "mushroom"], ["cove", "cove"]], spec.world)}
     <div class="f"><span>Driftlings</span>${stepper("driftlings", spec.driftlings)}</div>
     <div class="f"><span>To save</span>${stepper("quota", spec.quota)}</div>
     <div class="f"><span>Seconds between releases</span>${stepper("release", spec.release, 0.1)}</div>

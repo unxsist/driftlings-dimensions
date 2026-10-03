@@ -35,6 +35,8 @@ export class SimEvents {
   /** Driftlings home in quick succession (for "three in a row!"). */
   private chain = 0;
   private lastExit = -999;
+  /** The hint about high water has been given (once a run). */
+  private toldTide = false;
 
   constructor(private s: EventStage) {}
 
@@ -42,6 +44,7 @@ export class SimEvents {
   reset() {
     this.chain = 0;
     this.lastExit = -999;
+    this.toldTide = false;
   }
 
   /** A rewind: the chain starts again. */
@@ -125,6 +128,7 @@ export class SimEvents {
         }
         case "assign": {
           audio.sfx("assign", { pos: at(this.lemWorld(e.id)) });
+          if (e.skill === "raft") audio.sfx("raft", { pos: at(this.lemWorld(e.id)) });
           const hp = driftlings.positionOf(e.id);
           if (hp) {
             const v = hp.clone().setY(hp.y + 0.6).project(rig.camera);
@@ -240,6 +244,39 @@ export class SimEvents {
           audio.voice("wheee", { pos: at(this.lemWorld(e.id)), seed: e.id });
           world.dirt.burst(this.lemWorld(e.id), 14, 0.5, [0.85, 0.95, 1.0]);
           break;
+        // Coral Cove.
+        case "tide": {
+          const m = links.tides.middleOf(e.edge);
+          audio.sfx(e.high ? "tideIn" : "tideOut", { pos: at(m) });
+          world.dirt.burst(m.add(new Vector3(0, 0.3, 0)), e.high ? 36 : 18, e.high ? 1.1 : 0.6, [0.75, 1.0, 0.98]);
+          if (e.high && !this.toldTide) {
+            this.toldTide = true;
+            hud.hint("the tide's in: Driftlings wait on the shore until it goes out", 3200);
+          }
+          break;
+        }
+        case "wait":
+          if (e.id % 4 === 0) audio.voice("hmm", { pos: at(this.lemWorld(e.id)), seed: e.id });
+          break;
+        case "wash": {
+          const p = this.lemWorld(e.id);
+          audio.sfx("splash", { pos: at(p) });
+          audio.voice("wheee", { pos: at(p), seed: e.id });
+          world.dirt.burst(p.add(new Vector3(0, 0.3, 0)), 26, 0.9, [0.7, 1.0, 0.98]);
+          break;
+        }
+        case "paddle": {
+          const p = this.lemWorld(e.id);
+          audio.sfx("paddle", { pos: at(p) });
+          world.dirt.burst(p.add(new Vector3(0, 0.15, 0)), 12, 0.5, [0.7, 1.0, 0.98]);
+          break;
+        }
+        case "ashore": {
+          const p = this.lemWorld(e.id);
+          audio.sfx("land", { pos: at(p), pitch: 0.9, volume: 0.7 });
+          world.dirt.burst(p.add(new Vector3(0, 0.2, 0)), 10, 0.5, [1.0, 0.92, 0.75]);
+          break;
+        }
         default:
           break;
       }

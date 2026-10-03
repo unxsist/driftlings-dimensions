@@ -8,6 +8,7 @@
 // at the gap; the rest, turned back at the fallen plank, bounce up north and walk off the
 // brink.
 {
+  format: 2,
   id: 'v3-glowcap-village',
   name: 'Glowcap Village',
   world: 'mushroom',
@@ -82,5 +83,12 @@
     { driftling: 1, skill: 'builder' },
     // Once the last is past the fork, the guide follows.
     { driftling: 0, release: true, after: { tick: 2400 } },
+  ],
+  // Dressing (the Mushroom Forest art pass): an old hollow tree at the village's end, a moss curtain, a fairy ring, wind bells.
+  props: [
+    { kit: 'mushroom', part: 'hollow_tree', at: [14.4, 43.5], rot: 157, scale: 0.95 },
+    { kit: 'mushroom', part: 'moss_curtain', at: [7.6, 32], rot: 9 },
+    { kit: 'mushroom', part: 'fairy_ring', at: [46.3, 24.3], rot: 0 },
+    { kit: 'mushroom', part: 'wind_bells', at: [32.7, 41], rot: -163 },
   ],
 }

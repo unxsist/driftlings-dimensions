@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardNodeMaterial, Vector3 } from "three/webgpu";
 import { attribute, cos, float, fract, sin, smoothstep, vec3 } from "three/tsl";
 import { fade } from "../gfx/tslUtil";
-import { lifeClock } from "./livingMaterials";
+import { lifeClock } from "./kitLife";
 import { settings } from "../ui/settings";
 
 type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -11,7 +11,7 @@ const COLOURS = ["#ffa8d0", "#ff7ab8", "#ffd2e6", "#fff6fa", "#f04aa8", "#ffc2dc
 
 /**
  * Blossom petals drifting on the wind across a Cloud Sea island (the world sheet's pink petals):
- * one mesh, one draw call, moved entirely in its shader by the wind clock (world/livingMaterials.ts),
+ * one mesh, one draw call, moved entirely in its shader by the kits' life clock (world/kitLife.ts),
  * so it costs nothing on the CPU and holds still under reduced motion. Each petal drifts down the
  * wind through a box round the island, tumbling, and shrinks away at the box's ends before it
  * wraps round. Fewer on the low preset.

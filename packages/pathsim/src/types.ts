@@ -8,7 +8,10 @@
 export type QVec = [number, number, number];
 
 /** Every skill, in a fixed order: replays store a skill as its index here, so only ever append. */
-export const SKILLS = ["guide", "builder", "basher", "digger", "floater", "climber", "bomber", "wisp", "lantern", "prism", "kite"] as const;
+export const SKILLS = ["guide", "builder", "basher", "digger", "floater", "climber", "bomber", "wisp", "lantern", "prism", "kite",
+  // Coral Cove.
+  "raft",
+] as const;
 export type Skill = (typeof SKILLS)[number];
 
 /**
@@ -34,14 +37,23 @@ export type Skill = (typeof SKILLS)[number];
  * - rune: a pair of teleport runes. Anyone may step on; the walker warps across in a fixed
  *   48 ticks. Two-way unless `oneWay`; with `power`, it only works while that point is lit.
  * - updraft: a rising column of wind; only kite-bearers ride it up (one way; Cloud Sea).
+ * - tide: a low path across a sandbar that floods and drains on a fixed cycle (`tide`). Dry, anyone
+ *   walks it. Flooded, walkers wait at the shore until it drains, anyone on it when it floods is
+ *   washed back to the shore it set off from, and a raft-bearer paddles across (Coral Cove).
+ * - lagoon: water all the time; only raft-bearers paddle across (two-way; Coral Cove).
  *
  * A lift with `power` is open to everyone while its light point is lit (and needs a wisp
  * otherwise).
  */
-export type EdgeKind = "walk" | "bridge" | "tunnel" | "dig" | "blast" | "drop" | "climb" | "lift" | "spirit" | "bounce" | "cart" | "gust" | "crumble" | "gate" | "door" | "rune" | "updraft";
+export type EdgeKind = "walk" | "bridge" | "tunnel" | "dig" | "blast" | "drop" | "climb" | "lift" | "spirit" | "bounce" | "cart" | "gust" | "crumble" | "gate" | "door" | "rune" | "updraft"
+  // Coral Cove.
+  | "tide" | "lagoon";
 
 /** Every edge kind, in a fixed order (fingerprints store a kind as its index here: only append). */
-export const EDGE_KINDS: readonly EdgeKind[] = ["walk", "bridge", "tunnel", "dig", "blast", "drop", "climb", "lift", "spirit", "bounce", "cart", "gust", "crumble", "gate", "door", "rune", "updraft"];
+export const EDGE_KINDS: readonly EdgeKind[] = ["walk", "bridge", "tunnel", "dig", "blast", "drop", "climb", "lift", "spirit", "bounce", "cart", "gust", "crumble", "gate", "door", "rune", "updraft",
+  // Coral Cove.
+  "tide", "lagoon",
+];
 
 /** How hard (or hidden) a stretch of path is: scoring rewards the brave routes. */
 export type Route = "easy" | "hard" | "secret";
@@ -77,6 +89,19 @@ export interface PathEdge {
   pad?: number;
   /** Doors, lifts and runes: the light point (index into `PathLevel.light.points`) powering it. */
   power?: number;
+  /** A tide crossing: when its sandbar is dry and when it's under water (see `TideCycle`). */
+  tide?: TideCycle;
+}
+
+/**
+ * A tide crossing's cycle, in ticks. At tick t it is `(t + phase) mod period` ticks into its
+ * cycle: dry for the first `dry` ticks, then under water for the rest (so `phase` 0 starts dry,
+ * the moment the water last went out).
+ */
+export interface TideCycle {
+  period: number;
+  dry: number;
+  phase: number;
 }
 
 /**
@@ -161,6 +186,13 @@ export const enum LState {
   SOAR = 16,
   /** Warping between teleport runes (a fixed 48 ticks). */
   WARP = 17,
+  // Coral Cove (numbered apart, so another world's new states can't take the same numbers).
+  /** Waiting at the shore (the start of a flooded tide crossing) for the water to go out. */
+  WAIT = 20,
+  /** Washed back along a tide crossing by the rising water, to the shore it set off from. */
+  WASH = 21,
+  /** Paddling a raft across water (a flooded tide crossing, or a lagoon). */
+  PADDLE = 22,
 }
 
 export const enum Cause {
@@ -235,4 +267,15 @@ export type SimEvent =
   /** A kite-bearer caught an updraft. */
   | { t: "soar"; id: number }
   /** A driftling stepped onto a teleport rune and warps along edge `edge`. */
-  | { t: "warp"; id: number; edge: number };
+  | { t: "warp"; id: number; edge: number }
+  // Coral Cove.
+  /** The tide came in over (`high`) or went out from a tide crossing. */
+  | { t: "tide"; edge: number; high: boolean }
+  /** A driftling stopped at the shore of a flooded tide crossing to wait for low water. */
+  | { t: "wait"; id: number; edge: number }
+  /** The rising tide caught a driftling out on a crossing: it's washed back to the shore. */
+  | { t: "wash"; id: number; edge: number }
+  /** A raft-bearer pushed off across water. */
+  | { t: "paddle"; id: number; edge: number }
+  /** Out of the water onto dry land again (a raft beached, or washed up on the shore). */
+  | { t: "ashore"; id: number; edge: number };

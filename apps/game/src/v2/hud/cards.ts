@@ -5,7 +5,8 @@ import { SKILL_NAME, hudCard, skillFelt, skillIcon } from "./lanternHud";
 /**
  * The felt cards that sit over a level: the intro card before the Driftlings set out (the goal,
  * the hint, and anything new the player hasn't met yet), and the pause menu. Both hang from the
- * HUD's log beam on two ropes (`hudCard` in lanternHud.ts, tied on by ui/hang.ts).
+ * HUD's log beam on two ropes (`hudCard` in lanternHud.ts, tied on by ui/hang.ts), and open at
+ * their top, title sign and ropes in view (focus never scrolls them).
  *
  * The intro card has an empty `.demo-slot` (a felt-framed 16:9 window, hidden while empty) above
  * "New here": the teaching track mounts its live demo there (`wrap.querySelector(".demo-slot")`,
@@ -85,7 +86,7 @@ export function introCard(o: {
   const how = wrap.querySelector<HTMLButtonElement>(".c-how");
   if (how && o.onHow) how.onclick = () => o.onHow!();
   o.onSlot?.(wrap.querySelector(".demo-slot") as HTMLElement);
-  (wrap.querySelector(".c-go") as HTMLButtonElement).focus({ focusVisible: false } as FocusOptions);
+  (wrap.querySelector(".c-go") as HTMLButtonElement).focus({ focusVisible: false, preventScroll: true } as FocusOptions);
   return wire(wrap, { ".c-go": o.onGo }, { enter: o.onGo, " ": o.onGo, escape: o.onGo });
 }
 
@@ -101,7 +102,7 @@ export function pauseCard(a: { resume(): void; restart(): void; settings(): void
       <button class="sp-pill pink c-galaxy">${kitIcon("map", "bi")} Back to the galaxy</button>
     </div>`;
   const wrap = hudCard("pause", "Paused", body);
-  (wrap.querySelector(".c-resume") as HTMLButtonElement).focus({ focusVisible: false } as FocusOptions);
+  (wrap.querySelector(".c-resume") as HTMLButtonElement).focus({ focusVisible: false, preventScroll: true } as FocusOptions);
   return wire(wrap, { ".c-resume": a.resume, ".c-restart": a.restart, ".c-settings": a.settings, ".c-galaxy": a.galaxy, ...(a.how ? { ".c-how-p": a.how } : {}) }, { escape: a.resume });
 }
 

@@ -44,6 +44,7 @@ export function openLibrary(o: {
   const wrap = hudCard("library", "How it works", body);
   const slot = wrap.querySelector(".demo-slot") as HTMLElement;
   const name = wrap.querySelector(".lib-name") as HTMLElement, text = wrap.querySelector(".lib-text") as HTMLElement;
+  const list = wrap.querySelector(".lib-list") as HTMLElement;
   const items = [...wrap.querySelectorAll<HTMLButtonElement>(".lib-item")];
   let win: DemoWindow | null = null;
 
@@ -60,7 +61,10 @@ export function openLibrary(o: {
     const entries = l.demos.map(entryOf);
     if (!win) win = new DemoWindow(o.teacher, slot, entries, { label: l.name });
     else win.setEntries(entries);
-    items[i]!.scrollIntoView({ block: "nearest" });
+    // The lesson into view in its list (only the list scrolls: the demo stays where it is).
+    const b = items[i]!, fade = 22;
+    if (b.offsetTop < list.scrollTop) list.scrollTop = b.offsetTop - 4;
+    else if (b.offsetTop + b.offsetHeight > list.scrollTop + list.clientHeight - fade) list.scrollTop = b.offsetTop + b.offsetHeight - list.clientHeight + fade;
   };
   items.forEach((b, i) => (b.onclick = () => pick(i)));
 
@@ -113,6 +117,6 @@ export function openLibrary(o: {
     name.textContent = "Nothing met yet";
     slot.replaceWith(Object.assign(document.createElement("div"), { className: "lib-locked", textContent: "Play a level to meet your first skill" }));
   }
-  (wrap.querySelector(".c-back") as HTMLButtonElement).focus({ focusVisible: false } as FocusOptions);
+  (wrap.querySelector(".c-back") as HTMLButtonElement).focus({ focusVisible: false, preventScroll: true } as FocusOptions);
   return close;
 }

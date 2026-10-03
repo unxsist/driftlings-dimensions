@@ -140,19 +140,77 @@
 .lh .card-wrap { position: absolute; inset: 0; z-index: 5; display: grid; place-items: safe center; overflow-y: auto; overscroll-behavior: contain; padding: 96px 16px 16px; background: radial-gradient(ellipse at center, rgba(60, 35, 60, 0.12), var(--lf-overlay)); animation: lh-fade 0.5s; overflow-y: auto; }
 .lh:has(.card-wrap) .beam, .lh:has(.card-wrap) > .hang-lantern { z-index: 6; }
 @keyframes lh-fade { from { opacity: 0; } }
-.lh .card { position: relative; width: min(560px, 100%); animation: lh-swing 0.9s cubic-bezier(0.3, 1.45, 0.5, 1); }
+/* While a card is up, the HUD under it steps aside: the level waits, so its sign, buttons and
+   shelf have nothing to do, and the card has the room to itself at every size (nothing peeks out
+   round it, or through a demo's window). The beam and its lanterns stay, so the card still hangs
+   from something. On a phone the card fills the width, and the long lantern at the beam's right
+   end would hang over its corner, so that one goes too. */
+.lh > :is(.sign, .perch, .shelf, .banner), .lh > .hang-lantern.l3 { transition: opacity 0.3s, visibility 0.3s; }
+.lh:has(> .card-wrap:not(.closing)) > :is(.sign, .perch, .shelf, .banner) { visibility: hidden; opacity: 0; }
+@media (max-width: 700px) { .lh:has(> .card-wrap:not(.closing)) > .hang-lantern.l3 { visibility: hidden; opacity: 0; } }
+/* A card never runs off the screen: it is at most as tall as the room under the beam (the
+   overlay's one grid cell), its words scroll in the board's `.fold` and its buttons stay in sight
+   under them. The overlay is a size container, so the card's queries below measure the room in
+   the HUD's own (UI-scaled) pixels. */
+.lh .card-wrap { grid-template: minmax(0, 1fr) / minmax(0, 1fr); container-type: size; }
+.lh .card { position: relative; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; animation: lh-swing 0.9s cubic-bezier(0.3, 1.45, 0.5, 1); }
 @keyframes lh-swing { from { transform: rotate(-7deg); opacity: 0; } 40% { opacity: 1; } }
-.lh .card .title { position: relative; z-index: 2; margin: 0 auto -18px; width: fit-content; min-width: 68%; max-width: 92%; text-align: center; font-weight: 600; font-size: 30px; line-height: 1.05; color: var(--lf-ink-strong); padding: 2px 24px 0; text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85); }
-.lh .card .board { padding: 24px 18px 10px; text-align: center; }
+.lh .card .title { position: relative; z-index: 2; flex: none; margin: 0 auto -18px; width: fit-content; min-width: 68%; max-width: 92%; text-align: center; font-weight: 600; font-size: 30px; line-height: 1.05; color: var(--lf-ink-strong); padding: 2px 24px 0; text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85); }
+.lh .card .board { --rim: 36px; display: flex; flex-direction: column; min-height: 0; padding: 24px 18px 10px; text-align: center; }
+.lh .card .board > :is(.actions, .tiny) { flex: none; }
+/* The fold reaches a little past the words, so frames and glows near its edge aren't clipped. */
+.lh .card .fold { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: -8px -10px; padding: 8px 10px; scrollbar-width: thin; scrollbar-color: #c8ad86 transparent;
+  mask-image: linear-gradient(transparent, transparent calc(var(--lh-fade-top) * 0.2), #000 var(--lh-fade-top), #000 calc(100% - var(--lh-fade-end)), transparent calc(100% - var(--lh-fade-end) * 0.5), transparent); }
+/* Its edges fade where there's more to scroll to (teach/demoWindow.ts fades the demo with them,
+   with the same clear bands at the very edge: a fifth of the fade at the top, half at the foot,
+   where the felt arrow sits clear of the words). */
+@property --lh-fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --lh-fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes lh-fold { 0% { --lh-fade-top: 0px; --lh-fade-end: 48px; } 12% { --lh-fade-top: 36px; } 88% { --lh-fade-end: 48px; } 100% { --lh-fade-top: 36px; --lh-fade-end: 0px; } }
+@supports (animation-timeline: scroll()) { .lh .card .fold { animation: lh-fold linear both; animation-timeline: scroll(self); } }
+/* A felt arrow at the fold's foot while there's more below (shown only by the fold's scroll), in
+   the clear band and the gap above the buttons. */
+.lh .card .board { timeline-scope: --lh-fold; }
+.lh .card .fold { scroll-timeline: --lh-fold block; }
+.lh .card .board > .more { position: relative; z-index: 1; flex: none; align-self: center; width: 0; height: 0; opacity: 0; pointer-events: none; animation: lh-more linear both; animation-timeline: --lh-fold; }
+.lh .card .board > .more::before { content: ""; position: absolute; left: -14px; top: -17px; width: 28px; height: 28px; animation: lh-bob 1.6s ease-in-out infinite; filter: drop-shadow(0 3px 3px rgba(50, 30, 15, 0.35));
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9.5l6 6 6-6' fill='none' stroke='%2352291a' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center 58% / 56% no-repeat, url(/ui/kit/disc_butter.webp) center / contain no-repeat; }
+@keyframes lh-more { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
+:root.lf-still .lh .card .board > .more::before { animation: none; }
 .lh .card .sub { font-family: var(--lf-body); font-size: 15px; font-weight: 800; color: var(--lf-ink-3); }
+/* The results card's stars, the middle one raised. An earned one shines like the logo's: lit gold
+   with a white-hot glow, a pool of light brightening the felt round it, and a twinkling sparkle. */
 .lh .card .stars { display: flex; justify-content: center; align-items: flex-end; gap: 2px; margin: 4px 0 2px; }
-.lh .card .stars img { width: 72px; height: 72px; animation: lh-star 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) backwards; filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.35)); }
-.lh .card .stars img:nth-child(2) { width: 92px; height: 92px; margin-bottom: 10px; }
+.lh .card .stars .st { --s: 72px; position: relative; display: grid; width: var(--s); height: var(--s); }
+.lh .card .stars .st:nth-child(2) { --s: 92px; margin-bottom: 10px; }
+.lh .card .stars img { position: relative; width: 100%; height: 100%; animation: lh-star 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) backwards; animation-delay: var(--d); filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.35)); }
 @keyframes lh-star { from { transform: scale(0) rotate(-40deg); } }
-.lh .card .rows { display: grid; grid-template-columns: 1fr auto; gap: 3px 18px; font-family: var(--lf-body); font-size: 15px; font-weight: 800; text-align: left; margin: 4px auto; max-width: 360px; color: var(--lf-ink-3); }
-.lh .card .rows .v { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--lf-title); font-weight: 600; color: var(--lf-ink-strong); }
-.lh .card .total { font-weight: 600; font-size: 34px; color: var(--lf-ink-strong); margin-top: 6px; border-top: 2px dashed rgba(140, 100, 60, 0.35); padding-top: 4px; }
-.lh .card .total small { font-size: 16px; color: var(--lf-ok); }
+.lh .card .stars .on img { filter: drop-shadow(0 0 4px rgba(255, 246, 200, 0.95)) drop-shadow(0 0 12px rgba(255, 186, 60, 0.75)) drop-shadow(0 3px 3px rgba(110, 60, 10, 0.4)); }
+.lh .card .stars .on::before { content: ""; position: absolute; inset: -42%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; animation: lh-glow 0.9s ease-out backwards; animation-delay: var(--d);
+  background: radial-gradient(closest-side, rgba(255, 250, 222, 0.95), rgba(255, 226, 140, 0.6) 42%, rgba(255, 196, 90, 0.18) 72%, rgba(255, 190, 80, 0)); }
+@keyframes lh-glow { from { opacity: 0; scale: 0.4; } }
+.lh .card .stars .on::after { content: ""; position: absolute; width: 34%; aspect-ratio: 1; pointer-events: none; filter: drop-shadow(0 0 4px rgba(255, 214, 110, 0.95)); animation: lh-twinkle 2.4s ease-in-out calc(var(--d) + 0.5s) infinite backwards;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3CradialGradient id='s'%3E%3Cstop offset='0.25' stop-color='%23fffef4'/%3E%3Cstop offset='1' stop-color='%23ffd03a'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z' fill='url(%23s)'/%3E%3C/svg%3E") center / contain no-repeat; }
+.lh .card .stars .on:nth-child(1)::after { left: -18%; top: 4%; }
+.lh .card .stars .on:nth-child(2)::after { right: -14%; top: -12%; width: 30%; }
+.lh .card .stars .on:nth-child(3)::after { right: -20%; top: 30%; width: 28%; }
+:root.lf-still .lh .card .stars img, :root.lf-still .lh .card .stars .on::before { animation: none; }
+:root.lf-still .lh .card .stars .on::after { animation: none; opacity: 1; }
+/* The score, a line per stitched felt strip, each tinted with and led by a felt dot of its own colour. */
+.lh .card .rows { display: grid; gap: 5px; margin: 8px auto 4px; max-width: 380px; text-align: left; }
+.lh .card .rows .rw { --tint: var(--lf-sage); display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 36px; padding: 2px 16px 2px 9px; border-radius: 18px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 14%, #fffbf1), color-mix(in srgb, var(--tint) 26%, #f7ead2)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -2px 3px rgba(150, 110, 70, 0.12), 0 1px 2px rgba(120, 85, 50, 0.16);
+  outline: 1.6px dashed color-mix(in srgb, var(--tint) 55%, rgba(140, 100, 60, 0.6)); outline-offset: -4px; }
+.lh .card .rows .dot { width: 22px; height: 22px; filter: drop-shadow(0 2px 2px rgba(50, 30, 15, 0.3)); }
+.lh .card .rows :is(.k, .v) { font-weight: 600; font-size: 17px; color: var(--lf-ink-strong); }
+.lh .card .rows .v { font-size: 18px; font-variant-numeric: tabular-nums; }
+.lh .card .total { font-weight: 600; font-size: 38px; line-height: 1.15; color: var(--lf-ink-strong); margin-top: 8px; border-top: 2px dashed rgba(140, 100, 60, 0.35); padding-top: 4px; text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85); }
+.lh .card .total .best { display: inline-block; vertical-align: 6px; margin-left: 4px; padding: 3px 13px 4px; border-radius: 14px; font-size: 15px; color: #fffaf0; rotate: -4deg; text-shadow: 0 1px 0 rgba(30, 70, 20, 0.6);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--lf-sage) 75%, #fff), var(--lf-sage) 55%, var(--lf-moss)); box-shadow: 0 0 12px rgba(150, 220, 80, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.45); outline: 1.5px dashed rgba(255, 250, 235, 0.75); outline-offset: -4px; }
+/* A bloom on the results card's title sign, and a Driftling peeking over the top of its board. */
+.lh .card .title > .sp-bloom { left: -42px; bottom: -36px; width: 86px; z-index: 3; }
+.lh .card-wrap.results .board { position: relative; }
+.lh .card .board > .sp-plush.peek { --pw: 60px; width: var(--pw); right: -24px; bottom: calc(100% + var(--rim) - var(--pw) * 0.5); z-index: -1; }
 .lh .card .note { font-family: var(--lf-body); font-size: 14px; font-weight: 800; color: var(--lf-ink-3); }
 .lh .card .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; margin-top: 12px; }
 .lh .card .actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; font-weight: 600; font-size: 19px; color: var(--lf-ink-strong); cursor: pointer; background: none; padding: 6px 18px; transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; }
@@ -166,7 +224,7 @@
 .lh .card .story { margin: 6px auto 4px; max-width: 440px; font-family: var(--lf-body); font-size: 15px; font-weight: 700; font-style: italic; color: var(--lf-ink-3); line-height: 1.4; }
 .lh .card .goal { margin: 8px 0 2px; font-size: 19px; font-weight: 600; color: var(--lf-ink-strong); }
 .lh .card .goal b { font-weight: 700; font-size: 24px; }
-.lh .card .goal .par { font-family: var(--lf-body); font-size: 15px; font-weight: 800; color: var(--lf-ink-3); }
+.lh .card .goal .par { font-family: var(--lf-body); font-size: 15px; font-weight: 800; color: var(--lf-ink-3); white-space: nowrap; }
 .lh .card .lhint { margin: 4px auto; max-width: 440px; font-family: var(--lf-body); font-size: 15px; font-weight: 700; color: var(--lf-ink-3); }
 /* Where the live demo of a new skill or mechanic plays (another track fills it); hidden while empty. */
 .lh .card .demo-slot { position: relative; margin: 10px auto 2px; width: min(100%, 420px); aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #2d2238;
@@ -182,9 +240,90 @@
 .lh .card .new .nb.dot svg { width: 52%; height: 52%; filter: drop-shadow(0 1px 1px rgba(60, 30, 20, 0.45)); }
 .lh .card .tiny { margin-top: 4px; font-family: var(--lf-body); font-size: 12.5px; font-weight: 700; color: var(--lf-ink-3); opacity: 0.85; }
 .lh .card .actions.col { flex-direction: column; align-items: center; gap: 8px; margin: 12px 0 8px; }
-.lh .card .actions.col button { width: 310px; max-width: 100%; justify-content: flex-start; padding-left: 14px; font-size: 21px; }
+.lh .card .actions.col button { width: min(310px, 100%); justify-content: flex-start; padding-left: 14px; font-size: 21px; }
 .lh .card .actions.col button .bi { width: 34px; height: 34px; margin-right: 6px; }
 :root.lf-still .lh .card-wrap, :root.lf-still .lh .card { animation: none; }
+
+/* The room for a card. A phone on its side: the card tucks in just under the beam, between the
+   lanterns at its ends. A phone: the overlay's sides close in. */
+@media (max-height: 520px) { .lh .card-wrap { padding: 58px 64px 6px; } }
+@media (max-width: 480px) { .lh .card-wrap { padding-inline: 10px; } }
+/* A short room (a laptop at 720 px, a big interface size): the cards draw in a little. */
+@container (max-height: 700px) {
+  .lh .card .board { padding-top: 16px; }
+  .lh .card .board > .tiny { display: none; }
+  .lh .card .story { margin: 2px auto; line-height: 1.32; }
+  .lh .card .goal { margin-top: 4px; }
+  .lh .card .new { margin-top: 6px; padding-top: 4px; }
+  .lh .card .new .nh { margin-bottom: 0; }
+  .lh .card .new .nt { margin: 3px 0; }
+  .lh .card .new .nb, .lh .card .new .nb.dot.has-ic { width: 42px; height: 42px; }
+  .lh .card .stars .st { --s: 62px; }
+  .lh .card .stars .st:nth-child(2) { --s: 80px; margin-bottom: 8px; }
+}
+/* Shorter still (a 900 px laptop at a big interface size): smaller words, closer lines, so the
+   cards still fit whole rather than scrolling a line or two. */
+@container (max-height: 600px) {
+  .lh .card .title { font-size: 27px; }
+  .lh .card :is(.story, .lhint) { font-size: 14px; line-height: 1.28; }
+  .lh .card .lhint { margin: 2px auto; }
+  .lh .card .goal { font-size: 18px; }
+  .lh .card .new .nh { font-size: 17px; }
+  .lh .card .new .nt { margin: 2px 0; font-size: 14px; line-height: 1.24; }
+  .lh .card .new .nb, .lh .card .new .nb.dot.has-ic { width: 38px; height: 38px; }
+  .lh .card .new .nb.dot { width: 28px; height: 28px; margin: 0 5px; }
+  .lh .card .rows { gap: 4px; margin-top: 6px; }
+  .lh .card .rows .rw { min-height: 31px; }
+  .lh .card .rows :is(.k, .v) { font-size: 16px; }
+  .lh .card .total { font-size: 33px; margin-top: 6px; }
+  .lh .card .actions { margin-top: 10px; }
+  .lh .card .actions button { min-height: 50px; }
+}
+/* A phone on its side: smaller signs, a thinner felt rim, the pause menu's buttons two by two. */
+@container (max-height: 420px) {
+  .lh .card .title { font-size: 22px; margin-bottom: -14px; padding-inline: 18px; }
+  .lh .card .board { --rim: 24px; border-width: var(--rim); border-image-width: var(--rim); padding: 8px 10px 2px; }
+  .lh .card .board > .more::before { width: 24px; height: 24px; left: -12px; top: -19px; }
+  .lh .card .actions { margin-top: 6px; }
+  .lh .card .actions button { min-height: 46px; font-size: 17px; }
+  .lh .card-wrap.pause .card { width: min(660px, 100%); }
+  .lh .card .actions.col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin: 8px 0 4px; }
+  .lh .card .actions.col button { width: 100%; font-size: 18px; }
+  .lh .card .actions.col button:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 5px); }
+  .lh .card .stars .st { --s: 50px; }
+  .lh .card .stars .st:nth-child(2) { --s: 64px; margin-bottom: 6px; }
+  .lh .card .total { font-size: 30px; margin-top: 4px; }
+  .lh .card .title > .sp-bloom { left: -34px; bottom: -22px; width: 64px; }
+}
+/* …and the results card wider, its stars and total beside the score, its buttons on one row. */
+@container (max-height: 420px) and (min-width: 600px) {
+  .lh .card-wrap.results .card { width: min(720px, 100%); }
+  .lh .card-wrap.results .fold { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; align-content: center; }
+  .lh .card-wrap.results .fold > * { grid-column: 1; }
+  .lh .card-wrap.results .fold > .rows { grid-area: 1 / 2 / span 4; align-self: center; width: 100%; margin: 0; }
+  .lh .card-wrap.results .fold > .rank-slot { grid-column: 1 / -1; }
+}
+/* A phone: the felt reaches almost to the board's rim, so the pills keep their width. */
+@container (max-width: 440px) {
+  .lh .card .board { padding-inline: 4px; }
+  .lh .card .title { font-size: 26px; padding-inline: 20px; }
+  .lh .card .actions.col button { padding-left: 10px; font-size: 19px; }
+  .lh .card .actions.col button .bi { margin-right: 0; }
+  .lh .card .board > .sp-plush.peek { --pw: 46px; }
+  .lh .card .title > .sp-bloom { left: -40px; bottom: -26px; width: 62px; }
+}
+
+/* Narrow screens (tablet portrait): smaller top boards, no middle lantern. */
+@media (max-width: 960px) {
+  .lh .sign { left: 40px; min-width: 250px; max-width: 360px; }
+  .lh .sign .name { font-size: 25px; }
+  .lh .perch { right: 34px; width: 320px; top: 104px; }
+  .lh .perch .kd { width: 62px; height: 62px; }
+  .lh .hang-lantern.l2 { display: none; }
+}
+@media (max-width: 720px) {
+  .lh .perch { top: auto; }
+}
 
 /* Touch screens have no number keys: hide the key pips. */
 @media (pointer: coarse) and (not (any-pointer: fine)) { .lh .skill .key { display: none; } }

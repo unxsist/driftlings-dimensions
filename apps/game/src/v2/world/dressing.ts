@@ -203,18 +203,19 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const mushrooms = await makeMushrooms(mushSpots);
   root.add(mushrooms.group);
 
-  const scatter = await scatterTheme(root as never, theme, def, pathDist);
+  standing.push(...(def.props ?? []).map((p) => ({ name: p.part, x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) })));
+  // The Cloud Sea's temple gardens, banners and sky life first (they need the most room): clear
+  // of what stands, and standing themselves for the scatter and the homesteads to keep clear of.
+  const cloudGardens = theme.id === "cloud" && !o.noVillage ? await buildCloudDecor(def, o.paths, pathDist, o.landmarks ?? def.landmarks, standing) : null;
+  if (cloudGardens) root.add(cloudGardens.group);
+  const scatter = await scatterTheme(root as never, theme, def, pathDist, cloudGardens ? standing : []);
   const themeUpdate = scatter.update;
   // The Crystal Caverns lie in a grotto; the Mushroom forest's Driftlings live in villages.
   const grotto = theme.id === "crystal" ? await buildGrotto(def, renderer) : null;
   if (grotto) root.add(grotto.group);
   const village = theme.id === "mushroom" && !o.noVillage ? await buildVillage(def, o.paths, pathDist, o.landmarks) : null;
   if (village) root.add(village);
-  standing.push(...scatter.placed, ...(def.props ?? []).map((p) => ({ name: p.part, x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) })));
-  // The Cloud Sea's temple gardens, banners and sky life: clear of what stands, and standing
-  // themselves for the homesteads to keep clear of.
-  const cloudGardens = theme.id === "cloud" && !o.noVillage ? await buildCloudDecor(def, o.paths, pathDist, o.landmarks ?? def.landmarks, standing) : null;
-  if (cloudGardens) root.add(cloudGardens.group);
+  standing.push(...scatter.placed);
   // Homesteads round the homes and junctions, and lush rims: every world but the Mushroom forest.
   const homestead = !o.noVillage && q.get("homestead") !== "0" ? await buildHomestead({ def, theme, paths: o.paths, pathDist, standing, marks: o.landmarks ?? def.landmarks }) : null;
   if (homestead) root.add(homestead);

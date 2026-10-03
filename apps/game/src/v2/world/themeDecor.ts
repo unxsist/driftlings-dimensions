@@ -101,10 +101,11 @@ export interface Scattered {
 }
 
 /**
- * Scatter the world's props; returns a per-frame updater (windmill sails turn) and what was put
- * where (the homesteads keep clear of it, and stack hay round a windmill).
+ * Scatter the world's props, clear of what stands already (`avoid`: the Cloud Sea's gardens);
+ * returns a per-frame updater (windmill sails turn) and what was put where (the homesteads keep
+ * clear of it, and stack hay round a windmill).
  */
-export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number): Promise<{ update: (dt: number) => void; placed: Scattered[] }> {
+export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number, avoid: Scattered[] = []): Promise<{ update: (dt: number) => void; placed: Scattered[] }> {
   const spinners: Object3D[] = [];
   const list = SCATTER[theme.id];
   const kits = new Map<string, Map<string, Object3D>>();
@@ -119,6 +120,8 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
   const marks = def.landmarks;
   for (const h of marks?.homes ?? []) placed.push({ name: "home", x: h.x, z: h.z, r: 4 });
   for (const e of marks?.entrances ?? []) placed.push({ name: "portal", x: e.x, z: e.z, r: 2.6 });
+  const before = placed.length + avoid.length;
+  placed.push(...avoid);
   const g = new Group();
   let lights = 0;
   for (const s of list) {
@@ -168,7 +171,7 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
     update: (dt) => {
       for (const b of spinners) b.rotation.z += dt * 0.6;
     },
-    placed: placed.filter((p) => p.name !== "home" && p.name !== "portal"),
+    placed: placed.slice(before),
   };
 }
 

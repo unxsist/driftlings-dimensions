@@ -137,12 +137,20 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
 
   // ─── The temple garden: a rotunda among cypresses, urns and flowers, near home ──────────────
   const gardens: { x: number; z: number; d: number }[] = [];
-  const temple = spot(anchor, 5, 18, 3.4, 4.2, 0.55) ?? spot(anchor, 4, Math.max(rx, rz) * 1.5, 3.1, 3.3, 0.6, [], true);
+  const temple = spot(anchor, 5, 18, 2.2, 3.6, 0.55) ?? spot(anchor, 4, Math.max(rx, rz) * 1.5, 2.0, 3.0, 0.6, [], true);
   if (temple) {
     const yaw = facePath(temple.x, temple.z);
     add("rotunda", temple.x, temple.z, yaw, 1, -0.1);
     taken.push({ x: temple.x, z: temple.z, r: 2.1 });
     flames.push(new Vector3(temple.x, temple.y + 2.6, temple.z));
+    // The garden's gate, between the rotunda and the path, the way in through it.
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const gx = temple.x + fx * 3.7, gz = temple.z + fz * 3.7;
+    const piers = [-1, 1].map((k) => ({ x: gx + fz * 1.55 * k, z: gz - fx * 1.55 * k, r: 0.6 }));
+    if (onLand(gx, gz) && pathDist(gx, gz) > 1.8 && piers.every((q) => onLand(q.x, q.z) && pathDist(q.x, q.z) > 1.4 && free(q.x, q.z, 0.6)) && flat(gx, gz, 1.6, 0.35)) {
+      add("temple_gate", gx, gz, yaw, 0.95, -0.05);
+      taken.push(...piers);
+    }
     ring(temple, yaw, [
       ["topiary_cypress", 0.62, 2.9], ["topiary_cypress", -0.62, 2.9],
       ["planter_urn", 1.45, 2.7], ["planter_urn", -1.45, 2.7],
@@ -151,8 +159,20 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
     ]);
     gardens.push({ x: temple.x, z: temple.z, d: 11 });
   }
-  // ─── The fountain court: a fountain on a mosaic floor, urns at the corners, a bench ──────────
-  const court = spot(anchor, 6, Math.max(rx, rz) * 1.6, 2.7, 3.2, 0.45, gardens);
+  // ─── A second garden: a fountain court, or (on every other island) a reflecting pool ─────────
+  const pool = (Math.round(cx * 7 + cz * 3) & 1) === 1;
+  const reach = spot(anchor, 6, Math.max(rx, rz) * 1.6, 2.6, 3.0, 0.4, gardens);
+  if (pool && reach) {
+    // The pool's long side along the path, cypresses at its ends, a bench to sit and look.
+    const [tx, tz] = towardPath(reach.x, reach.z);
+    const yaw = Math.atan2(tx, tz);
+    add("reflecting_pool", reach.x, reach.z, yaw, 1, -0.05);
+    taken.push({ x: reach.x, z: reach.z, r: 2.4 });
+    ring(reach, yaw, [["topiary_cypress", Math.PI / 2, 3.0], ["topiary_cypress", -Math.PI / 2, 3.0], ["marble_bench", 0, 2.3], ["flower_bed", Math.PI, 2.2, 0.8], ["planter_urn", 2.4, 2.9], ["planter_urn", -2.4, 2.9]]);
+    gardens.push({ x: reach.x, z: reach.z, d: 9 });
+  }
+  // The fountain court: a fountain on a mosaic floor, urns at the corners, a bench.
+  const court = pool ? null : reach;
   if (court) {
     const yaw = facePath(court.x, court.z);
     add("mosaic_floor", court.x, court.z, yaw, 1.15, -0.03);
@@ -187,7 +207,7 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
   landmark("balloon_tether", 6, big, 1.6, 3.2, 0.6, 1, true);
   landmark("pergola", 6, big, 2.0, 2.8, 0.35);
   // The colonnade runs along the path, a little way off it.
-  const col = spot(anchor, 6, big, 3.3, 3.2, 0.35, gardens, true) ?? spot(anchor, 6, big, 3.3, 3.2, 0.35, gardens);
+  const col = spot(anchor, 6, big, 3.0, 2.8, 0.4, gardens, true) ?? spot(anchor, 6, big, 3.0, 2.8, 0.4, gardens);
   if (col) {
     const [tx, tz] = towardPath(col.x, col.z);
     // Its long side (x) along the path: across the direction to it.

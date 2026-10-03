@@ -13,6 +13,10 @@ Heroes (mid-distance, <= 12k tris each):
   fi_temple     temple and ruins: a columned temple, a domed rotunda, broken columns, an arch, cypresses
   fi_spire      tall spire island: a narrow, deep crag with a slender tower and a needle roof
   fi_forest     forest island: felt pines and round trees round a cottage, lanterns
+The lagoon (Coral Cove):
+  fi_palms      a sandy islet with a grove of palms, a beach hut and a little lagoon
+  fi_lighthouse a rocky islet with a striped lighthouse (its lamp lit) and the keeper's cottage
+  fi_sandbar    a long, low sandbar with two palms, driftwood and a tide pool
 Small ones (far, <= 2k tris each):
   fi_rock_tree  a tiny rock with a single tree and a lantern
   fi_hut        a small isle with a hut and two trees
@@ -60,6 +64,8 @@ C = {
     "leaf": "#6c9c3a", "leaf2": "#88ae46", "leaf3": "#4f7c34", "pine": "#3c6c46", "pine2": "#365f52", "trunk": "#6e4a32",
     "flag_red": "#d84a46", "flag_gold": "#f2b432", "flag_teal": "#36c0b8", "water": "#8adcec", "field": "#e0b850",
     "sail": "#f2e6cc", "wood": "#8a603e", "marble": "#f2ece2", "gold": "#e8b440",
+    "sand": "#f0d49c", "sand2": "#f8e4b4", "sand3": "#e2bc80", "sand_lip": "#d8a874", "frond": "#4f9a3c", "frond2": "#6cb848",
+    "palm_trunk": "#a87c52", "stripe_red": "#d8463e", "stripe_white": "#f6efe4", "lagoon": "#4fd8d0",
 }
 ROOFS = ["terracotta", "rust", "slate", "teal", "thatch", "plum"]
 
@@ -140,8 +146,8 @@ class Body:
     """A floating island: a gently domed grassy top with an overhanging lip, soil under it, then
     stratified, craggy rock narrowing down to hanging tips."""
 
-    def __init__(self, name, R, depth, seed, dome=0.6, seg=40, rings=12, chunks=3, lumpy=1.0, tips=0.35):
-        self.R, self.depth, self.seed, self.dome = R, depth, seed, dome
+    def __init__(self, name, R, depth, seed, dome=0.6, seg=40, rings=12, chunks=3, lumpy=1.0, tips=0.35, top=("grass", "grass2", "grass3", "lip")):
+        self.R, self.depth, self.seed, self.dome, self.top = R, depth, seed, dome, top
         r = random.Random(seed)
         self.ph = [r.uniform(0, TAU) for _ in range(4)]
         self.amp = [r.uniform(0.06, 0.12) * lumpy, r.uniform(0.04, 0.08) * lumpy, r.uniform(0.02, 0.05) * lumpy, 0.025 * lumpy]
@@ -260,10 +266,11 @@ class Body:
         p = co * 0.35 + self.off
         if z > -0.45:
             n = noise.noise(p * 1.4)
-            c = srgb(C["grass"]).lerp(srgb(C["grass2"]), smoothstep(-0.2, 0.5, n))
-            c = c.lerp(srgb(C["grass3"]), smoothstep(0.1, 0.6, -noise.noise(p * 3.1)) * 0.6)
+            g1, g2, g3, lip = self.top
+            c = srgb(C[g1]).lerp(srgb(C[g2]), smoothstep(-0.2, 0.5, n))
+            c = c.lerp(srgb(C[g3]), smoothstep(0.1, 0.6, -noise.noise(p * 3.1)) * 0.6)
             if z < -0.05:
-                c = c.lerp(srgb(C["lip"]), 0.6)
+                c = c.lerp(srgb(C[lip]), 0.6)
             return c
         if z > -1.15:
             return srgb(C["soil"]) * (0.9 + 0.15 * noise.noise(p * 4))
@@ -716,6 +723,108 @@ def build_forest():
 
 
 # ---------------------------------------------------------------- the small ones
+# ---------------------------------------------------------------- the lagoon (Coral Cove)
+SAND = ("sand", "sand2", "sand3", "sand_lip")
+
+
+def palm(I, x, y, s=1.0, lean=0.0, seed=0):
+    """A palm: a curving, ringed trunk and a crown of drooping fronds."""
+    r = random.Random(seed)
+    z = I.body.topz(x, y) - 0.1
+    a = lean if lean else r.uniform(0, TAU)
+    bend = r.uniform(0.35, 0.7)
+    H = 3.4
+    pts = [Vector((0, 0, 0)), Vector((math.cos(a) * bend * 0.3, math.sin(a) * bend * 0.3, H * 0.45)), Vector((math.cos(a) * bend, math.sin(a) * bend, H))]
+    t = tube("ptrunk", pts, 0.13, None, res=3, taper=(1.25, 0.75), bevel_res=1)
+    paint(t, "palm_trunk", "accent", var=0.12, fn=lambda co, n, b: b * (0.85 + 0.25 * (math.sin(co.z * 9) > 0)))
+    top = pts[-1]
+    parts = [t]
+    for k in range(7):
+        fa = TAU * k / 7 + r.uniform(-0.2, 0.2)
+        L = r.uniform(1.5, 1.9)
+        d = Vector((math.cos(fa), math.sin(fa), 0))
+        side = Vector((-d.y, d.x, 0))
+        verts, faces = [], []
+        n = 4
+        for i in range(n + 1):
+            f = i / n
+            # Up and out, then drooping: a felt frond.
+            c = top + d * (L * f) + Vector((0, 0, 0.35 * math.sin(f * math.pi * 0.8) - 0.9 * f * f))
+            w = 0.34 * math.sin(math.pi * min(1.0, f * 1.1 + 0.08))
+            verts += [c - side * w, c + side * w]
+            if i:
+                faces.append((2 * i - 2, 2 * i, 2 * i + 1, 2 * i - 1))
+        fr = mesh_from("frond", verts, faces)
+        # Two-sided: a back face too (fronds are seen from above and below).
+        fr2 = mesh_from("frond_b", verts, [tuple(reversed(f_)) for f_ in faces])
+        col = r.choice(["frond", "frond2"])
+        for o in (fr, fr2):
+            paint(o, col, "leaf", var=0.1)
+        parts += [fr, fr2]
+    coco = paint(blob("coco", 0.22, sub=1, squash=0.9, seed=seed), "palm_trunk", "accent")
+    coco.data.transform(Matrix.Translation(top - Vector((0, 0, 0.15))))
+    parts.append(coco)
+    for o in parts:
+        o.data.transform(Matrix.Translation((x, y, z)) @ Matrix.Scale(s, 4))
+    I.add(*parts)
+
+
+def build_palms():
+    """A sandy islet: a grove of palms, a beach hut, a little lagoon."""
+    B = Body("fi_palms", 5.5, 9.0, seed=51, dome=0.35, seg=30, rings=9, chunks=3, top=SAND)
+    I = Isle("fi_palms", B)
+    cottage(I, -1.6, 0.9, 0.5, w=2.0, d=1.7, h=1.3, wall="wood", roof="thatch", chimney=False, s=1.1)
+    lx, ly = B.rim(4.4, 0.45).xy
+    I.add(place(paint(cone("pool", 1.4, 1.4, 0.06, seg=12), "lagoon", "accent", var=0.0), lx, ly, B.topz(lx, ly) - 0.01))
+    r = random.Random(53)
+    for k in range(5):
+        phi = 0.4 + k * 1.15 + r.uniform(-0.2, 0.2)
+        p = B.rim(phi, r.uniform(0.55, 0.85))
+        palm(I, p.x, p.y, r.uniform(0.95, 1.35), lean=phi + r.uniform(-0.4, 0.4), seed=60 + k)
+    scatter(I, 5, 0.75, 0.97, 54, lambda x, y, r: bush(I, x, y, r.uniform(0.5, 0.8), col="leaf2"), avoid=[(-1.6, 0.9, 2.0)])
+    lantern(I, *B.rim(1.8, 0.7).xy, 1.1)
+    stream(I, 4.4, k0=0.5, width=0.4)
+    return I.finish()
+
+
+def build_lighthouse():
+    """A rocky islet with a striped lighthouse, its lamp lit, and the keeper's cottage."""
+    B = Body("fi_lighthouse", 4.6, 13.0, seed=57, dome=0.9, seg=28, rings=10, chunks=3, lumpy=1.3, top=SAND)
+    I = Isle("fi_lighthouse", B)
+    x, y = 0.6, -0.4
+    z = B.topz(x, y) - 0.3
+    I.add(place(paint(cone("lbase", 1.7, 1.55, 0.9, seg=12), "stone2", "wall"), x, y, z))
+    h0, bands = z + 0.9, 6
+    for k in range(bands):
+        r0 = 1.3 - 0.07 * k
+        I.add(place(paint(cone("band", r0, r0 - 0.07, 1.25, seg=12, smooth=True), "stripe_red" if k % 2 else "stripe_white", "accent", var=0.03), x, y, h0 + 1.25 * k))
+    top = h0 + 1.25 * bands
+    I.add(place(paint(cone("gallery", 1.25, 1.25, 0.22, seg=12), "timber", "accent"), x, y, top))
+    I.glow(place(cone("lamp", 0.62, 0.62, 1.0, seg=10), x, y, top + 0.22))
+    I.add(place(paint(cone("lroof", 0.95, 0.0, 1.2, seg=12, smooth=True), "stripe_red", "accent"), x, y, top + 1.22))
+    for k in range(3):
+        a = TAU * k / 3 + 0.5
+        window(I, x + math.cos(a) * 1.2, y + math.sin(a) * 1.2, h0 + 2.0 + k * 2.2, a + math.pi / 2, w=0.3, h=0.5)
+    p = B.rim(3.6, 0.55)
+    cottage(I, p.x, p.y, 3.6 + math.pi / 2, w=2.0, d=1.6, h=1.3, wall="plaster", roof="teal", s=0.95)
+    palm(I, *B.rim(5.2, 0.6).xy, 1.0, seed=71)
+    scatter(I, 4, 0.75, 0.97, 58, lambda x, y, r: bush(I, x, y, r.uniform(0.5, 0.75), col="leaf3"), avoid=[(x, y, 2.0), (p.x, p.y, 1.6)])
+    return I.finish()
+
+
+def build_sandbar():
+    """A long, low sandbar: a palm or two, driftwood, a tide pool."""
+    B = Body("fi_sandbar", 6.0, 6.0, seed=63, dome=0.18, seg=30, rings=7, chunks=2, lumpy=1.6, top=SAND)
+    I = Isle("fi_sandbar", B)
+    palm(I, -2.4, 0.2, 1.1, seed=81)
+    palm(I, -1.4, -0.6, 0.85, seed=82)
+    tx, ty = 2.2, 0.0
+    I.add(place(paint(cone("tidepool", 1.1, 1.1, 0.05, seg=10), "lagoon", "accent", var=0.0), tx, ty, B.topz(tx, ty) - 0.01))
+    I.add(place(paint(bx("drift", 1.6, 0.22, 0.22), "palm_trunk", "accent"), 0.4, 0.6, B.topz(0.4, 0.6), 0.5))
+    bush(I, 0.6, -0.5, 0.55, col="leaf2")
+    return I.finish(ao_dist=0.9)
+
+
 def build_rock_tree():
     B = Body("fi_rock_tree", 2.3, 5.5, seed=31, dome=0.35, seg=16, rings=6, chunks=1)
     I = Isle("fi_rock_tree", B)
@@ -777,8 +886,10 @@ def build_shard():
 
 # ---------------------------------------------------------------- main
 BUILDERS = [build_castle, build_windmill, build_temple, build_spire, build_forest,
-            build_rock_tree, build_hut, build_pines, build_watch, build_shard, build_shards]
-CAPS = {"fi_castle": 12000, "fi_windmill": 12000, "fi_temple": 12000, "fi_spire": 12000, "fi_forest": 12000}
+            build_rock_tree, build_hut, build_pines, build_watch, build_shard, build_shards,
+            build_palms, build_lighthouse, build_sandbar]
+CAPS = {"fi_castle": 12000, "fi_windmill": 12000, "fi_temple": 12000, "fi_spire": 12000, "fi_forest": 12000,
+        "fi_palms": 12000, "fi_lighthouse": 12000, "fi_sandbar": 12000}
 
 
 def main():
@@ -808,7 +919,8 @@ def main():
         for o in objs:
             if o.type == 'EMPTY':
                 o.hide_render = True
-        big, small = heroes[:5], heroes[5:]
+        big = heroes[:5] + heroes[-3:]
+        small = [o for o in heroes if o not in big]
         for o in small:
             o.location.x += 2000
         preview_row(big, os.path.join(PREVIEWS, "farisles_heroes.png"), gap=4.0, direction=(0.25, -1.8, 0.32), res=1600)

@@ -20,10 +20,10 @@ const POOLS: Partial<Record<ThemeId, { heroes: string[]; small: string[] }>> = {
     heroes: ["fi_forest", "fi_castle", "fi_spire", "fi_forest", "fi_windmill", "fi_forest", "fi_castle", "fi_spire", "fi_forest", "fi_windmill"],
     small: ["fi_hut", "fi_pines", "fi_watch", "fi_rock_tree", "fi_shards", "fi_hut", "fi_pines", "fi_watch", "fi_shard", "fi_rock_tree"],
   },
-  // The lagoon: sandy isles with huts, groves and a lighthouse-like spire.
+  // The lagoon: palm islets, lighthouse rocks and sandbars, a hut here and there.
   cove: {
-    heroes: ["fi_forest", "fi_windmill", "fi_spire", "fi_forest", "fi_temple", "fi_windmill", "fi_forest", "fi_spire", "fi_windmill", "fi_forest"],
-    small: ["fi_hut", "fi_rock_tree", "fi_watch", "fi_shards", "fi_hut", "fi_rock_tree", "fi_shard", "fi_hut", "fi_watch", "fi_shards"],
+    heroes: ["fi_lighthouse", "fi_palms", "fi_sandbar", "fi_palms", "fi_forest", "fi_lighthouse", "fi_palms", "fi_sandbar", "fi_palms", "fi_windmill"],
+    small: ["fi_hut", "fi_rock_tree", "fi_shards", "fi_palms", "fi_shard", "fi_sandbar", "fi_rock_tree", "fi_shards"],
   },
   cloud: {
     heroes: ["fi_temple", "fi_spire", "fi_castle", "fi_temple", "fi_spire", "fi_windmill", "fi_temple", "fi_castle", "fi_spire", "fi_forest"],

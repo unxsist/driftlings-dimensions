@@ -255,6 +255,8 @@ export class TerrainGen {
 
   sdf(x: number, y: number, z: number): number {
     let d = this.islandSdf(x, y, z);
+    // Boulders under the rim, standing out past the shore.
+    d = smin(d, this.root.boulderSdf(x, y, z), 0.7);
     for (const m of this.mounds) d = smin(d, sdCapsule(x, y, z, m.a[0], m.a[1] + 0.2, m.a[2], m.b[0], m.b[1] + 0.2, m.b[2], m.r) + (fbm(x * 0.7, y * 0.7, z * 0.7, 2) - 0.5) * 0.5, 0.8);
     for (const w of this.walls) d = Math.min(d, this.wallSdf(w, x, y, z));
     for (const o of this.outcrops) d = smin(d, sdEllipsoid(x, y, z, o.c[0], o.c[1], o.c[2], o.r, o.r * 0.9, o.r * 1.1) + (fbm(x * 0.9, y * 0.9, z * 0.9, 2) - 0.5) * 0.4, 0.6);

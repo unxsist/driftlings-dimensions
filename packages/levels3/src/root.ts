@@ -63,6 +63,8 @@ export class IslandRoot {
   readonly tips: Spire[] = [];
   readonly spurs: Spire[] = [];
   readonly lobes: Lobe[] = [];
+  /** Boulders standing out of the cliffs under the rim (past the shore: `TerrainGen.sdf` adds them). */
+  readonly boulders: Lobe[] = [];
   /** World y of the root's lowest point. */
   readonly bottom: number;
 
@@ -94,7 +96,9 @@ export class IslandRoot {
     this.placeTips(rr);
     this.placeSpurs(rr);
     this.placeLobes(rr);
+    this.placeBoulders(rr);
     let deepest = this.belly;
+    for (const b of this.boulders) deepest = Math.max(deepest, this.rim - b.y + b.ry);
     for (const s of [...this.tips, ...this.spurs]) deepest = Math.max(deepest, s.bottom);
     this.bottom = this.rim - deepest;
   }
@@ -172,7 +176,8 @@ export class IslandRoot {
     // Big craggy lumps: on the belly both ways; on the cliffs only hollows (they can't stand
     // out past the shore, where the land's map ends).
     const deep = smooth01(1.5, 4, below);
-    const lump = deep > 0 ? (fbm(x * 0.11, y * 0.11 + 40, z * 0.11, 2) - 0.3) * 2.2 * deep : 0;
+    // (Gentler down where the root narrows to its points, so they stay whole.)
+    const lump = deep > 0 ? (fbm(x * 0.11, y * 0.11 + 40, z * 0.11, 2) - 0.3) * 2.2 * deep * (1 - 0.7 * smooth01(this.belly * 0.6, this.belly + 4, t)) : 0;
     d = Math.max(wall + Math.max(0, lump), d + lump);
     // Cracks running down the rock (joints), in some stretches of it.
     const where = deep > 0 ? smooth01(0.5, 0.62, vnoise(x * 0.06 + this.crackSeed, 2.5, z * 0.06)) * deep : 0;
@@ -247,6 +252,36 @@ export class IslandRoot {
       const r = 0.5 + rr() * 0.9 * Math.min(1.4, R / 10);
       const under = this.bellyAt(s);
       this.spurs.push({ x, z, top: under - 1.4, bottom: under + 1.8 + rr() * 4.5 * Math.min(1.4, R / 10), r, k: 1.05 + rr() * 0.5, sway: 0.2 + rr() * 0.4, phase: rr() * 6.28 });
+    }
+  }
+
+  /** Distance to the boulders under the rim (far: a cheap bound). */
+  boulderSdf(x: number, y: number, z: number): number {
+    let d = 99;
+    for (const b of this.boulders) {
+      const dx = x - b.x, dy = y - b.y, dz = z - b.z, reach = Math.max(b.rx, b.ry, b.rz) + 2.5;
+      if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
+      d = Math.min(d, sdEllipsoid(x, y, z, b.x, b.y, b.z, b.rx, b.ry, b.rz) + (vnoise(x * 1.1, y * 1.1, z * 1.1) - 0.5) * 0.35);
+    }
+    return d;
+  }
+
+  /** Boulders half out of the cliffs just under the rim, well below the land. */
+  private placeBoulders(rr: () => number) {
+    const { R } = this;
+    const want = Math.round(Math.max(6, Math.min(26, R * 1.8)));
+    for (let tries = 0; this.boulders.length < want && tries < want * 80; tries++) {
+      const k = Math.floor(rr() * this.shore.length);
+      const s = this.shore[k]!;
+      if (s < 0.3 || s > 1.4) continue;
+      const land = this.h[k]!;
+      const r = (0.9 + rr() * 1.3) * Math.min(1.3, Math.max(0.8, R / 11));
+      const ry = r * (0.65 + rr() * 0.25);
+      const y = this.rim - (this.wall * 0.6 + rr() * (this.wall + 3));
+      if (y + ry > land - 2.3) continue;
+      const x = ((k % this.nx) + 0.5) * this.G, z = (Math.floor(k / this.nx) + 0.5) * this.G;
+      if (this.boulders.some((b) => Math.hypot(b.x - x, b.z - z, b.y - y) < b.rx + r * 0.8)) continue;
+      this.boulders.push({ x, y, z, rx: r * (0.9 + rr() * 0.4), ry, rz: r * (0.9 + rr() * 0.4) });
     }
   }
 

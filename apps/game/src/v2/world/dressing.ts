@@ -11,6 +11,7 @@ import type { WorldDef } from "./worldDefs";
 import { themeOf } from "./theme";
 import { scatterTheme, themedBigs, tintRock } from "./themeDecor";
 import { buildGrotto } from "./grotto";
+import { HangingLife } from "./roots";
 import { buildVillage, type Landmarks } from "./village";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { placeProps } from "./placedProps";
@@ -196,6 +197,10 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const mushrooms = await makeMushrooms(mushSpots);
   root.add(mushrooms.group);
 
+  // Roots, ivy and the world's own life hanging under the island.
+  const hanging = new HangingLife(terrain.latest, def, theme);
+  root.add(hanging.group);
+
   const themeUpdate = await scatterTheme(root as never, theme, def, pathDist);
   // The Crystal Caverns lie in a grotto; the Mushroom forest's Driftlings live in villages.
   const grotto = theme.id === "crystal" ? await buildGrotto(def, renderer) : null;
@@ -261,6 +266,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       grass.setTramplers(driftlings);
       grass.compute(renderer);
       themeUpdate(dt);
+      hanging.update(t);
       grotto?.update(t, rig.camera.position);
       butterflies.update(t, dt, driftlings);
       if (++fireflyTick % 3 === 0) fireflies.attract = shell.pickGround(cursor);

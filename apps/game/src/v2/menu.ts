@@ -29,7 +29,7 @@ void initNet();
 
 /**
  * The main menu: the title island, alive — driftlings stroll from the portal over the brook to the
- * lantern-tree home, friends sit round a crackling campfire, the camera drifts round at dusk — with
+ * lantern-tree home, friends sit round a crackling campfire, the camera sways in clear noon light — with
  * the logo over the sky and the menu as a wayfinder: a signpost on a little floating islet of its
  * own, a plank for every way you can go.
  */
@@ -205,7 +205,9 @@ function fitMenu() {
   // offsetHeight is in the element's own (unzoomed) px; the UI scale multiplies on top.
   const k = settings().access.uiScale || 1;
   const t = title.getBoundingClientRect();
-  const tall = innerHeight - 16 - (stacked.matches ? t.bottom + 12 : 0);
+  // Side by side, the post stands on the screen's foot with a little sky over its cap, clear of
+  // its bob (5 px), so the cap is never cut off.
+  const tall = stacked.matches ? innerHeight - 16 - t.bottom - 12 : way.getBoundingClientRect().bottom - 14;
   const wide = stacked.matches ? innerWidth - 24 : innerWidth - t.right - 16 - Math.min(64, Math.max(8, innerWidth * 0.03));
   const fitOf = () => Math.min(1, tall / (way.offsetHeight * k), wide / (way.offsetWidth * k));
   way.classList.remove("fork");

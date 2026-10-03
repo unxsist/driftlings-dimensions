@@ -1,4 +1,4 @@
-import { Group, Mesh, PlaneGeometry, Vector3, type Material, type Object3D } from "three/webgpu";
+import { Group, Mesh, PlaneGeometry, Vector3, type Material } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { loadModel } from "../gfx/assets";
 import { mergeStatic } from "../gfx/mergeStatic";
@@ -70,7 +70,7 @@ function rng(seed: number) {
 }
 
 /** One island of the kit: its rock and buildings, its windows, its waterfall lips. */
-interface Kind {
+export interface Kind {
   solid: Mesh;
   window?: Mesh;
   falls: { at: Vector3; width: number }[];
@@ -79,7 +79,8 @@ interface Kind {
   height: number;
 }
 
-function kindsOf(kit: GLTF): Map<string, Kind> {
+/** The far islands kit's islands by name. */
+export function kindsOf(kit: GLTF): Map<string, Kind> {
   const kinds = new Map<string, Kind>();
   kit.scene.updateMatrixWorld(true);
   for (const o of kit.scene.children) {
@@ -100,6 +101,49 @@ function kindsOf(kit: GLTF): Map<string, Kind> {
   return kinds;
 }
 
+/** The far islands' materials: rock and buildings, windows, waterfalls. */
+export interface FarMats {
+  solid: Material;
+  window: Material;
+  fall: Material;
+}
+
+/**
+ * One far island, ready to merge (each mesh knows its `phase`, to bob by): `at` its rim's middle,
+ * `s` its scale, turned so its first waterfall pours off toward `facing` (an angle round y, as
+ * atan2(z, x): the side the viewer sees), its waterfalls square on to that side.
+ */
+export function farIsle(kind: Kind, mats: FarMats, at: Vector3, s: number, facing: number, phase: number, r: () => number): Group {
+  const isle = new Group();
+  isle.position.copy(at);
+  isle.scale.setScalar(s);
+  const lip = kind.falls[0];
+  const lipAngle = lip ? Math.atan2(lip.at.z, lip.at.x) : 0;
+  // A yaw θ turns local (x, z) at angle φ to angle φ - θ.
+  isle.rotation.y = lip ? lipAngle - facing + (r() - 0.5) * 0.9 : r() * Math.PI * 2;
+  const put = (src: Mesh, mat: Material) => {
+    const m = new Mesh(src.geometry, mat);
+    m.castShadow = m.receiveShadow = false;
+    m.userData.phase = phase;
+    isle.add(m);
+  };
+  put(kind.solid, mats.solid);
+  if (kind.window) put(kind.window, mats.window);
+  for (const f of kind.falls) {
+    const len = kind.depth * (1.1 + r() * 0.6);
+    const geo = new PlaneGeometry(f.width * 0.75, len, 1, 1);
+    geo.translate(0, -len / 2, 0);
+    const fall = new Mesh(geo, mats.fall);
+    fall.position.copy(f.at);
+    // Square on to the viewer (a plane's normal at local angle π/2 - ψ, then the island's yaw).
+    fall.rotation.y = Math.PI / 2 - isle.rotation.y - facing;
+    fall.userData.phase = phase;
+    fall.renderOrder = 3;
+    isle.add(fall);
+  }
+  return isle;
+}
+
 /**
  * Other floating islands far off in the sky, all round the level's island (the mockups' sky full
  * of castle villages, windmills, temples and spires, cottages with lit windows, waterfalls spilling
@@ -110,9 +154,12 @@ function kindsOf(kit: GLTF): Map<string, Kind> {
  * as the light falls, and each island bobs gently on its own.
  */
 export async function makeBackdrop(center: Vector3, theme: Theme, size: [number, number, number]) {
-  const kit = await loadModel(FAR_ISLES);
-  const kinds = kindsOf(kit);
-  const solidMat = farSolid(), windowMat = farWindows(), fallMat = farFalls();
+  const floats = (t: Theme) => !!POOLS[t.id] && !!FAR_LOOK[t.id];
+  /** The kit, loaded once a world wants it (the cave never does). */
+  let kinds: Map<string, Kind> | null = null;
+  const loadKinds = async () => (kinds ??= kindsOf(await loadModel(FAR_ISLES)));
+  if (floats(theme)) await loadKinds();
+  const mats: FarMats = { solid: farSolid(), window: farWindows(), fall: farFalls() };
   const root = new Group();
   root.name = "backdrop";
   /** The island's own reach from the middle: the near layer starts past it. */
@@ -120,45 +167,15 @@ export async function makeBackdrop(center: Vector3, theme: Theme, size: [number,
   let built: ThemeId | null = null;
   let content: Group | null = null;
 
-  const compose = (id: ThemeId) => {
+  const compose = (id: ThemeId, kinds: Map<string, Kind>) => {
     const pool = POOLS[id]!;
     const g = new Group();
     const r = rng(91);
     let phase = 0;
-    const put = (src: Mesh, mat: Material, parent: Object3D) => {
-      const m = new Mesh(src.geometry, mat);
-      m.castShadow = m.receiveShadow = false;
-      m.userData.phase = parent.userData.phase;
-      parent.add(m);
-    };
     /** One island of a kind at angle a (round the middle), d out, y up, scale s. */
     const place = (kind: Kind, a: number, d: number, y: number, s: number) => {
-      const isle = new Group();
-      isle.position.set(center.x + Math.cos(a) * d, center.y + y, center.z + Math.sin(a) * d);
-      isle.scale.setScalar(s);
-      // Turn it so its first waterfall pours off the side facing the level (the side we see).
-      const towardMiddle = Math.atan2(-Math.sin(a), -Math.cos(a));
-      const lip = kind.falls[0];
-      const lipAngle = lip ? Math.atan2(lip.at.z, lip.at.x) : 0;
-      // A yaw θ turns local (x, z) at angle φ to angle φ - θ.
-      isle.rotation.y = lip ? lipAngle - towardMiddle + (r() - 0.5) * 0.9 : r() * Math.PI * 2;
-      isle.userData.phase = (phase = (phase + 0.618034) % 1);
-      put(kind.solid, solidMat, isle);
-      if (kind.window) put(kind.window, windowMat, isle);
-      for (const f of kind.falls) {
-        const len = kind.depth * (1.1 + r() * 0.6);
-        const w = f.width * 0.75;
-        const geo = new PlaneGeometry(w, len, 1, 1);
-        geo.translate(0, -len / 2, 0);
-        const fall = new Mesh(geo, fallMat);
-        fall.position.copy(f.at);
-        // Square on to the level (a plane's normal at local angle π/2 - ψ, then the island's yaw).
-        fall.rotation.y = Math.PI / 2 - isle.rotation.y - towardMiddle;
-        fall.userData.phase = isle.userData.phase;
-        fall.renderOrder = 3;
-        isle.add(fall);
-      }
-      g.add(isle);
+      const at = new Vector3(center.x + Math.cos(a) * d, center.y + y, center.z + Math.sin(a) * d);
+      g.add(farIsle(kind, mats, at, s, Math.atan2(-Math.sin(a), -Math.cos(a)), (phase = (phase + 0.618034) % 1), r));
     };
     // The set pieces: big islands where the menu and the opening view look past the island.
     for (const f of FEATURED) {
@@ -198,18 +215,25 @@ export async function makeBackdrop(center: Vector3, theme: Theme, size: [number,
     return g;
   };
 
+  let wanted: ThemeId = theme.id;
   const setTheme = (t: Theme) => {
-    const shown = !!POOLS[t.id] && !!FAR_LOOK[t.id];
+    wanted = t.id;
+    const shown = floats(t);
     root.visible = shown;
     if (!shown) return;
     applyFarLook(t.id);
     if (built === t.id) return;
+    // A world switched to in the editor, from the cave: fetch the kit first.
+    if (!kinds) {
+      void loadKinds().then(() => wanted === t.id && setTheme(t));
+      return;
+    }
     // Another world's islands: free the merged meshes (the materials stay, shared).
     if (content) {
       content.removeFromParent();
       content.traverse((o) => (o as Mesh).geometry?.dispose());
     }
-    content = compose(t.id);
+    content = compose(t.id, kinds);
     root.add(content);
     built = t.id;
   };

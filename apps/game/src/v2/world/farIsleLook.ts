@@ -35,11 +35,19 @@ const v4 = (h: string, k: number) => {
   const c = new Color(h);
   return new Vector4(c.r, c.g, c.b, k);
 };
-/** The recolours (rgb = colour, w = how far), set per world. */
-const tints = {
-  rock: uniform(new Vector4()), grass: uniform(new Vector4()), leaf: uniform(new Vector4()),
-  wall: uniform(new Vector4()), roof: uniform(new Vector4()), accent: uniform(new Vector4()),
-};
+const SURFACES = ["rock", "grass", "leaf", "wall", "roof", "accent"] as const;
+const tintUniform = () => uniform(new Vector4());
+/** A set of recolours, one per surface (rgb = colour, w = how far toward it). */
+export type FarTints = Record<(typeof SURFACES)[number], ReturnType<typeof tintUniform>>;
+const newTints = (): FarTints => Object.fromEntries(SURFACES.map((k) => [k, tintUniform()])) as FarTints;
+/** The level's recolours (applyFarLook sets them to its world's). */
+const tints = newTints();
+/** A world's recolours of its own (the galaxy shows several worlds at once). */
+export function farTints(id: ThemeId): FarTints {
+  const t = newTints(), l = FAR_LOOK[id] ?? FAR_LOOK.meadow!;
+  for (const k of SURFACES) t[k].value.copy(v4(...l[k]));
+  return t;
+}
 const hazeMax = uniform(0.7);
 /** Windows: how brightly they're lit (0 by day, coming up as the light falls). */
 export const windowGlow = uniform(0);
@@ -55,7 +63,7 @@ export const farBob = uniform(1);
 export function applyFarLook(id: ThemeId) {
   const l = FAR_LOOK[id];
   if (!l) return;
-  for (const k of ["rock", "grass", "leaf", "wall", "roof", "accent"] as const) tints[k].value.copy(v4(...l[k]));
+  for (const k of SURFACES) tints[k].value.copy(v4(...l[k]));
   hazeMax.value = l.haze;
 }
 
@@ -79,17 +87,17 @@ const hazed = (rgb: N, k: N = float(1)): N => {
 };
 
 /** Rock, grass, walls, roofs: the kit's colours, recoloured per world, lit, then hazed. */
-export function farSolid(): MeshStandardNodeMaterial {
+export function farSolid(tint: FarTints = tints): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial({ roughness: 0.92, fog: false });
   const c: N = attribute("color", "vec4");
   const a: N = c.w;
   // The tint for what this surface is: rock 0, grass .2, foliage .4, walls .6, roofs .8, accents 1.
-  let t: N = tints.rock;
-  t = mix(t, tints.grass, smoothstep(0.08, 0.12, a));
-  t = mix(t, tints.leaf, smoothstep(0.28, 0.32, a));
-  t = mix(t, tints.wall, smoothstep(0.48, 0.52, a));
-  t = mix(t, tints.roof, smoothstep(0.68, 0.72, a));
-  t = mix(t, tints.accent, smoothstep(0.88, 0.92, a));
+  let t: N = tint.rock;
+  t = mix(t, tint.grass, smoothstep(0.08, 0.12, a));
+  t = mix(t, tint.leaf, smoothstep(0.28, 0.32, a));
+  t = mix(t, tint.wall, smoothstep(0.48, 0.52, a));
+  t = mix(t, tint.roof, smoothstep(0.68, 0.72, a));
+  t = mix(t, tint.accent, smoothstep(0.88, 0.92, a));
   const lum: N = dot(c.xyz, vec3(0.2126, 0.7152, 0.0722));
   const tl: N = dot(t.xyz, vec3(0.2126, 0.7152, 0.0722)).max(0.02);
   // Keep the kit's light and shade (occlusion, variation) under the new colour.

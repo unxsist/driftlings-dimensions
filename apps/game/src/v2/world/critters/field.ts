@@ -1,4 +1,4 @@
-import { Vector3 } from "three/webgpu";
+import { Vector3, type BufferAttribute, type Mesh, type Object3D } from "three/webgpu";
 import type { WorldDef } from "../worldDefs";
 
 /** Somewhere round which things should keep away (a rock, a trunk, a campfire): x, z, radius. */
@@ -59,8 +59,8 @@ export class Brook {
  */
 export class Field {
   readonly brooks: Brook[];
-  /** Rocks, trunks, big props: walkers keep out of them. */
-  readonly obstacles: Clearing[] = [];
+  /** Ground taken by rocks, trunks, props and clutter (cells of CELL): walkers keep off it. */
+  private taken = new Set<number>();
   /** Places that want room (a campfire with friends round it): marked by `userData.keepClear`. */
   keep: Clearing[] = [];
   /** Where the Driftlings are this frame. */
@@ -123,10 +123,53 @@ export class Field {
 
   /** Open ground for a walker: on land, `clear` off the paths, out of the brooks, flat, and clear. */
   open(x: number, z: number, clear = 1.6): boolean {
-    if (!this.land(x, z) || this.pathDist(x, z) < clear || this.brookDist(x, z) < 1.4 || !this.flat(x, z)) return false;
-    for (const o of this.obstacles) if ((o.x - x) ** 2 + (o.z - z) ** 2 < o.r * o.r) return false;
+    if (this.taken.has(cellOf(x, z)) || !this.land(x, z) || this.pathDist(x, z) < clear || this.brookDist(x, z) < 1.4 || !this.flat(x, z)) return false;
     for (const o of this.keep) if ((o.x - x) ** 2 + (o.z - z) ** 2 < o.r * o.r) return false;
     return true;
+  }
+
+  /** Mark round ground as taken (a rock, a trunk, a prop's footprint). */
+  block(c: Clearing) {
+    const r = Math.ceil(c.r / CELL);
+    const i0 = Math.floor(c.x / CELL), j0 = Math.floor(c.z / CELL);
+    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
+      const x = (i0 + i + 0.5) * CELL, z = (j0 + j + 0.5) * CELL;
+      if ((x - c.x) ** 2 + (z - c.z) ** 2 <= (c.r + CELL * 0.5) ** 2) this.taken.add(cellOf(x, z));
+    }
+  }
+
+  /**
+   * Mark the ground under merged scenery as taken (the homesteads' clutter and greenery, which
+   * come already merged), with a cell's margin; returns its high points (barrel and crate tops,
+   * a well's roof, a shrub's crown): perches for birds.
+   */
+  blockUnder(root: Object3D): { x: number; y: number; z: number }[] {
+    root.updateMatrixWorld(true);
+    const top = new Map<number, number>();
+    const v = new Vector3();
+    root.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      const P = m.geometry.getAttribute("position") as BufferAttribute;
+      for (let i = 0; i < P.count; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
+        const k = cellOf(v.x, v.z);
+        const h = v.y - this.h(v.x, v.z);
+        if (h > 0.12 && h > (top.get(k) ?? -1)) top.set(k, h);
+      }
+    });
+    const out: { x: number; y: number; z: number }[] = [];
+    for (const [k, h] of top) {
+      const i = Math.floor(k / 8192) - 4096, j = (k % 8192) - 4096;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) this.taken.add((i + a + 4096) * 8192 + (j + b + 4096));
+      // A high point: a top above knee height that none of its neighbours tops.
+      if (h < 0.45 || h > 2.2) continue;
+      let peak = true;
+      for (let a = -1; a <= 1 && peak; a++) for (let b = -1; b <= 1; b++) if ((a || b) && (top.get((i + a + 4096) * 8192 + (j + b + 4096)) ?? 0) > h) peak = false;
+      const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL;
+      if (peak) out.push({ x, y: this.h(x, z) + h, z });
+    }
+    return out;
   }
 
   /** A random open spot within r of (x, z) (null if none turns up). */
@@ -176,6 +219,10 @@ export class Field {
     return out;
   }
 }
+
+/** The taken-ground grid's cell size, and a cell's key. */
+const CELL = 0.5;
+const cellOf = (x: number, z: number) => (Math.floor(x / CELL) + 4096) * 8192 + (Math.floor(z / CELL) + 4096);
 
 /** Turn `from` toward `to` (radians) by at most `rate`. */
 export function turn(from: number, to: number, rate: number): number {

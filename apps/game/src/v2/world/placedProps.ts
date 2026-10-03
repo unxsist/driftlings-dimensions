@@ -4,7 +4,7 @@ import { assemblePart } from "./kitCatalog";
 import { mergeStatic } from "../gfx/mergeStatic";
 import type { PropPlacement } from "./worldDefs";
 
-const KITS: KitName[] = ["meadow", "crystal", "cloud", "mushroom", "items"];
+const KITS: KitName[] = ["meadow", "crystal", "cloud", "mushroom", "items", "clutter"];
 
 /** The kit a prop names: "props_meadow" (the Blender script's name) or "meadow". */
 export function kitOf(name: string): KitName | null {

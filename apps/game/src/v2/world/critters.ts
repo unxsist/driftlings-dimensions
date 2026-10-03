@@ -40,6 +40,8 @@ export interface CritterOptions {
   flowers: Vector3[];
   /** The level's homes (hens peck about them when there's no cottage). */
   homes: Vector3[];
+  /** Scenery that comes already merged (the homesteads): walkers keep off it, birds perch on it. */
+  merged?: Object3D | null;
   /** Where the camera starts (far things begin in its view). */
   camera: Vector3;
 }
@@ -80,7 +82,15 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
   if (!kit.size) return null;
   const { def, theme, features: F } = o;
   const f = new Field(def, o.pathDist);
-  f.obstacles.push(...F.obstacles);
+  for (const c of F.obstacles) f.block(c);
+  const perches: Perch[] = [...F.perches];
+  if (o.merged) {
+    // The homesteads' high points, spread out: barrels, crates, a well, shrubs.
+    for (const p of f.blockUnder(o.merged)) if (perches.length < 40 && perches.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 1.6)) perches.push({ ...p, low: true });
+  }
+  /** The level's own clearings (a campfire glade), kept as places that want room. */
+  const clearings: Clearing[] = (def.clearings ?? []).map(([x, z, r]) => ({ x, z, r }));
+  f.keep = clearings;
   const low = settings().graphics.preset === "low";
   const { rx, rz } = def.island;
   // More life on bigger islands; half as much on the low preset.
@@ -107,7 +117,6 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
   // Puffs (smoke and splashes) and spores.
   let puffs: Puffs | null = null;
   const splash = (x: number, y: number, z: number, n?: number) => puffs?.splash(x, y, z, n);
-  const perches: Perch[] = [...F.perches];
   const brooks = f.brooks.filter((b) => b.length > 6).slice(0, 2);
 
   switch (theme.id) {
@@ -240,7 +249,7 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
   /** Places that want room (`userData.keepClear` on a top-level scene object: a campfire's circle). */
   let keepScan = 0;
   const scanKeep = (scene: Object3D) => {
-    const keep: Clearing[] = [];
+    const keep: Clearing[] = [...clearings];
     for (const c of scene.children) {
       const r = c.userData.keepClear as number | undefined;
       if (r) keep.push({ x: c.position.x, z: c.position.z, r });

@@ -12,6 +12,7 @@ import { themeOf } from "./theme";
 import { scatterTheme, themedBigs, tintRock } from "./themeDecor";
 import { buildGrotto } from "./grotto";
 import { buildVillage, type Landmarks } from "./village";
+import { buildHomestead, type Standing } from "./homestead";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { placeProps } from "./placedProps";
 import { disposeObject } from "./dispose";
@@ -34,12 +35,18 @@ export interface DressOptions {
   terrain?: Terrain;
   /** Where the level's homes and path nodes are (the Mushroom villages gather round the homes). */
   landmarks?: Landmarks;
-  /** Leave out the Mushroom village (a teaching demo's tiny island has no room for it). */
+  /** Leave out the Mushroom village and the homesteads (a teaching demo's tiny island has no room). */
   noVillage?: boolean;
 }
 
 /** Grass is scattered at the densest setting; the density setting draws a share of it. */
 const GRASS_MAX = 1.5;
+
+/** Ground a level's placed props cover (radius at scale 1), for the homesteads to keep clear of. */
+const PROP_ROOM: Record<string, number> = {
+  cottage: 2.7, windmill_body: 2.4, pine_a: 1.0, pine_b: 1.2, fence: 1.05, picket_fence: 1.05, lantern_post: 0.5, boulder_a: 0.7, boulder_b: 1.0,
+  sheep: 0.6, beehive_skep: 0.5, beehive_box: 0.5, well: 1.0, garden_patch: 1.3, washing_line: 1.55,
+};
 
 /**
  * Dress an island in the shell: its terrain, the big props and rocks (merged), grass, flowers and
@@ -142,7 +149,10 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
     return Math.sqrt(d);
   };
   if (theme.rockTint !== "#ffffff") for (const r of rockSrc) tintRock(r, theme.rockTint);
+  /** What stands on the island already (the homesteads keep clear of it). */
+  const standing: Standing[] = [];
   for (const [x, z, sc] of def.rocks(rr, pathDist)) {
+    standing.push({ name: "rock", x, z, r: sc * 0.9 });
     const r = rockSrc[Math.floor(rr() * rockSrc.length)]!.clone();
     r.position.set(x, groundHeight(x, z) - 0.08, z);
     r.scale.setScalar(sc);
@@ -198,12 +208,17 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const mushrooms = await makeMushrooms(mushSpots);
   root.add(mushrooms.group);
 
-  const themeUpdate = await scatterTheme(root as never, theme, def, pathDist, (name, o) => surveyProp(features, name, o));
+  const scatter = await scatterTheme(root as never, theme, def, pathDist, (name, o) => surveyProp(features, name, o));
+  const themeUpdate = scatter.update;
   // The Crystal Caverns lie in a grotto; the Mushroom forest's Driftlings live in villages.
   const grotto = theme.id === "crystal" ? await buildGrotto(def, renderer) : null;
   if (grotto) root.add(grotto.group);
   const village = theme.id === "mushroom" && !o.noVillage ? await buildVillage(def, o.paths, pathDist, o.landmarks) : null;
   if (village) root.add(village);
+  // Homesteads round the homes and junctions, and lush rims: every world but the Mushroom forest.
+  standing.push(...scatter.placed, ...(def.props ?? []).map((p) => ({ name: p.part, x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) })));
+  const homestead = !o.noVillage && q.get("homestead") !== "0" ? await buildHomestead({ def, theme, paths: o.paths, pathDist, standing, marks: o.landmarks ?? def.landmarks }) : null;
+  if (homestead) root.add(homestead);
   const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
     const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
     return sp.clone().setY(sp.y + 1.1);
@@ -228,7 +243,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
 
   // The island's creatures and drifting things (world/critters.ts).
   const flowersAt = flowerSpots.map((s) => s.p);
-  const critters = await buildCritters({ def, theme, pathDist, features, flowers: flowersAt, homes: o.landmarks?.homes ?? [], camera: rig.camera.position.clone() });
+  const critters = await buildCritters({ def, theme, pathDist, features, flowers: flowersAt, homes: (o.landmarks ?? def.landmarks)?.homes ?? [], merged: homestead, camera: rig.camera.position.clone() });
   if (critters) root.add(critters.group);
 
   // The time of day: fireflies come out and mushrooms glow as it gets dark; the grass's backlight.

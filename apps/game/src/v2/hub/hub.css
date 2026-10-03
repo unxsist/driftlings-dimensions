@@ -263,3 +263,14 @@
 }
 :root.lf-still .hb *, :root.lf-still .hb-sheet-wrap, :root.lf-still .hb-sheet-wrap *, :root.lf-still .hb-toast { animation: none !important; transition: none !important; }
 :root.lf-still .hb .card:hover, :root.lf-still .hb .tab:hover, :root.lf-still .hb .world:hover { transform: none; }
+
+/* Colour: each tab in its own felt (the logo's colours), cream letters outlined in brown; the
+   open one stands taller and glows (the felt of .on stays the tab's own). */
+.hb .tab { color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 2px rgba(70, 32, 14, 0.85); }
+.hb .tab .ic { color: #fffaf0; }
+.hb .tab:not(.on) { filter: saturate(0.8) brightness(0.96) drop-shadow(0 3px 4px rgba(40, 25, 10, 0.3)); }
+.hb .tab[data-tab="new"] { border-image-source: url(/ui/kit/tab_moss.webp); }
+.hb .tab[data-tab="top"] { border-image-source: url(/ui/kit/tab_sky.webp); }
+.hb .tab[data-tab="hot"] { border-image-source: url(/ui/kit/tab_coral.webp); }
+.hb .tab[data-tab="featured"] { border-image-source: url(/ui/kit/tab_lilac.webp); }
+.hb .tab[data-tab="mine"] { border-image-source: url(/ui/kit/tab_pink.webp); }

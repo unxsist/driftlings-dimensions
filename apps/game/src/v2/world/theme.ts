@@ -33,7 +33,9 @@ export interface Theme {
   name: string;
   /** Default time of day (0 dusk … 1 noon), unless the level sets one. */
   tod: number;
-  sky: { dusk: SkyTone; day: SkyTone; below: string };
+  sky: { dusk: SkyTone; day: SkyTone; below: string;
+    /** Past mid-day (time of day 0.55 → 0.75; only a level or page that asks for it): a clear sky. */
+    noon?: SkyTone & { fog: string; cloudLit: string; cloudShade: string; below: string; sun: string } };
   /** Light: hemisphere sky/ground colours, sun colour; scales on the time-of-day values. */
   hemi: [string, string];
   hemiK: number;
@@ -98,7 +100,8 @@ const COVE: Theme = {
 export const THEMES: Record<ThemeId, Theme> = {
   meadow: {
     id: "meadow", name: "The Meadow", tod: 0.42,
-    sky: { dusk: { zen: "#2a2070", mid: "#b05ab0", hor: "#ff8a6a" }, day: { zen: "#b09ae0", mid: "#ffbc96", hor: "#ffe2b0" }, below: "#e0b4b4" },
+    sky: { dusk: { zen: "#2a2070", mid: "#b05ab0", hor: "#ff8a6a" }, day: { zen: "#b09ae0", mid: "#ffbc96", hor: "#ffe2b0" }, below: "#e0b4b4",
+      noon: { zen: "#3f7ff0", mid: "#93bdfb", hor: "#fff1d6", below: "#b9cff5", fog: "#d9e6fb", cloudLit: "#fffaf2", cloudShade: "#a9bdf0", sun: "#fff2dc" } },
     hemi: ["#ffe2c4", "#6e4a8a"], hemiK: 0.9, sunK: 1.2, sunColor: "#ffb870", night: false,
     colors: MEADOW_COLORS, stoneMoss: 0.85, trees: "oak", rockTint: "#ffffff", mushroomGlow: 0,
     butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 0.8, grassGlow: 0, grassK: 1, pathDirt: 1, cliffStone: 1, flowerK: 2.2, flowerSize: 1.7, flowerTint: { bell_blue: "#f08cb4" },

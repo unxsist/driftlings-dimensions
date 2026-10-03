@@ -18,7 +18,22 @@ export interface SdfScene {
   material(x: number, y: number, z: number): number;
 }
 
-export function bake(scene: SdfScene): DensityField {
+/**
+ * One of `count` shares of a bake (for baking in parallel): the lines of chunks (a row of chunks
+ * along x, at one chunk height and depth) whose index is `index` modulo `count`. Every cell comes
+ * out exactly as a whole bake makes it; the shares' chunks together are the whole field.
+ */
+export interface BakeShare {
+  index: number;
+  count: number;
+}
+
+/** Whether a share bakes the chunk line at chunk height `cy` and depth `cz` (of `czs` deep). */
+export function sharesLine(share: BakeShare | undefined, cy: number, cz: number, czs: number): boolean {
+  return !share || (cy * czs + cz) % share.count === share.index;
+}
+
+export function bake(scene: SdfScene, share?: BakeShare): DensityField {
   const oy = Math.min(0, Math.floor((scene.floor ?? 0) / CELL));
   const nx = Math.ceil(scene.size[0] / CELL), ny = Math.ceil(scene.size[1] / CELL) - oy, nz = Math.ceil(scene.size[2] / CELL);
   const f = new DensityField(nx, ny, nz, oy);
@@ -54,7 +69,9 @@ export function bake(scene: SdfScene): DensityField {
         }
   };
   for (let by = 0; by < ny; by += B)
-    for (let bz = 0; bz < nz; bz += B)
+    for (let bz = 0; bz < nz; bz += B) {
+      // (A block lies in one chunk: 4 divides the chunk's 32.)
+      if (!sharesLine(share, by >> 5, bz >> 5, f.cz)) continue;
       for (let bx = 0; bx < nx; bx += B) {
         const c = scene.sdf((bx + B / 2) * CELL, (by + oy + B / 2) * CELL, (bz + B / 2) * CELL);
         if (c > reach) continue; // all air (the field's default)
@@ -74,7 +91,35 @@ export function bake(scene: SdfScene): DensityField {
               cell(x, y, z);
             }
       }
+    }
   f.compact();
+  return f;
+}
+
+/** A baked chunk as a share hands it over (its index in the field, and its raw data). */
+export interface BakedChunk {
+  i: number;
+  d: Int8Array | null;
+  m: Uint8Array | null;
+  fill: number;
+  fillMat: number;
+}
+
+/** The chunks of `f` that `share` baked. */
+export function sharedChunks(f: DensityField, share: BakeShare): BakedChunk[] {
+  const out: BakedChunk[] = [];
+  f.rawChunks().forEach((c, i) => {
+    const [, cy, cz] = f.chunkCoords(i);
+    if (sharesLine(share, cy, cz, f.cz)) out.push({ i, d: c.d, m: c.m, fill: c.fill, fillMat: c.fillMat });
+  });
+  return out;
+}
+
+/** A field put together from every share's chunks (the same as baking it whole). */
+export function joinShares(dims: { nx: number; ny: number; nz: number; oy: number }, chunks: Iterable<BakedChunk>): DensityField {
+  const f = new DensityField(dims.nx, dims.ny, dims.nz, dims.oy);
+  for (const c of chunks) f.setRawChunk(c.i, c.d, c.m, c.fill, c.fillMat);
+  f.takeDirty();
   return f;
 }
 

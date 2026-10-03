@@ -22,6 +22,7 @@ import { kitMovers } from "./kitMovers";
 import { buildHomestead, type Standing } from "./homestead";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { cutaway } from "../gfx/cutaway";
+import { nearestOn } from "./nearest";
 import { isLiving } from "./kitLife";
 import { kitShared } from "./kits";
 import { placeProps } from "./placedProps";
@@ -161,12 +162,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const rockSrc = await rockP;
   let rs = 7;
   const rr = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
-  const pathPts = o.paths.flat();
-  const pathDist = (x: number, z: number) => {
-    let d = Infinity;
-    for (const p of pathPts) d = Math.min(d, (p.x - x) ** 2 + (p.z - z) ** 2);
-    return Math.sqrt(d);
-  };
+  const pathDist = nearestOn(o.paths.flat());
   if (theme.rockTint !== "#ffffff") for (const r of rockSrc) tintRock(r, theme.rockTint);
   /** What stands on the island already (the homesteads keep clear of it). */
   const standing: Standing[] = [];

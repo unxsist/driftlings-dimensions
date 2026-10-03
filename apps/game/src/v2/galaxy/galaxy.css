@@ -18,7 +18,14 @@
 .gx .kd { width: 76px; height: 76px; border: 0; padding: 0; cursor: pointer; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .gx .kd:hover { transform: translateY(-3px) rotate(-5deg) scale(1.05); }
 .gx .labels { position: fixed; inset: 0; pointer-events: none; }
-.gx .wl { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; font-family: var(--lf-title); font-weight: 600; font-size: 19px; line-height: 1.1; color: var(--lf-ink-strong); pointer-events: auto; cursor: pointer; transition: filter 0.2s, scale 0.2s; padding: 6px 16px; }
+/* World tags (galaxy/tags.ts places them): felt pills over the worlds, each tied to its world by a rope. */
+.gx .wl { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; font-family: var(--lf-title); font-weight: 600; font-size: 19px; line-height: 1.1; color: var(--lf-ink-strong); pointer-events: auto; cursor: pointer; transition: filter 0.2s, scale 0.2s, opacity 0.25s; padding: 6px 16px; }
+.gx .tie { position: absolute; left: 0; top: 0; width: 5px; margin-left: -2.5px; transform-origin: 50% 0; pointer-events: none; transition: opacity 0.25s;
+  background: url(/ui/kit/rope.webp) center top / 100% auto repeat-y; filter: drop-shadow(1px 2px 1px rgba(40, 25, 10, 0.35)); }
+/* Where the rope is tied: a little glowing bead, like the lanterns' light. */
+.gx .tie::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; translate: -50% 0; border-radius: 50%;
+  background: radial-gradient(circle at 38% 35%, #fff6d0, #ffc93c 55%, #c9821e); box-shadow: 0 0 8px 2px rgba(255, 201, 90, 0.75); }
+.gx .wl.away, .gx .tie.away { opacity: 0; pointer-events: none; }
 .gx .wl small { display: block; font-family: var(--lf-body); font-weight: 800; font-size: 12.5px; color: var(--lf-ink-2); margin-top: 0; }
 .gx .wl:hover, .gx .wl.on { filter: drop-shadow(0 0 5px #fff3c0) drop-shadow(0 0 14px rgba(255, 200, 100, 0.9)); scale: 1.05; }
 .gx .wl.mystery { color: #fff; text-shadow: 0 1px 2px rgba(40, 20, 60, 0.6); }
@@ -32,9 +39,22 @@
 .gx .card .best { font-size: 14px; font-weight: 700; color: var(--lf-ink-3); }
 .gx .card .go { margin-top: 4px; font-size: 15px; font-weight: 800; color: var(--lf-ok); }
 .gx .card .go.no { color: #a0674a; }
-.gx .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 16px; font-weight: 600; color: var(--lf-ink-strong); pointer-events: none; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; padding: 6px 16px; }
+/* The hint wraps on a narrow screen, between its phrases, never inside one (or cut off). */
+.gx .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; font-size: 16px; font-weight: 600; color: var(--lf-ink-strong); pointer-events: none; padding: 6px 16px; }
+.gx .hint span { white-space: nowrap; }
 
 @media (max-width: 960px) { .gx .perch { right: 30px; width: 280px; } .gx .kd { width: 64px; height: 64px; } .gx .sign { left: 40px; } }
 /* World labels in vivid felt: cream letters outlined in brown (the .gx rule sets ink, so match it). */
 .gx .wl.sp-pill:is(.moss, .lilac, .sky, .pink, .teal, .coral) { color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 2px rgba(70, 32, 14, 0.85); }
 .gx .wl.sp-pill:is(.moss, .lilac, .sky, .pink, .teal, .coral) small { color: rgba(255, 250, 240, 0.92); }
+/* Small screens: compact tags; short ones also get a smaller sign and hint, so the worlds keep the sky. */
+@media (max-width: 600px), (max-height: 520px) {
+  .gx .wl { font-size: 15px; padding: 2px 12px; border-width: 7px 16px; }
+  .gx .wl small { font-size: 11px; }
+}
+@media (max-height: 520px) {
+  .gx .sign { padding: 12px 18px 8px 16px; }
+  .gx .sign h1 { font-size: 24px; }
+  .gx .sign p { font-size: 12px; }
+  .gx .hint { bottom: 8px; font-size: 14px; padding: 3px 14px; }
+}

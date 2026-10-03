@@ -5,6 +5,7 @@ import {
 } from "three/webgpu";
 import { atan, attribute, color, uniform, float, length, mix, mx_fractal_noise_float, normalize, positionLocal, positionWorld, sin, smoothstep, time, uv, vec2, vec3 } from "three/tsl";
 import { createRenderer } from "../gfx/renderer";
+import { fade } from "../gfx/tslUtil";
 import { buildPipeline, look } from "../gfx/pipeline";
 import { bindSettings } from "../ui/applySettings";
 import { discButton, hungLantern, loadFonts, rig, tapWord, touchScreen } from "../ui/kit";
@@ -23,6 +24,7 @@ import { audio, initAudio } from "../audio";
 import { TwoFinger } from "../gfx/twoFinger";
 import { FAR_ISLES } from "../world/backdrop";
 import { addNeighbours } from "./neighbours";
+import { GalaxyTags } from "./tags";
 
 /**
  * The galaxy: four worlds as clusters of floating islands above a pastel cloud sea, each
@@ -289,7 +291,7 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
       // A warm glow round a lit lantern, and a golden ring round the one to play next.
       const gm = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
       const d = length(uv().sub(0.5)).mul(2);
-      gm.colorNode = tint(p.glow).mul(smoothstep(1, 0, d).pow(2.2)).mul(sin(time.mul(2).add(uniform(k))).mul(0.15).add(1.1));
+      gm.colorNode = fade(1, 0, d).pow(2.2).mul(tint(p.glow)).mul(sin(time.mul(2).add(uniform(k))).mul(0.15).add(1.1));
       const glow = new Sprite(gm);
       glow.position.copy(sh).setY(sh.y + 1.65);
       glow.scale.setScalar(3.2);
@@ -458,45 +460,79 @@ for (const [a, b] of [[meadow, crystal], [crystal, cloud], [cloud, mushroom], [m
   for (const sd of [0.13, 0.61]) scene.add(motes({ count: 40, seed: 3 + sd * 10, at: () => [0, 0, 0], size: [2.4, 4.5], colors: ["#fff8e8", L.nebula[2]], motion: "meteor", alpha: 1 }));
 }
 
-// The mystery: a dark castle on a crag, turning slowly inside a violet vortex, far away.
+// The mystery: a dark castle on a crag, turning slowly inside a violet vortex, far off past the
+// galaxy's edge. It floats in open sky left of the worlds (seen from the start), clear of the HUD
+// and the world clusters; at this scale it stands about 24 units tall (crag at -10, spire at +14).
+const MYSTERY = { at: new Vector3(-98, -38, -50), scale: 2.4 };
 const mystery = new Group();
-mystery.position.set(14, 4, -165);
+mystery.position.copy(MYSTERY.at);
 scene.add(mystery);
 {
+  // Dusk violet, lit from within by the vortex (never a black blot), with its windows aglow.
   const cm = new MeshStandardNodeMaterial({ roughness: 0.9 });
-  cm.colorNode = color("#2c2340");
-  cm.emissiveNode = color("#ffb06a").mul(attribute("color", "vec4").w.mul(3));
-  const castle = place(part("castle"), cm, new Vector3(), 3.2);
+  cm.colorNode = color("#3f2a6a");
+  cm.emissiveNode = color("#7d52e8").mul(0.2).add(color("#ffb06a").mul(attribute("color", "vec4").w.mul(3)));
+  const castle = place(part("castle"), cm, new Vector3(), MYSTERY.scale);
   castle.traverse((c) => ((c as Mesh).isMesh ? ((c as Mesh).renderOrder = 2) : null));
   mystery.add(castle);
   const vm = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false });
   const q = uv().sub(0.5).mul(2);
   const rr = length(q), ang = atan(q.y, q.x);
   const arms = sin(ang.mul(3).add(rr.mul(9)).sub(time.mul(0.6))).mul(0.5).add(0.5);
-  const fall = smoothstep(1.0, 0.15, rr).mul(smoothstep(0.02, 0.25, rr));
-  vm.colorNode = mix(mix(color("#241446"), color(L.nebula[0]), arms.pow(2)), color(L.nebula[2]), arms.pow(6)).mul(float(1).add(smoothstep(0.3, 0.0, rr).mul(1.5)));
+  const fall = fade(1.0, 0.15, rr).mul(smoothstep(0.02, 0.25, rr));
+  vm.colorNode = mix(mix(color("#241446"), color(L.nebula[0]), arms.pow(2)), color(L.nebula[2]), arms.pow(6)).mul(float(1).add(fade(0.3, 0.0, rr).mul(1.5)));
   vm.opacityNode = fall.mul(arms.mul(0.45).add(0.4));
-  const vortex = new Mesh(new PlaneGeometry(90, 90), vm);
-  vortex.position.set(0, 2, -14);
-  vortex.renderOrder = 1;
+  const vortex = new Mesh(new PlaneGeometry(70, 70), vm);
+  vortex.position.set(0, 2, -11);
+  // After the cloud puffs (renderOrder 3): it writes no depth, so drawn first, any puff (even one
+  // far behind it) painted it out, and the castle hung as a black blot. It glows through the haze.
+  vortex.renderOrder = 4;
   mystery.add(vortex);
   mystery.userData.vortex = vortex;
 }
 
 // ─── Camera: orbit round a focus; click a world to fly there ────────────────
-const view = { yaw: SLANT.yaw, pitch: SLANT.pitch, dist: 116, focus: new Vector3(5, 0, 3) };
+/**
+ * The lens: a wide window sees the galaxy through 38°. A taller one keeps the same width of galaxy in
+ * view, so no world falls off the sides, by widening the lens (up to 75°) and past that by standing
+ * further back: `reach` scales every camera distance (the overview, a world close up, the zoom).
+ */
+const LENS = { fov: 38, wide: 1.5, maxFov: 75, home: 116, world: 42, near: 16, far: 170, tallPitch: 0.8 };
+let reach = 1;
+const view = { yaw: SLANT.yaw, pitch: SLANT.pitch, dist: LENS.home, focus: new Vector3(5, 0, 3) };
 const goal = { yaw: view.yaw, pitch: view.pitch, dist: view.dist, focus: view.focus.clone() };
 const HOME = { ...goal, focus: goal.focus.clone() };
+let focused: World | null = null;
+function frame() {
+  const a = innerWidth / innerHeight;
+  const half = Math.tan(MathUtils.degToRad(LENS.fov / 2));
+  const want = Math.max(half, (half * LENS.wide) / a); // the half-height that keeps the width in view
+  const most = Math.tan(MathUtils.degToRad(LENS.maxFov / 2));
+  camera.fov = MathUtils.radToDeg(2 * Math.atan(Math.min(want, most)));
+  camera.aspect = a;
+  camera.updateProjectionMatrix();
+  const k = Math.max(1, want / most);
+  goal.dist *= k / reach;
+  view.dist *= k / reach;
+  HOME.dist = LENS.home * k;
+  reach = k;
+  // On a tall screen the overview also looks further down, so the worlds spread over its height
+  // (front to back) instead of lying in a thin band across the middle.
+  const tall = MathUtils.clamp((LENS.wide / a - 1) / 2.25, 0, 1);
+  HOME.pitch = SLANT.pitch + (LENS.tallPitch - SLANT.pitch) * tall;
+  if (!focused) goal.pitch = HOME.pitch;
+}
+frame();
+view.pitch = goal.pitch;
 function flyTo(w: World | null) {
   if (!w) Object.assign(goal, { ...HOME, focus: HOME.focus.clone() });
   else {
     goal.focus.copy(w.centre).add(new Vector3(0, 1, 0));
-    goal.dist = 42;
+    goal.dist = LENS.world * reach;
     goal.pitch = 0.5;
   }
   focused = w;
 }
-let focused: World | null = null;
 function updateCamera(dt: number) {
   const k = 1 - Math.exp(-dt * 3.2);
   view.yaw += (goal.yaw - view.yaw) * k;
@@ -529,7 +565,7 @@ ui.innerHTML = `
   </div>
   <div class="labels"></div>
   <div class="card sp-panel" hidden></div>
-  <div class="hint sp-pill">${touchScreen() ? "Drag to look round · pinch to zoom · tap a world to fly there" : "Drag to look round · scroll to zoom · click a world to fly there"}</div>`;
+  <div class="hint sp-pill">${(touchScreen() ? ["Drag to look round", "pinch to zoom", "tap a world to fly there"] : ["Drag to look round", "scroll to zoom", "click a world to fly there"]).map((p) => `<span>${p}</span>`).join(" · ")}</div>`;
 document.body.appendChild(ui);
 rig(ui);
 (ui.querySelector(".b-home") as HTMLButtonElement).onclick = () => (location.href = "/");
@@ -538,6 +574,8 @@ rig(ui);
 const labels = ui.querySelector(".labels") as HTMLDivElement;
 const card = ui.querySelector(".card") as HTMLDivElement;
 const levelTitle = (n: string) => parseSpec(levelText(n)).name;
+// The tags keep clear of the HUD wherever it ends up (the perch moves on narrow screens).
+const tags = new GalaxyTags(labels, () => [...ui.querySelectorAll(".top .beam, .top .sign, .top .perch, .top .hang-lantern, .hint")]);
 const worldLabels = worlds.map((w) => {
   const el = document.createElement("div");
   const stars = w.shrines.reduce((s, x) => s + (x.level ? bestOf(x.level)?.stars ?? 0 : 0), 0);
@@ -545,13 +583,24 @@ const worldLabels = worlds.map((w) => {
   el.className = `wl sp-pill ${w.open ? WORLD_FELT[w.id] ?? "cream" : "stone locked"}`;
   el.innerHTML = `${w.name}<small>${w.open ? `${stars} / ${w.shrines.filter((s) => s.level).length * 3} stars` : "coming soon"}</small>`;
   el.onclick = () => flyTo(w);
-  labels.appendChild(el);
+  // Tied to the world's home island, which bobs with its world.
+  const home = w.home!, isle = w.isles[0]!.g;
+  const homeAt = (dy: number) => w.group.position.clone().add(isle.position).add(home.at).add(new Vector3(0, dy * home.size, 0));
+  tags.add(el, {
+    above: () => w.centre.clone().add(new Vector3(0, 9, 0)),
+    below: () => w.centre.clone().add(new Vector3(0, -8, 0)),
+    tie: (below) => homeAt(below ? -2.2 : 0.3),
+  });
   return { w, el };
 });
 const mysteryLabel = document.createElement("div");
 mysteryLabel.className = "wl sp-pill lilac mystery";
 mysteryLabel.innerHTML = `???<small>something waits at the edge</small>`;
-labels.appendChild(mysteryLabel);
+tags.add(mysteryLabel, {
+  above: () => mystery.position.clone().add(new Vector3(0, 19, 0)),
+  below: () => mystery.position.clone().add(new Vector3(0, -13, 0)),
+  tie: (below) => mystery.position.clone().add(new Vector3(0, below ? -9 : 14, 0)),
+});
 
 let carded: Shrine | null = null;
 function showCard(s: Shrine | null) {
@@ -579,7 +628,7 @@ let drag: { x: number; y: number; moved: number } | null = null;
 // Two fingers: pinch to come closer, twist to turn, slide up or down to tilt.
 const twoFinger = new TwoFinger(canvas, {
   start: () => (drag = null),
-  pinch: (k) => (goal.dist = MathUtils.clamp(goal.dist / k, 16, 170)),
+  pinch: (k) => (goal.dist = MathUtils.clamp(goal.dist / k, LENS.near, LENS.far * reach)),
   pan: (_dx, dy) => (goal.pitch = MathUtils.clamp(goal.pitch + dy * 0.003, 0.08, 1.2)),
   turn: (da) => (goal.yaw += da * settings().controls.camera.rotate),
 });
@@ -608,7 +657,7 @@ addEventListener("pointerup", (e: PointerEvent) => {
 canvas.addEventListener("wheel", (e: WheelEvent) => {
   e.preventDefault();
   const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
-  goal.dist = MathUtils.clamp(goal.dist * Math.exp(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0012) * settings().controls.camera.zoom), 16, 170);
+  goal.dist = MathUtils.clamp(goal.dist * Math.exp(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0012) * settings().controls.camera.zoom), LENS.near, LENS.far * reach);
   if (e.deltaX) goal.yaw += e.deltaX * unit * 0.003;
 }, { passive: false });
 addEventListener("keydown", (e: KeyboardEvent) => {
@@ -652,10 +701,7 @@ const capTilt = () => (look.tilt.value = Math.min(look.tilt.value, 0.4));
 capTilt();
 onSettings(capTilt);
 look.close.value = 0;
-addEventListener("resize", () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-});
+addEventListener("resize", frame);
 const project = (p: Vector3) => {
   const v = p.clone().project(camera);
   return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, behind: v.z > 1 };
@@ -712,21 +758,15 @@ renderer.setAnimationLoop(() => {
   }
   mystery.rotation.y = Math.sin(t * 0.05) * 0.2;
   (mystery.userData.vortex as Mesh).lookAt(camera.position);
-  // Labels over each world; the card over the hovered shrine.
-  for (const { w, el } of worldLabels) {
-    const p = project(w.centre.clone().add(new Vector3(0, 9, 0)));
-    el.style.display = p.behind ? "none" : "";
-    el.style.translate = `${p.x}px ${p.y}px`;
-    el.classList.toggle("on", focused === w);
-  }
-  const mp = project(mystery.position.clone().add(new Vector3(0, 26, 0)));
-  mysteryLabel.style.display = mp.behind ? "none" : "";
-  mysteryLabel.style.translate = `${mp.x}px ${mp.y}px`;
+  // The tags over the worlds; the card over the hovered shrine (kept whole on screen).
+  for (const { w, el } of worldLabels) el.classList.toggle("on", focused === w);
+  tags.place(project);
   hover = drag && drag.moved > 6 ? null : pickShrine();
   showCard(hover);
   if (hover) {
     const p = project(hover.pos.clone().add(new Vector3(0, 1.4, 0)));
-    card.style.translate = `${p.x}px ${p.y}px`;
+    const hw = card.offsetWidth / 2, top = card.offsetHeight + 22;
+    card.style.translate = `${MathUtils.clamp(p.x, hw + 8, innerWidth - hw - 8)}px ${Math.max(p.y, top + 8)}px`;
   }
   canvas.style.cursor = hover ? (hover.lit ? "pointer" : "help") : drag && drag.moved > 6 ? "grabbing" : "grab";
   pipeline.render();

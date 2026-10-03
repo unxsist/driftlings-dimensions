@@ -49,20 +49,3 @@
 /* World labels in vivid felt: cream letters outlined in brown (the .gx rule sets ink, so match it). */
 .gx .wl.sp-pill:is(.moss, .lilac, .sky, .pink, .teal, .coral) { color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 2px rgba(70, 32, 14, 0.85); }
 .gx .wl.sp-pill:is(.moss, .lilac, .sky, .pink, .teal, .coral) small { color: rgba(255, 250, 240, 0.92); }
-/* Small screens: compact tags (the mystery keeps just its "???"), so they leave the islands in view;
-   short ones also get a smaller sign, flowers, discs and hint, so the worlds keep the sky. */
-@media (max-width: 600px), (max-height: 520px) {
-  .gx .wl { font-size: 14px; padding: 0 10px 1px; border-width: 7px 14px; }
-  .gx .wl small { font-size: 10.5px; }
-  .gx .wl.mystery small { display: none; }
-}
-@media (max-height: 520px) {
-  .gx .sign { padding: 8px 16px 6px 14px; }
-  .gx .sign h1 { font-size: 21px; }
-  .gx .sign p { font-size: 11px; }
-  .gx .sign .sb { width: 58px; left: -30px; bottom: -30px; }
-  .gx .sign .sr { width: 44px; right: -20px; }
-  .gx .perch { width: 210px; }
-  .gx .kd { width: 50px; height: 50px; }
-  .gx .hint { bottom: 8px; font-size: 13px; padding: 2px 14px; }
-}

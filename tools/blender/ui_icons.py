@@ -8,7 +8,9 @@ The button icons sit on every felt in the kit (cream discs, and the vivid pills 
 the menu, the cards and the HUD), next to cream labels outlined in brown. So they're made the same
 way: cream felt (with gold where a touch of colour helps), sewn onto a backing of brown felt that
 shows all round as an outline (`backing()`). That reads on any felt, like the logo's letters on
-their felt border.
+their felt border. The skills sit on twelve vivid felts (one each, ui/kit.ts SKILL_FELT), so they
+get the same brown backing, a little thinner (`skill_shot()`): a green umbrella on teal felt or a
+rope coil on butter then still stands clear.
 
 Each renders on a transparent square, seen from the front and a little above, and is laid over a
 disc by the CSS (`.ic` in sprites.css).
@@ -82,19 +84,20 @@ def shoot(name):
     pack(name, q=88)
 
 
-def backing(grow=0.11, elev=8, hexcol=INK, voxel=0.012):
+def backing(grow=0.11, elev=8, hexcol=INK, voxel=0.012, skip=()):
     """Brown felt behind everything in the scene, `grow` wider all round as the camera sees it: the
     outline that lifts a button's appliqué off whatever felt it sits on.
 
     Built from the icon's own silhouette, so it fits any shape: every mesh is copied, flattened along
     the view into a thin slab just behind the deepest part, voxel-remeshed into one piece, pushed out
     along its normals by `grow` (which also fills narrow gaps, so a pause sign's two bars share one
-    backing), and remeshed again to tidy where the push folded over itself."""
+    backing), and remeshed again to tidy where the push folded over itself. Meshes whose names start
+    with anything in `skip` (loose sparkles round an icon) get none."""
     e = math.radians(elev)
     f = Vector((0, math.cos(e), -math.sin(e)))        # the camera's forward (front_cam)
     bpy.context.view_layer.update()                    # (some parts were turned after placing)
     copies = []
-    for o in [o for o in bpy.data.objects if o.type == 'MESH']:
+    for o in [o for o in bpy.data.objects if o.type == 'MESH' and not any(o.name.startswith(k) for k in skip)]:
         me = o.data.copy()
         me.transform(o.matrix_world)
         copies.append(mesh_object(o.name + "_bk", me))
@@ -146,6 +149,15 @@ def button_shot(name, size=2.2, elev=8, center=(0, 0, 0), grow=0.11):
     """A button icon: front light, its brown backing, the camera, the render."""
     light_front()
     backing(grow, elev)
+    front_cam(size, elev, center)
+    shoot(name)
+
+
+def skill_shot(name, size=2.3, elev=18, center=(0, 0, 0), grow=0.085, skip=()):
+    """A skill icon: front light, a thinner brown backing (the object's own shading carries it), the
+    camera, the render."""
+    light_front()
+    backing(grow, elev, skip=skip)
     front_cam(size, elev, center)
     shoot(name)
 
@@ -254,8 +266,7 @@ def icon_guide():
     for i in range(7):
         a = TAU * i / 7
         blob(f"g{i}", (math.cos(a) * 0.22, math.sin(a) * 0.12, -0.98), (0.2, 0.08, 0.1), a, gm)
-    front_cam(2.3, 18, (0, 0, 0))
-    shoot("icon_guide")
+    skill_shot("icon_guide", 2.45, 18, (0, 0, 0))
 
 
 def icon_builder():
@@ -280,8 +291,7 @@ def icon_builder():
             box(f"po{y}{i}", (0.09, 0.09, 0.42), (x, y, z + 0.2), wm, bevel=0.015)
             posts.append(Vector((x, y, z + 0.38)))
         tube(f"rail{y}", posts, 0.03, rm, res=6)
-    front_cam(2.35, 30, (0, 0, 0.0))
-    shoot("icon_builder")
+    skill_shot("icon_builder", 2.45, 30, (0, 0, 0.0))
 
 
 def icon_basher():
@@ -301,8 +311,7 @@ def icon_basher():
     lathe("grip", [(0.0, -0.9), (0.09, -0.9), (0.09, -0.5), (0.0, -0.5)], seg=16, mat=band)
     for ob in (h, head, collar, bpy.data.objects["grip"]):
         ob.data.transform(rot)
-    front_cam(2.3, 12, (0, 0, -0.05))
-    shoot("icon_basher")
+    skill_shot("icon_basher", 2.4, 12, (0, 0, -0.05))
 
 
 def icon_digger():
@@ -323,15 +332,15 @@ def icon_digger():
     parts.append(lathe("collar", [(0.0, -0.4), (0.1, -0.4), (0.09, -0.15), (0.0, -0.15)], seg=16, mat=st))
     for ob in parts:
         ob.data.transform(rot)
-    front_cam(2.3, 14, (0, 0, 0.05))
-    shoot("icon_digger")
+    skill_shot("icon_digger", 2.4, 14, (0, 0, 0.05))
 
 
 def icon_floater():
-    """A felt umbrella: a scalloped canopy with stitched panels, a wooden crook handle."""
+    """A felt umbrella: a scalloped canopy with stitched panels, a wooden crook handle. Blue and
+    cream panels, like the umbrella a Driftling carries (props_items.py), in the logo's brighter blue."""
     scene()
-    fm = felt_mat("canopy", "#3f8f4a")
-    fm2 = felt_mat("canopy2", "#62b35c")
+    fm = felt_mat("canopy", "#2f6fe0")
+    fm2 = felt_mat("canopy2", "#fff3dc")
     wm = wood()
     prof = [(0.0, 0.72), (0.3, 0.66), (0.6, 0.48), (0.86, 0.22), (0.98, 0.02)]
 
@@ -349,8 +358,7 @@ def icon_floater():
         tube(f"rib{k}", [Vector((math.cos(a) * r * 1.01, math.sin(a) * r * 1.01, z + 0.012)) for r, z in prof], 0.012, tm, res=3)
     tube("tip", [Vector((0, 0, 0.7)), Vector((0, 0, 0.88))], 0.035, wm, res=2)
     tube("shaft", [Vector((0, 0, 0.7)), Vector((0, 0, -0.62)), Vector((0.04, 0, -0.78)), Vector((0.2, 0, -0.84)), Vector((0.32, 0, -0.72))], 0.05, wm, res=8)
-    front_cam(2.3, 20, (0, 0, 0.02))
-    shoot("icon_floater")
+    skill_shot("icon_floater", 2.4, 20, (0, 0, 0.02))
 
 
 def icon_bomber():
@@ -379,8 +387,7 @@ def icon_bomber():
     if s:
         s.location = (0, 0, -0.15)
         s.rotation_euler = (math.radians(75), 0, 0)
-    front_cam(2.3, 16, (0, 0, 0.05))
-    shoot("icon_bomber")
+    skill_shot("icon_bomber", 2.4, 16, (0, 0, 0.05))
 
 
 def icon_climber():
@@ -396,8 +403,7 @@ def icon_climber():
     tube("shank", [Vector((0.2, -0.2, 0.6)), Vector((0.0, -0.2, 0.75))], 0.05, st, res=2)
     for s in (-1, 1):
         tube(f"prong{s}", [Vector((0.0, -0.2, 0.75)), Vector((s * 0.22, -0.2, 0.86)), Vector((s * 0.3, -0.2, 0.72)), Vector((s * 0.22, -0.2, 0.62))], 0.04, st, res=6, taper=(1, 0.4))
-    front_cam(1.95, 30, (0.05, 0, 0.18))
-    shoot("icon_climber")
+    skill_shot("icon_climber", 2.05, 30, (0.05, 0, 0.18))
 
 
 def icon_wisp():
@@ -414,19 +420,18 @@ def icon_wisp():
             y += (math.sin(a) - 0.2) * 0.9
             x += (math.sin(a) - 0.2) ** 2 * 0.5
         pts.append((x, y))
-    p = felt_piece("flame", pts, "#f4fbff", depth=0.2, inset=0.08, thread="#7fc0e8", puff=0.1)
+    p = felt_piece("flame", pts, "#e2f4ff", depth=0.2, inset=0.08, thread="#7fc0e8", puff=0.1)
     m = p.active_material
     bsdf = m.node_tree.nodes.get("Principled BSDF")
     bsdf.inputs["Emission Color"].default_value = (*srgb("#bfe8ff"), 1)
     bsdf.inputs["Emission Strength"].default_value = 0.5
     thread = U.emit_mat("spiral", "#5aa8dc", 0.6)
-    sp = [Vector((math.cos(a) * 0.04 * a, -0.16, -0.12 + math.sin(a) * 0.04 * a)) for a in [i * 0.3 for i in range(28)]]
+    sp = [Vector((math.cos(a) * 0.04 * a, -0.27, -0.12 + math.sin(a) * 0.04 * a)) for a in [i * 0.3 for i in range(28)]]
     tube("spiral", sp, 0.022, thread, res=4)
     core = U.emit_mat("core", "#ffffff", 4.0)
     for i, (x, z, r) in enumerate([(-0.66, 0.42, 0.05), (0.62, -0.3, 0.045), (-0.52, -0.55, 0.035), (0.6, 0.6, 0.04)]):
         uvsphere(f"mote{i}", r, (8, 6), (x, -0.3, z), mat=core)
-    front_cam(2.1, 8, (0, 0, 0.05))
-    shoot("icon_wisp")
+    skill_shot("icon_wisp", 2.2, 8, (0, 0, 0.05), skip=("mote",))
 
 
 def icon_lantern():
@@ -447,8 +452,7 @@ def icon_lantern():
     for k in range(6):
         a = TAU * k / 6
         tube(f"t{k}", [Vector((math.cos(a) * 0.04, math.sin(a) * 0.04, -0.66)), Vector((math.cos(a) * 0.06, math.sin(a) * 0.06, -0.95))], 0.014, tas, res=3)
-    front_cam(2.3, 10, (0, 0, 0.0))
-    shoot("icon_lantern")
+    skill_shot("icon_lantern", 2.4, 10, (0, 0, 0.0))
 
 
 def icon_prism():
@@ -476,8 +480,7 @@ def icon_prism():
         m = U.emit_mat(f"ray{i}", c, 2.2)
         a = math.radians(-8 - i * 8)
         tube(f"ray{i}", [Vector((0.28, -0.4, 0.0)), Vector((0.28 + math.cos(a) * 0.8, -0.4, math.sin(a) * 0.8))], 0.035, m, res=2)
-    front_cam(2.3, 24, (0, 0, -0.05))
-    shoot("icon_prism")
+    skill_shot("icon_prism", 2.4, 24, (0, 0, -0.05), skip=("in", "ray"))   # the light shines free
 
 
 def icon_kite():
@@ -500,8 +503,7 @@ def icon_kite():
         bm = felt_mat(f"bow{i}", cols[i])
         for s in (-1, 1):
             blob(f"bow{i}{s}", (p.x + s * 0.08, p.y - 0.02, p.z), (0.09, 0.03, 0.05), 0, bm)
-    front_cam(2.0, 6, (0.08, 0, 0.1))
-    shoot("icon_kite")
+    skill_shot("icon_kite", 2.1, 6, (0.08, 0, 0.1))
 
 
 def icon_raft():
@@ -552,8 +554,7 @@ def icon_raft():
     M = Matrix.Translation((0.02, -0.75, 0.1)) @ Matrix.Rotation(math.radians(-26), 4, 'Y')
     for ob in paddle:
         ob.data.transform(M)
-    front_cam(2.15, 30, (0.0, 0, 0.12))
-    shoot("icon_raft")
+    skill_shot("icon_raft", 2.25, 30, (0.0, 0, 0.12))
 
 
 # ---------------------------------------------------------------- buttons (felt appliqué)
@@ -587,10 +588,10 @@ def icon_map():
         felt_piece(f"m{i}", pts, cols[i], depth=0.08, inset=0.06, thread=TAN, loc=(0, -0.02 * (i % 2), 0), puff=0.03)
     trail = felt_mat("trail", "#e8402c", fuzz=0.4)
     pts = [Vector((-0.6 + 1.1 * t, -0.15, -0.35 + math.sin(t * 6) * 0.18 + t * 0.4)) for t in [i / 30 for i in range(31)]]
-    for i in range(0, 30, 3):
-        tube(f"tr{i}", [pts[i], pts[i + 1]], 0.04, trail, res=2)
-    tube("x1", [Vector((0.4, -0.15, 0.28)), Vector((0.6, -0.15, 0.48))], 0.055, trail, res=2)
-    tube("x2", [Vector((0.4, -0.15, 0.48)), Vector((0.6, -0.15, 0.28))], 0.055, trail, res=2)
+    for i in range(0, 28, 4):      # long, bold dashes: they must read on a 24 px button icon
+        tube(f"tr{i}", [pts[i], pts[i + 1], pts[i + 2]], 0.06, trail, res=2)
+    tube("x1", [Vector((0.38, -0.15, 0.26)), Vector((0.62, -0.15, 0.5))], 0.075, trail, res=2)
+    tube("x2", [Vector((0.38, -0.15, 0.5)), Vector((0.62, -0.15, 0.26))], 0.075, trail, res=2)
     button_shot("icon_map", 2.0)
 
 

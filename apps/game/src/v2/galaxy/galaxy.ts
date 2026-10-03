@@ -3,7 +3,10 @@ import {
   AdditiveBlending, Box3, Color, BackSide, BufferGeometry, CatmullRomCurve3, CircleGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, MathUtils, Mesh,
   MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, Points, PointsNodeMaterial, Raycaster, Scene, SphereGeometry, Sprite, SpriteNodeMaterial, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material, type Object3D,
 } from "three/webgpu";
-import { atan, attribute, color, uniform, float, length, mix, mx_fractal_noise_float, normalize, positionLocal, positionWorld, sin, smoothstep, time, uv, vec2, vec3 } from "three/tsl";
+import {
+  atan, attribute, color, uniform, float, floor, fract, length, mix, mx_fractal_noise_float, mx_noise_float, normalize, normalLocal, normalView, positionLocal, positionWorld, sin, smoothstep, time, uv, vec2, vec3,
+} from "three/tsl";
+import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { createRenderer } from "../gfx/renderer";
 import { fade } from "../gfx/tslUtil";
 import { buildPipeline, look } from "../gfx/pipeline";
@@ -28,8 +31,8 @@ import { GalaxyTags, TAG_LIFT, type Isle, type TagTie } from "./tags";
 import { frameShot, orbitTo, type Rect, type Sight, type Sky } from "./frame";
 
 /**
- * The galaxy: four worlds as clusters of floating islands above a pastel cloud sea, each
- * level a lantern shrine joined to the next by a glowing golden thread — and far off, a dark
+ * The galaxy: five worlds as clusters of floating islands above a pastel cloud sea, each
+ * level a lantern shrine joined to the next by a glowing golden thread — and far off, a dusk-lit
  * castle turning in a violet vortex. Drag to look round, scroll to zoom, click a world to fly
  * there, click a lit shrine to play.
  */
@@ -473,7 +476,7 @@ for (const [a, b] of [[meadow, crystal], [crystal, cloud], [cloud, mushroom], [m
   for (const sd of [0.13, 0.61]) scene.add(motes({ count: 40, seed: 3 + sd * 10, at: () => [0, 0, 0], size: [2.4, 4.5], colors: ["#fff8e8", L.nebula[2]], motion: "meteor", alpha: 1 }));
 }
 
-// The mystery: a dark castle on a crag, turning slowly inside a violet vortex, far off past the
+// The mystery: a castle on a crag at dusk, turning slowly inside a violet vortex, far off past the
 // galaxy's edge, in open sky clear of the worlds: past the left edge on a wide window (where there's
 // room to the side), past the far right corner on a tall one (where there's room above). At this scale it
 // stands about 24 units tall (crag at -10, spire at +14).
@@ -482,12 +485,15 @@ const mystery = new Group();
 mystery.position.copy(MYSTERY.wide);
 scene.add(mystery);
 {
-  // Dusk violet, lit from within by the vortex (never a black blot), with its windows aglow.
-  const cm = new MeshStandardNodeMaterial({ roughness: 0.9 });
-  cm.colorNode = color("#3f2a6a");
-  cm.emissiveNode = color("#7d52e8").mul(0.2).add(color("#ffb06a").mul(attribute("color", "vec4").w.mul(3)));
-  const castle = place(part("castle"), cm, new Vector3(), MYSTERY.scale);
-  castle.traverse((c) => ((c as Mesh).isMesh ? ((c as Mesh).renderOrder = 2) : null));
+  const castle = place(part("castle"), mysteryStone(), new Vector3(), MYSTERY.scale);
+  // The kit part's normals are smoothed over the towers' ledges and feet, so its walls face the
+  // ground and catch no light: crease them (each wall smooth round, sharp at its ledge and foot).
+  castle.traverse((c) => {
+    const m = c as Mesh;
+    if (!m.isMesh) return;
+    m.geometry = toCreasedNormals(m.geometry, Math.PI / 4);
+    m.renderOrder = 2;
+  });
   mystery.add(castle);
   mystery.updateMatrixWorld(true);
   mystery.userData.outline = corners(new Box3().setFromObject(castle));
@@ -505,6 +511,32 @@ scene.add(mystery);
   vortex.renderOrder = 4;
   mystery.add(vortex);
   mystery.userData.vortex = vortex;
+}
+/**
+ * The mystery castle's stone, so it reads as a place far off at dusk (never a dark blot): lavender
+ * walls paling as they rise, magenta roofs, a plum crag, rimmed in the vortex's violet and cyan, and
+ * a scatter of warm windows lit in rows up the towers (the kit part is one mesh, so all of it is
+ * told apart here: roofs face up, the crag is below the walls' foot).
+ */
+function mysteryStone() {
+  type N = any; // (TSL typings fight the mixed float and vector maths: see atmosphere.ts)
+  const m = new MeshStandardNodeMaterial({ roughness: 0.85 });
+  const p = positionLocal, y = p.y, up = normalLocal.y;
+  const walls = mix(color("#5430c4"), color("#b39bff"), smoothstep(0.0, 5.5, y));
+  const crag = mix(color("#2a1250"), color("#6a2f9c"), smoothstep(-4.2, 0.6, y));
+  const roofs = smoothstep(0.22, 0.4, up).mul(smoothstep(0.9, 1.4, y));
+  m.colorNode = mix(mix(walls, crag, fade(0.7, 0.0, y)), mix(color("#c4359e"), color("#ff7ad2"), smoothstep(2.0, 6.0, y)), roofs);
+  // Windows: slits in rows up the walls (not the roofs or the crag), about one in two lit.
+  const wall: N = fade(0.3, 0.12, up.abs()).mul(smoothstep(0.9, 1.1, y));
+  const cell = vec3(p.x.add(p.z).mul(2.2), y.mul(1.5), p.z.sub(p.x).mul(0.5));
+  const f = fract(cell);
+  const slit: N = smoothstep(0.26, 0.34, f.x).mul(fade(0.74, 0.66, f.x)).mul(smoothstep(0.24, 0.32, f.y)).mul(fade(0.78, 0.7, f.y));
+  const lit: N = smoothstep(0.0, 0.15, mx_noise_float(floor(cell).mul(0.71)));
+  const rim: N = float(1).sub(normalView.z.abs()).pow(2.2);
+  m.emissiveNode = color("#ffc46a").mul(slit.mul(lit).mul(wall).mul(5))
+    .add(mix(color(L.nebula[0]), color(L.nebula[2]), smoothstep(-1.0, 4.0, y)).mul(rim.mul(0.4)))
+    .add(color("#6a46d8").mul(0.12));
+  return m;
 }
 /** Moves the mystery (and its outline) to the edge with room for it. */
 function placeMystery(tall: boolean) {

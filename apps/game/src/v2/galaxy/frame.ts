@@ -96,9 +96,21 @@ export function frameShot(cam: PerspectiveCamera, from: Orbit, sight: Sight, sky
       }
     }
     tries.sort((p, q) => p.d - q.d);
+    const clearAt = (x: number, y: number) => boxes.every((o) => !keepOut.some((k) => meets({ l: o.l + x, r: o.r + x, t: o.t + y, b: o.b + y }, k)));
+    /** The middle of the run of clear slides through `at` (between lo and hi), so the picture sits
+     * evenly in the sky the HUD leaves, not hard up under it with the air all at the other end. */
+    const centre = (lo: number, hi: number, at: number, ok: (v: number) => boolean) => {
+      const step = (hi - lo) / 48;
+      if (step <= 0) return at;
+      let a = at, b = at;
+      while (a - step >= lo && ok(a - step)) a -= step;
+      while (b + step <= hi && ok(b + step)) b += step;
+      return (a + b) / 2;
+    };
     for (const s of tries) {
-      const clear = boxes.every((o) => !keepOut.some((k) => meets({ l: o.l + s.x, r: o.r + s.x, t: o.t + s.y, b: o.b + s.y }, k)));
-      if (clear) return s;
+      if (!clearAt(s.x, s.y)) continue;
+      const y = centre(y0, y1, s.y, (y) => clearAt(s.x, y));
+      return { x: centre(x0, x1, s.x, (x) => clearAt(x, y)), y };
     }
     return null;
   };

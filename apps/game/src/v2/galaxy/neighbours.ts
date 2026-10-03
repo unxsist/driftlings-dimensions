@@ -1,4 +1,4 @@
-import { Box3, Group, Vector3, type Object3D } from "three/webgpu";
+import { Box3, Group, Vector3, type Mesh, type Object3D } from "three/webgpu";
 import { loadModel } from "../gfx/assets";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { FAR_ISLES, farIsle, kindsOf } from "../world/backdrop";
@@ -50,7 +50,10 @@ export async function addNeighbours(worlds: { id: string; group: Object3D }[], s
       const isle = farIsle(kind, mats, new Vector3(...n.at), n.s, facing, (phase = (phase + 0.618) % 1), r);
       g.add(isle);
       g.updateMatrixWorld(true);
-      boxes.push(new Box3().setFromObject(isle).translate(w.group.position));
+      // Its box: rock and buildings, not the water pouring off (that fades into the haze far below).
+      const box = new Box3();
+      for (const c of isle.children) if ((c as Mesh).material !== falls) box.expandByObject(c);
+      boxes.push(box.translate(w.group.position));
     }
     mergeStatic(g, { perVertex: { phase: (m) => m.userData.phase ?? 0 } });
     w.group.add(g);

@@ -310,7 +310,7 @@ export async function buildHomestead(o: HomesteadInput): Promise<Group | null> {
   }
   // By the level's cottages: pots, a planter and a barrel.
   for (const s of scattered.filter((s) => s.name === "cottage").slice(0, 2)) if (meadow) cluster(PORCH, s, s.r + 0.9, s.r + 2.6, 1.6, 6);
-  // A seat or two by the junctions (not the homes or the portal): the busiest-looking first.
+  // A seat or two by the junctions (not the homes or the portal): those nearest the middle first.
   const junctions = nodes.filter((n) => !homes.some((m) => m.distanceTo(n) < 1) && !entrances.some((m) => m.distanceTo(n) < 1));
   junctions.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
   let rests = 0;

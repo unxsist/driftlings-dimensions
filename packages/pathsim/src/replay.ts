@@ -179,6 +179,12 @@ export interface Verified {
   dead: number;
   /** The tick the run ended on (finished, or the replay's own end). */
   ticks: number;
+  /**
+   * The level was over exactly on the replay's last tick: a whole run. A replay cut short (the
+   * last Driftlings still strolling home) or running on past the end isn't one, and a server
+   * mustn't rank it: the game only ever records a run once the level is over.
+   */
+  complete: boolean;
   score: number;
   stars: number;
   /** Enough came home (saved ≥ the quota). */
@@ -191,7 +197,8 @@ export interface Verified {
 /**
  * Play a replay on a fresh sim of `level` and score it: the same result the player saw, if the
  * level (fingerprint) and SIM_VERSION match. Steps until the sim finishes or reaches the
- * replay's tick count (or `maxTicks`). Pure: no clocks, no randomness, no shared state.
+ * replay's tick count (or `maxTicks`); `complete` says whether the level was over right then.
+ * Pure: no clocks, no randomness, no shared state.
  */
 export function verifyReplay(level: PathLevel, r: Replay, opts: { maxTicks?: number } = {}): Verified {
   if (r.v !== SIM_VERSION) throw new ReplayError("version", `replay is for sim version ${r.v}, this is ${SIM_VERSION}`);
@@ -207,8 +214,10 @@ export function verifyReplay(level: PathLevel, r: Replay, opts: { maxTicks?: num
     sim.step();
   }
   const sc = score3(level, sim.stats, sim.tick, sim.skills);
+  // Whole only if the level ended exactly where the replay does: not cut short, not padded.
+  const complete = sim.finished && sim.tick === r.ticks;
   return {
-    saved: sim.stats.saved, dead: sim.stats.dead, ticks: sim.tick, score: sc.total, stars: sc.stars, passed: sim.stats.saved >= level.saveQuota,
+    saved: sim.stats.saved, dead: sim.stats.dead, ticks: sim.tick, complete, score: sc.total, stars: sc.stars, passed: sim.stats.saved >= level.saveQuota,
     hash: sim.hash(), stats: sim.stats,
   };
 }

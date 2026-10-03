@@ -1,6 +1,7 @@
 import type { Mesh, Object3D } from "three/webgpu";
 import type { World } from "@driftlings/levels3";
 import { partNow, type KitName } from "./kits";
+import type { PieceMotion } from "./kitMovers";
 
 /**
  * Every kit part a level's maker can place by hand (LevelSpec v2 `props`), with a friendly name
@@ -113,13 +114,53 @@ const CLOUD: CatalogPart[] = [
   P("cloud", "pillar_broken_a", "Broken pillar", "ruins"),
   P("cloud", "pillar_broken_b", "Fallen pillar", "ruins"),
   P("cloud", "steps", "Old steps", "ruins"),
+  P("cloud", "marble_stairs", "Crumbling stairs", "ruins", { reach: 1.6 }),
+  P("cloud", "vine_wall", "Ruined wall", "ruins", { reach: 1.7 }),
   P("cloud", "rune_pedestal", "Rune pedestal", "ruins"),
-  P("cloud", "sky_dock", "Sky dock", "buildings"),
+  P("cloud", "rotunda", "Domed rotunda", "buildings", { reach: 2.0 }),
+  P("cloud", "colonnade", "Colonnade", "buildings", { reach: 3.3 }),
+  P("cloud", "temple_gate", "Temple gate", "buildings", { reach: 2.1 }),
+  P("cloud", "bell_tower", "Bell tower", "buildings", { reach: 1.5 }),
+  P("cloud", "turbine", "Wind turbine", "buildings", { reach: 1.3 }),
+  P("cloud", "pergola", "Flowering pergola", "buildings", { reach: 2.0 }),
+  P("cloud", "statue_driftling", "Driftling statue", "ruins"),
+  P("cloud", "sundial", "Sundial", "odds"),
+  P("cloud", "fountain", "Fountain", "buildings", { reach: 1.6 }),
+  P("cloud", "reflecting_pool", "Reflecting pool", "buildings", { reach: 2.5 }),
+  P("cloud", "mosaic_floor", "Mosaic floor", "ruins", { reach: 1.9 }),
+  P("cloud", "marble_bench", "Marble bench", "odds"),
+  P("cloud", "sky_dock", "Sky dock", "buildings", { reach: 1.8 }),
+  P("cloud", "rope_bridge", "Rope bridge", "buildings", { reach: 3.2 }),
+  P("cloud", "dock_crates", "Cargo crates", "odds"),
   P("cloud", "sail", "Sail", "buildings"),
   P("cloud", "banner", "Banner", "buildings"),
+  P("cloud", "banner_silk", "Magenta banner", "buildings"),
+  P("cloud", "banner_sky", "Sky banner", "buildings"),
+  P("cloud", "pennant_string", "Pennant string", "buildings", { reach: 3.0 }),
+  P("cloud", "prayer_flags", "Prayer flags", "buildings", { reach: 2.4 }),
   P("cloud", "kite_post", "Kite post", "buildings"),
+  P("cloud", "weather_vane", "Weather vane", "odds"),
+  P("cloud", "balloon_tether", "Tethered balloon", "odds"),
+  P("cloud", "balloon", "Hot-air balloon", "odds", { lift: 6 }),
+  P("cloud", "balloon_small", "Little balloon", "odds", { lift: 7 }),
+  P("cloud", "airship", "Airship", "odds", { lift: 8 }),
+  P("cloud", "kite_diamond", "Diamond kite", "odds", { lift: 7 }),
+  P("cloud", "kite_box", "Box kite", "odds", { lift: 7 }),
   P("cloud", "wind_chime", "Wind chime", "lights"),
+  P("cloud", "chime_post", "Chime post", "lights"),
+  P("cloud", "brazier", "Brazier", "lights"),
+  P("cloud", "dock_lamp_post", "Dock lamp", "lights"),
+  P("cloud", "blossom_tree", "Blossom tree", "trees", { reach: 1.2 }),
+  P("cloud", "topiary_cypress", "Cypress topiary", "trees"),
+  P("cloud", "topiary_ball", "Ball topiary", "plants"),
+  P("cloud", "planter_urn", "Flower urn", "plants"),
+  P("cloud", "planter_box", "Flower planter", "plants"),
+  P("cloud", "flower_bed", "Flower bed", "plants"),
+  P("cloud", "flower_pots", "Flower pots", "plants"),
+  P("cloud", "cloud_bush", "Cloud bush", "plants"),
+  P("cloud", "hedge", "Hedge", "plants"),
   P("cloud", "bird_nest", "Bird's nest", "creatures"),
+  P("cloud", "nest_pillar", "Nest on a pillar", "creatures"),
   P("cloud", "cloud_puff", "Cloud puff", "odds", { lift: 1.5 }),
 ];
 
@@ -259,8 +300,11 @@ export function propFootprints(props: { kit: string; part: string; at: [number, 
   return (props ?? []).map((p) => ({ x: p.at[0], z: p.at[1], r: (catalogEntry(p.kit, p.part)?.reach ?? 1.2) * (p.scale ?? 1) }));
 }
 
-/** Pieces that belong with a part (sharing its pivot, or mounted on a hub; `glow`: it only glows, no shadow). */
-const WITH: Record<string, { part: string; hub?: string; glow?: boolean }[]> = {
+/**
+ * Pieces that belong with a part (sharing its pivot, or mounted on a hub; `glow`: it only glows, no
+ * shadow; `move`: how it moves, world/kitMovers.ts).
+ */
+const WITH: Record<string, { part: string; hub?: string; glow?: boolean; move?: PieceMotion }[]> = {
   windmill_body: [{ part: "windmill_blades", hub: "windmill_hub" }],
   cottage: [{ part: "cottage_window" }],
   mushroom_house_a: [{ part: "mushroom_house_a_window" }],
@@ -275,6 +319,13 @@ const WITH: Record<string, { part: string; hub?: string; glow?: boolean }[]> = {
   campfire_kettle: [{ part: "campfire_kettle_glow", glow: true }],
   dwarf_door: [{ part: "dwarf_door_window", glow: true }],
   frog: [{ part: "frog_sac" }],
+  // The Cloud Sea's moving pieces (world/kitMovers.ts moves them).
+  bell_tower: [{ part: "bell_tower_bell", hub: "bell_hub", move: { kind: "swing", axis: "x", speed: 1.5, amp: 0.14 } }],
+  turbine: [{ part: "turbine_rotor", hub: "turbine_hub", move: { kind: "spin", axis: "z", speed: 0.22 } }],
+  weather_vane: [{ part: "weather_vane_arrow", hub: "vane_hub", move: { kind: "vane", axis: "y", speed: 0.25, amp: 0.35 } }],
+  chime_post: [{ part: "chime_post_chimes", hub: "chime_hub", move: { kind: "swing", axis: "z", speed: 1.3, amp: 0.09 } }],
+  airship: [{ part: "airship_prop", hub: "airship_hub", move: { kind: "spin", axis: "x", speed: 1.6 } }],
+  balloon_tether: [{ part: "balloon", hub: "tether_hub", move: { kind: "bob", speed: 0.7, amp: 0.18 } }],
 };
 
 /** A fresh copy of a kit part with its pieces put on (null if the kit or part isn't there). */
@@ -288,6 +339,10 @@ export function assemblePart(parts: Map<string, Object3D> | undefined, name: str
     if (hub) piece.position.copy(hub.position);
     if (w.part === "windmill_blades") piece.userData.dynamic = true;
     if (w.glow) piece.traverse((c) => ((c as Mesh).isMesh ? ((c as Mesh).castShadow = false) : null));
+    if (w.move) {
+      piece.userData.dynamic = true;
+      piece.userData.motion = { ...w.move };
+    }
     o.add(piece);
   }
   return o;

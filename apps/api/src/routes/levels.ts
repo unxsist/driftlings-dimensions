@@ -11,7 +11,7 @@ import { sql, type Param } from "../db";
 import { ipHash, needActive, needPlayer, rate } from "../guards";
 import { badRequest, bool, fail, notFound, readBytes, readJson, str, version } from "../http";
 import { LEVEL_SELECT, canSee, cardOf, codeParam, hotScore, levelByCode, preparedOf, recordPlay, recount, thumbUrl, type LevelWithAuthor } from "../levelStore";
-import { cardText, guardSpec, wordProblems } from "../specGuard";
+import { WORLDS_TEXT, cardText, guardSpec, wordProblems } from "../specGuard";
 import { claimedOf, myBest, sameSim, saveBest, verifyRun } from "./runs";
 
 /** Community levels: publish, browse, play, like, report, and their thumbnails. */
@@ -150,7 +150,7 @@ levels.get("/api/levels", async (c) => {
   }
   const world = c.req.query("world");
   if (world) {
-    if (!WORLDS.includes(world as World)) badRequest("world is meadow, crystal, cloud or mushroom.");
+    if (!WORLDS.includes(world as World)) badRequest(`world is ${WORLDS_TEXT}.`);
     where.push("l.world = ?");
     params.push(world);
   }

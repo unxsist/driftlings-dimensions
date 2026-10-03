@@ -34,7 +34,12 @@ export function realGameRules(source: CampaignSource): GameRules {
     },
     verify(level, replay): Verdict {
       const r = verifyReplay(level as PathLevel, replay as SimReplay);
-      return { saved: r.saved, dead: r.dead, ticks: r.ticks, score: r.score, stars: r.stars, passed: r.passed, hash: r.hash };
+      return { saved: r.saved, dead: r.dead, ticks: r.ticks, complete: r.complete, score: r.score, stars: r.stars, passed: r.passed, hash: r.hash };
+    },
+    carryOver(text) {
+      // "<v>;<seed>;<ticks>;<inputs>": only the version changes.
+      const m = /^\d{1,9};/.exec(text);
+      return m ? `${SIM_VERSION};${text.slice(m[0].length)}` : null;
     },
     limits(level) {
       const l = level as PathLevel;

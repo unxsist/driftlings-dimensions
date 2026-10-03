@@ -45,7 +45,7 @@ from common import *  # noqa
 ARGS = args()
 TAU = 2 * math.pi
 K_MB = 1.0 / 0.575  # metaball radius for a given surface radius (threshold 0.6, stiffness 2)
-GLOW = ("rune", "crystal")
+GLOW = ("rune", "crystal", "glow_warm")
 
 
 def srgb(h):
@@ -55,33 +55,35 @@ def srgb(h):
 
 
 def materials():
-    return dict(
-        marble=pbr("marble", srgb('#e9e0cf'), rough=0.75),
-        sandstone=pbr("sandstone", srgb('#d9bf86'), rough=0.9),
+    # Rich, not dusty: the logo's leaf green, sky blue, gold and pink against white marble.
+    M = dict(
+        marble=pbr("marble", srgb('#f1eadc'), rough=0.75),
+        sandstone=pbr("sandstone", srgb('#ebc883'), rough=0.9),
         runestone=pbr("runestone", srgb('#a3aecb'), rough=0.6),
         rune=pbr("rune", srgb('#7486f2'), rough=0.4, emissive=srgb('#7d8dff')),
-        vine=pbr("vine", srgb('#6f9a45'), rough=0.85),
-        leaf=pbr("leaf", srgb('#86b552'), rough=0.8),
-        petal=pbr("flower_white", srgb('#fbf7ee'), rough=0.7),
-        petal_peach=pbr("flower_peach", srgb('#f6bd96'), rough=0.7),
-        heart=pbr("flower_heart", srgb('#f3c35a'), rough=0.6),
-        cloth_blue=pbr("cloth_blue", srgb('#6a93d0'), rough=0.9),
-        cloth_orange=pbr("cloth_orange", srgb('#f2a36b'), rough=0.9),
-        cloth_cream=pbr("cloth_cream", srgb('#f4ecdb'), rough=0.9),
-        brass=pbr("brass", srgb('#d0a852'), rough=0.35, metal=0.5),
-        wood=pbr("wood", srgb('#9c7048'), rough=0.8),
+        vine=pbr("vine", srgb('#4f9c34'), rough=0.85),
+        leaf=pbr("leaf", srgb('#68c040'), rough=0.8),
+        petal=pbr("flower_white", srgb('#fdf9f0'), rough=0.7),
+        petal_peach=pbr("flower_peach", srgb('#ff9cc4'), rough=0.7),
+        heart=pbr("flower_heart", srgb('#ffc22e'), rough=0.6),
+        cloth_blue=pbr("cloth_blue", srgb('#3d94ee'), rough=0.9),
+        cloth_orange=pbr("cloth_orange", srgb('#ff9638'), rough=0.9),
+        cloth_cream=pbr("cloth_cream", srgb('#fbf1dc'), rough=0.9),
+        brass=pbr("brass", srgb('#e8b03c'), rough=0.35, metal=0.5),
+        wood=pbr("wood", srgb('#a8703e'), rough=0.8),
         wood_dark=pbr("wood_dark", srgb('#6f4a2c'), rough=0.85),
-        rope=pbr("rope", srgb('#cfae74'), rough=0.9),
+        rope=pbr("rope", srgb('#d8b474'), rough=0.9),
         crystal=pbr("crystal", srgb('#a9c9f5'), rough=0.25, emissive=(0.28, 0.45, 0.85)),
-        twig=pbr("twig", srgb('#86653f'), rough=0.9),
-        straw=pbr("straw", srgb('#c9a668'), rough=0.9),
+        twig=pbr("twig", srgb('#8f6a3c'), rough=0.9),
+        straw=pbr("straw", srgb('#d8b064'), rough=0.9),
         feather=pbr("feather", srgb('#f7f5f0'), rough=0.8),
         feather_grey=pbr("feather_grey", srgb('#cdd2dc'), rough=0.8),
-        beak=pbr("beak", srgb('#f2a55a'), rough=0.6),
+        beak=pbr("beak", srgb('#ff9a3c'), rough=0.6),
         eye=pbr("eye", srgb('#2b2330'), rough=0.3),
-        egg=pbr("egg", srgb('#bfdcf0'), rough=0.6),
+        egg=pbr("egg", srgb('#8fd0f8'), rough=0.6),
         cloud=pbr("cloud", srgb('#f5f3ef'), rough=0.95),
     )
+    return PT.add_materials(M)
 
 
 # ---------------------------------------------------------------- small mesh helpers
@@ -1401,7 +1403,7 @@ def main():
         print("TRIS", o.name, tri_count([o]), "dims %.2f x %.2f x %.2f" % (d.x, d.y, d.z),
               "mats", ",".join(m.name for m in o.data.materials))
     if not only or "--export" in ARGS:
-        export_glb(os.path.join(ASSETS, "cloud.glb"), objs + E.hub_objects())
+        export_glb(os.path.join(ASSETS, "cloud.glb"), objs + E.hub_objects() + PT.hub_objects())
     if "--previews" in ARGS:
         mask_preview_materials()
         for mname in GLOW:  # preview only: let the glow read (the GLB keeps strength 1)
@@ -1436,6 +1438,14 @@ def main():
 
 import props_cloud_e as E      # noqa: E402  (Gate E: updraft vent and kite post for the Kite skill)
 E.register(sys.modules[__name__])
+# The art pass: temple and gardens, plants, sky life (coloured with props_cloud_paint's palette).
+import props_cloud_paint as PT  # noqa: E402
+PT.P = sys.modules[__name__]
+import props_cloud_temple as TEMPLE  # noqa: E402
+import props_cloud_garden as GARDEN  # noqa: E402
+import props_cloud_sky as SKY  # noqa: E402
+for _m in (TEMPLE, GARDEN, SKY):
+    _m.register(sys.modules[__name__])
 
 
 if __name__ == "__main__":

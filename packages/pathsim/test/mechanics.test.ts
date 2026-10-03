@@ -30,6 +30,19 @@ function gateLevel(): PathLevel {
   };
 }
 
+/**
+ * fork:  0 ──e0── 1 ──e1── 2 (exit)
+ *                 └──e2── 3 (a dead end, the junction's default)
+ */
+function forkLevel(releaseInterval = 15): PathLevel {
+  return {
+    id: "fork", name: "Fork",
+    nodes: [{ pos: [0, 10240, 0] }, { pos: [6144, 10240, 0] }, { pos: [12288, 10240, 0], exit: true }, { pos: [6144, 10240, 6144] }],
+    edges: [bakeEdge(0, 1, "walk", [[0, 10, 0], [6, 10, 0]]), bakeEdge(1, 2, "walk", [[6, 10, 0], [12, 10, 0]]), bakeEdge(1, 3, "walk", [[6, 10, 0], [6, 10, 6]])],
+    defaults: { 1: { 0: 2 } }, entrance: { node: 0, edge: 0 }, skills: { guide: 3 }, ...base, driftlings: 3, releaseInterval,
+  };
+}
+
 function run(sim: PathSim, hook?: (sim: PathSim, ev: SimEvent[]) => void) {
   const all: SimEvent[] = [];
   while (!sim.finished) {
@@ -128,6 +141,66 @@ function runWith(sim: PathSim, gifts: { who: number; skill: Skill }[] = []) {
   }
   return ev;
 }
+
+describe("one guide to a junction", () => {
+  /** How far driftling i is from the junction (node 1) along the first path. */
+  const ahead = (sim: PathSim, i: number) => (sim.lem.edge[i] === 0 ? edgeLen(sim.level.edges[0]!) - sim.lem.s[i]! : Infinity);
+  const guides = (sim: PathSim) => Array.from({ length: sim.stats.spawned }, (_, i) => i).filter((i) => sim.lem.state[i] === LState.GUIDE);
+
+  it("can't send a second guide to a junction that has one", () => {
+    const sim = new PathSim(forkLevel(200));
+    while (ahead(sim, 0) > 1200) sim.step();
+    sim.push({ tick: sim.tick, kind: "assign", driftling: 0, skill: "guide" });
+    while (sim.guideAt(1) !== 0) sim.step();
+    while (ahead(sim, 1) > 1200) sim.step();
+    expect(sim.whyNot(1, "guide")).toBe("guided");
+    // Far enough back, it would stand right where it is: that's still allowed.
+    while (ahead(sim, 2) > 2500) sim.step();
+    expect(ahead(sim, 2)).toBeGreaterThan(1700);
+    expect(sim.whyNot(2, "guide")).toBeNull();
+  });
+
+  it("two on their way to one junction: the second's guide goes back in the bag, and it walks on", () => {
+    const sim = new PathSim(forkLevel());
+    while (sim.stats.spawned < 2 || ahead(sim, 1) > 1500) sim.step();
+    expect(ahead(sim, 0)).toBeGreaterThan(0);
+    sim.push({ tick: sim.tick, kind: "assign", driftling: 0, skill: "guide" });
+    sim.push({ tick: sim.tick, kind: "assign", driftling: 1, skill: "guide" });
+    sim.step();
+    expect(sim.skills.guide).toBe(1);
+    // d0 gets there first and stands guide; pointed home, everyone else goes that way.
+    const ev: SimEvent[] = [];
+    while (sim.guideAt(1) !== 0) ev.push(...sim.step());
+    sim.push({ tick: sim.tick, kind: "point", driftling: 0, edge: 1 });
+    // d1 arrives with its guide still to give: it's given back, and it walks on.
+    ev.push(...run(sim));
+    expect(guides(sim)).toEqual([0]);
+    expect(ev.filter((e) => e.t === "guide").map((e) => (e as { id: number }).id)).toEqual([0, 0]);
+    expect(sim.skills.guide).toBe(2);
+    expect(sim.stats.skillsUsed).toBe(1);
+    expect(sim.lem.state[1]).toBe(LState.SAVED);
+    expect(sim.stats.saved).toBe(2);
+  });
+
+  it("a guide on its way to a planted signpost takes its place, and points where it did", () => {
+    const sim = new PathSim(forkLevel());
+    while (ahead(sim, 0) > 1200) sim.step();
+    sim.push({ tick: sim.tick, kind: "assign", driftling: 0, skill: "guide" });
+    sim.step();
+    // A signpost home, planted while d0 is still on its way.
+    sim.push({ tick: sim.tick, kind: "post", node: 1, edge: 1 });
+    sim.step();
+    expect(sim.posts[1]).toBe(1);
+    const ev = run(sim);
+    expect(guides(sim)).toEqual([0]);
+    expect(sim.lem.gEdge[0]).toBe(1);
+    expect(sim.posts[1]).toBe(-1);
+    expect(ev.some((e) => e.t === "unpost" && e.node === 1)).toBe(true);
+    // Only d0's guide was spent; the others followed it home.
+    expect(sim.skills.guide).toBe(2);
+    expect(sim.stats.saved).toBe(2);
+  });
+});
 
 describe("light graphs", () => {
   // A → B, then on to C (17° off), F (39° off) or E (90° off).

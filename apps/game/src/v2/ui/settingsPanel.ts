@@ -90,9 +90,10 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     if (e.key === "Escape") close(false);
   };
   addEventListener("keydown", onKey, true);
-  /** Keeps the plush over the open tab and the board's scroll fades right as things resize. */
+  /** Keeps the plush over the open tab, the choices on one line and the scroll fades right as things resize. */
   const watch = new ResizeObserver(() => {
     placePlush();
+    fitChoices();
     edges();
   });
   // Keep the game from seeing clicks and wheels on the board.
@@ -288,6 +289,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     watch.disconnect();
     for (const el of root.querySelectorAll(".tabs, .board > .scroll, .board .cols")) watch.observe(el);
     placePlush();
+    fitChoices();
     edges();
     bind();
     if (tab === "account") void showAccount();
@@ -323,12 +325,31 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     plush.style.left = `${Math.max(half, Math.min(tabs.clientWidth - half, x))}px`;
   }
 
-  /** A soft fade at the board's top or bottom edge while there's more to scroll to that way. */
+  /**
+   * A row of choices that would wrap beside its label (one pill left on a line of its own) takes
+   * the strip's whole width under the label instead (`.stack`, settingsPanel.css).
+   */
+  function fitChoices() {
+    for (const row of root.querySelectorAll<HTMLElement>(".row.wide")) {
+      const pills = row.querySelector<HTMLElement>(":scope > .sg");
+      const first = pills?.firstElementChild as HTMLElement | null, last = pills?.lastElementChild as HTMLElement | null;
+      if (!first || !last) continue;
+      row.classList.remove("stack");
+      if (last.offsetTop > first.offsetTop + 4) row.classList.add("stack");
+    }
+  }
+
+  /**
+   * A soft fade at the board's top or bottom edge while there's more to scroll to that way. Only
+   * the board's own padding past the edge isn't "more": no fade over a last row that fits.
+   */
   function edges() {
     const s = root.querySelector<HTMLElement>(".board > .scroll");
     if (!s) return;
-    s.classList.toggle("more-up", s.scrollTop > 2);
-    s.classList.toggle("more-down", s.scrollTop + s.clientHeight < s.scrollHeight - 2);
+    const cs = getComputedStyle(s);
+    const top = parseFloat(cs.paddingTop) || 0, bottom = parseFloat(cs.paddingBottom) || 0;
+    s.classList.toggle("more-up", s.scrollTop > top + 2);
+    s.classList.toggle("more-down", s.scrollTop + s.clientHeight < s.scrollHeight - bottom - 2);
   }
 
   function get(path: string): unknown {
@@ -433,6 +454,13 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
   }
 
   render();
+  // The felt font can arrive after the first layout, and it changes what fits.
+  void document.fonts?.ready.then(() => {
+    if (!root.isConnected) return;
+    placePlush();
+    fitChoices();
+    edges();
+  });
   (root.querySelector(".tab.on") as HTMLButtonElement | null)?.focus();
   return () => close(true);
 }

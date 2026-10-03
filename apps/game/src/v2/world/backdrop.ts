@@ -3,7 +3,7 @@ import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { loadModel } from "../gfx/assets";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { settings } from "../ui/settings";
-import { applyFarLook, FAR_LOOK, farBob, farClock, farFalls, farSolid, farWindows, windowGlow } from "./farIsleLook";
+import { applyFarLook, FAR_LOOK, farBob, farClock, farDay, farFalls, farSceneHaze, farSolid, farWindows, windowGlow } from "./farIsleLook";
 import type { Theme, ThemeId } from "./theme";
 
 /** The far islands kit (tools/blender/props_farisles.py). */
@@ -35,13 +35,15 @@ const POOLS: Partial<Record<ThemeId, { heroes: string[]; small: string[] }>> = {
  * zoomed in close, which look out level. The near layer starts past the island's own reach.
  */
 const LAYERS = [
-  { n: 32, d: [6, 100], y: [-32, -12], high: 0, hero: 0.35, heroScale: [0.8, 1.05], smallScale: [1.9, 2.8] },
-  { n: 24, d: [130, 250], y: [-28, -6], high: 0.1, hero: 0.7, heroScale: [1.3, 1.75], smallScale: [2.5, 3.3] },
-  { n: 34, d: [260, 450], y: [-30, -14], high: 0.08, hero: 0.35, heroScale: [1.5, 2.0], smallScale: [2.8, 4.0] },
-  { n: 16, d: [460, 640], y: [-26, 0], high: 0.4, hero: 0.25, heroScale: [1.8, 2.3], smallScale: [3.4, 5.0] },
+  { n: 44, d: [10, 110], y: [-30, -14], high: 0, hero: 0.3, heroScale: [0.85, 1.1], smallScale: [2.2, 3.2] },
+  { n: 34, d: [130, 260], y: [-28, -6], high: 0.1, hero: 0.6, heroScale: [1.3, 1.75], smallScale: [2.6, 3.6] },
+  { n: 40, d: [270, 450], y: [-30, -14], high: 0.2, hero: 0.35, heroScale: [1.5, 2.0], smallScale: [3.0, 4.2] },
+  { n: 20, d: [460, 640], y: [-26, 0], high: 0.5, hero: 0.3, heroScale: [1.8, 2.3], smallScale: [3.4, 5.0] },
 ] as const;
+/** The tallest an island of the near layer may stand above its rim (world units). */
+const NEAR_TALLEST = 16;
 /** Where the higher share floats (above the backdrop's middle). */
-const HIGH = [8, 40];
+const HIGH = [8, 60];
 
 /**
  * Set pieces: big islands (the world's first, second… hero) placed where the common cameras
@@ -49,9 +51,14 @@ const HIGH = [8, 40];
  * turns them aside from straight ahead (radians), `d` is from the level's middle.
  */
 const FEATURED = [
-  { yaw: 0.12, off: -0.34, d: 190, y: -16, s: 1.45, hero: 0 },
-  { yaw: 0.12, off: 0.2, d: 250, y: -24, s: 1.5, hero: 1 },
-  { yaw: 0.12, off: -0.05, d: 360, y: -26, s: 1.9, hero: 4 },
+  // The menu looks out nearly level: islands at and above the horizon, between the title and the signpost.
+  { yaw: 0.2, off: 0.02, d: 270, y: 22, s: 1.5, hero: 0 },
+  { yaw: 0.2, off: -0.3, d: 175, y: 4, s: 1.15, hero: 1 },
+  { yaw: 0.2, off: -0.42, d: 230, y: 10, s: 1.35, hero: 7 },
+  { yaw: 0.2, off: 0.2, d: 400, y: 44, s: 1.8, hero: 4 },
+  { yaw: 0.2, off: -0.12, d: 520, y: 62, s: 2.1, hero: 7 },
+  { yaw: 0.2, off: 0.36, d: 230, y: 12, s: 1.3, hero: 2 },
+  // The opening view looks steeply down: islands low, just past the island's sides.
   { yaw: 0.8, off: -0.5, d: 150, y: -22, s: 1.3, hero: 3 },
   { yaw: 0.8, off: 0.42, d: 175, y: -20, s: 1.35, hero: 2 },
 ];
@@ -67,8 +74,9 @@ interface Kind {
   solid: Mesh;
   window?: Mesh;
   falls: { at: Vector3; width: number }[];
-  /** How deep its roots hang (kit units), for the waterfalls' length. */
+  /** How deep its roots hang and how tall it stands (kit units). */
   depth: number;
+  height: number;
 }
 
 function kindsOf(kit: GLTF): Map<string, Kind> {
@@ -86,6 +94,7 @@ function kindsOf(kit: GLTF): Map<string, Kind> {
       window: kit.scene.getObjectByName(`${o.name}_window`) as Mesh | undefined,
       falls,
       depth: -m.geometry.boundingBox!.min.y,
+      height: m.geometry.boundingBox!.max.y,
     });
   }
   return kinds;
@@ -115,7 +124,7 @@ export async function makeBackdrop(center: Vector3, theme: Theme, size: [number,
     const pool = POOLS[id]!;
     const g = new Group();
     const r = rng(91);
-    let hi = 0, si = 0, phase = 0;
+    let phase = 0;
     const put = (src: Mesh, mat: Material, parent: Object3D) => {
       const m = new Mesh(src.geometry, mat);
       m.castShadow = m.receiveShadow = false;
@@ -159,13 +168,21 @@ export async function makeBackdrop(center: Vector3, theme: Theme, size: [number,
     // The low preset floats half as many (every other one).
     const every = settings().graphics.preset === "low" ? 2 : 1;
     LAYERS.forEach((L, li) => {
-      // Spread evenly round the circle (golden angle), each layer turned from the last.
+      // Spread evenly round the circle (golden angle), each layer turned from the last; each
+      // layer walks the pools from its own place.
       const turn = li * 1.1 + r() * 0.5;
+      let hi = li * 3, si = li * 2;
       for (let k = 0; k < L.n; k++) {
         if (k % every) continue;
         const hero = r() < L.hero;
-        const name = hero ? pool.heroes[hi++ % pool.heroes.length]! : pool.small[si++ % pool.small.length]!;
-        const kind = kinds.get(name);
+        let name = "", kind: Kind | undefined;
+        // Close by, nothing tall: a tower right under the camera would loom over the view.
+        for (let tries = 0; tries < 12; tries++) {
+          name = hero ? pool.heroes[hi++ % pool.heroes.length]! : pool.small[si++ % pool.small.length]!;
+          kind = kinds.get(name);
+          if (kind && (li > 0 || kind.height * (hero ? L.heroScale[1] : L.smallScale[1]) < NEAR_TALLEST)) break;
+          kind = undefined;
+        }
         if (!kind) continue;
         const a = turn + k * 2.39996 + (r() - 0.5) * 0.35;
         const d = (li === 0 ? reach : 0) + L.d[0] + r() * (L.d[1] - L.d[0]);
@@ -200,9 +217,14 @@ export async function makeBackdrop(center: Vector3, theme: Theme, size: [number,
   return {
     root,
     setTheme,
-    /** The light as the shell has it (0 dusk … 1 day): the windows light up as it falls. */
+    /** The light as the shell has it (0 dusk … 1 day): the windows light up only as it falls. */
     setDay(day: number) {
-      windowGlow.value = 0.22 + 0.78 * (1 - smoothstep(day, 0.15, 0.8));
+      windowGlow.value = 1 - smoothstep(day, 0.3, 0.9);
+      farDay.value = day;
+    },
+    /** The scene's haze amount (the shell's): far islands are as hazy as the air. */
+    setHaze(k: number) {
+      farSceneHaze.value = k;
     },
     /** The drift and the waterfalls (still under reduced motion). */
     update(t: number) {

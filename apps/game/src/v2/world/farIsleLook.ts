@@ -41,8 +41,12 @@ const tints = {
   wall: uniform(new Vector4()), roof: uniform(new Vector4()), accent: uniform(new Vector4()),
 };
 const hazeMax = uniform(0.7);
-/** Windows: how brightly they're lit (comes up as the light falls). */
-export const windowGlow = uniform(0.3);
+/** Windows: how brightly they're lit (0 by day, coming up as the light falls). */
+export const windowGlow = uniform(0);
+/** How much day it is (0 … 1): the waterfalls dim at night. */
+export const farDay = uniform(1);
+/** The scene's haze (the shell's amount: the world's × the level's × the player's), 0.68 typical. */
+export const farSceneHaze = uniform(0.68);
 /** Seconds, for the drift and the waterfalls (stands still for reduced motion). */
 export const farClock = uniform(0);
 /** How far the islands bob (0 when motion is reduced). */
@@ -67,7 +71,9 @@ const hazed = (rgb: N, k: N = float(1)): N => {
   const d: N = length(positionWorld.sub(cameraPosition));
   const far: N = smoothstep(70, 720, d);
   const air: N = mix(palette.fog, palette.cloudBright, 0.3);
-  const c: N = mix(rgb, air, far.mul(far.oneMinus().mul(0.6).add(1)).mul(hazeMax).mul(k).min(0.92));
+  // As hazy as the scene is: clear noon air (the menu) keeps far islands crisp; never none at all.
+  const scene: N = farSceneHaze.div(0.68).clamp(0, 1.3).mul(0.6).add(0.4);
+  const c: N = mix(rgb, air, far.mul(far.oneMinus().mul(0.6).add(1)).mul(hazeMax).mul(scene).mul(k).min(0.92));
   const low: N = fade(-24, -44, positionWorld.y);
   return mix(c, mix(palette.cloudLit, palette.cloudShade, 0.35), low.mul(0.7));
 };
@@ -114,7 +120,7 @@ export function farFalls(): MeshBasicNodeMaterial {
   // u.y: 1 at the lip, 0 at the bottom.
   const body: N = smoothstep(0.0, 0.75, u.y);
   const water: N = mix(mix(vec3(0.55, 0.8, 0.92), palette.cloudLit, 0.25), vec3(0.95, 0.95, 0.92), streak.mul(0.6));
-  m.colorNode = vec4(water, edge.mul(body).mul(streak.mul(0.7).add(0.15)).mul(0.6));
+  m.colorNode = vec4(water.mul(farDay.mul(0.65).add(0.35)), edge.mul(body).mul(streak.mul(0.7).add(0.15)).mul(0.6));
   m.positionNode = bobbed();
   m.outputNode = vec4(hazed(output.rgb, float(0.8)), output.a);
   return m;

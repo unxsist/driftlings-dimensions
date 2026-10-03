@@ -170,10 +170,9 @@ class Body:
         self.ob["cls"] = 0.0
         self.ob.data.materials.clear()
         self.ob.data.materials.append(SOLID)
-        # Rock reads craggy with flat facets; the grass stays soft.
-        for p in self.ob.data.polygons:
-            zc = sum(self.ob.data.vertices[i].co.z for i in p.vertices) / len(p.vertices)
-            p.use_smooth = zc > -0.5
+        # Smooth shaded (flat facets would split every vertex: four times the vertices for a
+        # look the strata colours and the ragged silhouette already give, far off).
+        shade_smooth(self.ob)
 
     def outline(self, phi):
         a, ph = self.amp, self.ph
@@ -372,8 +371,28 @@ def bush(I, x, y, s=0.6, col="leaf3"):
     I.add(place(paint(blob("bush", 0.6, sub=1, squash=0.7, seed=x + y), col, "leaf", var=0.12), x, y, z + 0.15, s=s))
 
 
+def pane(name, sx, sy, sz):
+    """A window pane centred on the origin: its two broad faces only (the thin axis is the
+    smallest size), a third of a box's vertices."""
+    ax = min(range(3), key=lambda i: (sx, sy, sz)[i])
+    h = [sx / 2, sy / 2, sz / 2]
+    u, v = [i for i in range(3) if i != ax]
+    verts, faces = [], []
+    for side in (-1, 1):
+        base = len(verts)
+        for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            p = [0.0, 0.0, 0.0]
+            p[ax] = side * h[ax]
+            p[u], p[v] = a * h[u], b * h[v]
+            verts.append(p)
+        q = (base, base + 1, base + 2, base + 3)
+        # Each face looks out along its own side of the thin axis.
+        faces.append(q if (side > 0) == ((ax + 1) % 3 == u) else q[::-1])
+    return flat(mesh_from(name, verts, faces))
+
+
 def window(I, x, y, z, rot, w=0.34, h=0.4, d=0.08):
-    I.glow(place(bx("win", w, d, h, cz=0), x, y, z, rot))
+    I.glow(place(pane("win", w, d, h), x, y, z, rot))
 
 
 def cottage(I, x, y, rot, w=2.4, d=1.9, h=1.6, wall="plaster", roof="terracotta", chimney=True, z=None, s=1.0):
@@ -390,10 +409,10 @@ def cottage(I, x, y, rot, w=2.4, d=1.9, h=1.6, wall="plaster", roof="terracotta"
         I.add(put(paint(bx("chim", 0.36, 0.36, 1.2, cz=h + 0.9), "stone2", "wall"), Matrix.Translation((w * 0.28, d * 0.12, 0))))
     I.add(put(paint(bx("door", 0.42, 0.06, 0.78, cz=0.6), "timber", "accent"), Matrix.Translation((-w * 0.08, -d / 2 - 0.02, 0))))
     for wx in (-w * 0.3, w * 0.28):
-        I.glow(put(bx("win", 0.44, 0.08, 0.48, cz=0), Matrix.Translation((wx, -d / 2 - 0.02, h * 0.62 + 0.2))))
-    I.glow(put(bx("win", 0.44, 0.08, 0.48, cz=0), Matrix.Translation((w * 0.1, d / 2 + 0.02, h * 0.62 + 0.2))))
-    I.glow(put(bx("win", 0.08, 0.38, 0.42, cz=0), Matrix.Translation((-w / 2 - 0.02, 0, h + 0.55))))
-    I.glow(put(bx("win", 0.08, 0.38, 0.42, cz=0), Matrix.Translation((w / 2 + 0.02, 0, h + 0.55))))
+        I.glow(put(pane("win", 0.44, 0.08, 0.48), Matrix.Translation((wx, -d / 2 - 0.02, h * 0.62 + 0.2))))
+    I.glow(put(pane("win", 0.44, 0.08, 0.48), Matrix.Translation((w * 0.1, d / 2 + 0.02, h * 0.62 + 0.2))))
+    I.glow(put(pane("win", 0.08, 0.38, 0.42), Matrix.Translation((-w / 2 - 0.02, 0, h + 0.55))))
+    I.glow(put(pane("win", 0.08, 0.38, 0.42), Matrix.Translation((w / 2 + 0.02, 0, h + 0.55))))
 
 
 def round_tower(I, x, y, r, h, roof_h, wall="stone", roof="slate", seg=10, flag=None, wins=3, z=None, band=True):

@@ -283,6 +283,7 @@ export async function buildShell(o: ShellOptions) {
       look.close.value = zc * zc * (3 - 2 * zc);
       motes.update(t);
       backdrop.update(t);
+      backdrop.setHaze(hazeAmt.value);
       dirt.update(dt);
       birds.update(t, dt);
     },

@@ -14,8 +14,8 @@ type N = any;
 
 /** The water grid's cell (world units). */
 const CELL = 0.36;
-/** Water keeps this far in from the island's rim (it never hangs over the edge). */
-const RIM = 1.1;
+/** Water thins out over this distance from the island's rim (it never hangs over the edge). */
+const RIM = 1.8;
 
 interface Pool {
   body: WaterBody;
@@ -86,15 +86,24 @@ export class Tides {
   private surface(b: WaterBody): { geo: BufferGeometry; deep: Vector3[]; spots: Vector3[] } | null {
     const nx = Math.max(2, Math.ceil((b.max[0] - b.min[0]) / CELL) + 1), nz = Math.max(2, Math.ceil((b.max[1] - b.min[1]) / CELL) + 1);
     const g = (x: number, z: number) => this.ground(x, z);
-    const floor = new Float32Array(nx * nz).fill(NaN);
+    const floor = new Float32Array(nx * nz).fill(NaN), rim = new Float32Array(nx * nz);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const x = b.min[0] + i * CELL, z = b.min[1] + j * CELL;
       const h = g(x, z);
-      // Well inside the island (never hanging over its rim).
-      if (Number.isNaN(h) || [[RIM, 0], [-RIM, 0], [0, RIM], [0, -RIM]].some(([dx, dz]) => Number.isNaN(g(x + dx!, z + dz!)))) continue;
+      if (Number.isNaN(h)) continue;
       floor[j * nx + i] = h;
+      // How far in from the island's rim (the water thins out towards it).
+      let r = RIM;
+      for (let k = 1; k <= 6 && r === RIM; k++) {
+        const d = (k / 6) * RIM;
+        for (let a = 0; a < 8; a++) if (Number.isNaN(g(x + Math.cos(a * 0.785) * d, z + Math.sin(a * 0.785) * d))) {
+          r = d - RIM / 6;
+          break;
+        }
+      }
+      rim[j * nx + i] = r;
     }
-    const pos: number[] = [], fl: number[] = [], idx: number[] = [];
+    const pos: number[] = [], fl: number[] = [], rims: number[] = [], idx: number[] = [];
     const vid = new Int32Array(nx * nz).fill(-1);
     const vert = (i: number, j: number) => {
       const k = j * nx + i;
@@ -102,6 +111,7 @@ export class Tides {
         vid[k] = pos.length / 3;
         pos.push(b.min[0] + i * CELL, 0, b.min[1] + j * CELL);
         fl.push(floor[k]!);
+        rims.push(rim[k]! / RIM);
       }
       return vid[k]!;
     };
@@ -109,6 +119,7 @@ export class Tides {
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
       const c = [floor[j * nx + i]!, floor[j * nx + i + 1]!, floor[(j + 1) * nx + i]!, floor[(j + 1) * nx + i + 1]!];
       if (c.some((v) => Number.isNaN(v)) || Math.min(...c) > b.high + 0.04) continue;
+      if (Math.max(rim[j * nx + i]!, rim[j * nx + i + 1]!, rim[(j + 1) * nx + i]!, rim[(j + 1) * nx + i + 1]!) <= 0) continue;
       const a = vert(i, j), r = vert(i + 1, j), d = vert(i, j + 1), e = vert(i + 1, j + 1);
       idx.push(a, d, r, r, d, e);
       const x = b.min[0] + (i + 0.5) * CELL, z = b.min[1] + (j + 0.5) * CELL, lo = Math.max(...c);
@@ -119,6 +130,7 @@ export class Tides {
     const geo = new BufferGeometry();
     geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
     geo.setAttribute("floor", new BufferAttribute(new Float32Array(fl), 1));
+    geo.setAttribute("rim", new BufferAttribute(new Float32Array(rims), 1));
     geo.setAttribute("normal", new BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
     geo.setIndex(idx);
     return { geo, deep, spots };
@@ -146,13 +158,15 @@ export class Tides {
     const froth: N = smoothstep(-0.25, 0.45, n3.add(n2.mul(0.5)));
     const foam: N = band.mul(froth.mul(0.7).add(0.3)).clamp(0, 1);
     // Caustics: a shifting net of light on the sand, only where it's shallow.
-    const net: N = sin(x.mul(4.1).add(sin(z.mul(2.3).add(t.mul(0.9))).mul(1.6)).add(t.mul(0.7)))
-      .mul(sin(z.mul(3.7).add(sin(x.mul(2.9).sub(t.mul(0.8))).mul(1.4)).sub(t.mul(0.6)))).abs();
-    const caustic: N = pow(float(1).sub(net), float(9)).mul(float(1).sub(deepK)).mul(0.55);
+    const net: N = sin(x.mul(6.3).add(sin(z.mul(3.1).add(t.mul(0.9))).mul(1.6)).add(t.mul(0.7)))
+      .mul(sin(z.mul(5.9).add(sin(x.mul(3.7).sub(t.mul(0.8))).mul(1.4)).sub(t.mul(0.6)))).abs();
+    const caustic: N = pow(float(1).sub(net), float(16)).mul(float(1).sub(deepK)).mul(smoothstep(-0.3, 0.6, n1)).mul(0.22);
     const foamCol = color("#fffaf0");
     m.colorNode = mix(body, foamCol, foam);
     // Fades in at the waterline (no hard seam on the sand), clearer when shallow.
-    m.opacityNode = smoothstep(-0.005, 0.035, depth).mul(mix(float(0.42), float(0.9), deepK).add(foam.mul(0.5))).clamp(0, 0.96);
+    // …and thins out towards the island's rim, where nothing could hold it.
+    const rimK: N = smoothstep(0.0, 0.7, attribute("rim", "float"));
+    m.opacityNode = smoothstep(-0.005, 0.035, depth).mul(mix(float(0.42), float(0.9), deepK).add(foam.mul(0.5))).clamp(0, 0.96).mul(rimK);
     m.normalNode = transformNormalToView(normalize(vec3(n2.mul(0.16).add(n1.mul(0.1)), 1, n3.mul(0.12))));
     m.roughnessNode = mix(float(0.06), float(0.6), foam);
     // Sun glints on the ripple crests (over 1 so the bloom catches them), and a soft self-light so

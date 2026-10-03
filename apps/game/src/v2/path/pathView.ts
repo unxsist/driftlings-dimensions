@@ -138,7 +138,7 @@ export class PathView implements ActorView {
           const b = this.waterOf[L.edge[i]!]!;
           if (b >= 0) {
             const w = waterLevel(this.water[b]!, P.tick) * Q;
-            y = st === LState.PADDLE ? Math.max(y, Math.round(w + 0.05 * Q)) : Math.max(y, Math.round(w - 0.32 * Q));
+            y = st === LState.PADDLE ? Math.max(y, Math.round(w + 0.05 * Q)) : Math.max(y, Math.round(w - 0.2 * Q));
           }
           break;
         }

@@ -10,13 +10,13 @@ import { tideAt, type PathLevel, type TideCycle } from "@driftlings/pathsim";
 
 const Q = 1024;
 /** How far the water stands over the sandbar at high tide, and under it at low tide. */
-export const TIDE_HIGH = 0.55, TIDE_LOW = 0.45;
+export const TIDE_HIGH = 0.34, TIDE_LOW = 0.4;
 /** The water just covers the bar as it floods (and just uncovers it as it drains). */
-const TIDE_MID = 0.06;
+const TIDE_MID = 0.05;
 /** Still water stands this far over a lagoon path's lowest point. */
 const LAGOON_DEPTH = 0.42;
 /** Water spreads this far beyond its paths (world units), wherever the ground is low enough. */
-export const WATER_REACH = 7;
+export const WATER_REACH = 10;
 
 export interface WaterBody {
   /** The tide crossings and lagoons in it (edge indices). */

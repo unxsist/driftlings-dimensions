@@ -85,13 +85,13 @@ const COVE: Theme = {
   sky: { dusk: { zen: "#3c3496", mid: "#e46a9c", hor: "#ffb47a" }, day: { zen: "#6a7ae6", mid: "#ff9cb4", hor: "#ffd9a6" }, below: "#f2a6b6" },
   hemi: ["#ffe2cc", "#5868a8"], hemiK: 0.95, sunColor: "#ffb27a", sunK: 1.25, night: false,
   colors: {
-    grassA: "#e2b878", grassB: "#f0d29a", grassC: "#c99c62", soilA: "#c4825a", soilB: "#dea474", stoneA: "#a85e58", stoneB: "#d48a74",
+    grassA: "#f8dca4", grassB: "#fff0cc", grassC: "#f0c88e", soilA: "#c4825a", soilB: "#dea474", stoneA: "#a85e58", stoneB: "#d48a74",
     mossA: "#5f9e48", mossB: "#9cc65c", sandA: "#f2dcaa", sandB: "#fbecc8",
     bladeRootA: "#3f6a2a", bladeRootB: "#557c30", bladeTipA: "#8cbc52", bladeTipB: "#cfd47a", bladeDry: "#ead27e", bladeGlow: "#ffb45a",
     waterDeep: "#1596b4", waterShallow: "#6aeedd", cloudLit: "#ffb49c", cloudBright: "#fff0dc", cloudShade: "#c88cc6", fog: "#ffc4ae",
   },
   stoneMoss: 0.35, trees: "palm", rockTint: "#f2c0a8", mushroomGlow: 0,
-  butterflies: false, fireflies: [70, 0.9], motes: [1, 0.86, 0.72], haze: 0.6, grassGlow: 0, grassK: 0.32,
+  butterflies: false, fireflies: [70, 0.9], motes: [1, 0.86, 0.72], haze: 0.6, grassGlow: 0, grassK: 0.06,
   pathDirt: 0.75, cliffStone: 0.7, flowerK: 0.45, flowerSize: 1.3, flowerTint: { bell_blue: "#ff7e9a", petal_white: "#fff2e2" },
 };
 

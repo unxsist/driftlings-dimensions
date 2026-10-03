@@ -185,8 +185,8 @@ export interface WalkStyle {
   swing: number;
   bob: number;
   idle: "peck" | "snuffle" | "still";
-  /** Run off (flapping, for birds), curl up into a ball, pull the eyes in, scuttle away. */
-  startle: "run" | "curl" | "retract" | "scurry";
+  /** Run off (flapping, for birds), curl up into a ball, scuttle away. */
+  startle: "run" | "curl" | "scurry";
   /** Startled within this distance. */
   near: number;
   /** How far it roams from home. */
@@ -196,17 +196,19 @@ export interface WalkStyle {
   scale: [number, number];
   /** A slow glow pulse (the crystal beetles' shells), else 1. */
   pulse?: boolean;
+  /** Walks sideways, claws up when startled (crabs). */
+  sideways?: boolean;
 }
 
 export const CHICKEN: WalkStyle = { speed: 0.32, turn: 3, stride: 9, swing: 0.55, bob: 0.012, idle: "peck", startle: "run", near: 1.6, roam: 2.2, folded: 1.45, scale: [0.9, 1.1] };
 export const HEDGEHOG: WalkStyle = { speed: 0.22, turn: 2.5, stride: 18, swing: 0.6, bob: 0.004, idle: "snuffle", startle: "curl", near: 1.8, roam: 2.6, scale: [0.95, 1.2] };
 export const BEETLE: WalkStyle = { speed: 0.11, turn: 2.5, stride: 40, swing: 0.45, bob: 0.002, idle: "still", startle: "scurry", near: 1.4, roam: 1.8, scale: [0.9, 1.3], pulse: true };
-export const SNAIL: WalkStyle = { speed: 0.025, turn: 0.8, stride: 6, swing: 0, bob: 0, idle: "still", startle: "retract", near: 1.6, roam: 1.2, scale: [0.95, 1.25], pulse: true };
+export const CRAB: WalkStyle = { speed: 0.3, turn: 4, stride: 34, swing: 0.5, bob: 0.003, idle: "still", startle: "scurry", near: 1.7, roam: 2.4, scale: [0.85, 1.2], sideways: true };
 
 /**
- * Things that potter about on foot (chickens, hedgehogs, crystal beetles, snails): wander their
+ * Things that potter about on foot (chickens, hedgehogs, crystal beetles, crabs): wander their
  * patch with a proper gait, stop to peck or snuffle, and when a Driftling comes close run off
- * flapping, curl up into a spiky ball, scuttle away, or pull their eyes in, as befits them.
+ * flapping, curl up into a spiky ball, or scuttle away, as befits them.
  */
 export class Walkers implements Life {
   private ones: {
@@ -256,11 +258,11 @@ export class Walkers implements Life {
           }
         }
       } else {
-        // Curl up / pull in while a Driftling is near, and a moment after.
+        // Curl up while a Driftling is near, and a moment after.
         w.react = scared ? Math.min(1, w.react + dt * 3) : w.react > 0 ? Math.max(0, w.react - dt * 0.5) : 0;
       }
       w.fleeing = Math.max(0, w.fleeing - dt);
-      const held = (st.startle === "curl" || st.startle === "retract") && w.react > 0;
+      const held = st.startle === "curl" && w.react > 0;
       if (w.walking && !held) {
         const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz);
         w.yaw = turn(w.yaw, Math.atan2(dx, dz), st.turn * (w.fleeing > 0 ? 2.5 : 1) * dt);
@@ -326,12 +328,14 @@ export class Walkers implements Life {
         h.pose(i, 0.25 * (1 - r) + Math.sin(t * 13 + w.seed) * 0.06 * (1 - r) + 1.0 * r, Math.sin(t * 3.1 + w.seed) * 0.3 * (1 - r), 0, gait * st.swing - 0.7 * r, 0, 0, 0,
           -0.14 * r + 0.015 * Math.sin(t * 3 + w.seed));
         break;
-      case "retract":
-        // A snail gliding (its foot rippling), or tucked away, eyes in.
-        h.place(i, w.x, w.y, w.z, w.s, w.yaw, 0, 0);
-        h.pose(i, 0, 0, 0, 0, 0, 0, 1.25 * r + Math.sin(t * 1.7 + w.seed) * 0.12 * (1 - r), (w.walking ? 0.05 * Math.sin(t * 4 + w.seed) : 0) - 0.18 * r);
-        break;
       default:
+        if (st.sideways) {
+          // A crab scuttling sideways, claws up and waving when startled, clacking now and then.
+          const up = w.fleeing > 0 ? 0.75 + Math.sin(t * 14) * 0.25 : 0.12 + Math.max(0, Math.sin(t * 0.9 + w.seed)) ** 8 * 0.5;
+          h.place(i, w.x, w.y + bob, w.z, w.s, w.yaw + Math.PI / 2, 0, 0);
+          h.pose(i, 0, 0, 0, gait * st.swing, 0, 0, up, 0);
+          break;
+        }
         // A beetle trundling, legs in a ripple.
         h.place(i, w.x, w.y + bob, w.z, w.s, w.yaw, 0, 0);
         h.pose(i, Math.sin(t * 2 + w.seed) * 0.1, w.look * 0.4, 0, gait * st.swing, 0, 0, 0, 0);

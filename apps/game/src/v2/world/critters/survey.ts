@@ -84,6 +84,17 @@ export function surveyProp(into: Features, name: string, o: Object3D, hub?: Vect
   } else if (/^(pillar|arch|steps|rune_pedestal|bird_nest|wind_chime|banner|sail)/.test(name)) {
     perch(ctr.x, ctr.z, base + 1.4 > box.max.y);
     into.obstacles.push({ x, z, r: r * 0.8 + 0.2 });
+  } else if (/^(palm|lighthouse)/.test(name)) {
+    // A gull's lookout: the palm's crown, the lighthouse's top.
+    into.perches.push({ x, y: topAt(o, x, z, box.max.y), z, low: false });
+    into.trunks.push({ x, z, r: 0.5 });
+    into.obstacles.push({ x, z, r: name === "lighthouse" ? r + 0.3 : 0.8 });
+  } else if (/^(parasol|rowboat|sandcastle|tiki_lantern|driftwood|tidepool_rocks)/.test(name)) {
+    perch(ctr.x, ctr.z, true);
+    if (name === "tiki_lantern") into.lights.push(new Vector3(ctr.x, box.max.y + 0.1, ctr.z));
+    into.obstacles.push({ x, z, r: r * 0.85 + 0.2 });
+  } else if (/^(coral|shells|starfish|crab|dune_grass)/.test(name)) {
+    into.obstacles.push({ x, z, r: r * 0.8 + 0.1 });
   } else if (name === "windmill_body") {
     perch(x, z, false);
     into.obstacles.push({ x, z, r: r + 0.3 });

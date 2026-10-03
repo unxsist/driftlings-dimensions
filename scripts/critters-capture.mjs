@@ -1,7 +1,7 @@
 // The worlds' critters (apps/game/src/v2/world/critters.ts): an opening shot of each world, then
 // close-ups of every kind there, each a short sequence (four frames, 0.6 s apart) laid side by side.
 //   node scripts/critters-capture.mjs [scene,scene…] [kind,kind…]
-//   scenes: menu, meadow (Sunset Meadow), brook (First Steps), cloud, crystal, mushroom, village
+//   scenes: menu, meadow (Sunset Meadow), brook (First Steps), cloud, crystal, mushroom, village, cove
 // Writes docs/critters/<scene>-*.jpg. Needs the dev server (BASE, default http://localhost:5173).
 import { chromium } from "playwright-core";
 import { execFileSync } from "node:child_process";
@@ -19,10 +19,11 @@ const SCENES = {
   crystal: { url: "/play.html?level=geode-deeps&noauto" },
   mushroom: { url: "/play.html?level=lantern-glade&noauto" },
   village: { url: "/play.html?level=glowcap-village&noauto" },
+  cove: { url: "/play.html?file=cove-low-tide&noauto" },
 };
 /** How close to go for each kind (rig zoom), and whether it lives in the sky (seen from afar). */
 const CLOSE = { rabbit: 1, duck: 1, duckling: 1.02, fox: 0.98, bee: 1.03, songbird: 1.02, chicken: 1, cat: 0.98, frog: 1.03, lilypad: 0.98, fish: 0.98, dragonfly: 1.02,
-  dove: 1.01, moth: 1.01, beetle: 1.03, bat: 1, glowworm: 0.95, snail: 1.03, hedgehog: 1.02, petal: 0.95 };
+  dove: 1.01, moth: 1.01, beetle: 1.03, bat: 1, glowworm: 0.95, hedgehog: 1.02, crab: 1.02, petal: 0.95 };
 const SKY = { balloon: 0.5, kite: 0.6, whale: 0.32, cloudlet: 0.35, swift: 0.5 };
 
 const browser = await chromium.launch({ executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true, args: ["--enable-unsafe-webgpu", "--use-angle=metal", "--ignore-gpu-blocklist"] });

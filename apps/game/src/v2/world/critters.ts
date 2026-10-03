@@ -5,11 +5,11 @@ import type { WorldDef } from "./worldDefs";
 import { loadCritters, type CritterShape } from "./critters/kit";
 import { Herd } from "./critters/herd";
 import { Field, type Clearing } from "./critters/field";
-import { BEETLE, CHICKEN, HEDGEHOG, Rabbits, SNAIL, Sleepers, Walkers, Watchers, tints, type Life } from "./critters/ground";
+import { BEETLE, CHICKEN, CRAB, HEDGEHOG, Rabbits, Sleepers, Walkers, Watchers, tints, type Life } from "./critters/ground";
 import { DuckFamily, Darters, Leapers, LilyPond } from "./critters/water";
-import { BEE, Bats, Buzzers, DOVE, MOTH, Perchers, SONGBIRD, type Perch } from "./critters/air";
+import { BEE, Bats, Buzzers, DOVE, GULL, MOTH, Perchers, SONGBIRD, type Perch } from "./critters/air";
 import { Balloons, Cloudlets, Flock, Glowworms, Kites, Petals, SkyWhale } from "./critters/sky";
-import { Puffs, Spores } from "./critters/puffs";
+import { Puffs } from "./critters/puffs";
 import type { Features } from "./critters/survey";
 
 export { noFeatures, surveyProp, surveyTree, type Features } from "./critters/survey";
@@ -22,7 +22,9 @@ export { noFeatures, surveyProp, surveyTree, type Features } from "./critters/su
  *   a cat by the cottages, chimney smoke, petals on the wind, clouds and passing swifts.
  * - Cloud: doves on the pillars, hot-air balloons, kites, a sky whale, clouds, petals, swifts.
  * - Crystal: glowing moths, crystal beetles, bats on the crystals, glow-worms, glowing flakes.
- * - Mushroom: snails, hedgehogs, frogs, glowing moths, bats under the caps, glow-worms, spores.
+ * - Mushroom: hedgehogs, bats under the caps, glow-worms, night clouds (the forest's frogs, snails,
+ *   moths and spores are world/forestLife.ts's).
+ * - Coral Cove: gulls on the palms and the lighthouse, crabs on the sand, petals, clouds, a flock.
  *
  * Every kind is one instanced draw (world/critters/herd.ts) posed in the vertex shader
  * (world/critters/kit.ts). Walkers keep to open ground, away from the paths, and shy from
@@ -70,10 +72,10 @@ interface Plan {
  */
 const TOY: Record<string, number> = {
   rabbit: 1.5, duck: 1.6, duckling: 1.7, fox: 1.45, bee: 1.6, songbird: 1.7, chicken: 1.4, cat: 1.45, frog: 1.8, lilypad: 1.5, fish: 1.5,
-  dragonfly: 1.5, dove: 1.6, moth: 1.6, beetle: 2.3, bat: 1.6, snail: 2.3, hedgehog: 1.8, glowworm: 1.3, petal: 1.5,
+  dragonfly: 1.5, dove: 1.6, moth: 1.6, beetle: 2.3, bat: 1.6, hedgehog: 1.8, glowworm: 1.3, petal: 1.5, crab: 1.8,
 };
 /** Kinds on the ground that the grass bends away from, as it does round the Driftlings. */
-const TRAMPLERS = ["fox", "rabbit", "chicken", "hedgehog", "snail", "beetle", "frog"];
+const TRAMPLERS = ["fox", "rabbit", "chicken", "hedgehog", "beetle", "frog", "crab"];
 /** Kinds that cast shadows (the bigger ones on the ground). */
 const SHADOWS = new Set(["rabbit", "chicken", "fox", "cat", "hedgehog", "duck"]);
 /** Kinds that drift by (and go under reduced motion). */
@@ -191,36 +193,24 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
       break;
     }
     case "mushroom": {
-      const snails = spread(many(6), 1.4, 2);
-      add("snail", snails.length, (h) => new Walkers(h, f, snails, tints(["#e04fd0", "#34e0cf", "#ffae42", "#a57cf2"]), SNAIL));
+      // The forest's frogs, snails, moths and spores are world/forestLife.ts's; these keep it company.
       const hogs = spread(many(2), 1.8, 5);
       add("hedgehog", hogs.length, (h) => new Walkers(h, f, hogs, tints(["#9a6450", "#7a5a70"]), HEDGEHOG));
-      if (F.lights.length) add("moth", many(10), (h, at) => new Buzzers(h, at, many(10), f, F.lights, [], MOTH, tints(["#5ff0ff", "#ff8cd0", "#b48cff", "#ffc04a"])));
       if (F.roosts.length) add("bat", many(6), (h, at) => new Bats(h, at, many(6), f, F.roosts, tints(["#ffffff"])));
       const capped = F.caps.flatMap((c) => [0, 1, 2].map((j) => ({ x: c.x + Math.cos(j * 2.1 + c.x) * c.r * 0.55, y: c.under - 0.02, z: c.z + Math.sin(j * 2.1 + c.x) * c.r * 0.55 })));
       const worms = glowSpots(f, many(16), capped);
       add("glowworm", worms.length, (h, at) => new Glowworms(h, at, worms, f, tints(["#5ff0ff", "#34e0cf", "#ff8cd0", "#b48cff"])));
-      // Frogs: on lily pads where there's a brook, else hopping about the glow plants.
-      for (const b of brooks) {
-        const pads = many(6);
-        add("lilypad", pads, (h, at) => {
-          const frogs = herds.get("frog");
-          const fAt = frogsAt;
-          frogsAt += 3;
-          return new LilyPond(h, at, pads, frogs ?? null, fAt, frogs ? 3 : 0, f, b, tints(["#3ecfc6", "#58b2f2", "#c070f0"]), splash);
-        });
-        add("frog", 3, () => ({ update() {} }));
-      }
-      if (!brooks.length) {
-        const frogs = spread(many(4), 1.6, 2.5);
-        add("frog", frogs.length, (h) => new Rabbits(h, f, frogs, tints(["#3ecfc6", "#58b2f2", "#c070f0"])));
-      }
-      if (F.caps.length) {
-        const spores = new Spores(F.caps.slice(0, 8), low ? 50 : 110, f);
-        group.add(spores.fx.mesh);
-        lifes.push(spores);
-      }
       add("cloudlet", many(6), (h, at) => new Cloudlets(h, at, many(6), f, tints(["#40447a"])[0]!));
+      break;
+    }
+    case "cove": {
+      // Gulls on the palms and the lighthouse (and off soaring), crabs scuttling on the sand.
+      if (perches.length >= 2) add("dove", many(7), (h, at) => new Perchers(h, at, many(7), f, perches, GULL, tints(["#ffffff", "#f4f6ff", "#fff8f0"])));
+      const crabs = spread(many(6), 1.5, 2.2);
+      add("crab", crabs.length, (h) => new Walkers(h, f, crabs, tints(["#ff5a3c", "#ff7a4c", "#ff4a6a"]), CRAB));
+      add("petal", many(26), (h, at) => new Petals(h, at, many(26), f, tints(["#ff7e9a", "#fff2e2", "#ffb47a", "#ff5a8c"]), 0.2));
+      add("cloudlet", many(9), (h, at) => new Cloudlets(h, at, many(9), f, tints(["#fff0ea"])[0]!));
+      add("swift", 7, (h, at) => new Flock(h, at, 7, f, tints(["#fbfbff", "#e8ecf8"])));
       break;
     }
   }

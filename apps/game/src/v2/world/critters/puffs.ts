@@ -1,6 +1,5 @@
 import type { Vector3 } from "three/webgpu";
 import { GlowParticles } from "../particles";
-import type { Field } from "./field";
 import type { Life } from "./ground";
 
 /**
@@ -78,73 +77,6 @@ export class Puffs implements Life {
       C[i * 4 + 3] = (1 - d.age / 0.8) * 0.75;
     });
     void t;
-    this.fx.commit();
-  }
-}
-
-/**
- * Glowing spores puffed now and then from the giant mushrooms' caps, drifting up and out and
- * fading (the Mushroom Forest at night).
- */
-export class Spores implements Life {
-  readonly fx: GlowParticles;
-  private ps: { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; c: number }[] = [];
-  private wait: number[];
-  private next = 0;
-  private static COLOURS: [number, number, number][] = [[0.35, 1.6, 1.45], [1.5, 0.45, 1.35], [1.4, 1.1, 0.4]];
-
-  constructor(private caps: { x: number; top: number; z: number; r: number }[], count: number, private f: Field) {
-    this.fx = new GlowParticles(Math.max(1, count), true);
-    for (let i = 0; i < count; i++) this.ps.push({ x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, age: 1, life: 1, c: i % 3 });
-    this.wait = caps.map(() => 1 + f.rnd() * 8);
-    this.fx.commit();
-  }
-
-  update(t: number, dt: number) {
-    const f = this.f;
-    this.caps.forEach((c, k) => {
-      this.wait[k]! -= dt;
-      if (this.wait[k]! > 0) return;
-      this.wait[k] = 6 + f.rnd() * 9;
-      const n = Math.min(18, this.ps.length);
-      for (let j = 0; j < n; j++) {
-        const p = this.ps[this.next]!;
-        this.next = (this.next + 1) % this.ps.length;
-        const a = f.rnd() * Math.PI * 2, r = c.r * (0.3 + f.rnd() * 0.7);
-        p.x = c.x + Math.cos(a) * r;
-        p.z = c.z + Math.sin(a) * r;
-        p.y = c.top - 0.2;
-        p.vx = Math.cos(a) * 0.25;
-        p.vz = Math.sin(a) * 0.25;
-        p.vy = 0.25 + f.rnd() * 0.35;
-        p.age = 0;
-        p.life = 3 + f.rnd() * 2.5;
-        p.c = Math.floor(f.rnd() * 3);
-      }
-    });
-    const P = this.fx.pos, C = this.fx.col;
-    this.ps.forEach((p, i) => {
-      if (p.age >= p.life) {
-        P[i * 4 + 1] = -999;
-        C[i * 4 + 3] = 0;
-        return;
-      }
-      p.age += dt;
-      p.x += (p.vx + Math.sin(t * 0.8 + i) * 0.1) * dt;
-      p.y += p.vy * dt;
-      p.z += (p.vz + Math.cos(t * 0.7 + i) * 0.1) * dt;
-      p.vx *= 1 - dt * 0.5;
-      p.vz *= 1 - dt * 0.5;
-      const l = p.age / p.life, col = Spores.COLOURS[p.c]!;
-      P[i * 4] = p.x;
-      P[i * 4 + 1] = p.y;
-      P[i * 4 + 2] = p.z;
-      P[i * 4 + 3] = 0.05 + 0.04 * Math.sin(l * Math.PI);
-      C[i * 4] = col[0];
-      C[i * 4 + 1] = col[1];
-      C[i * 4 + 2] = col[2];
-      C[i * 4 + 3] = Math.sin(l * Math.PI) * (0.6 + 0.4 * Math.sin(t * 6 + i));
-    });
     this.fx.commit();
   }
 }

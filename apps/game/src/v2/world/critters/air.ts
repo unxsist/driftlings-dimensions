@@ -134,6 +134,8 @@ export interface PerchStyle {
 
 export const SONGBIRD: PerchStyle = { forages: true, soars: false, flap: 32, speed: 2.6, fold: 1.45 };
 export const DOVE: PerchStyle = { forages: false, soars: true, flap: 20, speed: 2.4, fold: 1.45 };
+/** Gulls: the dove's build, white, soaring more. */
+export const GULL: PerchStyle = { forages: false, soars: true, flap: 16, speed: 2.8, fold: 1.45 };
 
 type BirdMode = "perch" | "ground" | "fly" | "soar";
 

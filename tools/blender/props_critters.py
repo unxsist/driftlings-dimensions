@@ -23,8 +23,9 @@ Kinds (in game units):
   lilypad (0.32 across; its blossom is on the head joint)   fish (koi, 0.27)   dragonfly (0.3 span)
   dove (0.17)   balloon (hot-air, 1.66)   kite (0.5 + its ribbon tail on the ear_l joint)
   whale (sky whale, 3.6 long)   moth (0.14 span)   beetle (crystal beetle, 0.13)   bat (0.29 span)
-  glowworm (a 0.55 thread of glowing drops, hanging from its origin)   snail (0.16)
-  hedgehog (0.2)   swift (flock bird, 0.4 span)   petal (0.046)   cloudlet (1.3 wide)
+  glowworm (a 0.55 thread of glowing drops, hanging from its origin)
+  hedgehog (0.2)   crab (0.19 across, its claws on the ear joints)   swift (flock bird, 0.4 span)
+  petal (0.046)   cloudlet (1.3 wide)
 
 Run: Blender -b --factory-startup -P tools/blender/props_critters.py -- [--previews] [--only=name,name]
 """
@@ -100,13 +101,14 @@ PAL = {
     "t_gem": ('#34e0cf', 0.9), "beetle_under": ('#2a2c6a', 0.0),
     "bat": ('#5e3c80', 0.0), "bat_wing": ('#a47cf0', 0.0), "bat_inner": ('#ff9cd0', 0.0), "bat_eye": ('#ffc04a', 0.9),
     "silk": ('#e8f0ff', 0.3), "t_glow": ('#5ff0ff', 1.0),
-    # snail / hedgehog
-    "snail": ('#cbb8f6', 0.3), "t_shell": ('#e04fd0', 0.55), "t_shell_band": ('#ffb4f0', 0.65), "snail_eye": ('#5ff0ff', 0.9),
+    # hedgehog
     "hog_skin": ('#f2d2ac', 0.0), "t_spike": ('#9a6450', 0.0), "hog_foot": ('#6a4030', 0.0),
     # swift / petal / cloud
     "t_swift": ('#4e3266', 0.0), "swift_belly": ('#f4c8dc', 0.0),
     "t_petal": ('#ff8cc0', 0.0),
     "t_cloud": ('#fff0e6', 0.0),
+    # crab
+    "t_crab": ('#ff5a3c', 0.0), "crab_belly": ('#ffd2b4', 0.0),
 }
 
 
@@ -745,26 +747,6 @@ def build_glowworm():
     return finish("glowworm", {"body": [knot], "tail": thread}, {"tail": (0, 0, 0)}, ground=False, ao=0.02, rays=6)
 
 
-def build_snail():
-    foot = blob("foot", [ell((0, -0.008, 0.012), 0.022, 0.075, 0.013), ell((0, -0.07, 0.028), 0.016, 0.022, 0.022)], "snail", 200, 0.004)
-    els = []
-    c0 = Vector((0, 0.018, 0.058))
-    for i in range(22):
-        th = i * 0.5
-        r = 0.04 * math.exp(-0.16 * th)
-        p = c0 + Vector((0, math.cos(th) * r, math.sin(th) * r))
-        els.append(ball(p, 0.028 * math.exp(-0.14 * th)))
-    shell = blob("shell", els, "t_shell", 330, 0.004)
-    paint(shell, [("t_shell_band", lambda c, n: abs(c.x) < 0.008)])
-    stalks = {}
-    for s, role in ((1, "ear_l"), (-1, "ear_r")):
-        b = Vector((s * 0.008, -0.08, 0.042))
-        tip = b + Vector((s * 0.008, -0.012, 0.04))
-        stalks[role] = [stick("stalk", [b, tip], 0.0035, "snail", 4), bead(tip, 0.0068, "snail_eye", (6, 4))]
-    return finish("snail", {"body": [foot, shell], "ear_l": stalks["ear_l"], "ear_r": stalks["ear_r"]},
-                  {"ear_l": (0.008, -0.08, 0.042), "ear_r": (-0.008, -0.08, 0.042)}, ao=0.05, rays=8)
-
-
 def build_hedgehog():
     body = blob("body", [ell((0, 0.015, 0.06), 0.08, 0.1, 0.062)], "hog_skin", 200, 0.007)
     spikes = []
@@ -791,6 +773,31 @@ def build_hedgehog():
     fb = blob("fb", [ell((0.045, 0.06, 0.012), 0.015, 0.022, 0.012), ell((-0.045, 0.06, 0.012), 0.015, 0.022, 0.012)], "hog_foot", 60, 0.004)
     return finish("hedgehog", {"body": [body] + spikes, "head": hp, "leg_f": [ff], "leg_b": [fb]},
                   {"head": (0, -0.05, 0.05), "leg_f": (0, -0.05, 0.03), "leg_b": (0, 0.06, 0.03)}, ao=0.08, rays=10)
+
+
+def build_crab():
+    body = blob("body", [ell((0, 0.005, 0.034), 0.058, 0.044, 0.024), ell((0, -0.02, 0.03), 0.048, 0.03, 0.02)], "t_crab", 260, 0.005)
+    paint(body, [("crab_belly", lambda c, n: n.z < -0.3)])
+    eyes = []
+    for s in (1, -1):
+        base, tip = Vector((s * 0.016, -0.03, 0.05)), Vector((s * 0.022, -0.036, 0.075))
+        eyes.append(stick("stalk", [base, tip], 0.003, "t_crab", 4))
+        eyes += eye_pair([tip], 0.0075, [(s * 0.4, -0.9, 0.2)])
+    claws = {}
+    for s, role in ((1, "ear_l"), (-1, "ear_r")):
+        sh = Vector((s * 0.05, -0.025, 0.032))
+        el = Vector((s * 0.075, -0.05, 0.04))
+        arm = stick("arm", [sh, el], 0.0065, "t_crab", 5)
+        pincer = blob("pincer", [ell((s * 0.085, -0.075, 0.045), 0.02, 0.026, 0.016), ell((s * 0.078, -0.098, 0.05), 0.008, 0.016, 0.007),
+                                 ell((s * 0.092, -0.096, 0.042), 0.007, 0.014, 0.006)], "t_crab", 110, 0.003)
+        claws[role] = [arm, pincer]
+    A, B = [], []
+    for i, y in enumerate((-0.012, 0.008, 0.026)):
+        for s in (1, -1):
+            leg = stick("leg", [(s * 0.045, y, 0.028), (s * 0.075, y + 0.004, 0.034), (s * 0.095, y + 0.008, 0.0)], 0.0034, "t_crab", 4)
+            ((A if (i + (s > 0)) % 2 == 0 else B)).append(leg)
+    return finish("crab", {"body": [body] + eyes, "ear_l": claws["ear_l"], "ear_r": claws["ear_r"], "leg_f": A, "leg_b": B},
+                  {"ear_l": (0.05, -0.025, 0.032), "ear_r": (-0.05, -0.025, 0.032), "leg_f": (0, 0.008, 0.028), "leg_b": (0, 0.008, 0.028)}, ao=0.05, rays=8)
 
 
 # ---------------------------------------------------------------- Everywhere
@@ -827,7 +834,7 @@ BUILDERS = [
     ("songbird", build_songbird), ("chicken", build_chicken), ("cat", build_cat), ("frog", build_frog), ("lilypad", build_lilypad),
     ("fish", build_fish), ("dragonfly", build_dragonfly), ("dove", build_dove), ("balloon", build_balloon), ("kite", build_kite),
     ("whale", build_whale), ("moth", build_moth), ("beetle", build_beetle), ("bat", build_bat), ("glowworm", build_glowworm),
-    ("snail", build_snail), ("hedgehog", build_hedgehog), ("swift", build_swift), ("petal", build_petal), ("cloudlet", build_cloudlet),
+    ("hedgehog", build_hedgehog), ("crab", build_crab), ("swift", build_swift), ("petal", build_petal), ("cloudlet", build_cloudlet),
 ]
 
 

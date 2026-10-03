@@ -1,56 +1,58 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshStandardNodeMaterial, Vector3 } from "three/webgpu";
+import { Color, Group, Vector3 } from "three/webgpu";
+import { settings } from "../ui/settings";
+import { loadCritters } from "./critters/kit";
+import { Herd } from "./critters/herd";
 
-/** A little flock circling the island. Loud things (carving, bombs) scatter them; they drift back. */
+/**
+ * A little flock of swifts circling high over the island (one instanced draw, the critter kit's
+ * swift). Loud things (carving, bombs) scatter them; they drift back. Still under reduced motion.
+ */
 export class Birds {
   readonly group = new Group();
-  private birds: { body: Mesh; wingL: Mesh; wingR: Mesh; phase: number; r: number; h: number; speed: number; scare: number; off: Vector3 }[] = [];
+  private herd: Herd | null = null;
+  private birds: { phase: number; r: number; h: number; speed: number; scare: number; px: number; pz: number; py: number }[] = [];
   private center: Vector3;
 
   constructor(center: Vector3, count = 9) {
     this.center = center;
-    const mat = new MeshStandardNodeMaterial({ color: "#3b3246", roughness: 0.8, side: DoubleSide });
-    const wing = new BufferGeometry();
-    wing.setAttribute("position", new BufferAttribute(new Float32Array([0, 0, -0.08, 0, 0, 0.1, 0.42, 0.02, -0.02]), 3));
-    wing.computeVertexNormals();
-    const bodyG = new BufferGeometry();
-    bodyG.setAttribute("position", new BufferAttribute(new Float32Array([0, 0, 0.22, -0.05, 0, -0.1, 0.05, 0, -0.1, 0, 0.05, 0.05]), 3));
-    bodyG.setIndex([0, 1, 2, 0, 3, 1, 0, 2, 3]);
-    bodyG.computeVertexNormals();
+    this.group.name = "birds";
     for (let i = 0; i < count; i++) {
-      const g = new Group();
-      const body = new Mesh(bodyG, mat);
-      const wingL = new Mesh(wing, mat);
-      const wingR = new Mesh(wing, mat);
-      wingR.scale.x = -1;
-      g.add(body, wingL, wingR);
-      g.scale.setScalar(1.3);
-      this.group.add(g);
-      this.birds.push({ body, wingL, wingR, phase: (i / count) * Math.PI * 2 + Math.random() * 0.4, r: 16 + Math.random() * 8, h: 10 + Math.random() * 5, speed: 0.18 + Math.random() * 0.06, scare: 0, off: new Vector3() });
+      this.birds.push({ phase: (i / count) * Math.PI * 2 + Math.random() * 0.4, r: 16 + Math.random() * 8, h: 10 + Math.random() * 5, speed: 0.18 + Math.random() * 0.06, scare: 0, px: 0, pz: 0, py: 0 });
     }
+    void loadCritters().then((kit) => {
+      const swift = kit.get("swift");
+      if (!swift) return;
+      this.herd = new Herd(swift, count, false);
+      const tints = [new Color("#4e3266"), new Color("#3a3a7a"), new Color("#5a3a6a")];
+      for (let i = 0; i < count; i++) this.herd.tint(i, tints[i % 3]!);
+      this.group.add(this.herd.mesh);
+      this.update(0, 0);
+    });
   }
 
   scatter(at: Vector3) {
-    for (const b of this.birds) {
-      const p = b.body.parent!.position;
-      if (p.distanceTo(at) < 22) b.scare = 1;
-    }
+    for (const b of this.birds) if (Math.hypot(b.px - at.x, b.py - at.y, b.pz - at.z) < 22) b.scare = 1;
   }
 
   update(t: number, dt: number) {
-    for (const b of this.birds) {
+    const h = this.herd;
+    if (!h) return;
+    if (settings().access.reduceMotion && t > 0) return;
+    this.birds.forEach((b, i) => {
       b.phase += dt * b.speed * (1 + b.scare * 2.5);
       b.scare = Math.max(0, b.scare - dt * 0.12);
-      const g = b.body.parent!;
       const r = b.r + b.scare * 25;
       const x = this.center.x + Math.cos(b.phase) * r;
       const z = this.center.z + Math.sin(b.phase) * r * 0.75;
       const y = this.center.y + b.h + Math.sin(b.phase * 3) * 0.8 + b.scare * 18;
-      const prev = g.position.clone();
-      g.position.set(x, y, z);
-      if (prev.lengthSq() > 0) g.lookAt(g.position.clone().add(g.position.clone().sub(prev)));
-      const flap = Math.sin(t * (b.scare > 0.1 ? 22 : 9) + b.phase * 10) * 0.7;
-      b.wingL.rotation.z = flap;
-      b.wingR.rotation.z = -flap;
-    }
+      const yaw = dt > 0 ? Math.atan2(x - b.px, z - b.pz) : 0;
+      b.px = x;
+      b.py = y;
+      b.pz = z;
+      h.place(i, x, y, z, 3.2, yaw, 0, -0.25);
+      const glide = Math.sin(t * 0.5 + i * 1.7) > 0.4 && b.scare < 0.1;
+      h.pose(i, 0, 0, glide ? 0.1 : Math.sin(t * (b.scare > 0.1 ? 22 : 9) + b.phase * 10) * 0.8, 0);
+    });
+    h.commit();
   }
 }

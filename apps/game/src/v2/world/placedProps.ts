@@ -1,4 +1,4 @@
-import { Group } from "three/webgpu";
+import { Group, type Object3D, type Vector3 } from "three/webgpu";
 import { loadKit, type KitName } from "./kits";
 import { assemblePart } from "./kitCatalog";
 import { mergeStatic } from "../gfx/mergeStatic";
@@ -16,8 +16,10 @@ export function kitOf(name: string): KitName | null {
  * The decor props a level places (LevelSpec v2 `props`): kit parts standing on the ground (raised
  * by `y`), turned by `rot` degrees and scaled, merged into a few meshes (they never move). Parts
  * that don't exist are skipped with a warning, so a level still loads when a kit changes.
+ * `onPlace` hears of each prop as it's placed, before the merge (with the kit's `<part>_hub`
+ * marker, if it has one: a cottage's chimney top).
  */
-export async function placeProps(props: PropPlacement[], heightAt: (x: number, z: number) => number): Promise<Group> {
+export async function placeProps(props: PropPlacement[], heightAt: (x: number, z: number) => number, onPlace?: (part: string, o: Object3D, hub?: Vector3) => void): Promise<Group> {
   const group = new Group();
   group.name = "props";
   const kits = [...new Set(props.map((p) => kitOf(p.kit)).filter((k): k is KitName => !!k))];
@@ -34,6 +36,7 @@ export async function placeProps(props: PropPlacement[], heightAt: (x: number, z
     o.rotation.y = ((p.rot ?? 0) * Math.PI) / 180;
     o.scale.setScalar(p.scale ?? 1);
     group.add(o);
+    onPlace?.(p.part, o, parts.get(kit!)?.get(`${p.part}_hub`)?.position);
   }
   if (group.children.length) mergeStatic(group);
   return group;

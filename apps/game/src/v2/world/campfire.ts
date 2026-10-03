@@ -49,6 +49,8 @@ export class Campfire {
     this.group.add(this.embers.mesh);
     this.seeds = new Float32Array(40).map((_, i) => (i * 0.6180339) % 1);
     this.group.position.copy(at);
+    // The critters (world/critters.ts) keep out of the fire's circle, and whoever sits round it.
+    this.group.userData.keepClear = 3.4;
   }
 
   update(t: number) {

@@ -6,7 +6,7 @@ import { LanternLights, MAX_LANTERNS, SpiritMotes, lanternUniforms, spiritMateri
 import { Fireflies } from "./particles";
 import { heightOf, loadRocks, loadTree, placeTree, swayTrees, type Tree } from "./props";
 import { BloomFlowers, Butterflies, flowerTint, loadBridge, makeFlowers, makeMushrooms } from "./decor";
-import { Grass, scatterGrass } from "./grass";
+import { Grass, MAX_TRAMPLERS, scatterGrass } from "./grass";
 import type { WorldDef } from "./worldDefs";
 import { themeOf } from "./theme";
 import { scatterTheme, themedBigs, tintRock } from "./themeDecor";
@@ -15,6 +15,7 @@ import { buildVillage, type Landmarks } from "./village";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { placeProps } from "./placedProps";
 import { disposeObject } from "./dispose";
+import { buildCritters, noFeatures, surveyProp, surveyTree } from "./critters";
 import type { Shell } from "./shell";
 
 export interface DressOptions {
@@ -61,7 +62,9 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
 
   // Start parsing the models while the terrain is baked and meshed (they're downloading already).
   const treeP = loadTree(), bigsP = themedBigs(theme), rockP = loadRocks();
-  const propsP = def.props?.length ? placeProps(def.props, groundHeight) : null;
+  /** What the props offer the critters (perches, hives, chimneys, caps…), noted as they're placed. */
+  const features = noFeatures();
+  const propsP = def.props?.length ? placeProps(def.props, groundHeight, (name, o, hub) => surveyProp(features, name, o, hub)) : null;
   const terrain = o.terrain ?? new Terrain((await def.field).slice());
   const spiritBytes = def.spiritFieldUrl ? new Uint8Array(await (await fetch(def.spiritFieldUrl)).arrayBuffer()) : null;
   root.add(terrain.group);
@@ -121,11 +124,13 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       big.position.set(x, groundHeight(x, z) - 0.1, z);
       big.rotation.y = rot;
       statics.add(big);
+      surveyProp(features, big.name, big);
       continue;
     }
     const tr = placeTree(treeSrc, new Vector3(x, groundHeight(x, z) - 0.15, z), h / treeH, rot, seed);
     trees.push(tr);
     root.add(tr.group);
+    surveyTree(features, tr.group, x, z);
   }
   const rockSrc = await rockP;
   let rs = 7;
@@ -143,6 +148,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
     r.scale.setScalar(sc);
     r.rotation.y = rr() * 6.28;
     statics.add(r);
+    features.obstacles.push({ x, z, r: 0.25 + sc * 0.5 });
   }
   mergeStatic(statics);
 
@@ -186,12 +192,13 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       const a = k * 2.4 + cx, r = 0.4 + (k % 3) * 0.35;
       const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
       mushSpots.push({ p: new Vector3(x, groundHeight(x, z) - 0.03, z), s: 1.4 + (k % 4) * 0.35, kind: k % 3, rot: a });
+      features.obstacles.push({ x, z, r: 0.45 });
     }
   }
   const mushrooms = await makeMushrooms(mushSpots);
   root.add(mushrooms.group);
 
-  const themeUpdate = await scatterTheme(root as never, theme, def, pathDist);
+  const themeUpdate = await scatterTheme(root as never, theme, def, pathDist, (name, o) => surveyProp(features, name, o));
   // The Crystal Caverns lie in a grotto; the Mushroom forest's Driftlings live in villages.
   const grotto = theme.id === "crystal" ? await buildGrotto(def, renderer) : null;
   if (grotto) root.add(grotto.group);
@@ -219,6 +226,11 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const placed = await propsP;
   if (placed) root.add(placed);
 
+  // The island's creatures and drifting things (world/critters.ts).
+  const flowersAt = flowerSpots.map((s) => s.p);
+  const critters = await buildCritters({ def, theme, pathDist, features, flowers: flowersAt, homes: o.landmarks?.homes ?? [], camera: rig.camera.position.clone() });
+  if (critters) root.add(critters.group);
+
   // The time of day: fireflies come out and mushrooms glow as it gets dark; the grass's backlight.
   // (And the weather: how many fireflies.)
   const stopLight = shell.onLight((k, d) => {
@@ -230,7 +242,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
 
   let fireflyTick = 0;
   const dressing = {
-    def, root, theme, terrain, spiritTerrain, spiritBytes, grass, buds, flowers, mushrooms, fireflies, butterflies, walkables, setLanterns,
+    def, root, theme, terrain, spiritTerrain, spiritBytes, grass, buds, flowers, mushrooms, fireflies, butterflies, critters, walkables, setLanterns,
     /** Called when a lantern first wakes a spirit structure (with a point on it). */
     onSpiritWake: undefined as ((at: Vector3) => void) | undefined,
     /** Grass density as a share of the default (0.2 … 1.5). */
@@ -253,11 +265,12 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       }
       lanternLights.update(lanterns, t);
       swayTrees(trees, t, grass.wind.value);
-      grass.setTramplers(driftlings);
+      grass.setTramplers(critters ? critters.tramplers(driftlings, MAX_TRAMPLERS) : driftlings);
       grass.compute(renderer);
       themeUpdate(dt);
       grotto?.update(t, rig.camera.position);
       butterflies.update(t, dt, driftlings);
+      critters?.update(t, dt, driftlings);
       if (++fireflyTick % 3 === 0) fireflies.attract = shell.pickGround(cursor);
     },
     /**

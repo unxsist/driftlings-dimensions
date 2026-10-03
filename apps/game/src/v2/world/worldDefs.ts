@@ -38,6 +38,8 @@ export interface WorldDef {
   grassExclude(x: number, y: number, z: number): boolean;
   /** Grass allowed on steep ground here (turf banks). */
   steepGrass(x: number, y: number, z: number): boolean;
+  /** The level's brooks: points along each one's water surface (ducks, fish and lily pads live there). */
+  brooks?: [number, number, number][][];
   /** Footprint ellipse for fireflies. */
   island: { cx: number; cz: number; rx: number; rz: number };
   /** Each spot's distance to the nearest ground path, on a grid (the terrain draws dirt paths from it). */

@@ -46,7 +46,7 @@ export function worldModels(theme: Theme): string[] {
   for (const s of SCATTER[theme.id]) kits.add(s.kit);
   const b = BIGS[theme.trees];
   if (b) kits.add(b.kit);
-  return ["galaxy", "tree", "rocks", "flowers", "mushrooms", "butterfly", "portal", "home", "driftling", "tools", "umbrella", "items", ...(theme.id === "meadow" ? [] : ["outfits"]), ...kits].map((n) => `/assets/${n}.glb`);
+  return ["galaxy", "tree", "rocks", "flowers", "mushrooms", "butterfly", "critters", "portal", "home", "driftling", "tools", "umbrella", "items", ...(theme.id === "meadow" ? [] : ["outfits"]), ...kits].map((n) => `/assets/${n}.glb`);
 }
 
 /** Rocks take on the world's stone (a multiply tint on their materials). */
@@ -87,8 +87,11 @@ const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mush
   ],
 };
 
-/** Scatter the world's props; returns a per-frame updater (windmill sails turn). */
-export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number): Promise<(dt: number) => void> {
+/**
+ * Scatter the world's props; returns a per-frame updater (windmill sails turn). `onPlace` hears
+ * of each prop as it's placed, before they're merged (the critters note perches, hives, lights).
+ */
+export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number, onPlace?: (part: string, o: Object3D) => void): Promise<(dt: number) => void> {
   const spinners: Object3D[] = [];
   const list = SCATTER[theme.id];
   const kits = new Map<string, Map<string, Object3D>>();
@@ -131,6 +134,7 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
       o.position.set(x, h - 0.05, z);
       o.rotation.y = rnd() * Math.PI * 2;
       g.add(o);
+      onPlace?.(name, o);
       placed.push({ x, z, r: s.clear * 0.6 });
       if (s.light && lights < 6 && rnd() < 0.35) {
         const l = new LocalLight(s.light, 3, 7, 1.8);

@@ -2,6 +2,7 @@ import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group,
 import { LocalLight } from "../gfx/localLights";
 import { color, float, length, positionWorld, sin, smoothstep, time, uv } from "three/tsl";
 import { loadKit, partNow, sizeOf } from "./kits";
+import { floatsIsles } from "./backdrop";
 import { tickLife } from "./kitLife";
 import { mergeStatic } from "../gfx/mergeStatic";
 import type { Theme } from "./theme";
@@ -53,6 +54,8 @@ export function worldModels(theme: Theme): string[] {
   // The homesteads' clutter and the lush rims (world/homestead.ts); the Mushroom forest has its
   // villages, Coral Cove its beach huts.
   if (theme.id !== "mushroom" && theme.id !== "cove") kits.add("clutter");
+  // The far islands, in the worlds that float them (world/backdrop.ts).
+  if (floatsIsles(theme.id)) kits.add("farisles");
   return ["galaxy", "tree", "rocks", "flowers", "mushrooms", "butterfly", "portal", "home", "driftling", "tools", "umbrella", "items", "raft", ...(theme.id === "meadow" ? [] : ["outfits"]), ...(theme.id === "cove" ? ["outfits_cove"] : []), ...kits].map((n) => `/assets/${n}.glb`);
 }
 

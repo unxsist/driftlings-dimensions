@@ -9,23 +9,35 @@ const base = { driftlings: 5, saveQuota: 3, releaseInterval: 60, timeLimit: 60 *
 const Q = (x: number, y: number, z: number): QVec => [x * 1024, y * 1024, z * 1024];
 
 /**
- * Sandbar:  0 ──e0── 1 ══e1 (tide, 4 long)══ 2 ──e2── 3 (exit)
+ * Sandbar:  0 ──e0── 1 ══e1 (tide, `bar` long: 4)══ 2 ──e2── 3 (exit)
  *                    └──e3 (the long way round, with `around`)── 3
- * The junction's default is the sandbar.
+ * The junction's default is the sandbar. With `homeAcross`, home is the far shore (2) itself.
  */
-function sandbar(tide: TideCycle, opts: { around?: boolean; skills?: PathLevel["skills"]; driftlings?: number; noExit?: boolean } = {}): PathLevel {
+function sandbar(tide: TideCycle, opts: { around?: boolean; skills?: PathLevel["skills"]; driftlings?: number; noExit?: boolean; bar?: number; homeAcross?: boolean; releaseInterval?: number } = {}): PathLevel {
+  const L = opts.bar ?? 4;
   const edges = [
     bakeEdge(0, 1, "walk", [[2, 10, 0], [6, 10, 0]]),
-    { ...bakeEdge(1, 2, "tide", [[6, 10, 0], [8, 9.6, 0], [10, 10, 0]]), tide },
-    bakeEdge(2, 3, "walk", [[10, 10, 0], [12, 10, 0]]),
+    { ...bakeEdge(1, 2, "tide", [[6, 10, 0], [6 + L / 2, 9.6, 0], [6 + L, 10, 0]]), tide },
   ];
-  if (opts.around) edges.push(bakeEdge(1, 3, "walk", [[6, 10, 0], [6, 10, 5], [12, 10, 5], [12, 10, 0]]));
+  if (!opts.homeAcross) edges.push(bakeEdge(2, 3, "walk", [[6 + L, 10, 0], [8 + L, 10, 0]]));
+  if (opts.around) edges.push(bakeEdge(1, 3, "walk", [[6, 10, 0], [6, 10, 5], [8 + L, 10, 5], [8 + L, 10, 0]]));
   return {
     id: "sandbar", name: "Sandbar",
-    nodes: [{ pos: Q(2, 10, 0) }, { pos: Q(6, 10, 0) }, { pos: Q(10, 10, 0) }, { pos: Q(12, 10, 0), exit: !opts.noExit }],
+    nodes: [{ pos: Q(2, 10, 0) }, { pos: Q(6, 10, 0) }, { pos: Q(6 + L, 10, 0), exit: !!opts.homeAcross }, { pos: Q(8 + L, 10, 0), exit: !opts.noExit && !opts.homeAcross }],
     edges, defaults: { 1: { 0: 1 } }, entrance: { node: 0, edge: 0 }, skills: opts.skills ?? {},
-    ...base, driftlings: opts.driftlings ?? 5, timeLimit: 6000,
+    ...base, driftlings: opts.driftlings ?? 5, releaseInterval: opts.releaseInterval ?? base.releaseInterval, timeLimit: 6000,
   };
+}
+
+/** Driftlings standing waiting on a home node (which should never happen: home is home). */
+function waitingAtHome(sim: PathSim): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < sim.stats.spawned; i++) {
+    if (sim.lem.state[i] !== LState.WAIT) continue;
+    const E = sim.level.edges[sim.lem.edge[i]!]!;
+    if (sim.level.nodes[sim.lem.dir[i]! > 0 ? E.a : E.b]!.exit) out.push(i);
+  }
+  return out;
 }
 
 /**
@@ -217,6 +229,164 @@ describe("tide crossings", () => {
     run(b);
     expect(b.hash()).toBe(a.hash());
     expect(b.stats.saved).toBe(8);
+  });
+});
+
+describe("washed back to the shore it came from", () => {
+  /**
+   * Home across an 8-unit sandbar: d0 stands guide halfway over, d1 walks into it and turns back
+   * (heading for the shore it came from), and the water comes in at `dry`. Every tick, d1's
+   * state, place and heading.
+   */
+  function turnedOnTheBar(dry: number, until = Infinity) {
+    const sim = new PathSim(sandbar({ period: 4000, dry, phase: 0 }, { bar: 8, homeAcross: true, skills: { guide: 1 }, driftlings: 2, releaseInterval: 120 }));
+    const L = sim.lem, len = edgeLen(sim.level.edges[1]!);
+    const log: Logged[] = [];
+    const d1: { state: number; edge: number; s: number; dir: number }[] = [];
+    /** Where each wash ended: [edge, s]. */
+    const landed: [number, number][] = [];
+    let atHome = 0;
+    while (!sim.finished && sim.tick < until) {
+      // (Only on the first low tide: a guide standing out there later would hold d1 off for good.)
+      if (sim.tick < 4000 && sim.stats.skillsUsed === 0 && L.edge[0] === 1 && L.s[0]! > len / 2) sim.push({ tick: sim.tick, kind: "assign", driftling: 0, skill: "guide" });
+      const tick = sim.tick;
+      for (const e of sim.step()) {
+        log.push({ tick, e });
+        if (e.t === "ashore") landed.push([L.edge[e.id]!, L.s[e.id]!]);
+      }
+      d1[tick] = { state: L.state[1]!, edge: L.edge[1]!, s: L.s[1]!, dir: L.dir[1]! };
+      atHome += waitingAtHome(sim).length;
+    }
+    return { sim, log, d1, len, atHome, landed };
+  }
+  const turnTick = () => turnedOnTheBar(3999, 3000).log.find((l) => l.e.t === "turn" && l.e.id === 1)!.tick;
+
+  it("turned round by a guide out on the sand, then flooded: back to its own shore, not over to the far one", () => {
+    const turn = turnTick();
+    const { sim, log, d1, len, atHome } = turnedOnTheBar(turn + 20);
+    expect(d1[turn]).toMatchObject({ state: LState.WALK, edge: 1, dir: -1 });
+    expect(d1[turn]!.s).toBeGreaterThan(len / 3);
+    const wash = log.find((l) => l.e.t === "wash" && l.e.id === 1)!;
+    expect(wash.tick).toBe(turn + 20);
+    // Ashore where it stepped onto the sand (node 1, s = 0), facing out over the water again.
+    const ashore = log.find((l) => l.e.t === "ashore" && l.e.id === 1)!;
+    expect(d1[ashore.tick]).toEqual({ state: LState.WAIT, edge: 1, s: 0, dir: 1 });
+    expect(ashore.tick - wash.tick).toBeLessThanOrEqual(Math.ceil(d1[turn]!.s / WASH_SPEED) + 1);
+    // Never carried across: not a ferry, and nobody waits on the doorstep of home.
+    expect(d1.some((x) => x && x.state === LState.WAIT && x.s === len)).toBe(false);
+    expect(atHome).toBe(0);
+    // Home after the next low tide, both of them (the guide was washed back too).
+    expect(savedAt(log, 1)).toBeGreaterThan(4000);
+    expect(sim.stats.saved).toBe(2);
+    expect(sim.stats.dead).toBe(0);
+  });
+
+  it("whenever the flood catches them, everyone washes back to where they came from, and gets home", () => {
+    const turn = turnTick();
+    let washes = 0;
+    for (let dry = turn - 150; dry <= turn + 450; dry += 37) {
+      const { sim, atHome, landed } = turnedOnTheBar(dry);
+      expect(atHome, `dry ${dry}`).toBe(0);
+      expect(sim.stats.saved, `dry ${dry}`).toBe(2);
+      // Every wash ends on the shore its Driftling stepped onto the sand from: node 1 (s = 0).
+      for (const at of landed) expect(at, `dry ${dry}`).toEqual([1, 0]);
+      washes += landed.length;
+    }
+    expect(washes).toBeGreaterThan(10);
+  });
+
+  it("a wash that ends on home brings it home", () => {
+    // Out on the sand towards home, then (by hand) washed back towards home as its own shore.
+    const lv = sandbar({ period: 6000, dry: 5000, phase: 0 }, { homeAcross: true, driftlings: 1 });
+    const a = new PathSim(lv);
+    while (a.lem.edge[0] !== 1 || a.lem.s[0]! < 3000) a.step();
+    const snap = a.snapshot();
+    snap.lem.shore[0] = 2;
+    snap.lem.state[0] = LState.WASH;
+    const b = new PathSim(lv);
+    b.restore(snap);
+    const ev: SimEvent[] = [];
+    while (b.lem.state[0] === LState.WASH) ev.push(...b.step());
+    expect(ev.map((e) => e.t)).toEqual(["ashore", "saved"]);
+    expect(b.lem.state[0]).toBe(LState.EXITING);
+    expect(b.stats.saved).toBe(1);
+  });
+
+  it("steps onto the sand just as the water comes in: it waits there, with no splash", () => {
+    // The tick the first Driftling sets foot on the sandbar (the water stays out for ages).
+    const probe = new PathSim(sandbar({ period: 3000, dry: 2999, phase: 0 }));
+    while (probe.lem.edge[0] !== 1) probe.step();
+    expect(probe.lem.s[0]).toBe(0);
+    const on = probe.tick - 1;
+    // Now the water comes in on the very next tick.
+    const sim = new PathSim(sandbar({ period: 3000, dry: on + 1, phase: 0 }));
+    const states: number[] = [];
+    const log = run(sim, [], (s) => (states[s.tick - 1] = s.lem.state[0]!));
+    const tideTalk = log.filter((l) => "id" in l.e && l.e.id === 0 && ["wash", "ashore", "wait"].includes(l.e.t));
+    expect(tideTalk.map((l) => [l.tick, l.e.t])).toEqual([[on + 1, "wait"]]);
+    expect(states[on + 1]).toBe(LState.WAIT);
+    expect(log.some((l) => l.e.t === "wash")).toBe(false);
+    expect(sim.stats.saved).toBe(5);
+  });
+});
+
+describe("rafts and the tide", () => {
+  it("a raft given while it's being washed back: it paddles on at once, the way it was going", () => {
+    const sim = new PathSim(sandbar({ period: 1200, dry: 400, phase: 0 }, { skills: { raft: 1 } }));
+    while (sim.lem.state[0] !== LState.WASH) sim.step();
+    sim.step();
+    expect(sim.canAssign(0, "raft")).toBe(true);
+    const s0 = sim.lem.s[0]!;
+    sim.push({ tick: sim.tick, kind: "assign", driftling: 0, skill: "raft" });
+    const ev = sim.step();
+    expect(ev.some((e) => e.t === "paddle" && e.id === 0)).toBe(true);
+    expect(sim.lem.state[0]).toBe(LState.PADDLE);
+    expect(sim.lem.s[0]).toBe(s0 + PADDLE_SPEED);
+    const log = run(sim);
+    // Never stands about with a raft: over the water and home before the next low tide.
+    expect(log.some((l) => l.e.t === "wait" && l.e.id === 0)).toBe(false);
+    expect(savedAt(log, 0)).toBeLessThan(1200);
+    expect(sim.lem.flags[0]! & FLAG_RAFT).toBe(FLAG_RAFT);
+    expect(sim.skills.raft).toBe(0);
+    expect(sim.stats.saved).toBe(5);
+  });
+
+  it("a raft-bearer never stands waiting at high tide: it pushes off", () => {
+    const lv = sandbar({ period: 1200, dry: 400, phase: 400 });
+    const a = new PathSim(lv);
+    while (a.lem.state[0] !== LState.WAIT) a.step();
+    const snap = a.snapshot();
+    snap.lem.flags[0] = snap.lem.flags[0]! | FLAG_RAFT;
+    const b = new PathSim(lv);
+    b.restore(snap);
+    expect(b.step().some((e) => e.t === "paddle" && e.id === 0)).toBe(true);
+    expect(b.lem.state[0]).toBe(LState.PADDLE);
+  });
+});
+
+describe("one guide to a shore", () => {
+  it("a second waiter can't be made a guide where one already stands", () => {
+    const sim = new PathSim(sandbar({ period: 3000, dry: 400, phase: 400 }, { around: true, skills: { guide: 3 } }));
+    while (sim.stats.spawned < 3 || sim.lem.state[2] !== LState.WAIT) sim.step();
+    expect(sim.whyNot(1, "guide")).toBeNull();
+    sim.push({ tick: sim.tick, kind: "assign", driftling: 0, skill: "guide" });
+    sim.step();
+    expect(sim.guideAt(1)).toBe(0);
+    expect(sim.whyNot(1, "guide")).toBe("guided");
+    expect(sim.whyNot(2, "guide")).toBe("guided");
+    // Asked anyway (an old replay, say): nothing happens, and no guide is spent.
+    sim.push({ tick: sim.tick, kind: "assign", driftling: 1, skill: "guide" });
+    sim.step();
+    expect(sim.lem.state[1]).toBe(LState.WAIT);
+    expect(sim.skills.guide).toBe(2);
+    // The shore's one guide answers the junction: an arrow points it, the signpost lets it go.
+    sim.push({ tick: sim.tick, kind: "post", node: 1, edge: 3 });
+    sim.step();
+    expect(sim.lem.gEdge[0]).toBe(3);
+    sim.push({ tick: sim.tick, kind: "unpost", node: 1 });
+    sim.step();
+    expect(sim.guideAt(1)).toBe(-1);
+    for (let i = 0; i < sim.stats.spawned; i++) expect(sim.lem.state[i]).not.toBe(LState.GUIDE);
   });
 });
 

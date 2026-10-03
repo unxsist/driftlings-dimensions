@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
-import { CAMPAIGN3, LevelError, compile, parseSpec, validate, type LevelSpec, type Problem } from "../src";
+import { PathSim, edgeLen } from "@driftlings/pathsim";
+import { CAMPAIGN3, LevelError, TIDE_DEFAULT, compile, crossable, dryNeeded, parseSpec, validate, type LevelSpec, type Problem } from "../src";
 
 const dir = new URL("../levels/", import.meta.url);
 const files = readdirSync(dir).filter((f) => f.endsWith(".level.json5"));
@@ -107,6 +108,9 @@ describe("validate", () => {
     ["an unknown format", (s) => (s.format = 3 as never), "error:format"],
     ["too many points", (s) => { for (let k = 0; k < 150; k++) { s.nodes[`p${k}`] = { at: [k, 50], h: 0 }; s.edges.push({ from: "nook", to: `p${k}` }); } }, "error:cap"],
     ["too many bends", (s) => (s.edges[1]!.via = Array.from({ length: 33 }, (_, k) => [8 + k * 0.2, 1] as [number, number])), "error:via", { edge: 1 }],
+    ["a lagoon out of the portal", (s) => { s.world = "cove"; s.edges[0]!.kind = "lagoon"; }, "error:entrance-path", { node: "start" }],
+    ["a bridge gap out of the portal", (s) => (s.edges[0]!.kind = "bridge"), "error:entrance-path", { node: "start" }],
+    ["a sandbar too long for its low tide", (s) => { s.world = "cove"; Object.assign(s.edges[1]!, { kind: "tide", tide: { period: 10, dry: 3 } }); }, "error:tide-long", { edge: 1 }],
   ];
   for (const [what, mut, code, target] of cases) {
     it(`finds ${what}`, () => {
@@ -118,6 +122,65 @@ describe("validate", () => {
       if (target) expect(p.target).toEqual(target);
     });
   }
+
+  it("a way in that starts on a plain path is fine, whatever else leaves the portal", () => {
+    const s = base();
+    s.world = "cove";
+    s.defaults = [];
+    s.nodes.pool = { at: [0, 8], h: 2 };
+    s.edges.unshift({ from: "start", to: "pool", kind: "lagoon" });
+    expect(validate(s)).toEqual([]);
+    // Driftlings start on the plain path, not on the water listed before it.
+    const c = compile(s);
+    expect(c.level.edges[c.level.entrance.edge]!.kind).toBe("walk");
+    const sim = new PathSim(c.level);
+    while (!sim.finished) sim.step();
+    expect(sim.stats.saved).toBe(10);
+  });
+
+  it("a sandbar's low tide must let the slowest Driftling across", () => {
+    const tidal = (dry: number, period = 20) => {
+      const s = base();
+      s.world = "cove";
+      s.defaults = [];
+      Object.assign(s.edges[1]!, { kind: "tide", tide: { period, dry } });
+      return s;
+    };
+    // The bar is 8 units: about 7.2 s for the slowest walker.
+    const len = edgeLen(compile(tidal(9)).level.edges[1]!);
+    const need = dryNeeded(len);
+    expect(need).toBeGreaterThan(7 * 60);
+    expect(need).toBeLessThan(8 * 60);
+    expect(codes(validate(tidal(7)))).toContain("error:tide-long");
+    const p = validate(tidal(7)).find((x) => x.code === "tide-long")!;
+    expect(p.text).toMatch(/needs 7\.\d s, but it's dry for only 7 s/);
+    expect(codes(validate(tidal(8)))).not.toContain("error:tide-long");
+    // And a crossable one really is crossed: everyone home, nobody washed back after low tide.
+    const c = compile(tidal(8));
+    expect(crossable(c.level.edges[1]!.tide!, len)).toBe(true);
+    const sim = new PathSim(c.level);
+    while (!sim.finished) sim.step();
+    expect(sim.stats.saved).toBe(10);
+  });
+
+  it("a sandbar left on the usual tide can always be crossed, however long", () => {
+    for (const far of [10, 16, 30, 60]) {
+      const s = base();
+      s.world = "cove";
+      s.defaults = [];
+      s.nodes.home!.at = [8 + far, 0];
+      s.edges[1]!.kind = "tide";
+      expect(codes(validate(s)), `${far}`).toEqual([]);
+      const c = compile(s), bar = c.level.edges[1]!;
+      expect(crossable(bar.tide!, edgeLen(bar)), `${far}`).toBe(true);
+      // A short bar keeps the usual tide exactly; a long one gets a longer low tide.
+      if (dryNeeded(edgeLen(bar)) <= TIDE_DEFAULT.dry * 60) expect(bar.tide).toEqual({ period: TIDE_DEFAULT.period * 60, dry: TIDE_DEFAULT.dry * 60, phase: 0 });
+      else expect(bar.tide!.dry).toBeGreaterThan(TIDE_DEFAULT.dry * 60);
+      const sim = new PathSim(c.level);
+      while (!sim.finished) sim.step();
+      expect(sim.stats.saved, `${far}`).toBe(10);
+    }
+  });
 
   it("puts errors first", () => {
     const ps = one((s) => { s.stars = [6000, 5000]; s.nodes.nook!.exit = true; });

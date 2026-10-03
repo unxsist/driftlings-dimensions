@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { vi } from "vitest";
 import type { AnonResponse, PublishResponse } from "@driftlings/net";
-import { createApp } from "../src/app";
+import { contextOf, createApp } from "../src/app";
 import { memoryBlobs } from "../src/blobs";
 import { loadConfig, type Env } from "../src/config";
 import { migrate } from "../src/db";
@@ -44,13 +44,16 @@ export async function setup(o: { env?: Env; game?: GameRules; mail?: boolean } =
     ...o.env,
   });
   let ip = "10.0.0.1";
-  const app = createApp({
+  const deps = {
     db, blobs, game, config, fetch,
     mailer: o.mail === false ? null : mailer,
     now: () => clock.t,
     log: () => undefined,
     clientIp: () => ip,
-  });
+  };
+  const app = createApp(deps);
+  /** What the routes see (for housekeeping such as `maintain()`). */
+  const ctx = contextOf(deps);
 
   /** Make a request; JSON bodies are parsed. */
   async function call(method: string, path: string, c: Call = {}) {
@@ -123,7 +126,7 @@ export async function setup(o: { env?: Env; game?: GameRules; mail?: boolean } =
   }
 
   return {
-    app, db, blobs, mailer, game, fetch, config, clock, call, anon, makeAdmin, campaignRun, publishBody, publish, levelRun,
+    app, ctx, db, blobs, mailer, game, fetch, config, clock, call, anon, makeAdmin, campaignRun, publishBody, publish, levelRun,
     setIp: (v: string) => (ip = v),
   };
 }

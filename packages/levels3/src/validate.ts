@@ -1,5 +1,6 @@
-import { EDGE_KINDS, SKILLS, type EdgeKind } from "@driftlings/pathsim";
-import type { LevelSpec, World } from "./spec";
+import { EDGE_KINDS, SKILLS, TPS, type EdgeKind } from "@driftlings/pathsim";
+import type { EdgeSpec, LevelSpec, World } from "./spec";
+import { crossable, dryNeeded, sandbarLength, tideCycle } from "./tide";
 
 /**
  * Checking a written level before it compiles: for the editor's checklist, for the community
@@ -56,6 +57,8 @@ const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFin
 const isInt = (v: unknown): v is number => isNum(v) && Number.isInteger(v);
 const isXZ = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && isNum(v[0]) && isNum(v[1]);
 const q = (s: string) => `“${s}”`;
+/** Ticks as seconds for a problem's text (to a tenth, rounded up). */
+const secs = (ticks: number) => String(Math.ceil((ticks * 10) / TPS) / 10);
 
 /** Everything wrong (or worth knowing) about a level, errors first. */
 export function validate(spec: LevelSpec): Problem[] {
@@ -207,14 +210,26 @@ export function validate(spec: LevelSpec): Problem[] {
       if (!lightNames.has(String(e.power))) err("power", `Path ${k + 1} is powered by ${q(String(e.power))}, but that isn't a light point (a beacon, or a point on a light lane).`, t);
     }
     if (kind === "lift" && e.power !== undefined && e.stone) warn("power-stone", "A lift with power doesn't need a float stone too.", t);
-    // Tide crossings: a cycle of 2 s to 2 min, dry for part of it.
+    // Tide crossings: a cycle of 2 s to 2 min, dry for part of it…
+    let tideOk = kind === "tide";
     if (e.tide !== undefined) {
       const td = e.tide;
+      const bad = (text: string) => {
+        err("tide", text, t);
+        tideOk = false;
+      };
       if (kind !== "tide") warn("tide-kind", "Only a tide crossing has a tide: this path ignores it.", t);
-      else if (!isObj(td) || !isNum(td.period) || !isNum(td.dry) || (td.phase !== undefined && !isNum(td.phase))) err("tide", "A tide needs a period and a dry time, in seconds.", t);
-      else if (td.period < 2 || td.period > 120) err("tide", "A tide comes and goes every 2 to 120 seconds.", t);
-      else if (td.dry < 0.5 || td.dry > td.period - 0.5) err("tide", "The sandbar must be dry for part of the tide, and under water for the rest.", t);
-      else if (td.phase !== undefined && (td.phase < 0 || td.phase >= td.period)) err("tide", "A tide's phase runs from 0 up to its period.", t);
+      else if (!isObj(td) || !isNum(td.period) || !isNum(td.dry) || (td.phase !== undefined && !isNum(td.phase))) bad("A tide needs a period and a dry time, in seconds.");
+      else if (td.period < 2 || td.period > 120) bad("A tide comes and goes every 2 to 120 seconds.");
+      else if (td.dry < 0.5 || td.dry > td.period - 0.5) bad("The sandbar must be dry for part of the tide, and under water for the rest.");
+      else if (td.phase !== undefined && (td.phase < 0 || td.phase >= td.period)) bad("A tide's phase runs from 0 up to its period.");
+    }
+    // …and long enough for the slowest Driftling, setting off as the water goes out, to get across
+    // (else it's washed back every time, for ever).
+    const len = tideOk && ok && e.from !== e.to && !(Array.isArray(e.via) && e.via.length > CAPS.via) ? sandbarLength(nodes[e.from as string], nodes[e.to as string], e.via) : null;
+    if (len !== null) {
+      const cycle = tideCycle(e.tide as EdgeSpec["tide"], len);
+      if (!crossable(cycle, len)) err("tide-long", `This sandbar is too long to cross while the tide is out: the slowest Driftling needs ${secs(dryNeeded(len))} s, but it's dry for only ${secs(cycle.dry)} s. Give it a longer low tide, or make it shorter.`, t);
     }
     if (kind === "updraft" && ok && isNum((nodes[e.to as string] as Record<string, unknown>).h) && isNum((nodes[e.from as string] as Record<string, unknown>).h) && (nodes[e.to as string] as { h: number }).h <= (nodes[e.from as string] as { h: number }).h) {
       warn("updraft-down", "An updraft only carries Driftlings up: make its far end higher.", t);
@@ -223,9 +238,15 @@ export function validate(spec: LevelSpec): Problem[] {
 
   // Every point must be reachable from the entrance (along paths either way).
   if (entrances.length === 1) {
-    const seen = new Set([entrances[0]!]), todo = [entrances[0]!];
+    const ent = entrances[0]!;
+    const seen = new Set([ent]), todo = [ent];
     while (todo.length) for (const m of adj.get(todo.pop()!) ?? []) if (!seen.has(m)) seen.add(m), todo.push(m);
-    if ((adj.get(entrances[0]!) ?? []).length === 0) err("entrance-alone", "No path leads from the entrance.", { node: entrances[0] });
+    if ((adj.get(ent) ?? []).length === 0) err("entrance-alone", "No path leads from the entrance.", { node: ent });
+    // Driftlings come out of the portal walking: onto a plain path, never straight onto water, a
+    // wall, a gap or a drop (they'd cross it without the skill it needs).
+    else if (!edges.some((e) => isObj(e) && (e.from === ent || e.to === ent) && e.from !== e.to && isNode(e.from) && isNode(e.to) && (e.kind ?? "walk") === "walk")) {
+      err("entrance-path", "The way in must start on a plain path: Driftlings can't paddle, climb or ride straight out of the portal.", { node: ent });
+    }
     for (const name of nodeNames) if (!seen.has(name) && isObj(nodes[name])) err("unreachable", `${q(name)} can't be reached from the entrance: join it to a path.`, { node: name });
   }
 

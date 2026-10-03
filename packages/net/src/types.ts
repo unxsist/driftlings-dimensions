@@ -67,6 +67,7 @@ export const LIMITS = {
  * - level_mismatch: the client's level fingerprint differs from the server's copy (409).
  * - score_mismatch: the server re-ran the replay and got a different result (409).
  * - bad_replay: the replay doesn't decode, isn't seed 1, or runs past the level's time (400).
+ * - run_unfinished: the replay stops before the level is over, or runs on past its end (400).
  * - invalid_level: the level spec has errors; see `problems` (422).
  * - not_cleared: the author's replay doesn't reach the level's quota (422).
  * - profanity: a name, title or text contains words we don't allow (422).
@@ -81,7 +82,7 @@ export const LIMITS = {
  */
 export type ApiErrorCode =
   | "bad_request" | "too_large" | "unauthorized" | "forbidden" | "banned" | "not_found"
-  | "rate_limited" | "quota" | "sim_outdated" | "level_mismatch" | "score_mismatch" | "bad_replay"
+  | "rate_limited" | "quota" | "sim_outdated" | "level_mismatch" | "score_mismatch" | "bad_replay" | "run_unfinished"
   | "invalid_level" | "not_cleared" | "profanity" | "bad_name" | "name_taken" | "already_reported"
   | "bad_image" | "bad_link" | "provider_unavailable" | "provider_failed" | "server_error";
 

@@ -230,6 +230,52 @@ function tiny(): PathLevel {
   };
 }
 
+/**
+ * A sandbar on the way home (Coral Cove):
+ *   0 ──e0── 1 ══e1 (tide, floods at 400 of every 1200)══ 2 ──e2── 3 (home)
+ */
+function sandbar(): PathLevel {
+  const Q = (x: number) => x * 1024;
+  return {
+    id: "sandbar", name: "Sandbar",
+    nodes: [{ pos: [Q(2), Q(10), 0] }, { pos: [Q(6), Q(10), 0] }, { pos: [Q(10), Q(10), 0] }, { pos: [Q(12), Q(10), 0], exit: true }],
+    edges: [
+      bakeEdge(0, 1, "walk", [[2, 10, 0], [6, 10, 0]]),
+      { ...bakeEdge(1, 2, "tide", [[6, 10, 0], [8, 9.6, 0], [10, 10, 0]]), tide: { period: 1200, dry: 400, phase: 0 } },
+      bakeEdge(2, 3, "walk", [[10, 10, 0], [12, 10, 0]]),
+    ],
+    defaults: {}, entrance: { node: 0, edge: 0 }, driftlings: 5, saveQuota: 3, releaseInterval: 60, skills: {}, timeLimit: 6000, parTime: 1500, stars: [3000, 6000],
+  };
+}
+
+describe("whole runs", () => {
+  const levels: [string, PathLevel][] = [["a meadow path", { ...tiny(), timeLimit: 3000 }], ["a sandbar in the cove", sandbar()]];
+  for (const [what, lv] of levels) {
+    it(`${what}: only a replay that ends as the level does is complete`, () => {
+      const sim = new PathSim(lv, 1);
+      while (!sim.finished) sim.step();
+      expect(sim.tick).toBeLessThan(lv.timeLimit);
+      const at = (ticks: number) => verifyReplay(lv, { v: SIM_VERSION, seed: 1, ticks, inputs: [] });
+      const whole = at(sim.tick);
+      expect(whole).toMatchObject({ complete: true, ticks: sim.tick, saved: sim.stats.saved, passed: true });
+      // Cut just after the last one steps home, before its stroll in: it would score more.
+      const cut = at(Math.max(...sim.stats.exitTicks) + 1);
+      expect(cut.complete).toBe(false);
+      expect(cut.saved).toBe(whole.saved);
+      expect(cut.score).toBeGreaterThan(whole.score);
+      // Run on past the end: the sim stops where the level did.
+      const padded = at(sim.tick + 40);
+      expect(padded).toMatchObject({ complete: false, ticks: sim.tick, score: whole.score });
+    });
+  }
+
+  it("a run that times out is complete at the time limit", () => {
+    const lv = { ...tiny(), timeLimit: 300 };
+    expect(verifyReplay(lv, { v: SIM_VERSION, seed: 1, ticks: 300, inputs: [] })).toMatchObject({ complete: true, ticks: 300 });
+    expect(verifyReplay(lv, { v: SIM_VERSION, seed: 1, ticks: 299, inputs: [] }).complete).toBe(false);
+  });
+});
+
 describe("verifyReplay", () => {
   it("replays a run exactly as the sim played it", () => {
     const lv = tiny();

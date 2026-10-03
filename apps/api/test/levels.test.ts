@@ -63,6 +63,8 @@ describe("publishing", () => {
     const { name: _n, ...noName } = fakeSpec();
     await problemFor(noName, "name");
     await problemFor(fakeSpec({ world: "lava" }), "world");
+    const lava = await post(fakeSpec({ world: "lava" }));
+    expect(lava.json.problems.find((p: { target: { field?: string } }) => p.target.field === "world").text).toBe("The world is meadow, crystal, cloud, mushroom or cove.");
     await problemFor(fakeSpec({ quota: 9 }), "quota");
     await problemFor(fakeSpec({ nodes: { "bad name": { at: [0, 0], h: 0 }, b: { at: [1, 1], h: 0 } } }), "bad name");
     await problemFor(JSON.parse('{"__proto__": {"admin": true}}'), "spec");
@@ -189,7 +191,9 @@ describe("browsing", () => {
     expect(await search('"); DROP TABLE levels; --')).toEqual([]);
     expect(await search(meadow.code.toLowerCase())).toEqual([meadow.code]);
     expect(codes(await h.call("GET", "/api/levels?world=crystal"))).toEqual([crystal.code]);
-    expect((await h.call("GET", "/api/levels?world=lava")).status).toBe(400);
+    const lava = await h.call("GET", "/api/levels?world=lava");
+    expect(lava.status).toBe(400);
+    expect(lava.json.message).toBe("world is meadow, crystal, cloud, mushroom or cove.");
     // Renames reach the search index.
     await h.call("PATCH", "/api/me", { token: a.token, body: { name: "Thistledown" } });
     expect(await search("bramblewick")).toEqual([]);

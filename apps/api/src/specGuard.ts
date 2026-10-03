@@ -8,6 +8,9 @@ import { profane } from "./words";
  * own rules come after.
  */
 
+/** The worlds, for messages: "meadow, crystal, …, mushroom or cove". */
+export const WORLDS_TEXT = `${WORLDS.slice(0, -1).join(", ")} or ${WORLDS[WORLDS.length - 1]}`;
+
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const MAX_VALUES = 50_000;
 const MAX_KEYS = 300;
@@ -78,7 +81,7 @@ export function guardSpec(raw: unknown): { spec: Record<string, unknown>; proble
   if (typeof s.id !== "string" || !SAFE_ID.test(s.id)) bad("id", "The level needs an id of letters, digits, dashes and underscores.");
   const title = typeof s.name === "string" ? s.name.trim() : "";
   if (title.length < LIMITS.titleMin || title.length > LIMITS.titleMax) bad("name", `The title is ${LIMITS.titleMin} to ${LIMITS.titleMax} characters.`);
-  if (!WORLDS.includes(s.world as never)) bad("world", "The world is meadow, crystal, cloud or mushroom.");
+  if (!WORLDS.includes(s.world as never)) bad("world", `The world is ${WORLDS_TEXT}.`);
   if (s.hint !== undefined && (typeof s.hint !== "string" || s.hint.length > LIMITS.hintMax)) bad("hint", `The hint is at most ${LIMITS.hintMax} characters.`);
   if (!isInt(s.driftlings, 1, 200)) bad("driftlings", "Between 1 and 200 Driftlings.");
   if (!isInt(s.quota, 1, 200) || (isInt(s.driftlings, 1, 200) && (s.quota as number) > (s.driftlings as number))) bad("quota", "The number needed is at least 1 and no more than the Driftlings.");

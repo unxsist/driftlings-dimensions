@@ -1,4 +1,4 @@
-import { TPS, bakeEdge, type EdgeKind, type PathLevel } from "@driftlings/pathsim";
+import { TPS, bakeEdge, edgeLen, type EdgeKind, type PathLevel } from "@driftlings/pathsim";
 import {
   BASE_Y, DEFAULT_MARGIN, DEFAULT_WIDTH, ONE_WAY, TerrainGen, edgeShape, groundKind, placeDecor, sceneOf, tideCycle,
   type Compiled, type EdgeGeo, type Generated, type LevelSpec,
@@ -25,7 +25,7 @@ export function looseCompile(spec: LevelSpec): Compiled {
     if (a < 0 || b < 0 || a === b) continue;
     const kind: EdgeKind = e.kind ?? "walk";
     const pe = bakeEdge(a, b, kind, edgeShape(kind, nodePos[a]!, nodePos[b]!, e.via ?? []), { oneWay: ONE_WAY.includes(kind) });
-    if (kind === "tide") pe.tide = tideCycle(e.tide);
+    if (kind === "tide") pe.tide = tideCycle(e.tide, edgeLen(pe));
     edges.push(pe);
     geos.push({
       kind: groundKind(kind), link: kind, name: e.name ?? `${e.from}-${e.to}`, from: e.from, to: e.to, pts: pe.pts.map((p) => [p[0] / 1024, p[1] / 1024, p[2] / 1024] as V3),
@@ -33,11 +33,14 @@ export function looseCompile(spec: LevelSpec): Compiled {
     });
   }
   const ent = Math.max(0, nodeNames.findIndex((n) => spec.nodes[n]!.entrance));
+  // Out of the portal onto a plain path, as compile() does (any path while there's none yet).
+  const touches = (e: PathLevel["edges"][number]) => e.a === ent || e.b === ent;
+  const walkIn = edges.findIndex((e) => touches(e) && e.kind === "walk");
   const level: PathLevel = {
     id: spec.id, name: spec.name,
     nodes: nodeNames.map((n, k) => ({ pos: nodePos[k]!.map((v) => Math.round(v * 1024)) as V3, ...(spec.nodes[n]!.exit ? { exit: true } : {}) })),
     edges, defaults: {},
-    entrance: { node: ent, edge: Math.max(0, edges.findIndex((e) => e.a === ent || e.b === ent)) },
+    entrance: { node: ent, edge: Math.max(0, walkIn >= 0 ? walkIn : edges.findIndex(touches)) },
     driftlings: spec.driftlings, saveQuota: spec.quota, releaseInterval: Math.round(spec.release * TPS), skills: spec.skills,
     timeLimit: 600 * TPS, parTime: Math.round(spec.par * TPS), stars: spec.stars,
   };

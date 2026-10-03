@@ -66,7 +66,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
   const close = (keep: boolean) => {
     if (!keep) saveSettings(original);
     removeEventListener("keydown", onKey, true);
-    removeEventListener("resize", placePlush);
+    watch.disconnect();
     rigging.destroy();
     stopAccount?.();
     root.remove();
@@ -90,7 +90,11 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     if (e.key === "Escape") close(false);
   };
   addEventListener("keydown", onKey, true);
-  addEventListener("resize", placePlush);
+  /** Keeps the plush over the open tab and the board's scroll fades right as things resize. */
+  const watch = new ResizeObserver(() => {
+    placePlush();
+    edges();
+  });
   // Keep the game from seeing clicks and wheels on the board.
   for (const ev of ["pointerdown", "pointerup", "wheel", "dblclick", "contextmenu"]) root.addEventListener(ev, (e) => e.stopPropagation());
   root.addEventListener("pointerdown", (e) => {
@@ -102,12 +106,14 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     `<div class="ss" tabindex="0" role="slider" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${v}" data-k="${key}" data-min="${min}" data-max="${max}">
       <div class="track sp-pill stone"></div><div class="fill sp-pill ${color}" style="width:calc(${((v - min) / (max - min)) * 100}% + 16px)"></div>
       <img class="knob" src="/ui/kit/knob.webp" alt="" style="left:${((v - min) / (max - min)) * 100}%"></div>`;
+  // On is moss felt with cream letters, Off plain stone felt with brown ink (red would read as an error).
   const toggle = (key: string, on: boolean) =>
-    `<button class="tg sp-pill ${on ? "moss on" : "rose"}" role="switch" aria-checked="${on}" data-t="${key}"><span class="lbl">${on ? "On" : "Off"}</span><img class="knob" src="/ui/kit/knob.webp" alt=""></button>`;
+    `<button class="tg sp-pill ${on ? "moss on" : "stone"}" role="switch" aria-checked="${on}" data-t="${key}"><span class="st">${on ? "On" : "Off"}</span><img class="knob" src="/ui/kit/knob.webp" alt=""></button>`;
   const seg = (key: string, options: [string, string][], v: string) =>
     `<div class="sg" data-seg="${key}">${options.map(([id, name]) => `<button data-v="${id}" class="sp-pill ${id === v ? "moss on" : "stone"}">${name}</button>`).join("")}</div>`;
   let fi = 0;
-  const lbl = (label: string, sub: string) => `<span class="lbl">${label}${sub ? `<small>${sub}</small>` : ""}</span>`;
+  /** A row's words: the label and its subline (on a narrow board they part, the subline running under the control). */
+  const lbl = (label: string, sub: string) => `<span class="txt"><span class="lbl">${label}</span>${sub ? `<small class="sub">${sub}</small>` : ""}</span>`;
   const srow = (icon: string, label: string, key: string, v: number, min: number, max: number, fmt: (v: number) => string, sub = "") =>
     `<div class="row"><span class="ic">${plain(icon)}</span>${lbl(label, sub)}${slider(key, v, min, max, FILL[fi++ % FILL.length]!)}<span class="val" data-val="${key}">${fmt(v)}</span></div>`;
   const trow = (icon: string, label: string, key: string, on: boolean, sub = "") =>
@@ -183,7 +189,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
             ${trow(ICONS.bell, "Menu sounds", "audio.menuSounds", a.menuSounds, "Soft taps when you hover and click in the menus.")}
           </div>
           <div class="col">
-            ${head(ICONS.keys, "Keybindings (Audio)")}
+            ${head(ICONS.keys, "Audio keys")}
             <div class="keys one">${AUDIO_KEYS.map(keyRow).join("")}</div>
             <div class="note-card small">${EMBROIDERY}
               <p>Each world has its own tune, and the islands hum along: brooks, wind in the grass, the night.</p></div>
@@ -218,7 +224,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
             ${trow(ICONS.ff, "Start at double speed", "gameplay.fastStart", p.fastStart)}
           </div>
           <div class="col">
-            ${head(ICONS.keys, "Keybindings (Play)")}
+            ${head(ICONS.keys, "Play keys")}
             <div class="keys one">${PLAY_KEYS.map(keyRow).join("")}</div>
             <p class="note">No timer runs out on you here: the clock only counts up, for the stars.</p>
           </div></div>`;
@@ -255,28 +261,34 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
   }
 
   function render() {
-    const scroll = root.querySelector(".board")?.scrollTop ?? 0;
+    const scroll = root.querySelector(".board > .scroll")?.scrollTop ?? 0;
     root.innerHTML = `
       <div class="frame">
         <div class="tabs" role="tablist">${TABS.map((t) => `<button class="tab sp-tab ${t.id === tab ? "on" : ""}" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}" data-felt="${t.felt}">${plain(t.icon, "#fffaf0", 2.7)}<span>${t.name}</span>${t.id === tab ? '<i class="sp-bloom tb"></i>' : ""}</button>`).join("")}<i class="sp-plush peek" aria-hidden="true"></i></div>
         <div class="box">
-          <div class="board sp-panel">${body()}</div>
+          <div class="board sp-panel"><div class="scroll">${body()}</div></div>
           <div class="logs sp-frame hollow"></div>
           <div class="ftop" data-anchor="ftop"></div>
           <div class="fbot" data-anchor="fbot"></div>
-          ${hungLantern({ anchor: "ftop", left: "-30px", drop: 30, size: 62, cls: "fl" })}${hungLantern({ anchor: "ftop", right: "-30px", drop: 64, size: 58, cls: "fr" })}
+          ${hungLantern({ anchor: "ftop", left: "-30px", drop: 58, size: 62, cls: "fl" })}${hungLantern({ anchor: "ftop", right: "-30px", drop: 64, size: 58, cls: "fr" })}
           <i class="sp-bloom d1" aria-hidden="true"></i><i class="sp-books d2" aria-hidden="true"></i><i class="sp-plush d3" aria-hidden="true"></i>
         </div>
         <div class="foot">
             <button class="back sp-sign">${kitIcon("back", "fi")} Back</button>
             ${tab === "account" ? "" : `<button class="small sp-pill stone" data-resettab>Defaults for this tab</button>`}
             <button class="small peek sp-pill stone" title="Hold to see the game">${plain(ICONS.eye, "#4a3526", 2.2)} Hold to peek</button>
-            <button class="apply sp-pill moss">${kitIcon("check", "fi")} Apply Changes</button>
+            <button class="apply sp-pill moss">${kitIcon("check", "fi")} Apply<span class="more"> Changes</span></button>
         </div>
       </div>`;
-    const b = root.querySelector(".board");
-    if (b) b.scrollTop = scroll;
+    const b = root.querySelector<HTMLElement>(".board > .scroll");
+    if (b) {
+      b.scrollTop = scroll;
+      b.onscroll = edges;
+    }
+    watch.disconnect();
+    for (const el of root.querySelectorAll(".tabs, .board > .scroll, .board .cols")) watch.observe(el);
     placePlush();
+    edges();
     bind();
     if (tab === "account") void showAccount();
   }
@@ -300,11 +312,23 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     }
   }
 
-  /** The plush peeks over the active tab (from behind it). */
+  /** The plush peeks over the active tab (from behind it), never past the frame's ends. */
   function placePlush() {
     const on = root.querySelector<HTMLElement>(".tab.on");
     const plush = root.querySelector<HTMLElement>(".tabs > .peek");
-    if (on && plush) plush.style.left = `${on.offsetLeft + on.offsetWidth * 0.32}px`;
+    const tabs = plush?.offsetParent as HTMLElement | null | undefined;
+    if (!on || !plush || !tabs) return;
+    const half = plush.offsetWidth / 2;
+    const x = on.offsetLeft + on.offsetWidth * 0.32;
+    plush.style.left = `${Math.max(half, Math.min(tabs.clientWidth - half, x))}px`;
+  }
+
+  /** A soft fade at the board's top or bottom edge while there's more to scroll to that way. */
+  function edges() {
+    const s = root.querySelector<HTMLElement>(".board > .scroll");
+    if (!s) return;
+    s.classList.toggle("more-up", s.scrollTop > 2);
+    s.classList.toggle("more-down", s.scrollTop + s.clientHeight < s.scrollHeight - 2);
   }
 
   function get(path: string): unknown {
@@ -326,6 +350,9 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
     root.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => (b.onclick = () => {
       tab = lastTab = b.dataset.tab as Tab;
       listening = null;
+      // A new tab opens at its top.
+      const s = root.querySelector<HTMLElement>(".board > .scroll");
+      if (s) s.scrollTop = 0;
       render();
     }));
     root.querySelectorAll<HTMLButtonElement>("[data-t]").forEach((b) => (b.onclick = () => {
@@ -354,7 +381,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       render();
     };
     (root.querySelector(".back") as HTMLButtonElement).onclick = () => close(false);
-    const peek = root.querySelector(".peek") as HTMLButtonElement;
+    const peek = root.querySelector("button.peek") as HTMLButtonElement;
     peek.onpointerdown = () => root.classList.add("peek", "peek-all");
     peek.onpointerup = peek.onpointerleave = () => root.classList.remove("peek", "peek-all");
     (root.querySelector(".apply") as HTMLButtonElement).onclick = () => close(true);

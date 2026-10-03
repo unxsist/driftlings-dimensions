@@ -31,7 +31,7 @@ const KIT_BADGE: Skill[] = ["guide", "builder", "basher", "digger"];
 function whyNotText(sim: PathSim, i: number, s: Skill): string | null {
   const why = sim.whyNot(i, s);
   if (!why) return null;
-  return why === "none-left" ? `no ${SKILL_NAME[s]}s left` : why === "already" ? "already has that" : why === "busy" ? "busy — wait a moment" : "out of reach";
+  return why === "none-left" ? `no ${SKILL_NAME[s]}s left` : why === "already" ? "already has that" : why === "busy" ? "busy — wait a moment" : why === "guided" ? "a guide already stands there" : "out of reach";
 }
 
 /** The HUD's guidance line and target badge for this frame. */

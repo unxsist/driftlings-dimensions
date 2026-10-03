@@ -8,6 +8,7 @@ import { TerrainGen, sceneOf } from "./terrain";
 
 export * from "./spec";
 export * from "./compile";
+export * from "./tide";
 export * from "./decor";
 export * from "./validate";
 export * from "./terrain";

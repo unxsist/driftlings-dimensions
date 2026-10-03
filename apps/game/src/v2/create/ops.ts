@@ -256,6 +256,7 @@ export function setKind(spec: LevelSpec, k: number, kind: EdgeKind) {
   if (!["door", "lift", "rune"].includes(kind)) delete e.power;
   if (kind !== "crumble") delete e.crossings;
   if (kind !== "lift") delete e.stone;
+  if (kind !== "tide") delete e.tide;
   // Links take their own shape: bends only belong to walks, bridges and tunnels.
   if (!["walk", "bridge", "tunnel", "blast", "spirit", "crumble", "gate", "door", "cart"].includes(kind)) delete e.via;
   const ha = spec.nodes[e.from]?.h ?? 0, hb = spec.nodes[e.to]?.h ?? 0;

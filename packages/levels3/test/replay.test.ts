@@ -21,6 +21,23 @@ describe("campaign replays", () => {
       expect(v.stars).toBe(sc.stars);
       expect(v.passed).toBe(true);
       expect(v.stars).toBe(3);
+      expect(v.complete).toBe(true);
+    });
+  }
+
+  // A replay cut off before the level is over (the last Driftlings still strolling home) scores a
+  // little more, so it must never pass for a whole run: on a meadow level and a cove level alike.
+  for (const name of ["first-steps", "cove-low-tide"] as const) {
+    it(`${name}: its solution cut short, or run on past the end, isn't a whole run`, () => {
+      const c = load(name);
+      const { sim, inputs } = runPlan(c, c.spec.solution ?? []);
+      const at = (ticks: number) => verifyReplay(c.level, decodeReplay(encodeReplay({ v: SIM_VERSION, seed: 1, ticks, inputs }), replayLimits(c.level)));
+      const whole = at(sim.tick);
+      expect(whole.complete).toBe(true);
+      const cut = at(Math.max(...sim.stats.exitTicks) + 1);
+      expect(cut).toMatchObject({ complete: false, saved: whole.saved, passed: true });
+      expect(cut.score).toBeGreaterThan(whole.score);
+      expect(at(sim.tick + 1)).toMatchObject({ complete: false, ticks: sim.tick });
     });
   }
 });

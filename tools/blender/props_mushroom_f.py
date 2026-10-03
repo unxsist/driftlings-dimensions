@@ -458,7 +458,7 @@ def parasol_mushroom(M):
             sc = blob(f"pm_sc{ring}_{k}", (0, 0, 0), (s * 1.1, s * 0.75, s * 0.28), "#2f8a1f", "soft", seg=(6, 3))
             sc.data.transform(Matrix.Translation(hit[0]) @ P.orient(hit[1]) @ Matrix.Rotation(a, 4, 'Z'))
             parts.append(sc)
-    parts.append(blob("pm_umbo", (0.08, 0, 5.12), (0.36, 0.36, 0.14), "#1f6e2a", seg=(12, 5)))
+    parts.append(blob("pm_umbo", (0.08, 0, 5.12), (0.36, 0.36, 0.14), "#7ad83a", "soft", seg=(12, 5)))
     parts.append(blob("pm_moss", (0.1, -0.1, 0.05), (0.8, 0.65, 0.13), "#2f9a4a", seg=(12, 6), lumpy=0.3, seed=8))
     for k, (x, y, h, cr, c, g) in enumerate([(0.75, -0.6, 0.5, 0.2, "#5cc23a", "#5ff0d8"), (-0.7, -0.45, 0.32, 0.14, "#ffb21f", "#ffe07a")]):
         o = toadstool(f"pm_kid{k}", h, cr, c, g, spots="#fff4e0", seed=k + 60, seg=8, n_spots=2)
@@ -847,31 +847,31 @@ def eye(name, c, r, look):
 
 
 def frog(M):
-    G, B, D = "#3fc23a", "#ffd04a", "#2a9a2a"
+    G, B, D = "#4cd83a", "#ffd04a", "#2aa82a"
     parts = []
-    body = P.blob("fg_body", (0, 0.02, 0.15), (0.17, 0.2, 0.14), tm(G), seg=(16, 10))
+    body = P.blob("fg_body", (0, 0.02, 0.15), (0.17, 0.2, 0.14), tm(G, "soft"), seg=(16, 10))
     for v in body.data.vertices:  # a sitting pear: heavier at the back and bottom
         c = v.co
         if c.y > 0.02:
             v.co.z -= 0.04 * (c.y - 0.02) / 0.2
         v.co.z = max(v.co.z, 0.01)
     parts.append(body)
-    parts.append(P.blob("fg_belly", (0, -0.1, 0.12), (0.12, 0.08, 0.09), tm(B), seg=(12, 7)))
-    parts.append(P.blob("fg_head", (0, -0.1, 0.25), (0.15, 0.12, 0.09), tm(G), seg=(14, 8)))
+    parts.append(P.blob("fg_belly", (0, -0.1, 0.12), (0.12, 0.08, 0.09), tm(B, "soft"), seg=(12, 7)))
+    parts.append(P.blob("fg_head", (0, -0.1, 0.25), (0.15, 0.12, 0.09), tm(G, "soft"), seg=(14, 8)))
     for sx in (-1, 1):
-        parts.append(P.blob(f"fg_lid{sx}", (sx * 0.075, -0.1, 0.31), (0.06, 0.06, 0.055), tm(G), seg=(10, 6)))
+        parts.append(P.blob(f"fg_lid{sx}", (sx * 0.075, -0.1, 0.31), (0.06, 0.06, 0.055), tm(G, "soft"), seg=(10, 6)))
         parts += eye(f"fg_eye{sx}", Vector((sx * 0.08, -0.135, 0.325)), 0.04, (sx * 0.3, -1, 0.2))
         parts.append(P.blob(f"fg_cheek{sx}", (sx * 0.1, -0.19, 0.235), (0.025, 0.012, 0.016), tm("#ff7aa0"), seg=(6, 4)))
         # hind leg folded at the side, front leg and splayed toes
-        parts.append(P.blob(f"fg_thigh{sx}", (sx * 0.15, 0.06, 0.08), (0.06, 0.11, 0.07), tm(G), seg=(10, 6)))
-        parts.append(P.blob(f"fg_foot{sx}", (sx * 0.16, -0.05, 0.015), (0.05, 0.08, 0.018), tm(D), seg=(8, 4)))
+        parts.append(P.blob(f"fg_thigh{sx}", (sx * 0.15, 0.06, 0.08), (0.06, 0.11, 0.07), tm(G, "soft"), seg=(10, 6)))
+        parts.append(P.blob(f"fg_foot{sx}", (sx * 0.16, -0.05, 0.015), (0.05, 0.08, 0.018), tm(D, "soft"), seg=(8, 4)))
         parts.append(P.sweep(f"fg_arm{sx}", [Vector((sx * 0.09, -0.13, 0.13)), Vector((sx * 0.11, -0.17, 0.06)), Vector((sx * 0.11, -0.19, 0.015))],
-                             0.022, tm(G), sides=6))
+                             0.022, tm(G, "soft"), sides=6))
         for t in (-1, 0, 1):
-            parts.append(P.blob(f"fg_toe{sx}{t}", (sx * 0.11 + t * 0.022, -0.215, 0.012), (0.014, 0.018, 0.01), tm(D), seg=(5, 3)))
+            parts.append(P.blob(f"fg_toe{sx}{t}", (sx * 0.11 + t * 0.022, -0.215, 0.012), (0.014, 0.018, 0.01), tm(D, "soft"), seg=(5, 3)))
     # spots on the back, a smile
     for k, (x, y, s) in enumerate([(0.05, 0.08, 0.03), (-0.06, 0.12, 0.025), (0.0, 0.0, 0.022), (0.08, -0.02, 0.018)]):
-        parts.append(P.blob(f"fg_spot{k}", (x, y, 0.27 - y * 0.35), (s, s, s * 0.4), tm(D), seg=(6, 3)))
+        parts.append(P.blob(f"fg_spot{k}", (x, y, 0.27 - y * 0.35), (s, s, s * 0.4), tm(D, "soft"), seg=(6, 3)))
     sm = [Vector((math.sin(a) * 0.08, -0.2 + 0.03 * (1 - math.cos(a)), 0.215 - 0.008 * math.cos(a * 2))) for a in [(-0.9 + 1.8 * i / 8) for i in range(9)]]
     parts.append(P.sweep("fg_smile", sm, 0.006, tm("#1f5a1f"), sides=4))
     P.dbg(parts)

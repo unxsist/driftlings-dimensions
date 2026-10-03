@@ -561,7 +561,7 @@ def pad(name, c, r, hexc, rot, notch=0.5):
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
-    me.materials.append(tm(hexc))
+    me.materials.append(tm(hexc, "soft"))
     ob = P.mesh_object(name, me)
     ob.data.transform(Matrix.Translation(Vector(c)) @ Matrix.Rotation(rot, 4, 'Z'))
     return ob
@@ -575,7 +575,7 @@ def lily_pond(M):
     def shore(i, r, z, phi):
         return r * (1 + 0.12 * math.sin(2 * phi + 0.5) + 0.06 * math.sin(3 * phi + 1.7)), z
     water = P.lathe_m("lp_water", [(0, 0.05), (R * 0.55, 0.05), (R, 0.05), (R * 1.04, 0.0), (0, -0.02)], 40,
-                      [tm("#1060a8", True), tm("#18a0c8", True), tm("#0c3a6a")], band=[0, 1, 2, 2], radial_fn=shore)
+                      [tm("#1d4fd8", "soft"), tm("#1fa8e0", "soft"), tm("#0c3a6a")], band=[0, 1, 2, 2], radial_fn=shore)
     parts.append(water)
     # stones and moss round the shore
     for k in range(18):
@@ -583,16 +583,16 @@ def lily_pond(M):
         rr = R * (1 + 0.12 * math.sin(2 * a + 0.5) + 0.06 * math.sin(3 * a + 1.7)) + rnd.uniform(0.0, 0.08)
         s = rnd.uniform(0.12, 0.2)
         if k % 3 == 2:
-            parts.append(F.blob(f"lp_moss{k}", (math.cos(a) * rr, math.sin(a) * rr, 0.04), (s * 1.4, s, s * 0.45), MOSS if k % 2 else MOSS_D,
-                                seg=(9, 4), lumpy=0.3, seed=k))
+            parts.append(F.blob(f"lp_moss{k}", (math.cos(a) * rr, math.sin(a) * rr, 0.04), (s * 1.4, s, s * 0.45), "#5cd83a" if k % 2 else MOSS,
+                                "soft", seg=(9, 4), lumpy=0.3, seed=k))
         else:
-            parts.append(F.blob(f"lp_st{k}", (math.cos(a) * rr, math.sin(a) * rr, s * 0.3), (s, s * 0.85, s * 0.6), STONE, seg=(8, 5),
+            parts.append(F.blob(f"lp_st{k}", (math.cos(a) * rr, math.sin(a) * rr, s * 0.3), (s, s * 0.85, s * 0.6), "#a8a4f0", "soft", seg=(8, 5),
                                 lumpy=0.25, seed=k))
     # pads and lotus flowers
     pads = [((0.45, -0.3), 0.32, 0.4), ((-0.5, 0.25), 0.26, 2.0), ((-0.2, -0.6), 0.2, 4.0), ((0.6, 0.45), 0.22, 3.1), ((-0.75, -0.2), 0.16, 1.1),
             ((0.05, 0.6), 0.18, 5.2)]
     for k, ((x, y), r, rot) in enumerate(pads):
-        parts.append(pad(f"lp_pad{k}", (x, y, 0.055), r, "#3fae3a" if k % 2 else "#2f9a4a", rot))
+        parts.append(pad(f"lp_pad{k}", (x, y, 0.055), r, "#5cd83a" if k % 2 else "#3fc23a", rot))
     for k, ((x, y), col, cen) in enumerate([((-0.5, 0.25), "#ff7ad8", "#ffe07a"), ((0.6, 0.45), "#ffd24a", "#ff8a2a")]):
         base = Vector((x + 0.04, y - 0.03, 0.07))
         for j in range(7):

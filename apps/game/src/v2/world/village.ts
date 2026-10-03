@@ -3,6 +3,7 @@ import type { PathLevel } from "@driftlings/pathsim";
 import { loadKit, partNow } from "./kits";
 import { LocalLight } from "../gfx/localLights";
 import { mergeStatic } from "../gfx/mergeStatic";
+import { propFootprints } from "./kitCatalog";
 import type { WorldDef } from "./worldDefs";
 
 /**
@@ -52,6 +53,8 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
   const nearNode = (x: number, z: number, r: number) => nodes.some((n) => Math.hypot(n.x - x, n.z - z) < r);
   const taken: { x: number; z: number; r: number }[] = def.trees.map(([x, z]) => ({ x, z, r: 1.3 }));
   for (const h of homes) taken.push({ x: h.x, z: h.z, r: 3.2 });
+  // The level's own hand-placed props.
+  taken.push(...propFootprints(def.props));
   const free = (x: number, z: number, r: number) => taken.every((t) => Math.hypot(t.x - x, t.z - z) > t.r + r);
   /** Which way the nearest path lies from here (a unit vector in x, z). */
   const towardPath = (x: number, z: number) => {
@@ -178,7 +181,9 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
    * its footprint (land, level within `tol`, clear of everything), turned to face the path (or
    * turned anyhow). Returns where it went.
    */
-  const site = (name: string, o: { d: [number, number]; pd: [number, number]; r: number; tol: number; face?: boolean; scale?: [number, number] }) => {
+  /** Where the grass mustn't grow through (the pond's water, the tea table, the stall's counter, the well). */
+  const bare: { x: number; z: number; r: number }[] = [];
+  const site = (name: string, o: { d: [number, number]; pd: [number, number]; r: number; tol: number; face?: boolean; scale?: [number, number]; bare?: number }) => {
     if (!parts.has(name)) return null;
     for (let tries = 0; tries < 900; tries++) {
       const a = rnd() * Math.PI * 2, dd = o.d[0] + rnd() * (o.d[1] - o.d[0]);
@@ -195,16 +200,17 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
       g.add(part);
       part.updateMatrixWorld(true);
       taken.push({ x, z, r: o.r });
+      if (o.bare) bare.push({ x, z, r: o.bare * s });
       return part;
     }
     return null;
   };
-  const stall = site("market_stall", { d: [4, 14], pd: [2.2, 4.5], r: 1.5, tol: 0.4, face: true });
+  const stall = site("market_stall", { d: [4, 14], pd: [2.2, 4.5], r: 1.5, tol: 0.4, face: true, bare: 1.1 });
   if (stall) lit.push({ at: stall.localToWorld(new Vector3(0, 2.0, 1.2)), color: "#ffb45a", rank: 1 });
-  const well = site("well", { d: [4, 16], pd: [2.2, 7], r: 1.3, tol: 0.4, face: true });
+  const well = site("well", { d: [4, 16], pd: [2.2, 7], r: 1.3, tol: 0.4, face: true, bare: 0.85 });
   if (well) lit.push({ at: well.position.clone().add(new Vector3(0, 1.2, 0)), color: "#5fe8f0", rank: 1 });
-  site("tea_table", { d: [4, 16], pd: [2.4, 8], r: 1.2, tol: 0.35 });
-  const pond = site("lily_pond", { d: [6, 22], pd: [2.8, 12], r: 1.9, tol: 0.3, scale: [0.95, 1.15] });
+  site("tea_table", { d: [4, 16], pd: [2.4, 8], r: 1.2, tol: 0.35, bare: 1.0 });
+  const pond = site("lily_pond", { d: [6, 22], pd: [2.8, 12], r: 1.9, tol: 0.3, scale: [0.95, 1.15], bare: 1.45 });
   if (pond) {
     lit.push({ at: pond.position.clone().add(new Vector3(0, 0.9, 0)), color: "#4fd8f0", rank: 1 });
     const pad = parts.get("lily_pond_pad_hub");
@@ -223,6 +229,8 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
     g.add(l);
   }
   g.userData.frogSpots = frogSpots;
+  g.userData.bare = bare;
+  g.userData.taken = taken;
   mergeStatic(g);
   return g;
 }

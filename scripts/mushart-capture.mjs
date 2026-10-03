@@ -62,6 +62,25 @@ for (const lv of LEVELS) {
     await page.waitForTimeout(3500);
     await jpg(page, `${lv}-close`);
   }
+  // Up close to the forest's small life: a frog, a snail (named kit parts under "forest-life").
+  for (const who of ["frog", "snail"]) {
+    if (!VIEWS.includes(who)) continue;
+    const found = await page.evaluate((who) => {
+      const v = window.__v2;
+      const life = v.scene.getObjectByName("forest-life");
+      const o = life?.children.find((c) => c.name === who);
+      if (!o) return false;
+      const p = o.getWorldPosition(o.position.clone());
+      v.cam.follow = null;
+      v.rig.goal.set(p.x, p.y + 0.3, p.z);
+      v.rig.target.copy(v.rig.goal);
+      v.rig.yaw = 0.9; v.rig.pitchBias = 0.3; v.rig.zoom = v.rig.zoomGoal = 0.92;
+      return true;
+    }, who);
+    if (!found) { console.log("no", who); continue; }
+    await page.waitForTimeout(3000);
+    await jpg(page, `${lv}-${who}`);
+  }
   await ctx.close();
 }
 await browser.close();

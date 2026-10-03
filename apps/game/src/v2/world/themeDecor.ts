@@ -99,8 +99,8 @@ const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mush
   ],
 };
 
-/** Scatter the world's props; returns a per-frame updater (windmill sails turn). */
-export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number): Promise<(dt: number) => void> {
+/** Scatter the world's props (clear of `avoid`: a village's houses and the like); returns a per-frame updater (windmill sails turn). */
+export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number, avoid: { x: number; z: number; r: number }[] = []): Promise<(dt: number) => void> {
   const spinners: Object3D[] = [];
   const list = SCATTER[theme.id];
   const kits = new Map<string, Map<string, Object3D>>();
@@ -110,7 +110,7 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
   const area = Math.PI * rx * rz;
   let seed = Math.round(cx * 131 + cz * 71) + 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const placed: { x: number; z: number; r: number }[] = [];
+  const placed: { x: number; z: number; r: number }[] = avoid.map((a) => ({ ...a }));
   const g = new Group();
   let lights = 0;
   for (const s of list) {

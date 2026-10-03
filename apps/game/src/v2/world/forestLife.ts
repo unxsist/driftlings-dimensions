@@ -16,6 +16,16 @@ export interface ForestLife {
   update(t: number, dt: number): void;
 }
 
+/**
+ * Where the frogs and snails will be, chosen before the grass grows: each gets a little clearing
+ * (`clearings`), so they aren't lost in it.
+ */
+export interface LifePlan {
+  frogs: { at: Vector3; yaw: number; s: number }[];
+  snails: { home: Vector3; r: number }[];
+  clearings: { x: number; z: number; r: number; k?: number }[];
+}
+
 interface Frog { body: Object3D; sac: Object3D; base: number; period: number; phase: number }
 interface Snail { o: Object3D; home: Vector3; r: number; speed: number; phase: number; dir: number; base: number }
 interface Moth { c: Vector3; r: number; y: number; speed: number; phase: number }
@@ -23,29 +33,54 @@ interface Moth { c: Vector3; r: number; y: number; speed: number; phase: number 
 const MOTHS = 9;
 const SPORES = 220;
 
-export async function buildForestLife(def: WorldDef, pathDist: (x: number, z: number) => number, frogSpots: { at: Vector3; yaw: number }[]): Promise<ForestLife | null> {
-  const parts = await loadKit("mushroom");
-  if (!parts.has("frog")) return null;
-  const group = new Group();
-  group.name = "forest-life";
+const seeded = (def: WorldDef) => {
+  let seed = Math.round(def.island.cx * 53 + def.island.cz * 29) + 5;
+  return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+};
+
+/** Choose the frogs' and snails' spots: off the paths, on level land, clear of the giants and of `avoid` (the village). */
+export function planForestLife(def: WorldDef, pathDist: (x: number, z: number) => number, frogSpots: { at: Vector3; yaw: number }[], avoid: { x: number; z: number; r: number }[] = []): LifePlan {
   const { cx, cz, rx, rz } = def.island;
-  let seed = Math.round(cx * 53 + cz * 29) + 5;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const preset = settings().graphics.preset;
-  const low = preset === "low", mid = preset === "medium";
-  /** A spot off the paths, on level land, away from the giants. */
+  const rnd = seeded(def);
+  const plan: LifePlan = { frogs: frogSpots.map((f) => ({ ...f, s: 1.5 })), snails: [], clearings: [] };
   const spot = (minPath: number, flatR: number) => {
     for (let tries = 0; tries < 400; tries++) {
       const x = cx + (rnd() * 2 - 1) * rx, z = cz + (rnd() * 2 - 1) * rz;
       if (def.onLand && !def.onLand(x, z)) continue;
       if (pathDist(x, z) < minPath) continue;
       if (def.trees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 2.2)) continue;
+      if ([...avoid, ...plan.clearings].some((a) => Math.hypot(a.x - x, a.z - z) < a.r + flatR + 0.3)) continue;
       const h = def.heightAt(x, z);
       if ([[flatR, 0], [-flatR, 0], [0, flatR], [0, -flatR]].some(([dx, dz]) => (def.onLand && !def.onLand(x + dx!, z + dz!)) || Math.abs(def.heightAt(x + dx!, z + dz!) - h) > 0.25)) continue;
       return new Vector3(x, h, z);
     }
     return null;
   };
+  for (let k = plan.frogs.length; k < 3; k++) {
+    const p = spot(1.6, 0.5);
+    if (!p) continue;
+    plan.frogs.push({ at: p.setY(p.y - 0.02), yaw: rnd() * Math.PI * 2, s: 1.7 + rnd() * 0.3 });
+    plan.clearings.push({ x: p.x, z: p.z, r: 0.55, k: 0.25 });
+  }
+  const n = settings().graphics.preset === "low" ? 2 : 3;
+  for (let k = 0; k < n; k++) {
+    const r = 0.5 + rnd() * 0.3;
+    const p = spot(2.2, r + 0.4);
+    if (!p) continue;
+    plan.snails.push({ home: p, r });
+    plan.clearings.push({ x: p.x, z: p.z, r: r + 0.45, k: 0.3 });
+  }
+  return plan;
+}
+
+export async function buildForestLife(def: WorldDef, plan: LifePlan): Promise<ForestLife | null> {
+  const parts = await loadKit("mushroom");
+  if (!parts.has("frog")) return null;
+  const group = new Group();
+  group.name = "forest-life";
+  const rnd = seeded(def);
+  const preset = settings().graphics.preset;
+  const low = preset === "low", mid = preset === "medium";
 
   // ─── Frogs: on the pond's pad, and a couple in the grass ────────────────────────────────────
   const frogs: Frog[] = [];
@@ -66,23 +101,18 @@ export async function buildForestLife(def: WorldDef, pathDist: (x: number, z: nu
     group.add(body);
     frogs.push({ body, sac, base: s, period: 3.2 + rnd() * 3, phase: rnd() * 10 });
   };
-  for (const f of frogSpots) addFrog(f.at, f.yaw, 1.25);
-  for (let k = frogs.length; k < 3; k++) {
-    const p = spot(1.6, 0.5);
-    if (p) addFrog(p.setY(p.y - 0.02), rnd() * Math.PI * 2, 1.15 + rnd() * 0.25);
-  }
+  for (const f of plan.frogs) addFrog(f.at, f.yaw, f.s);
 
   // ─── Snails: slow circles through the undergrowth ───────────────────────────────────────────
   const snails: Snail[] = [];
-  for (let k = 0; k < (low ? 2 : 3); k++) {
-    const p = spot(2.2, 0.9);
+  for (const { home, r } of plan.snails) {
     const o = partNow(parts, "snail");
-    if (!p || !o) continue;
-    const s = 1.3 + rnd() * 0.3;
+    if (!o) continue;
+    const s = 2.1 + rnd() * 0.4;
     o.scale.setScalar(s);
     o.traverse((m) => ((m as Mesh).isMesh ? ((m as Mesh).castShadow = false) : null));
     group.add(o);
-    snails.push({ o, home: p, r: 0.5 + rnd() * 0.3, speed: 0.07 + rnd() * 0.04, phase: rnd() * Math.PI * 2, dir: rnd() < 0.5 ? -1 : 1, base: s });
+    snails.push({ o, home, r, speed: 0.07 + rnd() * 0.04, phase: rnd() * Math.PI * 2, dir: rnd() < 0.5 ? -1 : 1, base: s });
   }
 
   // ─── Moths: three instanced meshes (body, left and right wing) ──────────────────────────────

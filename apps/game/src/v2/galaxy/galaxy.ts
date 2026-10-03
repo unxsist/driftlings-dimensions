@@ -21,6 +21,8 @@ import { loadModel, preload } from "../gfx/assets";
 import { LOOK as L, aura, clock, cloudSea, motes, puffs, skyDome, stars, waterfall } from "./atmosphere";
 import { audio, initAudio } from "../audio";
 import { TwoFinger } from "../gfx/twoFinger";
+import { FAR_ISLES } from "../world/backdrop";
+import { addNeighbours } from "./neighbours";
 
 /**
  * The galaxy: four worlds as clusters of floating islands above a pastel cloud sea, each
@@ -30,7 +32,7 @@ import { TwoFinger } from "../gfx/twoFinger";
  */
 loadFonts();
 const load = loading({ gpu: 1, models: 4, world: 2, shaders: 2 });
-preload(["/assets/galaxy.glb", "/assets/meadow.glb", "/assets/crystal.glb", "/assets/cloud.glb", "/assets/mushroom.glb", "/assets/cove.glb", "/assets/driftling.glb", "/assets/outfits.glb", "/assets/outfits_cove.glb"]);
+preload(["/assets/galaxy.glb", "/assets/meadow.glb", "/assets/crystal.glb", "/assets/cloud.glb", "/assets/mushroom.glb", "/assets/cove.glb", "/assets/driftling.glb", "/assets/outfits.glb", "/assets/outfits_cove.glb", FAR_ISLES]);
 const stopModels = load.models("models");
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 load.begin("gpu");
@@ -411,6 +413,8 @@ const crystal = buildWorld("crystal", "Crystal Caverns", new Vector3(-30, 6, -22
 const cloud = buildWorld("cloud", "Cloud Sea Ruins", new Vector3(4, 14, -40), 17);
 const mushroom = buildWorld("mushroom", "Mushroom Forest", new Vector3(28, 3, -8), 23);
 const cove = buildWorld("cove", "Coral Cove", new Vector3(30, -4, 28), 29);
+// Scenery by the worlds: a castle village, a windmill hamlet, a temple… and rock shards everywhere.
+const neighbours = await addNeighbours(worlds, scene, Math.atan2(Math.cos(SLANT.yaw), Math.sin(SLANT.yaw)));
 // A few Driftlings strolling round each open world's home island.
 const parades: DriftlingParade[] = [];
 try {
@@ -690,7 +694,10 @@ renderer.setAnimationLoop(() => {
   updateCamera(dt);
   // Islands bob gently, each world on its own swell.
   const still = settings().access.reduceMotion;
-  if (!still) clock.value = t;
+  if (!still) {
+    clock.value = t;
+    neighbours.update(t);
+  }
   worlds.forEach((w, k) => {
     w.group.position.y = w.centre.y + Math.sin(t * 0.4 + k * 1.7) * 0.35;
     // (The merged islands bob in their shader with the same formula: see bobbing().)

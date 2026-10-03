@@ -1,0 +1,71 @@
+import { Group, Vector3, type Object3D } from "three/webgpu";
+import { loadModel } from "../gfx/assets";
+import { mergeStatic } from "../gfx/mergeStatic";
+import { FAR_ISLES, farIsle, kindsOf } from "../world/backdrop";
+import { farClock, farFalls, farSolid, farTints, farWindows, windowGlow } from "../world/farIsleLook";
+import type { ThemeId } from "../world/theme";
+
+/**
+ * Neighbours: a few of the far islands (world/backdrop.ts) floating by each world on the galaxy
+ * map, below and behind its level islands: the Meadow's castle village and windmill hamlet, the
+ * Cloud Sea's marble temple and spire, the Mushroom Forest's dark wooded isles with lit windows
+ * (docs/art/ref/map-world-cluster.png: neighbouring isles in the background). Scenery, not levels.
+ * Places are from each world's middle; `s` scales the kit (a castle village is 26 across).
+ */
+const NEIGHBOURS: Partial<Record<ThemeId, { kind: string; at: [number, number, number]; s: number }[]>> = {
+  // In the open sky right of the Meadow's islands, a little below them.
+  meadow: [{ kind: "fi_castle", at: [22, -6, -2], s: 0.38 }],
+  cloud: [
+    { kind: "fi_temple", at: [-20, -6, -6], s: 0.4 },
+    { kind: "fi_spire", at: [21, -9, -4], s: 0.36 },
+  ],
+  mushroom: [{ kind: "fi_forest", at: [19, -7, -12], s: 0.42 }],
+};
+
+/** Shards drifting everywhere between the worlds (the galaxy sheet's floating rock bits). */
+const SHARDS = 26;
+
+/**
+ * Puts each world's neighbours under its group (so they ride its swell), turned to the galaxy
+ * camera's resting side (`facing`, an angle round y as atan2(z, x)), and shards about the map.
+ * Returns the frame's update.
+ */
+export async function addNeighbours(worlds: { id: string; group: Object3D }[], scene: Object3D, facing: number) {
+  const kinds = kindsOf(await loadModel(FAR_ISLES));
+  const windows = farWindows(), falls = farFalls();
+  // The galaxy is a sunset: windows a little lit.
+  windowGlow.value = 0.45;
+  let seed = 5;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let phase = 0;
+  for (const w of worlds) {
+    const list = NEIGHBOURS[w.id as ThemeId];
+    if (!list) continue;
+    const mats = { solid: farSolid(farTints(w.id as ThemeId)), window: windows, fall: falls };
+    const g = new Group();
+    for (const n of list) {
+      const kind = kinds.get(n.kind);
+      if (kind) g.add(farIsle(kind, mats, new Vector3(...n.at), n.s, facing, (phase = (phase + 0.618) % 1), r));
+    }
+    mergeStatic(g, { perVertex: { phase: (m) => m.userData.phase ?? 0 } });
+    w.group.add(g);
+  }
+  // The shards: bare rock (the Meadow's colours), at every depth round the map.
+  const shardMats = { solid: farSolid(farTints("meadow")), window: windows, fall: falls };
+  const g = new Group();
+  for (let k = 0; k < SHARDS; k++) {
+    const kind = kinds.get(k % 3 ? "fi_shard" : "fi_shards");
+    if (!kind) continue;
+    const a = r() * Math.PI * 2, d = 20 + Math.sqrt(r()) * 70;
+    const at = new Vector3(-3 + Math.cos(a) * d, -10 + r() * 30, -16 + Math.sin(a) * d * 0.8);
+    g.add(farIsle(kind, shardMats, at, 0.25 + r() * 0.35, facing, (phase = (phase + 0.618) % 1), r));
+  }
+  mergeStatic(g, { perVertex: { phase: (m) => m.userData.phase ?? 0 } });
+  scene.add(g);
+  return {
+    /** Their drift and waterfalls run on the galaxy's clock (which stands still for reduced motion). */
+    update(t: number) {
+      farClock.value = t;
+    },
+  };
+}

@@ -96,33 +96,12 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
   const mossy = smoothstep(0.35, 0.75, up.add(n1.mul(0.3)));
   // Moss in patches on the cliff faces too (where the world has rocky cliffs), not only on top.
   const patches = smoothstep(0.15, 0.55, n1.add(n2.mul(0.35))).mul(0.6).mul(terrainLook.cliffStone);
-  // The root under the island: layered rock, each stratum its own shade of the world's stone
-  // (some warmer, like sandstone), a dark seam between them, rain streaks down the faces, warm
-  // light bounced up from the land near its top and cooler, dimmer rock deeper down.
+  const stone = mix(stoneBase, moss, mossy.max(patches).mul(terrainLook.stoneMoss));
+  // The root under the island (`root`, set per level): how far under its top, and how deep down.
   const root = { top: uniform(-999), depth: uniform(20), band: uniform(3) };
   m.userData.root = root satisfies RootLook;
   const depth = root.top.sub(p.y);
-  const rooty = smoothstep(0.2, 2.2, depth);
-  const under = depth.div(root.depth).clamp(0, 1);
-  const ph = depth.add(n1.mul(0.9)).div(root.band);
-  const layer = fract(sin(floor(ph).mul(12.9898)).mul(43758.5453));
-  const seam = fade(0.0, 0.07, fract(ph)).mul(fade(1.0, 0.9, fract(ph)));
-  // Strata by turns: pale stone, darker stone, a warm brown layer, now and then a cream one.
-  const warmStone = mix(P.stoneB, P.soilB, 0.45);
-  const creamStone = mix(P.stoneB, P.sandB, 0.6);
-  const greys = mix(P.stoneB, mix(P.stoneA, P.stoneB, 0.45), smoothstep(0.3, 0.4, layer));
-  const strataCol = mix(mix(greys, warmStone, smoothstep(0.58, 0.64, layer)), creamStone, smoothstep(0.8, 0.86, layer)).mul(float(0.94).add(n3.mul(0.1)));
-  const streak = smoothstep(0.25, 0.65, mx_noise_float(vec3(p.x.mul(1.1), p.y.mul(0.06), p.z.mul(1.1))));
-  const rockShade = float(1).sub(streak.mul(0.22)).mul(float(0.62).add(seam.mul(0.38))).mul(float(1).sub(under.mul(0.3)));
-  const rockTint = mix(vec3(1.1, 1.0, 0.9), vec3(0.86, 0.88, 1.06), smoothstep(0.05, 0.7, under));
-  const rock = mix(stoneBase, strataCol.mul(rockShade).mul(rockTint), rooty);
-  // Moss on the ledges (up-facing), thinning out deeper down, and in clumps on the upper faces.
-  const ledgeMoss = mossy.mul(float(1).sub(under.mul(0.6)));
-  const hangMoss = smoothstep(0.12, 0.5, n1.add(n2.mul(0.4))).mul(fade(0.5, 0.12, under)).mul(rooty).mul(0.8);
-  const mossAmt = ledgeMoss.max(patches).max(hangMoss).mul(terrainLook.stoneMoss);
-  const stone = mix(rock, moss, mossAmt);
-  // Where the root's bare rock shows: it's built of blocks (below).
-  const blocky = rooty.mul(w.y).mul(float(1).sub(mossAmt));
+  const rooty = smoothstep(0.2, 2.2, depth).mul(w.y);
   // Cliffs: steep soil faces turn to rock (with moss on any ledge), so the island reads rocky.
   const steep = fade(0.7, 0.35, up.add(n1.mul(0.15))).mul(terrainLook.cliffStone);
   const soilLayer = mix(mix(mix(soil, stone, steep), grass, grassy), dirt, worn);
@@ -134,8 +113,6 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
   // Subtle cavity darkening from noise, plus a warm bounce tint on downward faces.
   const cavity = float(0.88).add(n3.mul(0.12));
   const bounce = mix(vec3(1), vec3(1.08, 0.95, 0.85), fade(0.0, -0.8, up));
-  // The root's underside sees no sky: its downward faces sit darker.
-  const shadeUnder = float(1).sub(fade(-0.15, -0.85, up).mul(rooty).mul(0.28));
   // Real branches (not select, which works out both sides): the costly cell noise only where
   // there is crumble, the cut-face noise only on back faces. Same colours, far less work.
   m.colorNode = Fn(() => {
@@ -149,18 +126,41 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
         const sandstone = mix(color("#e2c79a"), color("#caa475"), smoothstep(-0.3, 0.5, n2).add(strata)).mul(float(1).sub(crack.mul(0.55)));
         col.assign(mix(col, sandstone, crumble));
       });
-      // The root's rock in stacked, soft-edged blocks: cells on the face's own plane, dark joints
-      // between them and each block a little domed (only where bare root rock shows).
-      If(blocky.greaterThan(0.03), () => {
-        const n = normalWorld;
-        const onX = abs(n.x).greaterThan(abs(n.z));
-        const face = onX.select(vec2(p.z, p.y), vec2(p.x, p.y));
-        const cells = mx_worley_noise_vec2(face.mul(vec2(0.7, 1.15)).add(vec2(n1.mul(0.4), n2.mul(0.08))));
-        const joint = fade(0.03, 0.14, cells.y.sub(cells.x));
-        const dome = float(1.05).sub(cells.x.mul(0.28));
-        col.mulAssign(mix(float(1), joint.mul(0.42).add(0.58).mul(dome), blocky));
+      // The root's rock (only there): layered, each stratum its own shade of the world's stone
+      // (pale, darker, a warm brown one, now and then cream), a dark seam between them, rain
+      // streaks down the faces, warm light bounced up from the land near its top and cooler,
+      // dimmer rock deeper down; moss on its ledges and in clumps on its upper faces; built of
+      // stacked, soft-edged blocks where the rock is bare; its downward faces darker.
+      If(rooty.greaterThan(0.001), () => {
+        const under = depth.div(root.depth).clamp(0, 1);
+        const ph = depth.add(n1.mul(0.9)).div(root.band);
+        const layer = fract(sin(floor(ph).mul(12.9898)).mul(43758.5453));
+        const seam = fade(0.0, 0.07, fract(ph)).mul(fade(1.0, 0.9, fract(ph)));
+        const warmStone = mix(P.stoneB, P.soilB, 0.45);
+        const creamStone = mix(P.stoneB, P.sandB, 0.6);
+        const greys = mix(P.stoneB, mix(P.stoneA, P.stoneB, 0.45), smoothstep(0.3, 0.4, layer));
+        const strataCol = mix(mix(greys, warmStone, smoothstep(0.58, 0.64, layer)), creamStone, smoothstep(0.8, 0.86, layer)).mul(float(0.94).add(n3.mul(0.1)));
+        const streak = smoothstep(0.25, 0.65, mx_noise_float(vec3(p.x.mul(1.1), p.y.mul(0.06), p.z.mul(1.1))));
+        const rockShade = float(1).sub(streak.mul(0.22)).mul(float(0.62).add(seam.mul(0.38))).mul(float(1).sub(under.mul(0.3)));
+        const rockTint = mix(vec3(1.1, 1.0, 0.9), vec3(0.86, 0.88, 1.06), smoothstep(0.05, 0.7, under));
+        const ledgeMoss = mossy.mul(float(1).sub(under.mul(0.6)));
+        const hangMoss = smoothstep(0.12, 0.5, n1.add(n2.mul(0.4))).mul(fade(0.5, 0.12, under)).mul(0.8);
+        const mossAmt = ledgeMoss.max(patches).max(hangMoss).mul(terrainLook.stoneMoss);
+        const rootStone = mix(strataCol.mul(rockShade).mul(rockTint), moss, mossAmt);
+        col.addAssign(rootStone.sub(stone).mul(rooty));
+        const blocky = rooty.mul(float(1).sub(mossAmt));
+        If(blocky.greaterThan(0.03), () => {
+          const n = normalWorld;
+          const onX = abs(n.x).greaterThan(abs(n.z));
+          const face = onX.select(vec2(p.z, p.y), vec2(p.x, p.y));
+          const cells = mx_worley_noise_vec2(face.mul(vec2(0.7, 1.15)).add(vec2(n1.mul(0.4), n2.mul(0.08))));
+          const joint = fade(0.03, 0.14, cells.y.sub(cells.x));
+          const dome = float(1.05).sub(cells.x.mul(0.28));
+          col.mulAssign(mix(float(1), joint.mul(0.42).add(0.58).mul(dome), blocky));
+        });
+        col.mulAssign(float(1).sub(fade(-0.15, -0.85, up).mul(rooty).mul(0.28)));
       });
-      out.assign(col.mul(cavity).mul(bounce).mul(shadeUnder));
+      out.assign(col.mul(cavity).mul(bounce));
     }).Else(() => {
       out.assign(mix(color("#4a3326"), color("#6b4a36"), mx_noise_float(p.mul(3)).mul(0.5).add(0.5)));
     });

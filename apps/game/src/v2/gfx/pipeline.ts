@@ -66,6 +66,8 @@ export const inset = {
   /** The window's size in CSS pixels, and its corners' radius. */
   size: uniform(new Vector2(1, 1)),
   radius: uniform(14),
+  /** The rows of the window that show, top and bottom in its own 0 … 1 (a card's fold scrolls the rest away). */
+  rows: uniform(new Vector2(-1e4, 1e4)),
   /** 1 while the window shows. */
   on: uniform(0),
   /** 0 … 1: dips the window to the felt's dark between two plays of a demo. */
@@ -198,7 +200,8 @@ export class Post {
       const luv = vec2(dot(d, inset.axes.xy), dot(d, inset.axes.zw));
       const q = abs(luv.sub(0.5).mul(inset.size)).sub(inset.size.mul(0.5)).add(inset.radius);
       const edge = length(max(q, vec2(0))).add(min(max(q.x, q.y), 0)).sub(inset.radius);
-      const inside = clamp(float(0.5).sub(edge), 0, 1).mul(inset.on);
+      const rows = clamp(luv.y.sub(inset.rows.x).mul(inset.size.y).add(0.5), 0, 1).mul(clamp(inset.rows.y.sub(luv.y).mul(inset.size.y).add(0.5), 0, 1));
+      const inside = clamp(float(0.5).sub(edge), 0, 1).mul(rows).mul(inset.on);
       const shown = mix(vec3(0.026, 0.016, 0.04), texture(inset.target.texture, luv).rgb, inset.fade);
       focused = vec4(mix(focused.rgb, shown, inside), 1);
     }

@@ -400,12 +400,14 @@ export class LanternHud {
   /** The results card. Returns it; its empty `.rank-slot` is for the run's ranking (filled later). */
   results(r: { passed: boolean; saved: number; quota: number; total: number; stars: number; score: number; timeText: string; rows: [string, string][]; note: string; best?: boolean }, actions: { retry(): void; next?(): void; map(): void; mapLabel?: string }): HTMLDivElement {
     const title = r.passed ? (r.saved === r.total ? "Everyone's home!" : "Level complete!") : "Not quite…";
-    const star = (on: boolean, i: number) => `<img src="/ui/${on ? "star_on" : "star_off"}.png" alt="${on ? "star" : ""}" style="animation-delay:${0.3 + i * 0.25}s">`;
+    const star = (on: boolean, i: number) => `<img${on ? ' class="on"' : ""} src="/ui/${on ? "star_on" : "star_off"}.png" alt="${on ? "star" : ""}" style="animation-delay:${0.3 + i * 0.25}s">`;
+    // Each line of the score on its own stitched felt strip, led by a felt dot in its colour.
+    const dots: FeltColor[] = ["sage", "sky", "lilac", "peach", "pink", "teal"];
     const body = `
       <div class="sub">${r.saved} of ${r.total} home · needed ${r.quota} · ${r.timeText}</div>
-      <div class="stars">${[0, 1, 2].map((i) => star(i < r.stars, i)).join("")}</div>
-      <div class="rows">${r.rows.map(([k, v]) => `<span>${k}</span><span class="v">${v}</span>`).join("")}</div>
-      <div class="total">${r.score.toLocaleString()}${r.best ? " <small>new best!</small>" : ""}</div>
+      <div class="stars${r.stars > 0 ? " lit" : ""}">${[0, 1, 2].map((i) => star(i < r.stars, i)).join("")}</div>
+      <div class="rows">${r.rows.map(([k, v], i) => `<div class="rw"><i class="dot sp-disc" style="--disc:${disc(dots[i % dots.length]!)}"></i><span class="k">${k}</span><span class="v">${v}</span></div>`).join("")}</div>
+      <div class="total">${r.score.toLocaleString()}${r.best ? ' <small class="best">new best!</small>' : ""}</div>
       <div class="note">${r.note}</div>
       <div class="rank-slot" aria-live="polite"></div>
       <div class="actions">
@@ -414,6 +416,9 @@ export class LanternHud {
         ${actions.next ? `<button class="sp-pill gold glow r-next">Next level ${kitIcon("play", "bi")}</button>` : ""}
       </div>`;
     const wrap = hudCard("results", title, body, this.el);
+    // A bloom on the title sign, and a Driftling peeking over the top of the board.
+    wrap.querySelector(".title")!.insertAdjacentHTML("beforeend", '<i class="sp-bloom" aria-hidden="true"></i>');
+    wrap.querySelector(".board")!.insertAdjacentHTML("beforeend", '<i class="sp-plush peek" aria-hidden="true"></i>');
     (wrap.querySelector(".r-retry") as HTMLButtonElement).onclick = () => {
       wrap.remove();
       actions.retry();
@@ -421,7 +426,7 @@ export class LanternHud {
     (wrap.querySelector(".r-map") as HTMLButtonElement).onclick = () => actions.map();
     const nx = wrap.querySelector(".r-next") as HTMLButtonElement | null;
     if (nx && actions.next) nx.onclick = () => actions.next!();
-    (nx ?? (wrap.querySelector(".r-retry") as HTMLButtonElement)).focus();
+    (nx ?? (wrap.querySelector(".r-retry") as HTMLButtonElement)).focus({ preventScroll: true });
     return wrap;
   }
 }
@@ -429,6 +434,7 @@ export class LanternHud {
 /**
  * A card over the level (results, intro, pause): a felt board under a wooden title sign, hung on
  * two ropes from the HUD's log beam (ui/hang.ts ties them on). Returns the overlay (`.card-wrap`).
+ * A card is never taller than the room under the beam: its words scroll in the board's `.fold`.
  */
 export function hudCard(cls: string, title: string, body: string, parent: Element = document.querySelector(".lh") ?? document.body): HTMLDivElement {
   const wrap = document.createElement("div");
@@ -438,6 +444,18 @@ export function hudCard(cls: string, title: string, body: string, parent: Elemen
       <div class="title sp-sign">${title}</div>
       <div class="board sp-panel">${body}</div>
     </div>`;
+  // The words go in a fold that scrolls when the card is taller than the screen (a felt arrow
+  // at its foot while there's more below); the buttons under them (a row of `.actions`, the
+  // `.tiny` line) stay in sight. A column of buttons is the card's content (the pause menu), so
+  // it folds with the words.
+  const board = wrap.querySelector(".board")!;
+  const fold = document.createElement("div");
+  fold.className = "fold";
+  fold.append(...board.childNodes);
+  const more = document.createElement("i");
+  more.className = "more";
+  more.setAttribute("aria-hidden", "true");
+  board.append(fold, more, ...fold.querySelectorAll(":scope > .actions:not(.col), :scope > .tiny"));
   parent.appendChild(wrap);
   return wrap;
 }

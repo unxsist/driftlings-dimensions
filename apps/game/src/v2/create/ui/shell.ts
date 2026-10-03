@@ -45,7 +45,7 @@ export class EditorUi {
       <div class="ce-beam sp-beam" data-anchor="ce-beam" data-tie="0.48"></div>
       ${hungLantern({ anchor: "ce-beam", left: "14px", drop: 20, size: 40, cls: "l1" })}
       ${hungLantern({ anchor: "ce-beam", right: "16px", drop: 18, size: 38, cls: "l2" })}
-      <div class="ce-sign sp-sign" data-hang="ce-beam" data-eyes="30,-30" data-eye-y="14" data-drop="16" data-sway="0.25">
+      <div class="ce-sign sp-sign" data-hang="ce-beam" data-eyes="30,-30" data-eye-y="20" data-drop="16" data-sway="0.25">
         ${discButton({ cls: "b-back", color: "rose", icon: "home", title: "Back to the menu" })}
         <div class="tt"><div class="world"></div><div class="name"></div></div>
         <div class="hist">
@@ -54,7 +54,7 @@ export class EditorUi {
         </div>
       </div>
       <div class="ce-status sp-sign" data-eyes="24,-24" data-eye-y="12" data-sway="0.3" aria-live="polite"></div>
-      <div class="ce-acts sp-sign" data-hang="ce-beam" data-eyes="28,-28" data-eye-y="12" data-drop="16" data-sway="0.25">
+      <div class="ce-acts sp-sign" data-hang="ce-beam" data-eyes="28,-28" data-eye-y="18" data-drop="16" data-sway="0.25">
         <div class="row">
           <button class="ce-big b-islands sp-pill cream" title="Your islands: new, open, copy, import, export">${TOOL_ART.islands}<span>My islands</span></button>
           <button class="ce-big b-test sp-pill moss glow" title="Play it right here">${kitIcon("play", "ce-ic")}<span>Test</span></button>

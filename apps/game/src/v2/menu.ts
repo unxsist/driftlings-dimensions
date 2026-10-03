@@ -10,7 +10,7 @@ import { DriftlingParade } from "./actors/driftlings";
 import { PathView } from "./path/pathView";
 import { levelNames, loadLevel } from "./path/levelWorld";
 import { stageLevel } from "./path/stage";
-import { headImg, kitIcon, loadFonts, type FeltColor, type KitIcon } from "./ui/kit";
+import { headImg, kitIcon, loadFonts, uiScale, type FeltColor, type KitIcon } from "./ui/kit";
 import { openSettings } from "./ui/settingsPanel";
 import { bindSettings } from "./ui/applySettings";
 import { settings } from "./ui/settings";
@@ -177,7 +177,7 @@ function fitMenu() {
   const way = ui.querySelector<HTMLElement>(".way")!;
   const title = ui.querySelector<HTMLElement>(".title")!;
   // offsetHeight is in the element's own (unzoomed) px; the UI scale multiplies on top.
-  const k = settings().access.uiScale || 1;
+  const k = uiScale();
   const narrow = innerWidth <= 900;
   const room = innerHeight - 16 - (narrow ? title.getBoundingClientRect().bottom + 12 : 0);
   way.style.setProperty("--fit", String(Math.min(1, room / (way.offsetHeight * k), (innerWidth - 24) / (way.offsetWidth * k))));

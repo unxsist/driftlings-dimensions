@@ -13,9 +13,11 @@
 .gx .sign p { margin: 2px 0 0; font-family: var(--lf-body); font-size: 14px; font-weight: 800; color: var(--lf-ink-2); letter-spacing: 0.04em; }
 .gx .sign .sb { left: -58px; bottom: -52px; width: 96px; }
 .gx .sign .sr { right: -30px; top: -6px; width: 62px; rotate: -24deg; }
-.gx .perch { position: absolute; top: 110px; right: 64px; width: 330px; z-index: 3; }
+/* The log runs on 44 px past the discs at each end, and the ropes are tied round those bare ends
+   (data-eyes "27,-27"), as on the HUD's: no rope comes down through a button at any disc size. */
+.gx .perch { --kd: 76px; position: absolute; top: 110px; right: 64px; width: calc(3 * var(--kd) + 2 * 8px + 88px); z-index: 3; }
 .gx .perch .discs { position: absolute; left: 50%; bottom: 22%; translate: -50% 0; display: flex; gap: 8px; }
-.gx .kd { width: 76px; height: 76px; border: 0; padding: 0; cursor: pointer; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.gx .kd { width: var(--kd); height: var(--kd); border: 0; padding: 0; cursor: pointer; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .gx .kd:hover { transform: translateY(-3px) rotate(-5deg) scale(1.05); }
 .gx .labels { position: fixed; inset: 0; pointer-events: none; }
 .gx .wl { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; font-family: var(--lf-title); font-weight: 600; font-size: 19px; line-height: 1.1; color: var(--lf-ink-strong); pointer-events: auto; cursor: pointer; transition: filter 0.2s, scale 0.2s; padding: 6px 16px; }
@@ -34,7 +36,16 @@
 .gx .card .go.no { color: #a0674a; }
 .gx .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 16px; font-weight: 600; color: var(--lf-ink-strong); pointer-events: none; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; padding: 6px 16px; }
 
-@media (max-width: 960px) { .gx .perch { right: 30px; width: 280px; } .gx .kd { width: 64px; height: 64px; } .gx .sign { left: 40px; } }
+@media (max-width: 960px) { .gx .perch { --kd: 64px; right: 68px; } .gx .sign { left: 40px; } .gx .top > .hang-lantern.l1 { left: 4px !important; width: 32px !important; } }
+/* A phone held upright: no room for the log beside the sign, so it hangs under it on two short
+   ropes from eyelets near the sign's foot (the sign is an anchor too), both centred, with small
+   lanterns either side of the sign (as on the HUD). */
+@media (max-width: 720px) {
+  .gx .sign { left: 0; right: 0; margin-inline: auto; width: fit-content; max-width: calc(100% - 80px); padding-bottom: 20px; }
+  .gx .sign :is(.sb, .sr) { display: none; }
+  .gx .perch { --kd: 62px; --hang-on: gx-sign; --hang-drop: 34; left: 0; right: 0; margin-inline: auto; }
+  .gx .top > .hang-lantern.l3 { right: 4px !important; width: 32px !important; --hang-drop: 22; }
+}
 /* World labels in vivid felt: cream letters outlined in brown (the .gx rule sets ink, so match it). */
 .gx .wl.sp-pill:is(.moss, .lilac, .sky, .pink, .teal, .coral) { color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 2px rgba(70, 32, 14, 0.85); }
 .gx .wl.sp-pill:is(.moss, .lilac, .sky, .pink, .teal, .coral) small { color: rgba(255, 250, 240, 0.92); }

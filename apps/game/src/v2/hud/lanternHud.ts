@@ -1,6 +1,6 @@
 import "./lanternHud.css";
 import type { Skill } from "@driftlings/pathsim";
-import { disc, discButton, hungLantern, kitIcon, loadFonts, rig, type FeltColor, type KitIcon } from "../ui/kit";
+import { FELT_HEX, UI_SCALE_EVENT, disc, discButton, hungLantern, kitIcon, loadFonts, rig, skillFeltFor, uiScale, type FeltColor, type KitIcon, type Rigging } from "../ui/kit";
 import { onSettings, settings } from "../ui/settings";
 
 export const SKILL_NAME: Record<Skill, string> = {
@@ -8,26 +8,11 @@ export const SKILL_NAME: Record<Skill, string> = {
   prism: "prism", kite: "kite",
   raft: "raft",
 };
-/** Felt per skill, as in the reference shelf (and a colour-blind-safe set). */
-const FELT: Record<Skill, FeltColor> = {
-  guide: "cream", builder: "sage", basher: "rose", digger: "sky", floater: "sage", climber: "cream", bomber: "pink", wisp: "slate", lantern: "butter",
-  prism: "lilac", kite: "sky",
-  raft: "teal",
-};
-const FELT_SAFE: Record<Skill, FeltColor> = {
-  guide: "butter", builder: "peach", basher: "pink", digger: "sky", floater: "teal", climber: "stone", bomber: "coral", wisp: "lilac", lantern: "gold",
-  prism: "slate", kite: "peach",
-  raft: "sky",
-};
-
-const HEX: Record<FeltColor, string> = {
-  cream: "#f7e4c2", sage: "#8cc860", moss: "#4e9a2c", rose: "#f27c8c", pink: "#ff8cc0", sky: "#58b2f2", lilac: "#a57cf2", butter: "#ffc93c",
-  peach: "#ffa56c", coral: "#ff6e58", teal: "#3ecfc6", stone: "#dcc8b0", slate: "#8c9ed8", gold: "#ffbf2a",
-};
-const feltOf = (s: Skill): FeltColor => (settings().access.colorSafe ? FELT_SAFE : FELT)[s];
-/** A skill's colour (for rings and cursors). */
+/** A skill's felt (ui/kit.ts), in the player's colour set. */
+const feltOf = (s: Skill): FeltColor => skillFeltFor(s, settings().access.colorSafe);
+/** A skill's colour (for rings and cursors): its felt's. */
 export function skillColor(s: Skill): string {
-  return HEX[feltOf(s)];
+  return FELT_HEX[feltOf(s)];
 }
 /** A skill's felt disc and rendered icon, for any screen that shows skills (cards, editor, hub). */
 export const skillFelt = (s: Skill): FeltColor => feltOf(s);
@@ -85,6 +70,10 @@ export class LanternHud {
   private marks = new Map<number, HTMLDivElement>();
   private hintTimer = 0;
   private last: Partial<Record<string, string>> = {};
+  private rigging: Rigging;
+  /** Watches the level sign: its count line can widen it mid-level. */
+  private signWatch = new ResizeObserver(() => this.queueFit());
+  private fitQueued = 0;
 
   constructor(cb: HudCallbacks) {
     loadFonts();
@@ -102,8 +91,10 @@ export class LanternHud {
     this.targetEl.hidden = true;
     this.world.append(this.curEl, this.targetEl);
     onSettings(() => this.recolour());
-    rig(this.el);
-    addEventListener("resize", () => this.fitShelf());
+    this.rigging = rig(this.el);
+    addEventListener("resize", () => this.fit());
+    addEventListener(UI_SCALE_EVENT, () => this.fit());
+    void document.fonts?.ready.then(() => this.fit());
   }
 
   setup(o: { world: string; name: string; driftlings: number; quota: number; skills: Partial<Record<Skill, number>>; hint?: string }) {
@@ -114,7 +105,7 @@ export class LanternHud {
       ${hungLantern({ anchor: "beam", left: "16px", drop: 22, size: 44, cls: "l1" })}
       ${hungLantern({ anchor: "beam", left: "520px", drop: 46, size: 38, cls: "l2" })}
       ${hungLantern({ anchor: "beam", right: "12px", drop: 128, size: 42, cls: "l3" })}
-      <div class="sign sp-sign" data-hang="beam" data-eyes="34,-34" data-eye-y="16" data-drop="18" data-sway="0.35">
+      <div class="sign sp-sign" data-hang="beam" data-eyes="42,-42" data-eye-y="20" data-drop="18" data-sway="0.35" data-anchor="hud-sign" data-tie="0.9" data-tie-as="eye">
         <div class="hd">
           <div class="tt"><div class="world">${world}</div><div class="name">${o.name}</div></div>
           <div class="clock sp-tag"><span class="t">0:00</span><small class="p"></small></div>
@@ -123,7 +114,7 @@ export class LanternHud {
         <div class="count"></div>
         <i class="sp-bloom sb" aria-hidden="true"></i><i class="sp-sprig sr" aria-hidden="true"></i>
       </div>
-      <div class="perch sp-perch" data-hang="beam" data-eyes="6.5%,93.5%" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
+      <div class="perch sp-perch" data-hang="beam" data-eyes="27,-27" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
         <div class="discs">
           ${discButton({ cls: "b-settings", color: "cream", icon: "gear", title: "Settings (Esc)" })}
           ${discButton({ cls: "b-map", color: "sage", icon: "map", title: "Galaxy map" })}
@@ -201,7 +192,6 @@ export class LanternHud {
       this.skillEls.set(s, el);
     });
     this.recolour();
-    this.fitShelf();
     // Felt Driftling heads: one per Driftling to bring home (the quota), ghosts until they're home.
     this.faces = [];
     this.facesKey = "";
@@ -222,20 +212,99 @@ export class LanternHud {
     for (const m of this.marks.values()) m.remove();
     this.marks.clear();
     this.el.querySelectorAll(".card-wrap").forEach((c) => c.remove());
+    this.fit();
+    this.signWatch.disconnect();
+    this.signWatch.observe(this.q(".sign"));
   }
 
-  /** Skill discs as big as the screen allows (resize only, never per frame). */
-  private fitShelf() {
-    const sk = this.el.querySelector<HTMLElement>(".shelf");
-    if (!sk) return;
-    const scale = settings().access.uiScale || 1;
-    // The release and play-control planks either side take about 330 px; on narrow screens they
-    // sit on a row of their own above the deck (lanternHud.css).
-    const wide = innerWidth / scale > 1000;
-    const room = innerWidth / scale - 24 - (wide ? 330 : 0) - 60;
+  private queueFit() {
+    if (this.fitQueued) return;
+    this.fitQueued = requestAnimationFrame(() => {
+      this.fitQueued = 0;
+      this.fit();
+    });
+  }
+
+  /**
+   * Lay the HUD out for the room there is, in the UI's own px (the window over the interface size
+   * in use, ui/kit.ts uiScale), so what's measured here and what the CSS draws always agree:
+   *   - `short` (a phone on its side): compact boards, the shelf kept to one row;
+   *   - the top (`data-top`): the sign and the button log side by side (`wide`), the same with
+   *     smaller heads and discs (`small`), smaller still with the log in the corner (`tight`), or
+   *     the log hung under the sign (`stack`), the first that fits; the middle lantern hangs in
+   *     the gap between them when there's room;
+   *   - the shelf (`data-shelf`): release, skills and play controls in one `row`, or the two end
+   *     planks `tiered` above the skills; the skill discs as big as fit, in as many rows as needed.
+   * Resize, interface size and the sign's own size only, never per frame.
+   */
+  private fit() {
+    const shelf = this.el.querySelector<HTMLElement>(".shelf");
+    const sign = this.el.querySelector<HTMLElement>(".sign");
+    const perch = this.el.querySelector<HTMLElement>(".perch");
+    if (!shelf || !sign || !perch || !this.el.isConnected) return;
+    const k = uiScale();
+    const W = innerWidth / k, H = innerHeight / k;
+    const short = H <= 520;
+    this.el.classList.toggle("short", short);
+
+    // The top boards: the first layout where the sign and the log clear each other.
+    const before = this.el.dataset.top;
+    const gapOf = () => perch.offsetLeft - (sign.offsetLeft + sign.offsetWidth);
+    let top = "stack";
+    for (const t of ["wide", "small", "tight"]) {
+      this.el.dataset.top = t;
+      if (gapOf() >= 24) {
+        top = t;
+        break;
+      }
+    }
+    this.el.dataset.top = top;
+    // The middle lantern: centred in the gap between the sign and the log, if there's room for it
+    // (never behind the sign, never where a card's ropes come down).
+    const l2 = this.el.querySelector<HTMLElement>(".hang-lantern.l2");
+    if (l2) {
+      const gap = top === "stack" ? 0 : gapOf(), w = parseFloat(l2.style.width) || 38;
+      l2.hidden = gap < w + 48;
+      if (!l2.hidden) l2.style.left = `${Math.round(sign.offsetLeft + sign.offsetWidth + (gap - w) / 2)}px`;
+    }
+    if (top !== before) this.rigging.refresh();
+
+    // The shelf: one row if the skills still get discs big enough to tap (on a short screen, where
+    // height is what's scarce, smaller ones and two rows if need be), else the end planks on a row
+    // of their own above them.
     const n = Math.max(1, this.skills.length);
-    const sd = Math.max(58, Math.min(124, room / n - 14));
-    sk.style.setProperty("--sd", `${Math.round(sd)}px`);
+    const skills = this.q<HTMLElement>(".skills");
+    const deck = this.q<HTMLElement>(".deck");
+    const avail = W - 12;
+    let tiered = false;
+    const discs = (room: number, minSd: number, maxRows: number) => {
+      const gap = parseFloat(getComputedStyle(skills).columnGap) || 0;
+      // As few rows as give discs of minSd across, then never so big that the skills take more
+      // than about a quarter of the height (a fifth when the end planks sit over them).
+      for (let rows = 1; ; rows++) {
+        const per = Math.ceil(n / rows);
+        const across = (room - (per - 1) * gap) / per;
+        if (across < minSd && rows < maxRows && per > 1) continue;
+        const sd = Math.min(124, across, (H * (tiered ? 0.2 : 0.25)) / rows - 24);
+        return { rows, per, sd: Math.max(44, Math.floor(sd)) };
+      }
+    };
+    const padX = () => {
+      const cs = getComputedStyle(deck);
+      return parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    };
+    shelf.dataset.shelf = "row";
+    const ends = [...shelf.querySelectorAll<HTMLElement>(":scope > .side")].reduce((w, s) => w + s.offsetWidth, 0);
+    const shelfGap = parseFloat(getComputedStyle(shelf).columnGap) || 0;
+    let fit = discs(avail - ends - 2 * shelfGap - padX(), short ? 44 : 56, short ? 2 : 1);
+    if (!short && fit.sd < 56) {
+      shelf.dataset.shelf = "tiered";
+      tiered = true;
+      fit = discs(avail - padX(), 56, 3);
+    }
+    shelf.style.setProperty("--sd", `${fit.sd}px`);
+    shelf.style.setProperty("--per", String(fit.per));
+    shelf.classList.toggle("rows", fit.rows > 1);
   }
 
   private recolour() {

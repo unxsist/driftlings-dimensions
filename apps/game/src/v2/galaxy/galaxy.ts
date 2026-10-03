@@ -516,10 +516,10 @@ ui.className = "gx lf";
 ui.innerHTML = `
   <div class="top">
     <div class="beam sp-beam" data-anchor="beam" data-tie="0.48"></div>
-    ${hungLantern({ anchor: "beam", left: "16px", drop: 22, size: 44 })}${hungLantern({ anchor: "beam", right: "12px", drop: 128, size: 42 })}
-    <div class="sign sp-sign" data-hang="beam" data-eyes="30,-30" data-eye-y="14" data-drop="18" data-sway="0.35">
+    ${hungLantern({ anchor: "beam", left: "16px", drop: 22, size: 44, cls: "l1" })}${hungLantern({ anchor: "beam", right: "12px", drop: 128, size: 42, cls: "l3" })}
+    <div class="sign sp-sign" data-hang="beam" data-eyes="38,-38" data-eye-y="18" data-drop="18" data-sway="0.35" data-anchor="gx-sign" data-tie="0.88" data-tie-as="eye">
       <h1>The Galaxy</h1><p>pick a world, then a lantern</p><i class="sp-bloom sb" aria-hidden="true"></i><i class="sp-sprig sr" aria-hidden="true"></i></div>
-    <div class="perch sp-perch" data-hang="beam" data-eyes="10%,90%" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
+    <div class="perch sp-perch" data-hang="beam" data-eyes="27,-27" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
       <div class="discs">
         ${discButton({ cls: "b-set", color: "cream", icon: "gear", title: "Settings" })}
         ${discButton({ cls: "b-all", color: "lilac", icon: "planet", title: "See every world" })}

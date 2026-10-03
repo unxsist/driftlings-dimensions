@@ -1,6 +1,6 @@
 import "./settingsPanel.css";
 import type { Skill } from "@driftlings/pathsim";
-import { ICONS, disc, hungLantern, kitIcon, loadFonts, plain, rig, type FeltColor, type KitIcon } from "./kit";
+import { ICONS, disc, hungLantern, kitIcon, loadFonts, plain, rig, skillFeltFor, type FeltColor, type KitIcon } from "./kit";
 import { ACTION_NAME, DEFAULTS, DEFAULT_KEYS, PRESETS, keyLabel, saveSettings, settings, type Action, type Preset, type Settings } from "./settings";
 
 type Tab = "graphics" | "audio" | "controls" | "gameplay" | "access" | "account";
@@ -23,7 +23,7 @@ const SCHEME_HELP = {
 const PLAY_KEYS: Action[] = ["pause", "speed", "rewind", "restart", "nuke", "rateDown", "rateUp", "menu"];
 const AUDIO_KEYS: Action[] = ["mute", "volUp", "volDown", "musicToggle", "ambienceToggle"];
 /** The skill discs in the accessibility preview (their felt colours, both palettes). */
-const PREVIEW: [Skill, FeltColor, FeltColor][] = [["guide", "cream", "butter"], ["builder", "sage", "peach"], ["basher", "rose", "pink"], ["digger", "sky", "sky"], ["floater", "sage", "teal"], ["bomber", "pink", "coral"]];
+const PREVIEW: Skill[] = ["guide", "builder", "basher", "digger", "floater", "bomber"];
 
 /** A little embroidered picture (running-stitch lines): a cottage, trees and clouds. */
 const EMBROIDERY = `<svg class="emb" viewBox="0 0 240 130" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" stroke-dasharray="5 3.5">
@@ -247,7 +247,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
           <div class="col">
             ${head(ICONS.eye, "Preview")}
             <div class="note-card preview">
-              <div class="pv-discs">${PREVIEW.map(([s, a, b]) => `<span class="sp-disc" style="--disc:${disc(x.colorSafe ? b : a)}">${kitIcon(s as KitIcon)}</span>`).join("")}</div>
+              <div class="pv-discs">${PREVIEW.map((s) => `<span class="sp-disc" style="--disc:${disc(skillFeltFor(s, x.colorSafe))}">${kitIcon(s as KitIcon)}</span>`).join("")}</div>
               <p>The skill shelf in your colours. Text and buttons grow with the interface size.</p>
             </div>
           </div></div>`;

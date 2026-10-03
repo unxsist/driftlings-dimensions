@@ -1,5 +1,6 @@
 import "./lantern.css";
 import "./sprites.css";
+import type { Skill } from "@driftlings/pathsim";
 import { ensureAppliqueDefs } from "./icons";
 export { hangOn, lantern as hungLantern, rig, checkRigging, type HangOpts, type Rigging } from "./hang";
 
@@ -132,15 +133,26 @@ export function knots(seed: number, n = 2) {
 
 let wantedScale = 1;
 let scaleWatch = false;
+let shownScale = 0;
 /**
- * The interface size actually used: the player's choice, but never more than the window has room
- * for (the HUD is laid out for about 1100 × 700 CSS px at 100%), so a big interface on a tablet
- * grows as far as it can without the signs and buttons running into each other.
+ * The interface size actually used (`--lf-ui-scale`): the player's choice, but never more than
+ * the window has room for (the HUD is laid out for about 1100 × 700 CSS px at 100%), so a big
+ * interface on a tablet grows as far as it can without the signs and buttons running into each
+ * other. Layout code that works in the UI's own px divides the window by this, never by the
+ * saved setting. Worked out from the window, so it's right inside any resize handler.
  */
-function fitScale() {
+export function uiScale(): number {
   const room = Math.min(innerWidth / 1100, innerHeight / 700);
-  const s = Math.max(0.8, Math.min(wantedScale, Math.max(1, room)));
-  document.documentElement.style.setProperty("--lf-ui-scale", String(Math.round(s * 100) / 100));
+  return Math.round(Math.max(0.8, Math.min(wantedScale, Math.max(1, room))) * 100) / 100;
+}
+/** The event sent on `window` when the interface size in use changes. */
+export const UI_SCALE_EVENT = "lf-ui-scale";
+function fitScale() {
+  const s = uiScale();
+  if (s === shownScale) return;
+  shownScale = s;
+  document.documentElement.style.setProperty("--lf-ui-scale", String(s));
+  dispatchEvent(new Event(UI_SCALE_EVENT));
 }
 
 /** The uiScale / reduced-motion accessibility settings, applied to the document. */
@@ -158,6 +170,31 @@ export function applyUiPrefs(p: { uiScale: number; reduceMotion: boolean }) {
 export type FeltColor = "cream" | "sage" | "moss" | "rose" | "pink" | "sky" | "lilac" | "butter" | "peach" | "coral" | "teal" | "stone" | "slate" | "gold";
 /** A felt disc's image (for `background-image` or the `--disc` of `.sp-disc`). */
 export const disc = (c: FeltColor) => `url(/ui/kit/disc_${c}.webp)`;
+/** Each felt's colour (the `--lf-*` tokens in lantern.css where there is one), for things drawn in 3D: rings, cursors. */
+export const FELT_HEX: Record<FeltColor, string> = {
+  cream: "#f9e6c8", sage: "#86cc3e", moss: "#3f9a22", rose: "#ff5d7a", pink: "#ff6fc4", sky: "#3eabff", lilac: "#a65cf2", butter: "#ffcc22",
+  peach: "#ff9a45", coral: "#ff5638", teal: "#14c9b8", stone: "#dcc8b0", slate: "#8c9ed8", gold: "#ffbf2a",
+};
+
+/**
+ * Each skill's felt, the one place it's set (the HUD shelf, cards, How it works, the editor and the
+ * settings preview all read it). One colour per skill, from across the logo's palette, so no shelf
+ * ever shows two alike: in Sunset Meadow's eight they run peach, sage, rose, sky, teal, pink,
+ * butter, slate. Skills that share a felt (digger and kite, floater and raft, climber and lantern)
+ * never come in the same campaign level. The colour-blind-safe set keeps them apart by lightness too.
+ */
+const SKILL_FELT: Record<Skill, FeltColor> = {
+  guide: "peach", builder: "sage", basher: "rose", digger: "sky", floater: "teal", climber: "butter", bomber: "pink", wisp: "slate", lantern: "butter",
+  prism: "lilac", kite: "sky",
+  raft: "teal",
+};
+const SKILL_FELT_SAFE: Record<Skill, FeltColor> = {
+  guide: "butter", builder: "peach", basher: "pink", digger: "sky", floater: "teal", climber: "stone", bomber: "coral", wisp: "lilac", lantern: "gold",
+  prism: "slate", kite: "peach",
+  raft: "sky",
+};
+/** A skill's felt, in the normal or the colour-blind-safe set. */
+export const skillFeltFor = (s: Skill, colourSafe = false): FeltColor => (colourSafe ? SKILL_FELT_SAFE : SKILL_FELT)[s];
 
 /** The rendered icons (tools/blender/ui_icons.py): skills and buttons. */
 export type KitIcon = "guide" | "builder" | "basher" | "digger" | "floater" | "bomber" | "climber" | "wisp" | "lantern" | "prism" | "kite" | "raft"

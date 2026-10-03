@@ -1,6 +1,9 @@
 /* The hanging system's parts (ui/hang.ts): ropes, rope wraps on the anchor, brass eyelets, and
    the gentle sway of everything hung. All drawn inside the hanger, so they move with it. */
 [data-hang] { isolation: isolate; }
+/* Breakpoint overrides of data-hang / data-drop (hang.ts); a hanger's own, never inherited. */
+@property --hang-on { syntax: "*"; inherits: false; }
+@property --hang-drop { syntax: "*"; inherits: false; }
 .hang-part { position: absolute; pointer-events: none; display: block; font-style: normal; }
 .hang-rope { width: var(--rope-w, 7px); margin-left: calc(var(--rope-w, 7px) / -2); transform-origin: 50% 100%; z-index: -1;
   background: url(/ui/kit/rope.webp) center top / 100% auto repeat-y; filter: drop-shadow(1px 2px 1px rgba(40, 25, 10, 0.35)); }
@@ -18,8 +21,9 @@
 @keyframes hang-sway { from { rotate: calc(var(--sway-a, 0.5deg) * -1); } to { rotate: var(--sway-a, 0.5deg); } }
 /* While hang.ts measures: every hanger upright (important beats the running animation). */
 .hang-measuring [data-hang] { rotate: none !important; transform: none !important; }
-/* A wrap round the hanger itself (a log hung from a log): above its own wood. */
-.hang-knot.end { z-index: 4; }
+/* A wrap round the hanger itself (a log hung from a log): over its own wood, but under anything
+   on it (the parts come first, so the buttons on a log paint over a wrap, never the other way). */
+.hang-knot.end { z-index: 0; }
 @media (prefers-reduced-motion: reduce) { .hang-sways { animation: none; } }
 :root.lf-still .hang-sways { animation: none; }
 

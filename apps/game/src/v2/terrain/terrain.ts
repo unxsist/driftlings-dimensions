@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, type Material } from "three/webgpu";
+import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, Vector3, type Material } from "three/webgpu";
 import { terrainMaterial } from "./terrainMaterial";
 
 /** One chunk's mesh data, as the terrain worker sends it. */
@@ -26,7 +26,12 @@ const CHUNK_UNITS = 8;
  */
 export class Terrain {
   readonly group = new Group();
+  /** The surface with its cut-outs (the builders' planks, the cutaway window). */
   readonly material: Material = terrainMaterial();
+  /** The same surface never cut out, far cheaper to draw: what most batches use (`cutAround`). */
+  readonly solidMaterial: Material = this.material.userData.solid as Material;
+  /** Whether `cutAround` has been called (until then, every batch is drawn with the cut-outs). */
+  private cutting = false;
   private meshes = new Map<number, Mesh>();
   private batches = new Map<number, Mesh>();
   /** The field's size in chunks (to find a chunk's batch); set from the first bake. */
@@ -51,39 +56,87 @@ export class Terrain {
   /** Called after every full bake (the first and each `reload`) with its chunk data. */
   onBaked: ((chunks: ChunkMesh[]) => void) | null = null;
   ready: Promise<void>;
-  /** Who waits for the bakes asked for so far, in order (the worker answers them in order). */
-  private waiting: ((chunks: ChunkMesh[]) => void)[] = [];
-  /** The last batch of chunk meshes (a full bake's, when "baked" follows it). */
-  private lastMeshes: ChunkMesh[] = [];
+  /**
+   * The full loads being meshed (the first, or a `reload`), by id: their chunk meshes so far, how
+   * many workers are still meshing a share of them, and who waits for them.
+   */
+  private loads = new Map<number, { meshes: ChunkMesh[]; parts: number; done: (chunks: ChunkMesh[]) => void }>();
+  private nextLoad = 0;
+  /** Workers meshing a share of the first load (gone once they're done). */
+  private helpers = new Set<Worker>();
 
   /** Drawn as the other phase's watercolor ghost (echo levels). */
   private ghostMat: Material | null = null;
   ghost = false;
 
-  constructor(fieldBytes: Uint8Array, otherBytes?: Uint8Array, rootTop = -Infinity) {
+  /**
+   * The baked field this terrain shows, as baked (never edited since), if the caller said which
+   * (`source`): reloading it is pointless (`shows`).
+   */
+  private source: Uint8Array | null;
+
+  /** `source`: the bytes `fieldBytes` is a copy of (see `shows`). */
+  constructor(fieldBytes: Uint8Array, otherBytes?: Uint8Array, rootTop = -Infinity, source?: Uint8Array) {
     this.rootTop = rootTop;
-    this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-    this.ready = new Promise((res) => this.waiting.push(() => res()));
-    this.worker.onmessage = (ev) => {
-      const msg = ev.data;
-      if (msg.type === "meshes") {
-        this.dims = msg.dims as [number, number, number];
-        this.oy = (msg.oy as number | undefined) ?? 0;
-        if (!this.initial.length) this.initial = (msg.meshes as ChunkMesh[]).map((m) => ({ ...m, positions: m.positions.slice(), normals: m.normals.slice(), mats: m.mats.slice(), indices: m.indices.slice() }));
-        this.lastMeshes = msg.meshes as ChunkMesh[];
-        this.apply(msg.meshes as ChunkMesh[]);
+    this.source = otherBytes ? null : (source ?? null);
+    this.worker = this.spawn();
+    // A hidden stand-in drawn with each material: the first frame's warm-up (gfx/warmUp.ts)
+    // shows them, so both shaders compile behind the loading screen, whichever batches use which.
+    for (const mat of [this.material, this.solidMaterial]) this.group.add(standIn(mat));
+    // The first meshing is shared out to a few helper workers too (the island's thousand chunks
+    // were half a second on one); the terrain's own worker keeps the field for carving after.
+    const count = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 3));
+    const id = this.nextLoad++;
+    this.ready = new Promise((res) => this.loads.set(id, { meshes: [], parts: count, done: () => res() }));
+    for (let index = 1; index < count; index++) {
+      const own = fieldBytes.slice(), theirs = otherBytes?.slice();
+      const helper = this.spawn();
+      this.helpers.add(helper);
+      helper.postMessage({ type: "meshShare", load: id, share: { index, count }, bytes: own.buffer, otherBytes: theirs?.buffer, rootTop }, [own.buffer, ...(theirs ? [theirs.buffer] : [])]);
+    }
+    this.worker.postMessage({ type: "load", load: id, share: { index: 0, count }, bytes: fieldBytes.buffer, otherBytes: otherBytes?.buffer, rootTop }, [fieldBytes.buffer, ...(otherBytes ? [otherBytes.buffer] : [])]);
+  }
+
+  /** A terrain worker, its answers heard. */
+  private spawn(): Worker {
+    const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    w.onmessage = (ev) => this.hear(ev.data, w);
+    w.onerror = (e) => console.error("[terrain] worker error", e.message);
+    w.onmessageerror = () => console.error("[terrain] worker message error");
+    return w;
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private hear(msg: any, from: Worker) {
+    if (msg.type === "meshes") {
+      this.dims = msg.dims as [number, number, number];
+      this.oy = (msg.oy as number | undefined) ?? 0;
+      // A full load's share waits for the rest (each batch is built once, from all its chunks);
+      // edits show straight away.
+      const load = msg.load !== undefined ? this.loads.get(msg.load as number) : undefined;
+      if (load) load.meshes.push(...(msg.meshes as ChunkMesh[]));
+      else this.apply(msg.meshes as ChunkMesh[]);
+    }
+    if (msg.type === "carved") console.log(`[terrain] carved ${msg.cells} cells, remeshing ${msg.chunks} chunks`);
+    if (msg.type === "baked" || msg.type === "shareDone") {
+      if (msg.type === "baked") console.log(`[terrain] bake ${Math.round(msg.ms[0])} ms, mesh ${Math.round(msg.ms[1])} ms`);
+      else {
+        from.terminate();
+        this.helpers.delete(from);
       }
-      if (msg.type === "carved") console.log(`[terrain] carved ${msg.cells} cells, remeshing ${msg.chunks} chunks`);
-      if (msg.type === "baked") {
-        console.log(`[terrain] bake ${Math.round(msg.ms[0])} ms, mesh ${Math.round(msg.ms[1])} ms`);
-        this.latest = this.lastMeshes;
-        this.waiting.shift()?.(this.latest);
+      const load = this.loads.get(msg.load as number);
+      if (load && --load.parts === 0) {
+        this.loads.delete(msg.load as number);
+        // In chunk order, as one worker would have sent them (the grass and flowers are scattered
+        // over them in this order).
+        load.meshes.sort((a, b) => a.ci - b.ci);
+        this.apply(load.meshes);
+        if (!this.initial.length) this.initial = load.meshes.map((m) => ({ ...m, positions: m.positions.slice(), normals: m.normals.slice(), mats: m.mats.slice(), indices: m.indices.slice() }));
+        this.latest = load.meshes;
+        load.done(this.latest);
         this.onBaked?.(this.latest);
       }
-    };
-    this.worker.onerror = (e) => console.error("[terrain] worker error", e.message);
-    this.worker.onmessageerror = () => console.error("[terrain] worker message error");
-    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer, otherBytes: otherBytes?.buffer, rootTop }, [fieldBytes.buffer, ...(otherBytes ? [otherBytes.buffer] : [])]);
+    }
   }
 
   /** Show this terrain solid, or as a ghost (with the given ghost material). */
@@ -94,6 +147,21 @@ export class Terrain {
       m.material = on && this.ghostMat ? this.ghostMat : this.material;
       m.castShadow = !on && !m.userData.root;
       m.renderOrder = on ? 4 : 0;
+    }
+  }
+
+  /**
+   * Each frame, before drawing: the batches the cutaway window can reach (gfx/cutaway.ts: the
+   * tube of `radius` from the camera toward the focus, above the focus) and those with a plank
+   * in them draw with the cut-outs; every other batch with the solid twin. Same picture.
+   */
+  cutAround(camera: Vector3, focus: Vector3, radius: number, on: boolean) {
+    this.cutting = true;
+    if (this.ghost) return;
+    for (const m of this.batches.values()) {
+      const box = m.geometry.boundingBox!;
+      const cut = m.userData.wood === true || (on && box.max.y > focus.y + 0.1 && tubeReaches(box, camera, focus, radius + 0.25));
+      m.material = cut ? this.material : this.solidMaterial;
     }
   }
 
@@ -179,8 +247,15 @@ export class Terrain {
     }
     g.setIndex(new BufferAttribute(index, 1));
     g.computeBoundingSphere();
+    g.computeBoundingBox();
     const mesh = new Mesh(g, this.ghost && this.ghostMat ? this.ghostMat : this.material);
+    // A builder's plank (wood in the field) is cut out of the mesh: such a batch always needs the cut.
+    const mats = g.getAttribute("matw").array as Float32Array;
+    let wood = false;
+    for (let k = 2; k < mats.length && !wood; k += 4) wood = mats[k]! > 0.35;
+    mesh.userData.wood = wood;
     if (this.ghost) mesh.renderOrder = 4;
+    else if (this.cutting && !wood) mesh.material = this.solidMaterial;
     const [cx, , cz] = this.dims ?? [1, 1, 1];
     const root = this.underLand(Math.floor((parts[0]!.userData.chunk as number) / (cx * cz)));
     mesh.userData.root = root;
@@ -196,17 +271,31 @@ export class Terrain {
    * (`onBaked` hears of it too).
    */
   reload(fieldBytes: Uint8Array, brushes?: unknown[], otherBytes?: Uint8Array, otherBrushes?: unknown[]): Promise<ChunkMesh[]> {
-    const baked = new Promise<ChunkMesh[]>((res) => this.waiting.push(res));
-    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer, brushes, otherBytes: otherBytes?.buffer, otherBrushes, rootTop: this.rootTop }, [fieldBytes.buffer, ...(otherBytes ? [otherBytes.buffer] : [])]);
+    this.source = null;
+    const id = this.nextLoad++;
+    const baked = new Promise<ChunkMesh[]>((res) => this.loads.set(id, { meshes: [], parts: 1, done: res }));
+    this.worker.postMessage({ type: "load", load: id, bytes: fieldBytes.buffer, brushes, otherBytes: otherBytes?.buffer, otherBrushes, rootTop: this.rootTop }, [fieldBytes.buffer, ...(otherBytes ? [otherBytes.buffer] : [])]);
     return baked;
   }
 
   /** Replay the simulation's terrain edits (identical integer brushes → identical mesh). */
   applyBrushes(brushes: unknown[], otherBrushes: unknown[] = []) {
-    if (brushes.length || otherBrushes.length) this.worker.postMessage({ type: "brushes", brushes, otherBrushes });
+    if (!brushes.length && !otherBrushes.length) return;
+    this.source = null;
+    this.worker.postMessage({ type: "brushes", brushes, otherBrushes });
+  }
+
+  /**
+   * Whether this terrain shows exactly the field baked into `bytes` (the very array it was made
+   * from, never edited since): then putting it back as baked (a level's first start, a restart
+   * before anything was dug) needs no reload, which would mesh the whole island again.
+   */
+  shows(bytes: Uint8Array): boolean {
+    return this.source === bytes;
   }
 
   carve(x: number, y: number, z: number, r: number) {
+    this.source = null;
     console.log(`[terrain] carve request ${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)} r${r}`);
     this.worker.postMessage({ type: "carve", x, y, z, r });
   }
@@ -218,7 +307,8 @@ export class Terrain {
   /** Stop the worker and free every mesh and the materials (the ghost one too, if set). */
   dispose() {
     this.worker.terminate();
-    this.waiting = [];
+    for (const w of this.helpers) w.terminate();
+    this.loads.clear();
     this.onBaked = null;
     this.onUpdate = () => {};
     for (const m of this.meshes.values()) m.geometry.dispose();
@@ -228,8 +318,40 @@ export class Terrain {
     }
     this.meshes.clear();
     this.batches.clear();
+    for (const c of [...this.group.children]) (c as Mesh).geometry?.dispose();
     this.material.dispose();
+    this.solidMaterial.dispose();
     this.ghostMat?.dispose();
     this.group.removeFromParent();
   }
+}
+
+/** A hidden, empty mesh drawn with `mat` (one degenerate triangle): for the warm-up only. */
+function standIn(mat: Material): Mesh {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(9), 3));
+  g.setAttribute("normal", new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
+  g.setAttribute("matw", new BufferAttribute(new Float32Array(12), 4));
+  g.setAttribute("bothPhases", new BufferAttribute(new Float32Array(3), 1));
+  g.setIndex([0, 1, 2]);
+  const m = new Mesh(g, mat);
+  m.name = "terrain-warm";
+  m.visible = false;
+  m.castShadow = m.receiveShadow = true;
+  m.raycast = () => {};
+  return m;
+}
+
+const near = new Vector3();
+/** Whether the tube of `r` round the segment from `a` toward `b` (to 0.93 of the way) reaches the box. */
+function tubeReaches(box: Box3, a: Vector3, b: Vector3, r: number): boolean {
+  // The distance from a point on the segment to the box is convex along it: a ternary search.
+  const at = (t: number) => box.distanceToPoint(near.lerpVectors(a, b, t));
+  let lo = 0, hi = 0.93;
+  for (let k = 0; k < 24; k++) {
+    const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+    if (at(m1) <= at(m2)) hi = m2;
+    else lo = m1;
+  }
+  return at((lo + hi) / 2) < r;
 }

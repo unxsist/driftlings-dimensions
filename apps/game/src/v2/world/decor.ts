@@ -1,5 +1,6 @@
-import { Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from "three/webgpu";
-import { loadModel } from "../gfx/assets";
+import { BufferAttribute, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from "three/webgpu";
+import { MeshoptSimplifier } from "meshoptimizer/simplifier";
+import { floats, loadModel } from "../gfx/assets";
 import { color, uniform } from "three/tsl";
 
 
@@ -41,9 +42,36 @@ function instance(proto: Object3D, mats: Matrix4[], shadows: boolean): Group {
 /** Petal colours per world, by the flower kit's material names (e.g. the Meadow's pink bells). */
 export const flowerTint: Record<string, string> = {};
 
+/** How far (a share of each part's size) the scattered flowers' lighter geometry may stray. */
+const FLOWER_ERROR = 0.02;
+
+/**
+ * A flower drawn lighter: the same parts with about a third of their triangles (meshoptimizer,
+ * within `FLOWER_ERROR` of each part's size; vertices, normals and colours as they are). The
+ * scattered flowers are ten thousand or more a level and a few pixels each, so the kit's thousand
+ * triangles a flower were most of the frame's triangles; from the game's cameras the lighter ones
+ * look the same. The buds along the paths, which open up close, keep the full model.
+ */
+async function lighterFlower(proto: Object3D): Promise<Object3D> {
+  await MeshoptSimplifier.ready;
+  const out = proto.clone(true);
+  out.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.isMesh || !m.geometry.index || !MeshoptSimplifier.supported) return;
+    const g = floats(m.geometry.clone());
+    const pos = g.getAttribute("position");
+    const idx = Uint32Array.from(g.index!.array as ArrayLike<number>);
+    const [lean] = MeshoptSimplifier.simplify(idx, pos.array as Float32Array, 3, Math.floor(idx.length / 9) * 3, FLOWER_ERROR, []);
+    if (lean.length >= idx.length) return;
+    g.setIndex(new BufferAttribute(lean, 1));
+    m.geometry = g;
+  });
+  return out;
+}
+
 export async function makeFlowers(spots: { p: Vector3; s: number; kind: number }[]): Promise<Group> {
   const s = await load("/assets/flowers.glb");
-  const kinds = ["flower_a", "flower_b", "flower_c"].map((n) => s.getObjectByName(n)!);
+  const kinds = await Promise.all(["flower_a", "flower_b", "flower_c"].map((n) => lighterFlower(s.getObjectByName(n)!)));
   const g = new Group();
   const q = new Quaternion(), sc = new Vector3();
   kinds.forEach((k, ki) => {

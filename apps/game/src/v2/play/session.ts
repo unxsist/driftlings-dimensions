@@ -284,7 +284,9 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     this.driftlings.reset();
     world.buds.reset();
     this.rewindsLeft = REWINDS;
-    void world.terrain.reload(this.fieldBytes.slice());
+    // (On the first start, and a restart before anything was dug, the island on show is the one
+    // baked: meshing it all again would only cost a hitch.)
+    if (!world.terrain.shows(this.fieldBytes)) void world.terrain.reload(this.fieldBytes.slice());
     hud.setup({ world: worldName(spec.world), name: this.levelName(), driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !this.introShown && this.wantIntro ? undefined : this.levelHint() });
     this.selected = hud.skills[0] ?? null;
     this.selectedAt = performance.now();
@@ -531,7 +533,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     world.grass.setTramplers([]);
     world.grass.clearHoles();
     world.buds.reset();
-    void world.terrain.reload(this.fieldBytes.slice());
+    if (!world.terrain.shows(this.fieldBytes)) void world.terrain.reload(this.fieldBytes.slice());
     disposeObject(
       this.driftlings.group, ...this.driftlings.specimens(), this.entrance.group, ...this.homes.map((h) => h.tree.group),
       this.planks.group, this.arrows.group, this.links.group, ...this.standIns,

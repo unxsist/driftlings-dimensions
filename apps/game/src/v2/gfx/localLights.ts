@@ -1,5 +1,5 @@
 import { AnalyticLightNode, Color, Light, Object3D, PointLight, Vector3, Vector4, type Camera, type ColorRepresentation, type Scene, type WebGPURenderer } from "three/webgpu";
-import { If, Loop, directPointLight, int, positionView, uniform, uniformArray } from "three/tsl";
+import { If, Loop, directPointLight, int, positionView, renderGroup, uniform, uniformArray } from "three/tsl";
 
 /**
  * Point lights for the little lights everywhere (lanterns, signposts, the portal, campfires…).
@@ -20,9 +20,12 @@ export const MAX_LOCAL_LIGHTS = 32;
 /** View-space position + reach (w), and colour × intensity + decay (w), per slot. */
 const posSlots = Array.from({ length: MAX_LOCAL_LIGHTS }, () => new Vector4(0, -9999, 0, 1));
 const colSlots = Array.from({ length: MAX_LOCAL_LIGHTS }, () => new Vector4(0, 0, 0, 2));
-const posNode = uniformArray(posSlots, "vec4");
-const colNode = uniformArray(colSlots, "vec4");
-const countNode = uniform(0, "int");
+// Shared per render, not per object: in three's default (object) group, every lit mesh drawn
+// uploaded both arrays again, every frame (over 500 small buffer writes a frame, more than half
+// of all of them). In the render group they go up once per render pass.
+const posNode = uniformArray(posSlots, "vec4").setGroup(renderGroup);
+const colNode = uniformArray(colSlots, "vec4").setGroup(renderGroup);
+const countNode = uniform(0, "int").setGroup(renderGroup);
 
 const all = new Set<LocalLight>();
 /** `?classiclights`: draw them as ordinary three.js PointLights instead (to compare). */

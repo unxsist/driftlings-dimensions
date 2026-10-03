@@ -167,7 +167,12 @@ export class Post {
       rays.density.value = 0.35;
       rays.maxDensity.value = 0.6;
       rays.distanceAttenuation.value = 1.2;
-      const shafts = keep(bilateralBlur(rays)).getTextureNode();
+      // Blur the shafts' own small texture, in steps of one screen pixel (the footprint a
+      // full-resolution blur had). Handed the node itself, the blur copied it into a texture at the
+      // screen's full resolution and blurred that (two full-retina passes, ~2 ms a frame), and the
+      // copy can't take the blur's horizontal pass back (the console's "rtt()" error every frame),
+      // so only the vertical one ever showed.
+      const shafts = keep(bilateralBlur(rays.getTextureNode(), float(rays.resolutionScale))).getTextureNode();
       lit = lit.add(vec4(vec3(1.0, 0.78, 0.5).mul(shafts.r.mul(look.godrays).mul(float(1).sub(look.close.mul(0.6))).mul(0.55)), 0));
     }
     // What blooms: the scene, minus any invalid or absurd pixel. With MSAA a stray sample now and
@@ -185,7 +190,9 @@ export class Post {
     if (c.dof === "tilt") {
       // Tilt-shift: a sharp band around focusY, two blur levels outside it (the miniature look).
       const soft = keep(gaussianBlur(withBloom, vec2(1, 1), 3));
-      const heavy = keep(gaussianBlur(withBloom, vec2(1, 1), 9));
+      // The heavy one at half resolution, in half steps: the same blur on screen (41 taps a pixel
+      // and pass), for a quarter of the pixels.
+      const heavy = keep(gaussianBlur(withBloom, vec2(0.5, 0.5), 9, { resolutionScale: 0.5 }));
       const dist = abs(screenUV.y.sub(look.focusY));
       const m1 = smoothstep(look.tiltBand, look.tiltBand.add(0.12), dist).mul(look.tilt);
       const m2 = smoothstep(look.tiltBand.add(0.1), look.tiltBand.add(0.38), dist).mul(look.tilt);

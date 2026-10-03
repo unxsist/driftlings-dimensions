@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CELL, DensityField, Mat, SUB, bake, carveSphere, icos, isin, isqrt, meshChunk, sdSphere } from "../src";
+import { CELL, DensityField, Mat, SUB, bake, carveSphere, icos, isin, isqrt, joinShares, meshChunk, sdSphere, sharedChunks } from "../src";
 
 describe("fixed", () => {
   it("isqrt matches floor(sqrt)", () => {
@@ -27,6 +27,19 @@ describe("field", () => {
     for (let i = 0; i < mesh.positions.length; i += 3) {
       const r = Math.hypot(mesh.positions[i]! - 4, mesh.positions[i + 1]! - 4, mesh.positions[i + 2]! - 4);
       expect(Math.abs(r - 2.5)).toBeLessThan(CELL * 0.6);
+    }
+  });
+
+  it("a bake in shares, put back together, is the whole bake to the byte", () => {
+    // Big enough for many chunk lines, a surface in most, and a floor below zero.
+    const scene = { size: [24, 20, 20] as [number, number, number], floor: -6, fineBelow: 2, sdf: (x: number, y: number, z: number) => Math.min(sdSphere(x, y, z, 12, 6, 10, 8), sdSphere(x, y, z, 5, -2, 6, 3)), material: (_x: number, y: number) => (y > 8 ? Mat.SOIL : Mat.STONE) };
+    const whole = bake(scene);
+    for (const count of [2, 3, 5]) {
+      const chunks = Array.from({ length: count }, (_, index) => sharedChunks(bake(scene, { index, count }), { index, count })).flat();
+      expect(chunks.length).toBe(whole.rawChunks().length);
+      const joined = joinShares(whole, chunks);
+      expect(joined.hash()).toBe(whole.hash());
+      expect(serializeField(joined, false)).toEqual(serializeField(whole, false));
     }
   });
 

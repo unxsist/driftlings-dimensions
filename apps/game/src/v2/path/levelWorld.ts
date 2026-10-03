@@ -2,6 +2,7 @@ import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeM
 import { LocalLight } from "../gfx/localLights";
 import { color, sin, time, uniform } from "three/tsl";
 import { BASE_Y, CAMPAIGN3, generate, parseSpec, type Generated } from "@driftlings/levels3";
+import { joinShares, serializeField, type BakedChunk } from "@driftlings/field";
 import type { WorldDef } from "../world/worldDefs";
 import { makeStream } from "../world/water";
 import { Mist } from "../world/particles";
@@ -53,15 +54,19 @@ async function bakedField(name: string, text: string): Promise<Uint8Array> {
   const key = `${name}:${hashText(text)}:${__BUILD_ID__}`;
   const cached = import.meta.env.DEV ? null : await idb("get", key);
   if (cached) return cached;
-  const bytes = await new Promise<Uint8Array>((resolve, reject) => {
+  // Baked in shares, one worker each, in parallel (the deep roots made a whole bake take up to
+  // four seconds); the shares put together are the whole bake to the byte.
+  const count = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 2));
+  const shares = await Promise.all(Array.from({ length: count }, (_, index) => new Promise<{ dims: { nx: number; ny: number; nz: number; oy: number }; chunks: BakedChunk[] }>((resolve, reject) => {
     const w = new Worker(new URL("../terrain/bakeWorker.ts", import.meta.url), { type: "module" });
     w.onmessage = (ev) => {
-      resolve(ev.data as Uint8Array);
+      resolve(ev.data);
       w.terminate();
     };
     w.onerror = (e) => reject(new Error(e.message));
-    w.postMessage({ text });
-  });
+    w.postMessage({ text, share: { index, count } });
+  })));
+  const bytes = serializeField(joinShares(shares[0]!.dims, shares.flatMap((s) => s.chunks)), false);
   if (!import.meta.env.DEV) void idb("put", key, bytes.slice());
   return bytes;
 }

@@ -1,6 +1,6 @@
 import { cutaway, cutawayMaskAt, cutawayOpacity } from "../gfx/cutaway";
 import { grassGlow, palette } from "./theme";
-import { fade } from "../gfx/tslUtil";
+import { cutOut, fade } from "../gfx/tslUtil";
 import {
   BufferAttribute, DataTexture, DoubleSide, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, StorageInstancedBufferAttribute, Vector3, Vector4, type ComputeNode, type WebGPURenderer,
 } from "three/webgpu";
@@ -157,7 +157,7 @@ export class Grass {
     // WebGPU the compute pass does it per blade, above).
     if (!gpuCompute) {
       mat.opacityNode = cutawayOpacity();
-      mat.alphaTest = 0.5;
+      cutOut(mat, 0.5);
     }
     // Soft upward normal so blades light like a field rather than paper strips.
     const dbg = new URLSearchParams(location.search).get("gdbg");

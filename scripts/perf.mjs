@@ -1,6 +1,6 @@
 // Performance harness: load time and frame times (CPU and GPU, uncapped) for the menu, the galaxy
 // and three levels, per graphics preset, read from the game's stats (window.__perf, gfx/stats.ts).
-//   node scripts/perf.mjs <label> [--presets ultra,high,low] [--scenes menu,galaxy,l1,l5,l8] [--shots] [--set key=value,…] [--eval "js run once the scene is ready"] [--query "a=1&b"]
+//   node scripts/perf.mjs <label> [--presets ultra,high,medium,low] [--scenes menu,galaxy,l1,l5,l8,cloud,village,cove,title][--shots] [--set key=value,…] [--eval "js run once the scene is ready"] [--query "a=1&b"]
 //   node scripts/perf.mjs --compare <before> <after>
 // Results go to docs/perf/<label>.json (and docs/perf/shots/<label>/ with --shots).
 // Needs the dev server on :5173 (or BASE=http://localhost:<port>). Don't edit source files while it runs (HMR reloads the page).
@@ -18,6 +18,7 @@ const opt = (k, d) => {
 // Graphics presets as in apps/game/src/v2/ui/settings.ts (PRESETS).
 const PRESETS = {
   low: { renderScale: 0.7, upscaler: "fsr", antialias: "fxaa", shadows: "low", softShadows: false, ao: false, bloom: 0.55, dof: "off", dofStrength: 1, godrays: 0, vignette: 0.45, sharpen: 0.25, grass: 0.35 },
+  medium: { renderScale: 0.85, upscaler: "fsr", antialias: "smaa", shadows: "medium", softShadows: false, ao: false, bloom: 0.7, dof: "tilt", dofStrength: 0.8, godrays: 0.25, vignette: 0.5, sharpen: 0.15, grass: 0.7 },
   high: { renderScale: 1, upscaler: "fsr", antialias: "smaa", shadows: "high", softShadows: true, ao: true, bloom: 0.75, dof: "tilt", dofStrength: 1, godrays: 0.35, vignette: 0.55, sharpen: 0, grass: 1 },
   ultra: { renderScale: 1, upscaler: "fsr", antialias: "taa", shadows: "ultra", softShadows: true, ao: true, bloom: 0.8, dof: "tilt", dofStrength: 1, godrays: 0.45, vignette: 0.55, sharpen: 0.1, grass: 1.4 },
 };
@@ -29,23 +30,28 @@ const SCENES = {
   l8: { path: "/play.html?level=lantern-glade", ready: "window.__v2 && window.__v2.sim" },
   cloud: { path: "/play.html?level=temple-of-winds", ready: "window.__v2 && window.__v2.sim" },
   village: { path: "/play.html?level=glowcap-village", ready: "window.__v2 && window.__v2.sim" },
+  cove: { path: "/play.html?level=cove-coral-crown", ready: "window.__v2 && window.__v2.sim" },
+  // The main menu's island played as a level (the menu scene shows it behind the menu).
+  title: { path: "/play.html?file=title-island", ready: "window.__v2 && window.__v2.sim" },
 };
 
 function compare(a, b) {
   const A = JSON.parse(readFileSync(`${OUT}/${a}.json`, "utf8")), B = JSON.parse(readFileSync(`${OUT}/${b}.json`, "utf8"));
   const pct = (x, y) => (x ? `${(((y - x) / x) * 100).toFixed(0)}%`.padStart(5) : "  n/a");
   const f = (v) => (v == null ? "  -  " : v.toFixed(1).padStart(6));
-  console.log(`${"scene".padEnd(14)} ${"load s".padStart(14)}  ${"cpu ms".padStart(22)}  ${"gpu ms".padStart(22)}  ${"frame p95".padStart(22)}  draws`);
+  console.log(`${"scene".padEnd(14)} ${"fps".padStart(18)}  ${"load s".padStart(14)}  ${"cpu ms".padStart(20)}  ${"gpu ms".padStart(20)}  ${"frame p95".padStart(20)}  ${"draws".padStart(9)}  tris (M)`);
   for (const k of Object.keys(B)) {
     const x = A[k], y = B[k];
     if (!x || !y) continue;
     const row = [
       k.padEnd(14),
+      `${f(x.fps)}→${f(y.fps)} ${pct(x.fps, y.fps)}`,
       `${f(x.firstFrame / 1000)}→${f(y.firstFrame / 1000)}`,
       `${f(x.cpu.median)}→${f(y.cpu.median)} ${pct(x.cpu.median, y.cpu.median)}`,
       `${f(x.gpu?.median)}→${f(y.gpu?.median)} ${pct(x.gpu?.median, y.gpu?.median)}`,
       `${f(x.frame.p95)}→${f(y.frame.p95)} ${pct(x.frame.p95, y.frame.p95)}`,
-      `${x.drawCalls}→${y.drawCalls}`,
+      `${String(x.drawCalls).padStart(4)}→${String(y.drawCalls).padEnd(4)}`,
+      `${(x.triangles / 1e6).toFixed(1)}→${(y.triangles / 1e6).toFixed(1)}`,
     ];
     console.log(row.join("  "));
     const sa = `${OUT}/shots/${a}/${k}.jpg`, sb = `${OUT}/shots/${b}/${k}.jpg`;

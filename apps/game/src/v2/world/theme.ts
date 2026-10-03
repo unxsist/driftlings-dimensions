@@ -101,8 +101,9 @@ export const THEMES: Record<ThemeId, Theme> = {
   meadow: {
     id: "meadow", name: "The Meadow", tod: 0.42,
     sky: { dusk: { zen: "#2a2070", mid: "#b05ab0", hor: "#ff8a6a" }, day: { zen: "#b09ae0", mid: "#ffbc96", hor: "#ffe2b0" }, below: "#e0b4b4",
-      // Clear and vivid (the title island): no warm horizon, which would mix with the blue to grey.
-      noon: { zen: "#2f6cf0", mid: "#4ca0ff", hor: "#a6e0ff", below: "#8aa8fa", fog: "#8cc4ff", cloudLit: "#fff4f6", cloudShade: "#a29cf4", sun: "#fff2dc" } },
+      // Clear and vivid (the title island): no warm horizon, which would mix with the blue to grey,
+      // and deep enough that the tone mapping's paling of bright colours still leaves a blue sky.
+      noon: { zen: "#1f50e6", mid: "#2f86ff", hor: "#45a8ff", below: "#4c66f2", fog: "#5c9eff", cloudLit: "#fff0f6", cloudShade: "#7c70f0", sun: "#fff2dc" } },
     hemi: ["#ffe2c4", "#6e4a8a"], hemiK: 0.9, sunK: 1.2, sunColor: "#ffb870", night: false,
     colors: MEADOW_COLORS, stoneMoss: 0.85, trees: "oak", rockTint: "#ffffff", mushroomGlow: 0,
     butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 0.8, grassGlow: 0, grassK: 1, pathDirt: 1, cliffStone: 1, flowerK: 2.2, flowerSize: 1.7, flowerTint: { bell_blue: "#f08cb4" },

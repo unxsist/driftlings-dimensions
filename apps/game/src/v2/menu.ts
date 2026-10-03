@@ -1,5 +1,5 @@
 import "./menu.css";
-import { Box3, MathUtils, Vector3 } from "three/webgpu";
+import { Box3, Vector3 } from "three/webgpu";
 import { PathSim } from "@driftlings/pathsim";
 import { createRenderer } from "./gfx/renderer";
 import { buildWorld } from "./world/world";
@@ -22,6 +22,7 @@ import { preload } from "./gfx/assets";
 import { worldModels } from "./world/themeDecor";
 import { themeOf } from "./world/theme";
 import { initNet } from "./net";
+import { MenuView, type ViewAngle } from "./menuView";
 
 // A sign-in link may come back here (#auth=…): finish it, and send any queued runs.
 void initNet();
@@ -62,94 +63,32 @@ const driftlings = await driftlingsP;
 world.scene.add(driftlings.group);
 const { entrance, homes } = await stageLevel(world.scene, level);
 driftlings.exitHub = homes[0]?.tree.hub ?? null;
-/** How the island is framed in the room the menu leaves free (see fitMenu and frameView). */
-interface Framing {
-  /** The ground spot the view is built round. */
-  heart: [number, number];
-  /** How far round it (world units, each side) the free room must show. */
-  reach: number;
-}
 /**
- * The view: from the south-west, square on to the portal, the camera swaying a little to and fro.
- * Side by side, the whole island floats in the room the menu leaves free, under the logo and left
- * of the signpost: the lantern-tree home on the left, the portal in the middle, the friends round
- * the fire in front, with the sky and its far islands above. Stacked on an upright screen there's
- * no such room: the portal and the fire stand behind the signpost, the meadow round it.
+ * The view: from the south-west, square on to the portal, swaying a little to and fro. It frames
+ * the island's subjects (MenuView) in the room the menu leaves free: the lantern-tree home on the
+ * left, the portal right of it with the friends round the fire beside it, Driftlings walking out
+ * past them, and the sky with its far islands above. On a screen too narrow for that, it looks
+ * from the west instead, where the home stands in front of the portal.
  */
-const VIEW = {
-  yaw: -0.6, sway: 0.1, pitch: -0.08,
-  wide: { heart: [24, 26], reach: 16 } as Framing,
-  stacked: { heart: [27, 25], reach: 10 } as Framing,
-};
-const fireAt = new Vector3(22.5, def.heightAt(22.5, 31), 31);
+const ANGLE: ViewAngle = { yaws: [-0.6, -1.25], sway: 0.13, pitch: 0.42 };
+/** How far the mouse turns the view each way (radians), within the sway. */
+const NUDGE = 0.03;
+// The campfire glade: by the portal, in the path's curve (the level's clearing, levelWorld.ts).
+const fireAt = new Vector3(29.3, def.heightAt(29.3, 21.5), 21.5);
 const fire = new Campfire(fireAt);
 fire.group.scale.setScalar(1.5);
 world.scene.add(fire.group);
 // Friends round the fire, the camera's side left open so the flames show.
-const friends = new CampfireFriends(await DriftlingParade.load("/assets/driftling.glb"), fireAt, def.heightAt, { count: 4, radius: 1.7, open: VIEW.yaw });
+const friends = new CampfireFriends(await DriftlingParade.load("/assets/driftling.glb"), fireAt, def.heightAt, { count: 4, radius: 1.7, open: ANGLE.yaws[0] });
 world.scene.add(friends.group);
-
-/**
- * The free room: the framing for this layout, its centre across the screen (-1 … 1), its share
- * of the width, and (side by side) the band under the logo, in px: the island stays between them.
- */
-const room = { at: VIEW.wide, mid: 0, share: 1, top: 0, bottom: 0 };
-/** Where the heart sits up the screen (-1 … 1): set by frameView. */
-let rise = 0;
-/** How wide the view is at the focus (world units, each side) at a zoom, on this screen (the rig's own curves). */
-function halfWidthAt(zoom: number) {
-  const dist = MathUtils.lerp(78, 4.2, Math.pow(zoom, 0.7));
-  const fov = MathUtils.degToRad(MathUtils.lerp(30, 42, zoom));
-  return dist * Math.tan(fov / 2) * (innerWidth / innerHeight);
-}
-/** The zoom that shows `half` world units each side of the focus. */
-function zoomFor(half: number) {
-  let lo = 0.02, hi = 0.6;
-  for (let i = 0; i < 24; i++) {
-    const z = (lo + hi) / 2;
-    if (halfWidthAt(z) > half) lo = z;
-    else hi = z;
-  }
-  return lo;
-}
-const heart = new Vector3();
-/** Where the camera aims at a yaw: off the heart, across and up, so the heart sits in the free room. */
-function focusFor(yaw: number) {
-  const [x, z] = room.at.heart;
-  const w = halfWidthAt(rig.zoomGoal), across = -room.mid * w, up = -rise * w * (innerHeight / innerWidth);
-  return heart.set(x + Math.cos(yaw) * across, def.heightAt(x, z) + 1.5 + up, z - Math.sin(yaw) * across);
-}
-const seen = new Vector3();
-const portalAt = entrance.group.position.clone().setY(entrance.group.position.y + 1.5);
-/** The island's tallest thing (the top of the home tree's crown) and its front (the friends round the fire). */
-const homeBox = homes[0] ? new Box3().setFromObject(homes[0].tree.group) : new Box3().setFromCenterAndSize(portalAt, new Vector3(1, 4, 1));
-const crownAt = homeBox.getCenter(new Vector3()).setY(homeBox.max.y);
-const frontAt = fireAt.clone().add(new Vector3(Math.sin(VIEW.yaw), 0.6, Math.cos(VIEW.yaw)).multiplyScalar(2));
-/** How far down the screen a point is (0 top … 1 bottom). */
-const screenY = (p: Vector3) => 0.5 - seen.copy(p).project(rig.camera).y / 2;
-/**
- * Zoom so the heart's reach fills the free room, and (side by side) so the island, from the
- * crown of the home tree to the friends round the fire, fits the band under the logo, then set it
- * in the middle of that band. Measured with the camera set where it will look.
- */
-function frameView() {
-  let half = room.at.reach / room.share;
-  rise = room.top ? 0 : -0.15;
-  rig.yaw = VIEW.yaw;
-  rig.pitchBias = VIEW.pitch;
-  for (let i = 0; i < 6; i++) {
-    rig.zoom = rig.zoomGoal = zoomFor(half);
-    if (!room.top) return;
-    rig.goal.copy(focusFor(VIEW.yaw));
-    rig.update(10);
-    rig.camera.updateMatrixWorld();
-    const top = screenY(crownAt) * innerHeight, bottom = screenY(frontAt) * innerHeight;
-    // Too tall for the band: step back. Either way, to the band's middle.
-    half *= Math.max(1, (bottom - top) / (room.bottom - room.top));
-    rise -= ((room.top + room.bottom) / 2 - (top + bottom) / 2) / innerHeight * 2;
-  }
-}
-let yaw = VIEW.yaw;
+/** What the view keeps whole and in the clear: the home tree, the portal, and the friends round the fire. */
+const subjects = [
+  ...homes.map((h) => h.tree.group),
+  entrance.group,
+  new Box3().setFromCenterAndSize(fireAt.clone().setY(fireAt.y + 0.5), new Vector3(4.2, 1.2, 4.2)),
+];
+const frame = new MenuView(rig, subjects, ANGLE);
+let yaw = frame.yaw;
 let drift = 0;
 
 let sim = new PathSim(level, 1);
@@ -276,16 +215,13 @@ function fitMenu() {
   const fork = straight < 0.62 && forked > straight;
   way.classList.toggle("fork", fork);
   way.style.setProperty("--fit", String(fork ? forked : straight));
-  // The free room for the island: between the logo and the signpost, or round a centred signpost.
-  const post = way.getBoundingClientRect();
-  if (stacked.matches) Object.assign(room, { at: VIEW.stacked, mid: 0, share: 1, top: 0, bottom: 0 });
-  else Object.assign(room, { at: VIEW.wide, mid: (t.right + post.left) / innerWidth - 1, share: post.left / innerWidth, top: t.bottom + 8, bottom: innerHeight * 0.95 });
-  frameView();
+  // The room the menu leaves the island: under the logo, or (if that's roomier) between the logo
+  // and the signpost; stacked, everywhere under the logo, round the signpost.
+  const post = way.getBoundingClientRect(), m = 16;
+  if (stacked.matches) frame.fit({ left: m, top: t.bottom + m, right: innerWidth - m, bottom: innerHeight - m });
+  else frame.fit({ left: m, top: t.bottom + m, right: post.left - m, bottom: innerHeight - m }, { left: t.right + m, top: m, right: post.left - m, bottom: innerHeight - m });
 }
 fitMenu();
-rig.goal.copy(focusFor(yaw));
-rig.target.copy(rig.goal);
-rig.pitchBias = VIEW.pitch;
 addEventListener("resize", fitMenu);
 void document.fonts?.ready.then(fitMenu);
 tagOf("play")!.focus();
@@ -338,7 +274,7 @@ addEventListener("pointermove", (e: PointerEvent) => {
 });
 const still = () => settings().access.reduceMotion;
 (window as unknown as Record<string, unknown>).__menu = {
-  world, rig, view: VIEW, entrance, homes, fireAt, fitMenu,
+  world, rig, view: ANGLE, frame, entrance, homes, fireAt, fire, friends, ground: def.heightAt, fitMenu,
   get sim() { return sim; },
   get drift() { return drift; },
   set drift(v: number) { drift = v; },
@@ -372,16 +308,17 @@ renderer.setAnimationLoop(() => {
     view.sync();
     if (sim.finished || sim.stats.saved >= level.driftlings - 2) again();
   }
-  // A slow sway to and fro, the home staying on the left and the portal right of it.
+  // A slow sway to and fro (the mouse nudges it a little more), the home staying on the left and
+  // the portal right of it.
   if (!still()) drift += dt;
-  yaw = Math.sin(drift * 0.07) * VIEW.sway + VIEW.yaw;
-  rig.yaw = yaw + mouse.x * 0.06;
-  rig.goal.copy(focusFor(rig.yaw));
-  rig.pitchBias = VIEW.pitch - mouse.y * 0.03;
-  // The tilt-shift's sharp band: from the portal down to the friends round the fire.
-  const portalY = screenY(portalAt), fireY = screenY(fireAt);
-  world.look.focusY.value = (portalY + fireY) / 2;
-  world.look.tiltBand.value = Math.max(0.13, Math.abs(fireY - portalY) / 2 + 0.03);
+  yaw = Math.sin(drift * 0.07) * (ANGLE.sway - NUDGE) + frame.yaw;
+  rig.yaw = yaw + mouse.x * NUDGE * 2;
+  rig.goal.copy(frame.focus(rig.yaw));
+  rig.pitchBias = frame.pitchBias() - mouse.y * 0.03;
+  // The tilt-shift's sharp band: over the home, the portal and the fire.
+  const sharp = frame.extent();
+  world.look.focusY.value = (sharp.top + sharp.bottom) / 2 / innerHeight;
+  world.look.tiltBand.value = Math.max(0.13, (sharp.bottom - sharp.top) / 2 / innerHeight + 0.02);
   driftlings.update(view, Math.min(1, acc / DT), t, dt, 1);
   world.update(t, dt, driftlings.positions(), { x: 2, y: 2 } as never);
   entrance.update(t, dt, rig.camera.position);

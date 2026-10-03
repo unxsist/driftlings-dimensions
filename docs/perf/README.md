@@ -105,6 +105,12 @@ Models went from 9.4 MB to 4.2 MB.
   pixel. The shading matches three's point lights (checked against `?classiclights`). Lights cost
   about 0.5 ms on ultra now, against about 5 ms before, and lights coming and going never
   recompile anything.
+- **Homesteads and lush rims** (`world/homestead.ts`, the clutter kit): a couple of hundred
+  shrubs, ferns, ivy curtains and bits of clutter per Meadow level cost +9 draw calls in all. The
+  clutter kit keeps its colours in the vertex colours, so everything shares three materials and
+  merges into five meshes (four of them cast shadows). On Brookside Stroll that is about 350k
+  triangles in the main pass and 140k in the shadow pass, about 3% of the frame's 15.5M. No new
+  shaders mid-game (`hitch.mjs`: 0). `?homestead=0` leaves them out, to compare.
 - **Galaxy:**
   - Each world's island parts are merged into one mesh per material, and they bob in the vertex
     shader on each island's own phase. Draw calls went from 730 to 326.

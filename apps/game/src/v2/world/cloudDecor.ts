@@ -6,6 +6,7 @@ import { mergeStatic } from "../gfx/mergeStatic";
 import { settings } from "../ui/settings";
 import { makePetals } from "./petals";
 import type { Landmarks } from "./village";
+import type { Standing } from "./homestead";
 import type { WorldDef } from "./worldDefs";
 
 /**
@@ -26,6 +27,15 @@ export interface CloudDecor {
   update(dt: number): void;
 }
 
+/** Ground each part covers (radius at scale 1), for what's placed after to keep clear of. */
+const ROOM: Record<string, number> = {
+  rotunda: 1.9, colonnade: 3.2, temple_gate: 2.0, bell_tower: 1.4, turbine: 1.2, balloon_tether: 0.8, pergola: 1.9, weather_vane: 0.6,
+  vine_wall: 1.6, fountain: 1.6, mosaic_floor: 1.9, sky_dock: 1.6, dock_crates: 1.0, dock_lamp_post: 0.5, topiary_cypress: 0.5,
+  topiary_ball: 0.4, planter_urn: 0.5, flower_bed: 0.85, statue_driftling: 0.75, cloud_bush: 0.8, sundial: 0.45, flower_pots: 0.6,
+  blossom_tree: 1.1, marble_bench: 1.0, brazier: 0.45, hedge: 1.1, banner_silk: 0.6, banner_sky: 0.6, chime_post: 0.5, prayer_flags: 0.5,
+  pennant_string: 0.5,
+};
+
 /** Lights for the whole garden (warm flames). */
 const MAX_LIGHTS = 3;
 /**
@@ -34,7 +44,12 @@ const MAX_LIGHTS = 3;
  */
 const VIEW = { x: Math.sin(0.8), z: Math.cos(0.8) };
 
-export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDist: (x: number, z: number) => number, marks?: Landmarks): Promise<CloudDecor | null> {
+/**
+ * Dress a Cloud Sea island. `standing`: what already stands on it (trees, rocks, the scatter, the
+ * level's props): the gardens keep clear of it, and add their own footprints to it (the homesteads,
+ * world/homestead.ts, come after and keep clear of them).
+ */
+export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDist: (x: number, z: number) => number, marks?: Landmarks, standing: Standing[] = []): Promise<CloudDecor | null> {
   const parts = await loadKit("cloud");
   if (!["rotunda", "banner_silk", "pennant_string"].some((n) => parts.has(n))) return null;
   const g = new Group();
@@ -54,6 +69,11 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
   const taken: { x: number; z: number; r: number }[] = def.trees.map(([x, z]) => ({ x, z, r: 1.6 }));
   for (const h of homes) taken.push({ x: h.x, z: h.z, r: 3.4 });
   for (const n of nodes) taken.push({ x: n.x, z: n.z, r: 1.2 });
+  for (const s of standing) taken.push({ x: s.x, z: s.z, r: s.r * 0.8 });
+  // Every way the Driftlings go (lifts and gusts too), the portals, the level's own set pieces.
+  for (const w of marks?.ways ?? []) taken.push({ x: w.x, z: w.z, r: 1.2 });
+  for (const e of marks?.entrances ?? []) taken.push({ x: e.x, z: e.z, r: 2.6 });
+  for (const [x, z, r] of def.clearings ?? []) taken.push({ x, z, r });
   const free = (x: number, z: number, r: number) => taken.every((t) => Math.hypot(t.x - x, t.z - z) > t.r + r);
   /** Which way the nearest path lies from here (a unit vector in x, z). */
   const towardPath = (x: number, z: number) => {
@@ -96,6 +116,7 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
     o.scale.setScalar(s);
     g.add(o);
     placed.push(`${name} ${x.toFixed(1)},${z.toFixed(1)}`);
+    standing.push({ name, x, z, r: (ROOM[name] ?? 0.8) * s });
     if (name === "brazier") flames.push(new Vector3(x, o.position.y + 1.45 * s, z));
     return o;
   };
@@ -241,6 +262,7 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
     g.add(o);
     strung.push(p.clone());
     taken.push({ x: a[0], z: a[1], r: 0.5 }, { x: b[0], z: b[1], r: 0.5 });
+    standing.push({ name: "pennant_string", x: a[0], z: a[1], r: 0.5 }, { name: "pennant_string", x: b[0], z: b[1], r: 0.5 });
   }
   let banners = 0, side = 1;
   const flown: Vector3[] = [];
@@ -272,6 +294,7 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
       if (!onLand(ex, ez) || pathDist(ex, ez) < 1.4 || !free(ex, ez, 0.5)) continue;
       add("prayer_flags", x, z, Math.atan2(-t.z, t.x));
       taken.push({ x: ex, z: ez, r: 0.6 }, { x: (x + ex) / 2, z: (z + ez) / 2, r: 1.4 });
+      standing.push({ name: "prayer_flags", x: ex, z: ez, r: 0.5 }, { name: "prayer_flags", x: (x + ex) / 2, z: (z + ez) / 2, r: 1.4 });
     } else add("chime_post", x, z, facePath(x, z) + Math.PI / 2, 1);
     taken.push({ x, z, r: 0.8 });
     flown.push(p.clone());

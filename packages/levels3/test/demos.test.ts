@@ -74,6 +74,11 @@ const SHOWS: Record<DemoKey, { check: (r: Run) => boolean; lost?: number }> = {
   } },
   // Only the kite-bearers ride; the others walk home another way.
   updraft: { check: (r) => of(r, "soar").length === 2 && r.sim.stats.saved === r.c.level.driftlings },
+  // Coral Cove. The sea comes in (washing back whoever's out on the bar) and goes out again, and
+  // everyone waits on the shore for it.
+  tide: { check: (r) => of(r, "tide").some((e) => e.high) && of(r, "tide").some((e) => !e.high) && of(r, "wash").length >= 1 && of(r, "wait").length >= 3 },
+  // The raft-bearers paddle over; the others walk round.
+  raft: { check: (r) => of(r, "paddle").length === 2 && of(r, "ashore").length === 2 && r.sim.stats.saved === r.c.level.driftlings },
 };
 
 describe("teaching demos", () => {

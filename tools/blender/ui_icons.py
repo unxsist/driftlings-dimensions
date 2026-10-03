@@ -1,6 +1,6 @@
 """Icons for the felt discs, rendered (docs/art/ref/ui-hud-lantern-felt.png): the skills as little
 3D objects in wood, steel and felt (a signpost, a plank bridge, a pickaxe, a shovel, an umbrella, a
-bomb, a rope coil, a wisp, a lantern, a prism and a kite), and the buttons as sewn-on felt
+bomb, a rope coil, a wisp, a lantern, a prism, a kite and a raft), and the buttons as sewn-on felt
 appliqué (gear, map, pause, play, home, speed, rewind, restart, nuke, back, check, plus, minus,
 planet, book, hammer).
 
@@ -423,6 +423,58 @@ def icon_kite():
     shoot("icon_kite")
 
 
+def icon_raft():
+    """A little raft of lashed logs (the Raft skill): honey and bamboo logs bound with rope, a paddle laid across
+    it with a coral tip, a tiny coral pennant on a stick at the back."""
+    scene()
+    w1 = wood()
+    w2 = wood("pale", "#f3dcae", "#e2bf86", "#bb8f58")
+    bam = wood("bamboo", "#f6d98a", "#e2b85c", "#b48c3e")
+    rm = rope_mat()
+    node_m = pbr("node", srgb("#b8893a"), rough=0.7)
+    ys = [-0.5, -0.25, 0.0, 0.25, 0.5]
+    for i, y in enumerate(ys):
+        m = (w1, bam, w2, bam, w1)[i]
+        L = 1.62 + (0.07 if i % 2 else -0.03)
+        x0 = -L / 2 + (0.05 if i % 2 else -0.04)
+        tube(f"log{i}", [Vector((x0, y, 0)), Vector((x0 + L, y, 0))], 0.122, m, res=2)
+        if m is bam:   # bamboo nodes
+            for k in range(1, 4):
+                x = x0 + L * k / 4
+                r = tube(f"node{i}{k}", [Vector((x - 0.012, y, 0)), Vector((x + 0.012, y, 0))], 0.132, node_m, res=2)
+    # rope lashings woven over the logs, near each end
+    for x in (-0.52, 0.52):
+        pts = [Vector((x, -0.68, -0.02))]
+        for i, y in enumerate(ys):
+            pts.append(Vector((x, y, 0.13)))
+            if i < 4:
+                pts.append(Vector((x + (0.02 if i % 2 else -0.02), y + 0.125, 0.06)))
+        pts.append(Vector((x, 0.68, -0.02)))
+        tube(f"lash{x}", pts, 0.035, rm, res=4)
+    # the paddle laid across the deck: a shaft with a T-grip, a broad blade with a coral-dipped tip
+    wp = wood("paddle", "#f0d29c", "#dcb06e", "#a8773f")
+    coral = felt_mat("tip", "#ff6e58")
+    # the pennant on its stick at the back corner
+    dw = wood("stick", "#c9955a", "#a8703e", "#7a4e2a")
+    tube("stick", [Vector((-0.62, 0.45, 0.0)), Vector((-0.6, 0.45, 0.92))], 0.032, dw, res=2)
+    flag = felt_mat("flag", "#ff6e58")
+    slab("flag", round_poly([(-0.6, 0.9), (-0.6, 0.62), (-0.14, 0.76)], 0.03), 0.04, flag, loc=(0.0, 0.47, 0.0))
+    for ob in [o for o in bpy.data.objects if o.type == 'MESH']:
+        ob.data.transform(Matrix.Rotation(math.radians(-12), 4, 'Z'))
+    # the paddle crossing in front, its blade turned to face us
+    paddle = [tube("shaft", [Vector((-0.9, 0, 0)), Vector((0.22, 0, 0))], 0.05, wp, res=2),
+              tube("tgrip", [Vector((-0.9, 0, -0.14)), Vector((-0.9, 0, 0.14))], 0.05, wp, res=2)]
+    bl = [(0.14, -0.07), (0.36, -0.17), (0.64, -0.18), (0.84, -0.11), (0.9, 0.0), (0.84, 0.11), (0.64, 0.18), (0.36, 0.17), (0.14, 0.07)]
+    paddle.append(slab("blade", round_poly(bl, 0.05), 0.06, wp))
+    tip = [(0.68, -0.175), (0.84, -0.11), (0.9, 0.0), (0.84, 0.11), (0.68, 0.175)]
+    paddle.append(slab("ptip", round_poly(tip, 0.04), 0.075, coral, loc=(0, -0.005, 0)))
+    M = Matrix.Translation((0.02, -0.75, 0.1)) @ Matrix.Rotation(math.radians(-26), 4, 'Y')
+    for ob in paddle:
+        ob.data.transform(M)
+    front_cam(2.15, 30, (0.0, 0, 0.12))
+    shoot("icon_raft")
+
+
 # ---------------------------------------------------------------- buttons (felt appliqué)
 def gear_pts(r_out=0.8, r_in=0.62, teeth=8, n=12):
     pts = []
@@ -628,7 +680,7 @@ def icon_hammer():
 
 
 ICONS = [icon_guide, icon_builder, icon_basher, icon_digger, icon_floater, icon_bomber, icon_climber, icon_wisp, icon_lantern,
-         icon_prism, icon_kite, icon_gear, icon_map, icon_pause, icon_play, icon_speed, icon_rewind, icon_restart, icon_nuke,
+         icon_prism, icon_kite, icon_raft, icon_gear, icon_map, icon_pause, icon_play, icon_speed, icon_rewind, icon_restart, icon_nuke,
          icon_home, icon_back, icon_check, icon_plus, icon_minus, icon_planet, icon_book, icon_hammer]
 
 

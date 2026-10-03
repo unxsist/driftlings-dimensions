@@ -1,5 +1,7 @@
 import { Box3, Color, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three/webgpu";
 import { loadModel } from "../gfx/assets";
+import { livenKitMaterial } from "./kitLife";
+import { bakeCavernMesh } from "./cavernGlow";
 
 /**
  * The Blender prop kits (tools/blender/props_<kit>.py → /assets/<kit>.glb; the Crystal Caverns'
@@ -7,7 +9,9 @@ import { loadModel } from "../gfx/assets";
  * with its pivot at the base centre. Loaded once, cloned per use. A kit that isn't there (yet)
  * just yields nothing, and callers fall back to their own simple shapes.
  */
-export type KitName = "meadow" | "crystal" | "caverns" | "cloud" | "mushroom" | "items" | "galaxy" | "clutter";
+export type KitName = "meadow" | "crystal" | "caverns" | "cloud" | "mushroom" | "items" | "galaxy" | "clutter"
+  // Coral Cove: the world kit, and the raft gear (small, so any level can carry rafts).
+  | "cove" | "raft";
 
 const cache = new Map<KitName, Promise<Map<string, Object3D>>>();
 
@@ -27,14 +31,21 @@ function prepare(root: Object3D, kit: KitName) {
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     for (const mat of mats as MeshStandardMaterial[]) {
       kitShared.add(mat);
-      // Which kit it came from (the Crystal Caverns liven their own glowing materials, by name).
-      mat.userData.kit = kit;
       for (const v of Object.values(mat)) if (v && (v as { isTexture?: boolean }).isTexture) kitShared.add(v as object);
       // The kits bake ambient occlusion into COLOR_0: multiply it in.
       if (m.geometry.getAttribute("color")) mat.vertexColors = true;
       // Glowing bits: let them bloom a little.
       if (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.05) mat.emissiveIntensity = Math.max(mat.emissiveIntensity ?? 1, 2.2);
     }
+    // Vertex-coloured felt and glow (they breathe and sway): world/kitLife.ts.
+    const live = (mt: MeshStandardMaterial) => {
+      const l = livenKitMaterial(mt);
+      if (l) kitShared.add(l);
+      return l ?? mt;
+    };
+    m.material = Array.isArray(m.material) ? (m.material as MeshStandardMaterial[]).map(live) : live(m.material as MeshStandardMaterial);
+    // The Crystal Caverns' kits: colours into the vertex colours, a few shared live materials (world/cavernGlow.ts).
+    if ((kit === "crystal" || kit === "caverns") && bakeCavernMesh(m)) kitShared.add(m.material as object);
   });
 }
 

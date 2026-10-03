@@ -46,4 +46,6 @@ export const CAMPAIGN3 = [
   "glimmer-mine", "prism-hall", "rune-hollow", "geode-deeps",
   "updraft-steps", "kite-hill", "temple-of-winds", "windward-spire",
   "lantern-glade", "moonlit-spires", "glowcap-village", "hollow-lanterns",
+  // Coral Cove.
+  "cove-low-tide", "cove-switch-islet", "cove-low-water-blast", "cove-coral-crown",
 ] as const;

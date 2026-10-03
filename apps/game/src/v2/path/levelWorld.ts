@@ -8,6 +8,7 @@ import { Mist } from "../world/particles";
 import { themeOf } from "../world/theme";
 import { Signposts } from "./signposts";
 import { disposeObject } from "../world/dispose";
+import { underWater } from "./tides";
 import { landmarksOf } from "../world/village";
 
 /** Every written level, by file name (the dev server reloads when one changes). */
@@ -103,6 +104,8 @@ function idb(op: "get" | "put", key: string, value?: Uint8Array): Promise<Uint8A
 /** How a generated level looks: its heights, scenery, brooks and lanterns. */
 export function worldDefOf(gen: Generated, field: Promise<Uint8Array>): WorldDef {
   const t = gen.terrain, d = gen.decor;
+  // Coral Cove: nothing grows where the tide can reach.
+  const wet = underWater(gen.level, (x, z) => t.heightAt(x, z));
   const heightAt = (x: number, z: number) => {
     const h = t.heightAt(x, z);
     return Number.isNaN(h) ? BASE_Y - 3 : h;
@@ -124,7 +127,7 @@ export function worldDefOf(gen: Generated, field: Promise<Uint8Array>): WorldDef
     rocks: () => d.rocks,
     mushrooms: d.mushrooms,
     // No grass in the brooks or on the cliff faces' very lips.
-    grassExclude: (x, _y, z) => d.brooks.some((b) => b.some((p) => Math.hypot(p[0] - x, p[2] - z) < 1.5)),
+    grassExclude: (x, y, z) => d.brooks.some((b) => b.some((p) => Math.hypot(p[0] - x, p[2] - z) < 1.5)) || wet(x, y, z),
     steepGrass: () => false,
     island: d.island,
     pathMap: { dist: t.pathD, nx: t.nx, nz: t.nz, cell: t.size[0] / t.nx },

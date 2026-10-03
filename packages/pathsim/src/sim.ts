@@ -1,5 +1,5 @@
 import { lanesAt, shine } from "./light";
-import { Cause, Kit, LState, type EdgeKind, type Input, type PathEdge, type PathLevel, type QVec, type SimEvent, type Skill } from "./types";
+import { Cause, Kit, LState, type EdgeKind, type Input, type PathEdge, type PathLevel, type QVec, type SimEvent, type Skill, type TideCycle } from "./types";
 
 /**
  * The path sim. Driftlings walk the level's path graph: along an edge, then at each node they
@@ -22,6 +22,10 @@ const CLIMB_SPEED = 9;
 export const SOAR_SPEED = 10;
 /** A warp between teleport runes takes exactly this long, however far apart they stand. */
 export const WARP_TICKS = 48;
+/** Paddling a raft across water (Q/tick): a little slower than walking. */
+export const PADDLE_SPEED = 13;
+/** Washed back along a crossing by the rising tide (Q/tick). */
+export const WASH_SPEED = 16;
 const ARRIVE_TICKS = 50;
 const EXIT_TICKS = 30;
 export const BOMB_FUSE = 5 * TPS;
@@ -41,6 +45,8 @@ export const FLAG_CLIMBER = 2;
 export const FLAG_WISP = 4;
 export const FLAG_LANTERN = 8;
 export const FLAG_KITE = 16;
+/** Carrying a raft (Coral Cove). A bit apart from the others, so another world's gear can take 32. */
+export const FLAG_RAFT = 64;
 
 /** Route tiers a saved driftling went by (easy 0, hard 1, secret 2). */
 const ROUTE_TIER: Record<string, number> = { easy: 0, hard: 1, secret: 2 };
@@ -188,7 +194,8 @@ export class PathSim {
     this.level = level;
     this.seed = seed;
     this.lem = new Driftlings(level.driftlings);
-    this.open = new Uint8Array(level.edges.map((e) => (STARTS_CLOSED[e.kind] ? 0 : 1)));
+    // Tide crossings start as their cycle says (open while the sandbar is dry).
+    this.open = new Uint8Array(level.edges.map((e) => (STARTS_CLOSED[e.kind] ? 0 : e.kind === "tide" && e.tide && !tideDry(e.tide, 0) ? 0 : 1)));
     this.used = new Uint8Array(level.edges.length);
     this.taken = new Uint8Array(level.collectibles?.length ?? 0);
     this.posts = new Int16Array(level.nodes.length).fill(-1);
@@ -241,7 +248,8 @@ export class PathSim {
   }
   private stateBlock(i: number, skill: Skill, s: number): AssignBlock | null {
     const L = this.lem;
-    const walking = s === LState.WALK;
+    // Waiting at a shore for the tide counts as walking (it's standing on its path).
+    const walking = s === LState.WALK || s === LState.WAIT;
     switch (skill) {
       case "guide": return s === LState.GUIDE || L.pendingGuide[i] ? "already" : walking ? null : "busy";
       case "builder": case "basher": case "digger": return L.kit[i] ? "already" : walking ? null : "busy";
@@ -252,6 +260,7 @@ export class PathSim {
       case "kite": return L.flags[i]! & FLAG_KITE ? "already" : null;
       case "bomber": return L.fuse[i]! >= 0 ? "already" : null;
       case "prism": return L.kit[i] ? "already" : walking ? null : "busy";
+      case "raft": return L.flags[i]! & FLAG_RAFT ? "already" : null;
     }
   }
 
@@ -301,6 +310,7 @@ export class PathSim {
     if (this.tick === 0 && this.litPoint.includes(1)) this.emitLight();
     this.spawn();
     this.gates();
+    this.tides();
     const L = this.lem;
     for (let i = 0; i < this.stats.spawned; i++) {
       const s = L.state[i]!;
@@ -437,6 +447,14 @@ export class PathSim {
         this.emit({ t: "assign", id: i, skill });
         switch (skill) {
           case "guide": {
+            // Waiting at a tide's shore: it stands guide at that shore, pointing out over the water.
+            if (L.state[i] === LState.WAIT) {
+              L.state[i] = LState.GUIDE;
+              L.gNode[i] = this.shoreOf(i);
+              L.gEdge[i] = L.edge[i]!;
+              this.emit({ t: "guide", id: i, node: L.gNode[i]!, edge: L.gEdge[i]! });
+              return;
+            }
             // Near a junction: walk on and stand there. Otherwise: stand here, turning people back.
             const e = this.level.edges[L.edge[i]!]!, len = edgeLen(e);
             const ahead = L.dir[i]! > 0 ? len - L.s[i]! : L.s[i]!;
@@ -458,6 +476,14 @@ export class PathSim {
           case "lantern": L.flags[i] = L.flags[i]! | FLAG_LANTERN; return;
           case "kite": L.flags[i] = L.flags[i]! | FLAG_KITE; return;
           case "bomber": L.fuse[i] = BOMB_FUSE; return;
+          case "raft":
+            L.flags[i] = L.flags[i]! | FLAG_RAFT;
+            // Waiting at a flooded crossing: it pushes off straight away.
+            if (L.state[i] === LState.WAIT) {
+              L.state[i] = LState.PADDLE;
+              this.emit({ t: "paddle", id: i, edge: L.edge[i]! });
+            }
+            return;
         }
       }
     }
@@ -492,6 +518,79 @@ export class PathSim {
       this.open[k] = held;
       this.emit({ t: "gate", edge: k, open: held === 1 });
     }
+  }
+
+  /**
+   * Tide crossings follow their cycles: open while the sandbar is dry. The tide is a pure function
+   * of the tick (nothing more to snapshot); `open` keeps it so the hash and the renderer see it.
+   */
+  private tides() {
+    const lv = this.level;
+    for (let k = 0; k < lv.edges.length; k++) {
+      const E = lv.edges[k]!;
+      if (E.kind !== "tide" || !E.tide) continue;
+      const dry = tideDry(E.tide, this.tick) ? 1 : 0;
+      if (dry === this.open[k]) continue;
+      this.open[k] = dry;
+      this.emit({ t: "tide", edge: k, high: dry === 0 });
+    }
+  }
+
+  /** Is edge e a tide crossing under water right now? */
+  flooded(e: number): boolean {
+    return this.level.edges[e]!.kind === "tide" && this.open[e] === 0;
+  }
+
+  /** The shore a driftling on a crossing set off from (the node behind it). */
+  private shoreOf(i: number): number {
+    const E = this.level.edges[this.lem.edge[i]!]!;
+    return this.lem.dir[i]! > 0 ? E.a : E.b;
+  }
+
+  /** Caught out on a crossing as the tide comes in: a raft paddles on; anyone else is washed back. */
+  private flood(i: number) {
+    const L = this.lem;
+    if (L.flags[i]! & FLAG_RAFT) {
+      L.state[i] = LState.PADDLE;
+      this.emit({ t: "paddle", id: i, edge: L.edge[i]! });
+      return;
+    }
+    L.state[i] = LState.WASH;
+    this.emit({ t: "wash", id: i, edge: L.edge[i]! });
+  }
+
+  /** Floating back to the shore it set off from; there it waits for the water to go out. */
+  private washBack(i: number) {
+    const L = this.lem, e = L.edge[i]!, len = edgeLen(this.level.edges[e]!);
+    const s = L.s[i]! - L.dir[i]! * WASH_SPEED;
+    if (L.dir[i]! > 0 ? s > 0 : s < len) {
+      L.s[i] = s;
+      return;
+    }
+    L.s[i] = L.dir[i]! > 0 ? 0 : len;
+    L.state[i] = LState.WAIT;
+    this.emit({ t: "ashore", id: i, edge: e });
+    this.emit({ t: "wait", id: i, edge: e });
+  }
+
+  /**
+   * Waiting at the shore of a flooded crossing: once the water's gone out it sets off across. A
+   * signpost planted at the shore, or a guide there pointing another way, changes its mind.
+   */
+  private waitAtShore(i: number) {
+    const L = this.lem, e = L.edge[i]!;
+    if (!this.flooded(e)) {
+      L.state[i] = LState.WALK;
+      return;
+    }
+    const n = this.shoreOf(i);
+    if (this.takePost(i, n)) return;
+    const g = this.guideAt(n);
+    if (g < 0 || g === i) return;
+    const to = L.gEdge[g]!;
+    if (to < 0 || to === e) return;
+    const w = this.way(i, to, n);
+    if (w && (w.open || w.opener)) this.take(i, n, to, w.dir, w.open);
   }
 
   /** Is light point p lit (so what it powers works)? */
@@ -559,7 +658,27 @@ export class PathSim {
           this.emit({ t: "land", id: i });
         }
         return;
-      case LState.WALK: return this.move(i, L.speed[i]!);
+      case LState.WALK:
+        if (this.flooded(L.edge[i]!)) return this.flood(i);
+        return this.move(i, L.speed[i]!);
+      case LState.WAIT: return this.waitAtShore(i);
+      case LState.WASH: return this.washBack(i);
+      case LState.PADDLE:
+        // The water went out under a raft: it walks the rest of the way.
+        if (this.level.edges[L.edge[i]!]!.kind === "tide" && !this.flooded(L.edge[i]!)) {
+          L.state[i] = LState.WALK;
+          this.emit({ t: "ashore", id: i, edge: L.edge[i]! });
+          return this.move(i, L.speed[i]!);
+        }
+        return this.move(i, PADDLE_SPEED);
+      case LState.GUIDE:
+        // A guide standing out on a sandbar as the tide comes in lets go, and is washed back too.
+        if (L.gNode[i]! < 0 && this.flooded(L.edge[i]!)) {
+          this.emit({ t: "release", id: i });
+          L.state[i] = LState.WALK;
+          return this.flood(i);
+        }
+        return;
       case LState.FALL: L.vel[i] = Math.min(FALL_MAX, L.vel[i]! + GRAVITY); return this.move(i, L.vel[i]!);
       case LState.FLOAT: return this.move(i, FLOAT_SPEED);
       case LState.LIFT: return this.move(i, LIFT_SPEED);
@@ -603,7 +722,8 @@ export class PathSim {
     if (st !== LState.WALK) {
       L.state[i] = LState.WALK;
       L.vel[i] = 0;
-      this.emit({ t: "land", id: i });
+      // A raft beaches on the far shore; anything else lands.
+      this.emit(st === LState.PADDLE ? { t: "ashore", id: i, edge: L.edge[i]! } : { t: "land", id: i });
     }
     this.atNode(i, node, L.edge[i]!, false);
   }
@@ -673,6 +793,9 @@ export class PathSim {
     if (this.liftNeedsWisp(E)) return { dir, open: (L.flags[i]! & FLAG_WISP) !== 0, opener: false };
     // Only kites ride an updraft; a rune with power only works while its point is lit.
     if (E.kind === "updraft") return { dir, open: (L.flags[i]! & FLAG_KITE) !== 0, opener: false };
+    // Only rafts cross a lagoon. (A tide crossing is the way on, dry or not: under water, walkers
+    // wait at its shore.)
+    if (E.kind === "lagoon") return { dir, open: (L.flags[i]! & FLAG_RAFT) !== 0, opener: false };
     if (E.kind === "rune" && E.power !== undefined && !this.powered(E.power)) return { dir, open: false, opener: false };
     // An unlit spirit bridge: only a lantern-bearer can step onto it (and lights it).
     if (E.kind === "spirit" && !this.open[e]) return { dir, open: false, opener: (L.flags[i]! & FLAG_LANTERN) !== 0 };
@@ -707,19 +830,7 @@ export class PathSim {
       this.emit({ t: "saved", id: i, tick: this.tick });
       return;
     }
-    // A signpost planted here: the first plain walker along takes it (not one carrying a kit,
-    // an umbrella, a rope, a wisp or a fuse — they have jobs of their own).
-    if (!leaving && this.posts[n]! >= 0 && !L.pendingGuide[i] && !L.kit[i] && !L.flags[i] && L.fuse[i]! < 0 && (this.skills.guide ?? 0) > 0) {
-      this.skills.guide = this.skills.guide! - 1;
-      this.stats.skillsUsed++;
-      L.state[i] = LState.GUIDE;
-      L.gNode[i] = n;
-      L.gEdge[i] = this.posts[n]!;
-      this.posts[n] = -1;
-      this.emit({ t: "assign", id: i, skill: "guide" });
-      this.emit({ t: "guide", id: i, node: n, edge: L.gEdge[i]! });
-      return;
-    }
+    if (!leaving && this.takePost(i, n)) return;
     // Carrying a prism to a free prism spot: set it down here (the light shifts), and walk on.
     if (L.kit[i] === Kit.PRISM && lv.nodes[n]!.facet && !this.prisms[n]) {
       this.prisms[n] = 1;
@@ -750,6 +861,25 @@ export class PathSim {
     this.take(i, n, next, w.dir, w.open);
   }
 
+  /**
+   * A signpost planted at node n: the first plain walker along takes it and stands there as its
+   * guide (not one carrying a kit, an umbrella, a rope, a wisp, a raft or a fuse: they have jobs
+   * of their own). True if driftling i took it.
+   */
+  private takePost(i: number, n: number): boolean {
+    const L = this.lem;
+    if (this.posts[n]! < 0 || L.pendingGuide[i] || L.kit[i] || L.flags[i] || L.fuse[i]! >= 0 || (this.skills.guide ?? 0) <= 0) return false;
+    this.skills.guide = this.skills.guide! - 1;
+    this.stats.skillsUsed++;
+    L.state[i] = LState.GUIDE;
+    L.gNode[i] = n;
+    L.gEdge[i] = this.posts[n]!;
+    this.posts[n] = -1;
+    this.emit({ t: "assign", id: i, skill: "guide" });
+    this.emit({ t: "guide", id: i, node: n, edge: L.gEdge[i]! });
+    return true;
+  }
+
   /** Which edge driftling i leaves node n by (null: none it can take). */
   private choose(i: number, n: number, inc: number): number | null {
     const L = this.lem, lv = this.level;
@@ -769,12 +899,12 @@ export class PathSim {
       break;
     }
     // 2. Something it's equipped for: a link to open, a wall to climb, a lift to float up, a
-    // gust to glide or an updraft to ride.
+    // gust to glide, an updraft to ride or a lagoon to paddle.
     for (const o of options) {
       const E = lv.edges[o.edge]!, w = this.way(i, o.edge, n);
       if (!w) continue;
       if (w.opener) return o.edge;
-      if (w.open && (E.kind === "climb" || this.liftNeedsWisp(E) || E.kind === "gust" || E.kind === "updraft")) return o.edge;
+      if (w.open && (E.kind === "climb" || this.liftNeedsWisp(E) || E.kind === "gust" || E.kind === "updraft" || E.kind === "lagoon")) return o.edge;
     }
     // 3. The junction's default.
     const d = inc >= 0 ? lv.defaults[n]?.[inc] : undefined;
@@ -869,6 +999,21 @@ export class PathSim {
         L.timer[i] = WARP_TICKS;
         this.emit({ t: "warp", id: i, edge: e });
         return;
+      case "tide":
+        // Dry: across it walks. Under water: a raft paddles over; anyone else waits at the shore.
+        if (this.open[e]) L.state[i] = LState.WALK;
+        else if (L.flags[i]! & FLAG_RAFT) {
+          L.state[i] = LState.PADDLE;
+          this.emit({ t: "paddle", id: i, edge: e });
+        } else {
+          L.state[i] = LState.WAIT;
+          this.emit({ t: "wait", id: i, edge: e });
+        }
+        return;
+      case "lagoon":
+        L.state[i] = LState.PADDLE;
+        this.emit({ t: "paddle", id: i, edge: e });
+        return;
       default: L.state[i] = LState.WALK;
     }
   }
@@ -924,6 +1069,17 @@ const FIRST_SPAWN = 45;
 export const CRUMBLE_CROSSINGS = 3;
 /** `used` of a crumbling path that has fallen away. */
 const FALLEN = 255;
+
+/** How many ticks into its cycle a tide crossing is at `tick` (0 … period − 1). */
+export function tideAt(c: TideCycle, tick: number): number {
+  const p = Math.max(1, c.period);
+  return (((tick + c.phase) % p) + p) % p;
+}
+
+/** Is a tide crossing's sandbar dry at `tick`? */
+export function tideDry(c: TideCycle, tick: number): boolean {
+  return tideAt(c, tick) < c.dry;
+}
 
 export function edgeLen(e: PathEdge): number {
   return e.cum[e.cum.length - 1]!;

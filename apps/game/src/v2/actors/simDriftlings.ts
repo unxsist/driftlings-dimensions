@@ -373,6 +373,11 @@ export class SimDriftlings {
       // At the lip of a deadly drop: a nervous side-to-side wobble (none with reduced motion).
       a.fear += ((L.fear[i] ? 1 : 0) - a.fear) * Math.min(1, dt * 6);
       if (a.fear > 0.01 && !this.still) a.root.quaternion.multiply(WOBBLE.setFromAxisAngle(FORWARD, Math.sin(now * 19 + i) * 0.14 * a.fear));
+      // On the water: bobbing on the swell (a raft rocks itself: gear.ts).
+      if ((s === LState.WASH || s === LState.PADDLE) && !this.still) {
+        a.root.position.y += Math.sin(now * 2.4 + i * 1.3) * (s === LState.WASH ? 0.05 : 0.025);
+        if (s === LState.WASH) a.root.quaternion.multiply(WOBBLE.setFromAxisAngle(FORWARD, Math.sin(now * 1.9 + i) * 0.18));
+      }
 
       const floater = (L.flags[i]! & FLAG_FLOATER) !== 0;
       let clip = "walk";
@@ -386,6 +391,11 @@ export class SimDriftlings {
         case LState.SHRUG: clip = "shrug"; break;
         case LState.EXITING: clip = "cheer"; break;
         case LState.SOAR: clip = "float"; break;
+        // Coral Cove: waiting for the tide (looking about, the odd yawn), bobbing back on the
+        // water with its arms up, and paddling a raft.
+        case LState.WAIT: clip = (i + Math.floor(sim.tick / 240)) % 4 === 0 ? "idle_look" : (i + Math.floor(sim.tick / 420)) % 7 === 3 ? "idle_yawn" : "idle"; break;
+        case LState.WASH: clip = "float"; break;
+        case LState.PADDLE: clip = "dig"; break;
       }
       if (clip === "walk" && now < a.landUntil) clip = "land";
       if (clip === "walk" && now < a.pickedUntil) clip = "wave";
@@ -398,7 +408,7 @@ export class SimDriftlings {
 
       a.shovel.visible = s === LState.DIG;
       a.mallet.visible = s === LState.BASH;
-      a.umbrella.visible = clip === "float" && s !== LState.SOAR;
+      a.umbrella.visible = clip === "float" && s !== LState.SOAR && s !== LState.WASH;
       // Skill kit: what this driftling is carrying says what it can do.
       const k = a.kit;
       k.umbrellaBack.visible = floater && !a.umbrella.visible;

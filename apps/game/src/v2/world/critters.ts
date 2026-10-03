@@ -8,7 +8,7 @@ import { Field, type Clearing } from "./critters/field";
 import { BEETLE, CHICKEN, CRAB, HEDGEHOG, Rabbits, Sleepers, Walkers, Watchers, tints, type Life } from "./critters/ground";
 import { DuckFamily, Darters, Leapers, LilyPond } from "./critters/water";
 import { BEE, Bats, Buzzers, DOVE, GULL, MOTH, Perchers, SONGBIRD, type Perch } from "./critters/air";
-import { Cloudlets, Flock, Glowworms, Petals, SkyWhale } from "./critters/sky";
+import { Flock, Glowworms, Petals, SkyWhale } from "./critters/sky";
 import { Puffs } from "./critters/puffs";
 import type { Features } from "./critters/survey";
 
@@ -167,7 +167,6 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
         add("dragonfly", many(3), (h, at) => new Darters(h, at, many(3), f, b, tints(["#28c8c0", "#a57cf2", "#ff6e58", "#58b2f2"])));
       }
       add("petal", many(36), (h, at) => new Petals(h, at, many(36), f, tints(["#ff8cc0", "#fff6ee", "#ffd84a", "#8cc860", "#ff9a7a"]), 0.15));
-      add("cloudlet", many(8), (h, at) => new Cloudlets(h, at, many(8), f, tints(["#fff0e6"])[0]!));
       add("swift", 7, (h, at) => new Flock(h, at, 7, f, tints(["#4e3266", "#3a3a7a"])));
       break;
     }
@@ -178,7 +177,6 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
       const rabbits = spread(many(2), 2.0, 4);
       add("rabbit", rabbits.length, (h) => new Rabbits(h, f, rabbits, tints(["#fff8f0", "#f0e0ff"])));
       for (const b of brooks) add("fish", 2, (h, at) => new Leapers(h, at, 2, f, b, splash));
-      add("cloudlet", many(10), (h, at) => new Cloudlets(h, at, many(10), f, tints(["#fff4fa"])[0]!));
       add("swift", 7, (h, at) => new Flock(h, at, 7, f, tints(["#8a7ac8", "#5a4a9a"])));
       break;
     }
@@ -200,7 +198,6 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
       const capped = F.caps.flatMap((c) => [0, 1, 2].map((j) => ({ x: c.x + Math.cos(j * 2.1 + c.x) * c.r * 0.55, y: c.under - 0.02, z: c.z + Math.sin(j * 2.1 + c.x) * c.r * 0.55 })));
       const worms = glowSpots(f, many(16), capped);
       add("glowworm", worms.length, (h, at) => new Glowworms(h, at, worms, f, tints(["#5ff0ff", "#34e0cf", "#ff8cd0", "#b48cff"])));
-      add("cloudlet", many(6), (h, at) => new Cloudlets(h, at, many(6), f, tints(["#40447a"])[0]!));
       break;
     }
     case "cove": {
@@ -209,7 +206,6 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
       const crabs = spread(many(6), 1.5, 2.2);
       add("crab", crabs.length, (h) => new Walkers(h, f, crabs, tints(["#ff5a3c", "#ff7a4c", "#ff4a6a"]), CRAB));
       add("petal", many(26), (h, at) => new Petals(h, at, many(26), f, tints(["#ff7e9a", "#fff2e2", "#ffb47a", "#ff5a8c"]), 0.2));
-      add("cloudlet", many(9), (h, at) => new Cloudlets(h, at, many(9), f, tints(["#fff0ea"])[0]!));
       add("swift", 7, (h, at) => new Flock(h, at, 7, f, tints(["#fbfbff", "#e8ecf8"])));
       break;
     }

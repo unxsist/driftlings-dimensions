@@ -76,6 +76,10 @@
     { at: [46, 52], r: 4, h: 6 },
   ],
   decor: { bigTrees: [[44, 30, 8], [12, 34, 7], [60, 50, 7], [66, 16, 8]] },
+  // A reflecting pool on the south terrace (the gardens and the homesteads keep clear of it).
+  props: [
+    { kit: "cloud", part: "reflecting_pool", at: [15, 47.6], rot: 25 },
+  ],
   solution: [
     // A guide sends everyone north; a bomber lit ~5 s from the pillars clears them.
     { driftling: 0, guide: "x", point: "n1" },

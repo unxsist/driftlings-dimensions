@@ -2,6 +2,7 @@ import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group,
 import { LocalLight } from "../gfx/localLights";
 import { color, float, length, positionWorld, sin, smoothstep, time, uv } from "three/tsl";
 import { loadKit, partNow, sizeOf } from "./kits";
+import { tickLife } from "./kitLife";
 import { mergeStatic } from "../gfx/mergeStatic";
 import type { Theme } from "./theme";
 import type { WorldDef } from "./worldDefs";
@@ -12,11 +13,14 @@ import type { WorldDef } from "./worldDefs";
  */
 
 /** What stands where a level's trees go, per world: part names and their rough heights. */
-const BIGS: Record<Theme["trees"], { kit: "crystal" | "cloud" | "mushroom"; parts: string[] } | null> = {
+const BIGS: Record<Theme["trees"], { kit: "crystal" | "cloud" | "mushroom" | "cove"; parts: string[] } | null> = {
   oak: null,
   crystal: { kit: "crystal", parts: ["crystal_giant", "crystal_cluster_b", "crystal_giant", "stalagmite_b", "crystal_cluster_a"] },
   ruin: { kit: "cloud", parts: ["arch", "pillar", "pillar_broken_a", "sail", "pillar"] },
-  mushroom: { kit: "mushroom", parts: ["giant_mushroom_a", "giant_mushroom_b", "giant_mushroom_a", "mushroom_house", "giant_mushroom_b"] },
+  // The Mushroom forest's giants in every colour: magenta, teal, indigo-and-gold, orange, the bell trio, a
+  // leaf-green parasol, an old hollow tree; now and then a cottage.
+  mushroom: { kit: "mushroom", parts: ["giant_mushroom_a", "toadstool_indigo", "giant_mushroom_b", "toadstool_trio", "mushroom_house", "toadstool_amber", "parasol_mushroom", "giant_mushroom_a", "hollow_tree", "toadstool_indigo", "giant_mushroom_b"] },
+  palm: { kit: "cove", parts: ["palm_a", "palm_b", "palm_a", "palm_short", "palm_b"] },
 };
 
 /** A maker for the world's big props (seed, wanted height) → a placed copy; null → use an oak. */
@@ -46,9 +50,10 @@ export function worldModels(theme: Theme): string[] {
   for (const s of SCATTER[theme.id]) kits.add(s.kit);
   const b = BIGS[theme.trees];
   if (b) kits.add(b.kit);
-  // The homesteads' clutter and the lush rims (world/homestead.ts); the Mushroom forest has its villages.
-  if (theme.id !== "mushroom") kits.add("clutter");
-  return ["galaxy", "tree", "rocks", "flowers", "mushrooms", "butterfly", "portal", "home", "driftling", "tools", "umbrella", "items", ...(theme.id === "meadow" ? [] : ["outfits"]), ...kits].map((n) => `/assets/${n}.glb`);
+  // The homesteads' clutter and the lush rims (world/homestead.ts); the Mushroom forest has its
+  // villages, Coral Cove its beach huts.
+  if (theme.id !== "mushroom" && theme.id !== "cove") kits.add("clutter");
+  return ["galaxy", "tree", "rocks", "flowers", "mushrooms", "butterfly", "portal", "home", "driftling", "tools", "umbrella", "items", "raft", ...(theme.id === "meadow" ? [] : ["outfits"]), ...(theme.id === "cove" ? ["outfits_cove"] : []), ...kits].map((n) => `/assets/${n}.glb`);
 }
 
 /** Rocks take on the world's stone (a multiply tint on their materials). */
@@ -63,8 +68,12 @@ export function tintRock(o: Object3D, hex: string) {
   });
 }
 
-/** Props scattered off the paths, per world: which parts, how many per 100 m² of land. */
-const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mushroom"; parts: string[]; per100: number; clear: number; scale: [number, number]; light?: string }[]> = {
+/**
+ * Props scattered off the paths, per world: which parts, how many per 100 m² of land, how far from
+ * any path. With `reach`, the ground must be land and level (within `flat`) that far round, for
+ * wide props (a fairy ring, a log) that mustn't hang over a cliff's lip.
+ */
+const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mushroom" | "cove"; parts: string[]; per100: number; clear: number; scale: [number, number]; light?: string; reach?: number; flat?: number }[]> = {
   meadow: [
     { kit: "meadow", parts: ["boulder_a", "boulder_b"], per100: 0.9, clear: 2.2, scale: [0.8, 1.3] },
     { kit: "meadow", parts: ["beehive_skep", "beehive_box", "sheep", "sheep"], per100: 0.35, clear: 2.6, scale: [0.9, 1.1] },
@@ -83,9 +92,20 @@ const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mush
     { kit: "cloud", parts: ["steps", "rune_pedestal"], per100: 0.2, clear: 2.6, scale: [1, 1] },
   ],
   mushroom: [
-    { kit: "mushroom", parts: ["shelf_fungi", "glow_plants", "moss_rock", "glow_plants"], per100: 1.7, clear: 1.8, scale: [0.8, 1.3], light: "#5fe8d8" },
+    // The wide ones first, while there's room: fairy rings, fallen logs, moss curtains, old trunks.
+    { kit: "mushroom", parts: ["fairy_ring"], per100: 0.14, clear: 2.6, scale: [0.9, 1.15], light: "#ffc860", reach: 1.6, flat: 0.35 },
+    { kit: "mushroom", parts: ["mossy_log", "shelf_trunk", "moss_curtain", "mossy_log", "shelf_trunk"], per100: 0.5, clear: 2.4, scale: [0.85, 1.1], reach: 1.4, flat: 0.5 },
+    { kit: "mushroom", parts: ["shelf_fungi", "glow_plants", "moss_rock", "glow_plants", "glow_vines"], per100: 1.3, clear: 1.8, scale: [0.8, 1.3], light: "#5fe8d8" },
+    // The undergrowth: glowing flowers, coral fungi, puffballs, toadstools in every colour.
+    { kit: "mushroom", parts: ["glow_flowers", "coral_fungi", "cap_cluster", "puffballs", "glow_flowers", "cap_cluster"], per100: 2.2, clear: 1.3, scale: [0.9, 1.4] },
     { kit: "mushroom", parts: ["lantern_string"], per100: 0.2, clear: 3.4, scale: [1, 1], light: "#ffb45a" },
-    { kit: "mushroom", parts: ["spirit_post"], per100: 0.2, clear: 2, scale: [1, 1] },
+    { kit: "mushroom", parts: ["spirit_post", "firefly_jar"], per100: 0.25, clear: 1.8, scale: [1, 1.2] },
+  ],
+  cove: [
+    { kit: "cove", parts: ["dune_grass", "dune_grass", "shells", "driftwood", "dune_grass"], per100: 1.5, clear: 1.6, scale: [0.85, 1.25] },
+    { kit: "cove", parts: ["coral_a", "coral_b", "coral_c", "tidepool_rocks", "starfish", "crab"], per100: 0.7, clear: 1.8, scale: [0.8, 1.2] },
+    { kit: "cove", parts: ["palm_short", "parasol", "sandcastle", "rowboat"], per100: 0.3, clear: 2.4, scale: [0.9, 1.1] },
+    { kit: "cove", parts: ["tiki_lantern"], per100: 0.22, clear: 2, scale: [1, 1], light: "#ffb45a" },
   ],
 };
 
@@ -98,10 +118,11 @@ export interface Scattered {
 }
 
 /**
- * Scatter the world's props; returns a per-frame updater (windmill sails turn) and what was put
- * where (the homesteads keep clear of it, and stack hay round a windmill).
+ * Scatter the world's props, clear of `avoid` (a village's houses, a level's own props); returns a
+ * per-frame updater (windmill sails turn, the kits' life goes on) and what was put where (the
+ * homesteads keep clear of it, and stack hay round a windmill).
  */
-export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number): Promise<{ update: (dt: number) => void; placed: Scattered[] }> {
+export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number, avoid: { x: number; z: number; r: number }[] = []): Promise<{ update: (dt: number) => void; placed: Scattered[] }> {
   const spinners: Object3D[] = [];
   const list = SCATTER[theme.id];
   const kits = new Map<string, Map<string, Object3D>>();
@@ -111,7 +132,7 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
   const area = Math.PI * rx * rz;
   let seed = Math.round(cx * 131 + cz * 71) + 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const placed: Scattered[] = [];
+  const placed: Scattered[] = avoid.map((a) => ({ name: "avoid", x: a.x, z: a.z, r: a.r }));
   // Keep clear of the homes (the lantern trees are big) and the portals.
   const marks = def.landmarks;
   for (const h of marks?.homes ?? []) placed.push({ name: "home", x: h.x, z: h.z, r: 4 });
@@ -129,6 +150,12 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
       if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + s.clear * 0.6)) continue;
       const h = def.heightAt(x, z);
       if ([[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(([dx, dz]) => Math.abs(def.heightAt(x + dx!, z + dz!) - h) > 0.8)) continue;
+      if (s.reach) {
+        const r = s.reach, rd = r * 0.7;
+        // Clear of the giants' roots too.
+        if (def.trees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < r + 1.6)) continue;
+        if ([[r, 0], [-r, 0], [0, r], [0, -r], [rd, rd], [-rd, rd], [rd, -rd], [-rd, -rd]].some(([dx, dz]) => (def.onLand && !def.onLand(x + dx!, z + dz!)) || Math.abs(def.heightAt(x + dx!, z + dz!) - h) > (s.flat ?? 0.8))) continue;
+      }
       const name = s.parts[Math.floor(rnd() * s.parts.length)]!;
       const o = partNow(parts, name);
       if (!o) continue;
@@ -164,8 +191,9 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
   return {
     update: (dt) => {
       for (const b of spinners) b.rotation.z += dt * 0.6;
+      tickLife(dt);
     },
-    placed: placed.filter((p) => p.name !== "home" && p.name !== "portal"),
+    placed: placed.filter((p) => p.name !== "home" && p.name !== "portal" && p.name !== "avoid"),
   };
 }
 

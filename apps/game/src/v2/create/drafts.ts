@@ -117,6 +117,7 @@ const START_SKILLS: Record<World, LevelSpec["skills"]> = {
   crystal: { guide: 2, prism: 1 },
   cloud: { guide: 2, floater: 2 },
   mushroom: { guide: 2, lantern: 1 },
+  cove: { guide: 2, raft: 2 },
 };
 
 /**

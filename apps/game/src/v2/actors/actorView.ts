@@ -21,6 +21,13 @@ export const enum ActorState {
   SOAR = 11,
   /** Warping between teleport runes (`timer`: ticks left of the warp). */
   WARP = 12,
+  // Coral Cove (numbered apart, so another world's new states can't take the same numbers).
+  /** Paddling a raft across water. */
+  PADDLE = 20,
+  /** Washed back by the rising tide, bobbing on the water. */
+  WASH = 21,
+  /** Waiting on the shore for the tide to go out. */
+  WAIT = 22,
 }
 
 /** Gear flags shown on a Driftling. */
@@ -33,6 +40,8 @@ export const ACTOR_LANTERN = 8;
 export const ACTOR_KITE = 16;
 /** Carrying a prism to a prism spot. */
 export const ACTOR_PRISM = 32;
+/** Carrying a raft (Coral Cove). */
+export const ACTOR_RAFT = 64;
 /** `count` value of a BLOCK actor that is a guide holding a signpost. */
 export const SIGNPOST = -1;
 

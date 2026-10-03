@@ -67,6 +67,8 @@ const MECH_ICON: Partial<Record<Thing, string>> = {
   rune: '<circle cx="12" cy="12" r="8"/><path d="M12 7.6c2.6 0 4.4 1.8 4.4 4.3s-2 3.9-4.3 3.9-3.3-1.4-3.3-3 1.1-2.4 2.6-2.4"/>',
   gust: '<path d="M3 9h10.5a2.8 2.8 0 1 0-2.8-2.8"/><path d="M3 13.5h14.5a2.8 2.8 0 1 1-2.8 2.8"/><path d="M3 18h6"/>',
   bounce: '<path d="M3 20h18"/><path d="M4.5 17c1.6-9 5.4-9 7.5 0 2.1-9 5.9-9 7.5 0"/>',
+  // Coral Cove: a sandbar with the sea lapping over it.
+  tide: '<path d="M3 13.5c3-2 6 2 9 0s6-2 9 0"/><path d="M3 18c3-2 6 2 9 0s6-2 9 0"/><path d="M6 9.5c2-2.4 10-2.4 12 0"/>',
 };
 
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);

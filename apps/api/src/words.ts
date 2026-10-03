@@ -88,6 +88,7 @@ const ADJECTIVES: Record<World, string[]> = {
   crystal: ["Glimmer", "Geode", "Quartz", "Amber", "Shimmer", "Opal", "Prism", "Sparkle", "Gem", "Lumen"],
   cloud: ["Breezy", "Misty", "Feather", "Cirrus", "Puffy", "Skyward", "Drifty", "Windy", "Nimbus", "Gusty"],
   mushroom: ["Glowcap", "Spore", "Moonlit", "Toadstool", "Velvet", "Dusky", "Firefly", "Morel", "Hollow", "Twilight"],
+  cove: ["Coral", "Sandy", "Lagoon", "Seashell", "Driftwood", "Tidal", "Breakwater", "Sunset", "Starfish", "Pebbly"],
 };
 const NOUNS = [
   "Lantern", "Pebble", "Acorn", "Sprout", "Button", "Teacup", "Comet", "Puffin", "Bumble", "Kite",

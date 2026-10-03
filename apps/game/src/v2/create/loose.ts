@@ -1,6 +1,6 @@
 import { TPS, bakeEdge, type EdgeKind, type PathLevel } from "@driftlings/pathsim";
 import {
-  BASE_Y, DEFAULT_MARGIN, DEFAULT_WIDTH, ONE_WAY, TerrainGen, edgeShape, placeDecor, sceneOf,
+  BASE_Y, DEFAULT_MARGIN, DEFAULT_WIDTH, ONE_WAY, TerrainGen, edgeShape, groundKind, placeDecor, sceneOf, tideCycle,
   type Compiled, type EdgeGeo, type Generated, type LevelSpec,
 } from "@driftlings/levels3";
 
@@ -25,9 +25,10 @@ export function looseCompile(spec: LevelSpec): Compiled {
     if (a < 0 || b < 0 || a === b) continue;
     const kind: EdgeKind = e.kind ?? "walk";
     const pe = bakeEdge(a, b, kind, edgeShape(kind, nodePos[a]!, nodePos[b]!, e.via ?? []), { oneWay: ONE_WAY.includes(kind) });
+    if (kind === "tide") pe.tide = tideCycle(e.tide);
     edges.push(pe);
     geos.push({
-      kind, name: e.name ?? `${e.from}-${e.to}`, from: e.from, to: e.to, pts: pe.pts.map((p) => [p[0] / 1024, p[1] / 1024, p[2] / 1024] as V3),
+      kind: groundKind(kind), link: kind, name: e.name ?? `${e.from}-${e.to}`, from: e.from, to: e.to, pts: pe.pts.map((p) => [p[0] / 1024, p[1] / 1024, p[2] / 1024] as V3),
       width: e.width ?? DEFAULT_WIDTH, margin: e.margin ?? DEFAULT_MARGIN, cave: !!e.cave, deck: !!e.deck,
     });
   }

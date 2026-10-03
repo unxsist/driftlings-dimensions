@@ -23,7 +23,11 @@ export type InstId =
   | "tom"
   | "taiko"
   | "inkDrop"
-  | "bird";
+  | "bird"
+  // Coral Cove
+  | "uke"
+  | "steelPan"
+  | "bongo";
 
 interface Partial {
   ratio: number;
@@ -48,7 +52,9 @@ interface FmPreset {
   damp: boolean;
 }
 
-export type FmInst = "kalimba" | "marimba" | "piano" | "musicBox" | "bell" | "glass" | "harp" | "bass" | "twinkle";
+export type FmInst = "kalimba" | "marimba" | "piano" | "musicBox" | "bell" | "glass" | "harp" | "bass" | "twinkle" | CoveFm;
+/** Coral Cove's tuned percussion. */
+type CoveFm = "steelPan";
 
 const PRESETS: Record<FmInst, FmPreset> = {
   kalimba: {
@@ -171,6 +177,23 @@ const PRESETS: Record<FmInst, FmPreset> = {
     gain: 0.12,
     damp: false,
   },
+  // Coral Cove: a soft-mallet steel pan, its octave singing on over the fundamental.
+  steelPan: {
+    type: "sine",
+    attack: 0.006,
+    decay: 1.7,
+    ratio: 1,
+    index: 0.45,
+    indexDecay: 0.06,
+    partials: [
+      { ratio: 2, gain: 0.42, decay: 0.55 },
+      { ratio: 3.01, gain: 0.12, decay: 0.12 },
+      { ratio: 4.02, gain: 0.05, decay: 0.06 },
+    ],
+    lp: 0,
+    gain: 0.24,
+    damp: false,
+  },
 };
 
 export interface ToneOpts {
@@ -284,6 +307,15 @@ export class Synth {
         return;
       case "bird":
         this.bird(dest, t, f, vel);
+        return;
+      case "uke":
+        this.uke(dest, t, f, dur, vel);
+        return;
+      case "steelPan":
+        this.fm(PRESETS.steelPan, dest, t, f, dur, vel);
+        return;
+      case "bongo":
+        this.bongo(dest, t, midi > 0 ? f : 330, vel);
         return;
     }
   }
@@ -532,6 +564,50 @@ export class Synth {
     }
   }
 
+  /**
+   * Nylon-string pluck (a ukulele): a sawtooth and a triangle through a lowpass that closes
+   * fast after the pick, damped a little after the note ends so strums stay crisp.
+   */
+  uke(dest: AudioNode, t: number, f: number, dur: number, vel: number): void {
+    const c = this.ctx;
+    const decay = 1.15 * Math.max(0.6, Math.min(1.5, Math.pow(440 / f, 0.35)));
+    const ring = Math.min(decay, Math.max(dur, 0.06) + 0.12);
+    const end = t + ring + 0.35;
+    const amp = c.createGain();
+    const peak = 0.15 * vel;
+    amp.gain.setValueAtTime(0, t);
+    amp.gain.linearRampToValueAtTime(peak, t + 0.003);
+    amp.gain.setTargetAtTime(0, t + 0.003, decay / 4.6);
+    amp.gain.setTargetAtTime(0, t + ring, 0.06);
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.Q.value = 1.1;
+    lp.frequency.setValueAtTime(Math.min(9000, f * (4 + 5 * vel)), t);
+    lp.frequency.setTargetAtTime(f * 1.7, t + 0.004, 0.07);
+    lp.connect(amp).connect(dest);
+    const saw = c.createOscillator();
+    saw.type = "sawtooth";
+    saw.frequency.value = f;
+    saw.detune.value = 4;
+    const tri = c.createOscillator();
+    tri.type = "triangle";
+    tri.frequency.value = f;
+    const tg = c.createGain();
+    tg.gain.value = 1.4;
+    saw.connect(lp);
+    tri.connect(tg).connect(lp);
+    for (const o of [saw, tri]) {
+      o.start(t);
+      o.stop(end);
+    }
+  }
+
+  /** A soft hand drum: a short pitched thump with a little slap. */
+  bongo(dest: AudioNode, t: number, f: number, vel: number): void {
+    this.tone(dest, t, { f, f2: f * 0.82, glide: 0.07, attack: 0.002, decay: 0.045, peak: 0.26 * vel, dur: 0.3 });
+    this.noiseHit(dest, t, { type: "bandpass", f: 1900, q: 1.4, attack: 0.001, decay: 0.007, peak: 0.05 * vel, dur: 0.05 });
+  }
+
   // ---------- generic building blocks (used by sfx / stingers) ----------
 
   tone(dest: AudioNode, t: number, o: ToneOpts): OscillatorNode {
@@ -564,6 +640,8 @@ export class Synth {
     fl.Q.value = o.q ?? 1;
     const g = c.createGain();
     const a = o.attack ?? 0.002;
+    // silent until the hit: a gain is 1 before its first event, and a source may start a frame early
+    g.gain.value = 0;
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(o.peak, t + a);
     g.gain.setTargetAtTime(0, t + a, o.decay);

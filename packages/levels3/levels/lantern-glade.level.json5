@@ -2,6 +2,7 @@
 // faint and untouchable until a lantern walks onto it; then solid for everyone. Left alone the
 // driftlings wander down the glade and off the island's edge.
 {
+  format: 2,
   id: "v3-lantern-glade",
   name: "Lantern Glade",
   world: "mushroom",
@@ -41,5 +42,13 @@
     // A guide at the fork sends everyone to the glass; the next one carries the lantern.
     { driftling: 0, guide: "fork", point: "glassA" },
     { driftling: 1, skill: "lantern" },
+  ],
+  // Dressing (the Mushroom Forest art pass): a treehouse in the far glade, a moss curtain and a fairy ring by the way, a fallen log, wind bells.
+  props: [
+    { kit: 'mushroom', part: 'treehouse', at: [11.5, 30.5], rot: -176, scale: 0.95 },
+    { kit: 'mushroom', part: 'moss_curtain', at: [17.5, 17.6], rot: -7 },
+    { kit: 'mushroom', part: 'fairy_ring', at: [33.5, 17.6], rot: 0 },
+    { kit: 'mushroom', part: 'mossy_log', at: [35.5, 24.4], rot: 172 },
+    { kit: 'mushroom', part: 'wind_bells', at: [10.5, 18.3], rot: 7 },
   ],
 }

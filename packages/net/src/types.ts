@@ -287,8 +287,12 @@ export interface ReplayResponse {
 
 /* ------------------------------------------------------------------ community levels */
 
-export type World = "meadow" | "crystal" | "cloud" | "mushroom";
-export const WORLDS: readonly World[] = ["meadow", "crystal", "cloud", "mushroom"];
+export type World = "meadow" | "crystal" | "cloud" | "mushroom"
+  // Coral Cove.
+  | "cove";
+export const WORLDS: readonly World[] = ["meadow", "crystal", "cloud", "mushroom",
+  "cove",
+];
 
 export type LevelStatus = "live" | "hidden" | "removed";
 export type LevelTab = "new" | "top" | "hot" | "featured" | "mine";

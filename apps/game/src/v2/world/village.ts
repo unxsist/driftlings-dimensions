@@ -3,14 +3,17 @@ import type { PathLevel } from "@driftlings/pathsim";
 import { loadKit, partNow } from "./kits";
 import { LocalLight } from "../gfx/localLights";
 import { mergeStatic } from "../gfx/mergeStatic";
+import { propFootprints } from "./kitCatalog";
 import type { WorldDef } from "./worldDefs";
 
 /**
  * The Mushroom forest's villages: a cluster of mushroom houses with glowing windows round the
  * Driftlings' home, a house or two further along the way, strings of lanterns across the paths
- * near home (the Driftlings walk under them) and glowing fences along a path's edge. Everything
- * keeps off the paths, the junctions and the cliffs, and is merged into a few meshes; at most four
- * small lights (the windows and a lantern string) for the whole village.
+ * near home (the Driftlings walk under them) and glowing fences along a path's edge. And the
+ * village's life round about: a market stall by the street, a well, a tea table laid under the
+ * caps, a lily pond (a frog sits on its big pad: `userData.frogSpots`), wind bells, jars of
+ * fireflies and, on a bigger island, a treehouse. Everything keeps off the paths, the junctions
+ * and the cliffs, and is merged into a few meshes; at most six small lights for the whole village.
  */
 
 /** Where a level's homes and path nodes are (world units). */
@@ -36,8 +39,9 @@ export function landmarksOf(level: PathLevel): Landmarks {
 }
 
 const HOUSES = ["mushroom_house_a", "mushroom_house_b", "mushroom_house_c"];
-/** Lights for the whole village: window glow and lanterns. */
-const MAX_LIGHTS = 4;
+/** Lights for the whole village: window glow and lanterns, the stall, the well, the pond. */
+const MAX_LIGHTS = 6;
+const WARM = "#ffae5c";
 
 export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: (x: number, z: number) => number, marks?: Landmarks): Promise<Group | null> {
   const parts = await loadKit("mushroom");
@@ -58,6 +62,8 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
   const nearNode = (x: number, z: number, r: number) => nodes.some((n) => Math.hypot(n.x - x, n.z - z) < r);
   const taken: { x: number; z: number; r: number }[] = def.trees.map(([x, z]) => ({ x, z, r: 1.3 }));
   for (const h of homes) taken.push({ x: h.x, z: h.z, r: 3.2 });
+  // The level's own hand-placed props.
+  taken.push(...propFootprints(def.props));
   const free = (x: number, z: number, r: number) => taken.every((t) => Math.hypot(t.x - x, t.z - z) > t.r + r);
   /** Which way the nearest path lies from here (a unit vector in x, z). */
   const towardPath = (x: number, z: number) => {
@@ -66,7 +72,9 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
     const l = Math.hypot(gx, gz) || 1;
     return [-gx / l, -gz / l] as const;
   };
-  const lit: Vector3[] = [];
+  /** Light spots, by rank: 0 the lantern strings, 1 the stall, well and pond, 2 the windows. */
+  const lit: { at: Vector3; color: string; rank: number }[] = [];
+  const frogSpots: { at: Vector3; yaw: number }[] = [];
 
   // ─── Houses: three or four round home, one or two further along the way ─────────────────────
   const area = Math.PI * rx * rz;
@@ -97,7 +105,7 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
       }
       if (win) win.traverse((c) => ((c as Mesh).isMesh ? ((c as Mesh).castShadow = false) : null));
       taken.push({ x, z, r: 2.2 });
-      lit.push(new Vector3(x + tx * 1.6, y + 1.4, z + tz * 1.6));
+      lit.push({ at: new Vector3(x + tx * 1.6, y + 1.4, z + tz * 1.6), color: WARM, rank: 2 });
       n++;
     }
     return n;
@@ -122,7 +130,7 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
   })();
   if (stringPart) {
     for (const { p, t } of samples) {
-      if (strings.length >= 2) break;
+      if (strings.length >= 3) break;
       const d = p.distanceTo(anchor);
       if (d < 3 || d > 22) continue;
       // Posts either side of the path, the string across it.
@@ -132,14 +140,15 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
       if (nearNode(p.x, p.z, 3.5) || strings.some((s) => s.position.distanceTo(p) < 7)) continue;
       const ha = def.heightAt(a[0], a[1]), hb = def.heightAt(b[0], b[1]);
       if (Math.abs(ha - hb) > 0.5 || Math.abs(def.heightAt(p.x, p.z) - (ha + hb) / 2) > 0.6) continue;
-      const o = partNow(parts, "lantern_string")!;
+      // Plain lanterns and the many-coloured garland, by turns.
+      const o = partNow(parts, strings.length % 2 && parts.has("lantern_garland") ? "lantern_garland" : "lantern_string")!;
       o.position.set(p.x, Math.min(ha, hb) - 0.05, p.z);
       o.rotation.y = Math.atan2(-nz, nx);
       o.traverse((c) => ((c as Mesh).isMesh ? ((c as Mesh).castShadow = false) : null));
       g.add(o);
       strings.push(o);
       taken.push({ x: a[0], z: a[1], r: 0.6 }, { x: b[0], z: b[1], r: 0.6 });
-      lit.unshift(new Vector3(p.x, o.position.y + 1.6, p.z));
+      lit.push({ at: new Vector3(p.x, o.position.y + 1.6, p.z), color: WARM, rank: 0 });
     }
   }
   // A glowing fence along one side of a path near home: a run of segments following its bends.
@@ -174,12 +183,63 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
   // The houses last: the strings and fences need their spots by the path more.
   const housed = place(near, 4, 12) + place(far, 12, Math.max(rx, rz) * 1.4);
   if (!housed && !strings.length) return null;
-  // The lights: the lantern strings first, then the nearest windows.
-  for (const at of lit.slice(0, MAX_LIGHTS)) {
-    const l = new LocalLight("#ffae5c", 3.2, 6.5, 1.7);
+
+  // ─── The village's life: stall, well, tea, pond, bells, jars, a treehouse ──────────────────
+  /**
+   * Set a part somewhere round home: `d` its distance from home, `pd` from the nearest path, `r`
+   * its footprint (land, level within `tol`, clear of everything), turned to face the path (or
+   * turned anyhow). Returns where it went.
+   */
+  /** Where the grass mustn't grow through (the pond's water, the tea table, the stall's counter, the well). */
+  const bare: { x: number; z: number; r: number }[] = [];
+  const site = (name: string, o: { d: [number, number]; pd: [number, number]; r: number; tol: number; face?: boolean; scale?: [number, number]; bare?: number }) => {
+    if (!parts.has(name)) return null;
+    for (let tries = 0; tries < 900; tries++) {
+      const a = rnd() * Math.PI * 2, dd = o.d[0] + rnd() * (o.d[1] - o.d[0]);
+      const x = anchor.x + Math.cos(a) * dd, z = anchor.z + Math.sin(a) * dd;
+      const pd = pathDist(x, z);
+      if (pd < o.pd[0] || pd > o.pd[1] || !onLand(x, z) || nearNode(x, z, Math.max(3, o.r + 1.5)) || !free(x, z, o.r) || !flat(x, z, o.r, o.tol)) continue;
+      const part = partNow(parts, name)!;
+      const s = o.scale ? o.scale[0] + rnd() * (o.scale[1] - o.scale[0]) : 1;
+      const [tx, tz] = towardPath(x, z);
+      const y = def.heightAt(x, z) - 0.05;
+      part.scale.setScalar(s);
+      part.position.set(x, y, z);
+      part.rotation.y = o.face ? Math.atan2(tx, tz) + (rnd() - 0.5) * 0.4 : rnd() * Math.PI * 2;
+      g.add(part);
+      part.updateMatrixWorld(true);
+      taken.push({ x, z, r: o.r });
+      if (o.bare) bare.push({ x, z, r: o.bare * s });
+      return part;
+    }
+    return null;
+  };
+  const stall = site("market_stall", { d: [4, 14], pd: [2.2, 4.5], r: 1.5, tol: 0.4, face: true, bare: 1.1 });
+  if (stall) lit.push({ at: stall.localToWorld(new Vector3(0, 2.0, 1.2)), color: "#ffb45a", rank: 1 });
+  const well = site("well", { d: [4, 16], pd: [2.2, 7], r: 1.3, tol: 0.4, face: true, bare: 0.85 });
+  if (well) lit.push({ at: well.position.clone().add(new Vector3(0, 1.2, 0)), color: "#5fe8f0", rank: 1 });
+  site("tea_table", { d: [4, 16], pd: [2.4, 8], r: 1.2, tol: 0.35, bare: 1.0 });
+  const pond = site("lily_pond", { d: [6, 22], pd: [2.8, 12], r: 1.9, tol: 0.3, scale: [0.95, 1.15], bare: 1.45 });
+  if (pond) {
+    lit.push({ at: pond.position.clone().add(new Vector3(0, 0.9, 0)), color: "#4fd8f0", rank: 1 });
+    const pad = parts.get("lily_pond_pad_hub");
+    if (pad) frogSpots.push({ at: pond.localToWorld(pad.position.clone()), yaw: pond.rotation.y + 2.4 });
+  }
+  site("wind_bells", { d: [3.5, 14], pd: [1.6, 5], r: 0.8, tol: 0.5, face: true });
+  for (let k = 0; k < 2; k++) site("firefly_jar", { d: [3, 14], pd: [1.3, 4], r: 0.6, tol: 0.5, scale: [1, 1.3] });
+  if (area > 700) site("treehouse", { d: [9, 26], pd: [3.6, 14], r: 2.3, tol: 0.5, face: true });
+
+  // The lights: the lantern strings first, then the nearest windows, then the village's own.
+  const strung = lit.filter((l) => l.rank === 0).slice(0, 2);
+  const ranked = [...strung, ...lit.filter((l) => l.rank === 1), ...lit.filter((l) => l.rank === 2)];
+  for (const { at, color } of ranked.slice(0, MAX_LIGHTS)) {
+    const l = new LocalLight(color, 3.2, 6.5, 1.7);
     l.position.copy(at);
     g.add(l);
   }
+  g.userData.frogSpots = frogSpots;
+  g.userData.bare = bare;
+  g.userData.taken = taken;
   mergeStatic(g);
   return g;
 }

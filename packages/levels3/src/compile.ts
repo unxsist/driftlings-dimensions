@@ -1,12 +1,18 @@
-import { TPS, bakeEdge, bakeLight, dcos, dhypot, dsin, type EdgeKind, type LightGraph, type PathLevel, type QVec } from "@driftlings/pathsim";
-import { BASE_Y, DEFAULT_MARGIN, DEFAULT_WIDTH, type EdgeSpec, type LevelSpec } from "./spec";
+import { TPS, bakeEdge, bakeLight, dcos, dhypot, dsin, type EdgeKind, type LightGraph, type PathLevel, type QVec, type TideCycle } from "@driftlings/pathsim";
+import { BASE_Y, DEFAULT_MARGIN, DEFAULT_WIDTH, TIDE_DEFAULT, type EdgeSpec, type LevelSpec } from "./spec";
 import { LevelError, errorsOf, validate } from "./validate";
 
 type V3 = [number, number, number];
 
 /** An edge's shape for the terrain generator (world units). */
 export interface EdgeGeo {
+  /**
+   * What the ground does along it. Sandbars and lagoons (tide, lagoon) are ground the island grows
+   * along, like a path ("walk"): their water is drawn over that ground. `link` keeps the real kind.
+   */
   kind: EdgeKind;
+  /** The edge's own kind (the same as `kind` but for tide crossings and lagoons). */
+  link: EdgeKind;
   name: string;
   from: string;
   to: string;
@@ -68,8 +74,9 @@ export function compile(spec: LevelSpec): Compiled {
       if (p < 0) throw new Error(`${spec.id}: ${edgeName(e)} is powered by "${e.power}", which isn't a light point`);
       pe.power = p;
     }
+    if (kind === "tide") pe.tide = tideCycle(e.tide);
     geos.push({
-      kind, name: edgeName(e), from: e.from, to: e.to, pts: pe.pts.map((p) => [p[0] / 1024, p[1] / 1024, p[2] / 1024] as V3),
+      kind: groundKind(kind), link: kind, name: edgeName(e), from: e.from, to: e.to, pts: pe.pts.map((p) => [p[0] / 1024, p[1] / 1024, p[2] / 1024] as V3),
       width: e.width ?? DEFAULT_WIDTH, margin: e.margin ?? DEFAULT_MARGIN, cave: !!e.cave, deck: !!e.deck,
     });
     return pe;
@@ -123,6 +130,19 @@ export function compile(spec: LevelSpec): Compiled {
   };
   if (light.graph) level.light = light.graph;
   return { spec, level, nodeNames, nodePos, edges: geos, lightNames: light.names };
+}
+
+/** Kinds whose path runs through water (Coral Cove): the island grows along them as ground. */
+export const WATER_KINDS: readonly EdgeKind[] = ["tide", "lagoon"];
+/** What the ground does along an edge of this kind (EdgeGeo.kind): water runs over ground. */
+export const groundKind = (kind: EdgeKind): EdgeKind => (WATER_KINDS.includes(kind) ? "walk" : kind);
+
+/** A tide crossing's cycle in ticks (from seconds; the level's, or TIDE_DEFAULT). */
+export function tideCycle(t: EdgeSpec["tide"]): TideCycle {
+  const period = Math.max(2, Math.round((t?.period ?? TIDE_DEFAULT.period) * TPS));
+  const dry = Math.min(period - 1, Math.max(1, Math.round((t?.dry ?? TIDE_DEFAULT.dry) * TPS)));
+  const phase = ((Math.round((t?.phase ?? TIDE_DEFAULT.phase) * TPS) % period) + period) % period;
+  return { period, dry, phase };
 }
 
 /**

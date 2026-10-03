@@ -1,4 +1,4 @@
-import { Group, Vector2, Vector3, Vector4, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
+import { Group, Vector2, Vector3, Vector4, type Mesh, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
 import { fbm } from "@driftlings/field";
 import { Terrain } from "../terrain/terrain";
 import { setPathMap, setRootLook, terrainLook } from "../terrain/terrainMaterial";
@@ -13,8 +13,12 @@ import { scatterTheme, themedBigs, tintRock } from "./themeDecor";
 import { buildGrotto } from "./grotto";
 import { HangingLife } from "./roots";
 import { buildVillage, type Landmarks } from "./village";
+import { buildForestLife, planForestLife } from "./forestLife";
+import { propFootprints } from "./kitCatalog";
 import { buildHomestead, type Standing } from "./homestead";
 import { mergeStatic } from "../gfx/mergeStatic";
+import { isLiving } from "./kitLife";
+import { kitShared } from "./kits";
 import { placeProps } from "./placedProps";
 import { disposeObject } from "./dispose";
 import type { Shell } from "./shell";
@@ -163,7 +167,20 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   mergeStatic(statics);
 
   // Grass is scattered at the densest setting; the density setting draws a share of it.
-  const scattered = scatterGrass(terrain.latest, Math.round((o.grassDensity ?? Number(q.get("grass") ?? 150)) * GRASS_MAX), def.grassExclude, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)), def.steepGrass);
+  // The Mushroom forest's Driftlings live in villages: built before the grass, which keeps off
+  // its ponds and tables (`userData.bare`), and before the scatter, which keeps off all of it.
+  const village = theme.id === "mushroom" && !o.noVillage ? await buildVillage(def, o.paths, pathDist, o.landmarks ?? def.landmarks) : null;
+  // Its small life (frogs, snails) gets little clearings in the grass too.
+  const handProps = propFootprints(def.props);
+  const lifePlan = theme.id === "mushroom" ? planForestLife(def, pathDist, village?.userData.frogSpots ?? [], [...(village?.userData.taken ?? []), ...handProps]) : null;
+  const bare = [...(village?.userData.bare ?? []), ...(lifePlan?.clearings ?? [])] as { x: number; z: number; r: number; k?: number }[];
+  /** How much grass grows here: none in the bare spots (or a share, `k`), fading back over 0.4. */
+  const unbare = (x: number, z: number) => {
+    let k = 1;
+    for (const b of bare) k = Math.min(k, Math.max(b.k ?? 0, Math.min(1, (Math.hypot(x - b.x, z - b.z) - b.r) / 0.4)));
+    return k;
+  };
+  const scattered = scatterGrass(terrain.latest, Math.round((o.grassDensity ?? Number(q.get("grass") ?? 150)) * GRASS_MAX), def.grassExclude, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)) * unbare(x, z), def.steepGrass);
   const grass = new Grass(scattered.blades, scattered.shapes, shell.webgpu);
   grass.setDensity(theme.grassK / GRASS_MAX);
   grass.sunDir.value.copy(shell.sunDir);
@@ -207,13 +224,15 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const mushrooms = await makeMushrooms(mushSpots);
   root.add(mushrooms.group);
 
-  const scatter = await scatterTheme(root as never, theme, def, pathDist);
+  const scatter = await scatterTheme(root as never, theme, def, pathDist, [...(village?.userData.taken ?? []), ...handProps, ...(lifePlan?.clearings ?? [])]);
   const themeUpdate = scatter.update;
   // The Crystal Caverns lie in a grotto; the Mushroom forest's Driftlings live in villages.
   const grotto = theme.id === "crystal" ? await buildGrotto(def, renderer) : null;
   if (grotto) root.add(grotto.group);
-  const village = theme.id === "mushroom" && !o.noVillage ? await buildVillage(def, o.paths, pathDist, o.landmarks) : null;
   if (village) root.add(village);
+  // And its small life: frogs, snails, moths, spores.
+  const forestLife = lifePlan ? await buildForestLife(def, lifePlan) : null;
+  if (forestLife) root.add(forestLife.group);
   // Homesteads round the homes and junctions, and lush rims: every world but the Mushroom forest.
   standing.push(...scatter.placed, ...(def.props ?? []).map((p) => ({ name: p.part, x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) })));
   const homestead = !o.noVillage && q.get("homestead") !== "0" ? await buildHomestead({ def, theme, paths: o.paths, pathDist, standing, marks: o.landmarks ?? def.landmarks }) : null;
@@ -243,6 +262,9 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
 
   const placed = await propsP;
   if (placed) root.add(placed);
+  // The kits' living felt and glow, wherever it stands (giants, scatter, village, placed props):
+  // one batch per material for the whole island.
+  if (theme.id === "mushroom") mergeLiving(root);
 
   // The time of day: fireflies come out and mushrooms glow as it gets dark; the grass's backlight.
   // (And the weather: how many fireflies.)
@@ -282,6 +304,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       grass.compute(renderer);
       themeUpdate(dt);
       hanging.update(t);
+      forestLife?.update(t, dt);
       grotto?.update(t, rig.camera.position);
       butterflies.update(t, dt, driftlings);
       if (++fireflyTick % 3 === 0) fireflies.attract = shell.pickGround(cursor);
@@ -310,3 +333,17 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
 }
 
 export type Dressing = Awaited<ReturnType<typeof dressIsland>>;
+
+/**
+ * Merge the island's already-merged batches of living kit materials (world/kitLife.ts) into one
+ * per material, and free the batches they replace (never a kit's own geometry).
+ */
+function mergeLiving(root: Object3D) {
+  const was: Mesh[] = [];
+  root.traverse((o) => {
+    const m = o as Mesh;
+    if (m.isMesh && isLiving(m.material)) was.push(m);
+  });
+  mergeStatic(root, { filter: (m) => isLiving(m.material) });
+  for (const m of was) if (!m.parent && !kitShared.has(m.geometry)) m.geometry.dispose();
+}

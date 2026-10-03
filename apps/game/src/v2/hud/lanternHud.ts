@@ -6,15 +6,18 @@ import { onSettings, settings } from "../ui/settings";
 export const SKILL_NAME: Record<Skill, string> = {
   guide: "guide", builder: "builder", basher: "basher", digger: "digger", floater: "floater", climber: "climber", bomber: "bomber", wisp: "wisp", lantern: "lantern",
   prism: "prism", kite: "kite",
+  raft: "raft",
 };
 /** Felt per skill, as in the reference shelf (and a colour-blind-safe set). */
 const FELT: Record<Skill, FeltColor> = {
   guide: "cream", builder: "sage", basher: "rose", digger: "sky", floater: "sage", climber: "cream", bomber: "pink", wisp: "slate", lantern: "butter",
   prism: "lilac", kite: "sky",
+  raft: "teal",
 };
 const FELT_SAFE: Record<Skill, FeltColor> = {
   guide: "butter", builder: "peach", basher: "pink", digger: "sky", floater: "teal", climber: "stone", bomber: "coral", wisp: "lilac", lantern: "gold",
   prism: "slate", kite: "peach",
+  raft: "sky",
 };
 
 const HEX: Record<FeltColor, string> = {
@@ -30,7 +33,9 @@ export function skillColor(s: Skill): string {
 export const skillFelt = (s: Skill): FeltColor => feltOf(s);
 export const skillIcon = (s: Skill, cls = "sp-ic"): string => kitIcon(s as KitIcon, cls);
 
-const ORDER: Skill[] = ["guide", "builder", "basher", "digger", "floater", "bomber", "climber", "wisp", "lantern", "prism", "kite"];
+const ORDER: Skill[] = ["guide", "builder", "basher", "digger", "floater", "bomber", "climber", "wisp", "lantern", "prism", "kite",
+  "raft",
+];
 
 export interface HudCallbacks {
   onSkill(s: Skill): void;

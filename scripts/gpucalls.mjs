@@ -28,16 +28,21 @@ await ctx.addInitScript((g) => {
   wrap(GPUQueue.prototype, "submit", () => C.submit++);
 }, { preset, ...PRESETS[preset], fpsCap: 0, stats: "fps" });
 const page = await ctx.newPage();
-await page.goto(`http://localhost:5173${path}`);
+await page.goto(`${process.env.BASE ?? "http://localhost:5173"}${path}`);
 await page.waitForFunction(() => window.__perf && window.__perf().firstFrame > 0, null, { timeout: 180000 });
 await page.waitForTimeout(5000);
 const r = await page.evaluate(async () => {
   const C = window.__gpuc;
   for (const k of Object.keys(C)) if (typeof C[k] === "number") C[k] = 0;
   C.sizes = {}; C.stacks = {}; C.sample = true;
-  const f0 = window.__perfStats.interval.size, t0 = performance.now();
+  // Count frames with rAF (the stats' history is a ring that fills up, so its size stops growing).
+  let n = 0, on = true;
+  const tick = () => { n++; if (on) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  const t0 = performance.now();
   await new Promise((r) => setTimeout(r, 3000));
-  const frames = Math.max(1, window.__perfStats.interval.size - f0);
+  on = false;
+  const frames = Math.max(1, n);
   const out = { frames, ms: performance.now() - t0 };
   for (const k of Object.keys(C)) if (typeof C[k] === "number") out[k] = +(C[k] / frames).toFixed(1);
   out.sizes = Object.fromEntries(Object.entries(C.sizes).map(([k, v]) => [k, +(v / frames).toFixed(1)]));

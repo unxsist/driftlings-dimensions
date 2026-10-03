@@ -131,6 +131,7 @@ export function worldDefOf(gen: Generated, field: Promise<Uint8Array>): WorldDef
     steepGrass: () => false,
     island: d.island,
     brooks: d.brooks,
+    root: { rim: t.root.rim, bottom: t.root.bottom, band: t.root.band },
     pathMap: { dist: t.pathD, nx: t.nx, nz: t.nz, cell: t.size[0] / t.nx },
     extras(scene) {
       const parts: { update(dt: number, t: number): void }[] = [];

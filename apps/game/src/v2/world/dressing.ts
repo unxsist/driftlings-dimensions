@@ -1,7 +1,7 @@
-import { Group, Vector2, Vector3, Vector4, type Mesh, type Object3D } from "three/webgpu";
+import { Group, Vector2, Vector3, Vector4, type Mesh, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
 import { fbm } from "@driftlings/field";
 import { Terrain } from "../terrain/terrain";
-import { setPathMap, terrainLook } from "../terrain/terrainMaterial";
+import { setPathMap, setRootLook, terrainLook } from "../terrain/terrainMaterial";
 import { LanternLights, MAX_LANTERNS, SpiritMotes, lanternUniforms, spiritMaterial } from "./spirit";
 import { Fireflies } from "./particles";
 import { heightOf, loadRocks, loadTree, placeTree, swayTrees, type Tree } from "./props";
@@ -11,7 +11,10 @@ import type { WorldDef } from "./worldDefs";
 import { themeOf } from "./theme";
 import { scatterTheme, themedBigs, tintRock } from "./themeDecor";
 import { buildGrotto } from "./grotto";
+import { HangingLife } from "./roots";
 import { buildVillage, type Landmarks } from "./village";
+import { buildCaverns } from "./crystalDecor";
+import { livenMerge, tickCaverns } from "./cavernGlow";
 import { buildForestLife, planForestLife } from "./forestLife";
 import { propFootprints } from "./kitCatalog";
 import { buildHomestead, type Standing } from "./homestead";
@@ -50,6 +53,9 @@ const GRASS_MAX = 1.5;
 const PROP_ROOM: Record<string, number> = {
   cottage: 2.7, windmill_body: 2.4, pine_a: 1.0, pine_b: 1.2, fence: 1.05, picket_fence: 1.05, lantern_post: 0.5, boulder_a: 0.7, boulder_b: 1.0,
   sheep: 0.6, beehive_skep: 0.5, beehive_box: 0.5, well: 1.0, garden_patch: 1.3, washing_line: 1.55,
+  // the Crystal Caverns' (caverns.glb)
+  crystal_spire: 1.6, gem_arch: 2.3, dwarf_door: 2.0, miner_tent: 1.5, light_fall: 1.6, crystal_pool: 1.4, campfire_kettle: 1.3, lantern_line: 2.4,
+  bat_roost: 1.3, geode_open: 1.2, ore_vein_rock: 1.0, mossy_stalagmite: 0.9, crate_stack: 0.9, barrels: 0.8, pickaxe_rack: 0.9,
 };
 
 /**
@@ -65,6 +71,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   terrainLook.pathDirt.value = def.pathMap ? theme.pathDirt ?? 0 : 0;
   terrainLook.cliffStone.value = theme.cliffStone ?? 0;
   setPathMap(def.pathMap);
+  // The low haze kept under the root's tip (a teaching demo's stand-in shell has none).
+  if (shell.hazeFloor) shell.hazeFloor.value = def.root ? def.root.bottom + 1 : 3;
   const q = new URLSearchParams(location.search);
   const { scene, rig, center, renderer } = shell;
   const root = new Group();
@@ -76,7 +84,10 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   /** What the props offer the critters (perches, hives, chimneys, caps…), noted as they're placed. */
   const features = noFeatures();
   const propsP = def.props?.length ? placeProps(def.props, groundHeight, (name, o, hub) => surveyProp(features, name, o, hub)) : null;
-  const terrain = o.terrain ?? new Terrain((await def.field).slice());
+  const terrain = o.terrain ?? new Terrain((await def.field).slice(), undefined, def.root?.rim);
+  // The rock the island hangs from: its strata and shading, and its batches.
+  setRootLook(terrain.material as MeshStandardNodeMaterial, def.root);
+  terrain.rootTop = def.root?.rim ?? -Infinity;
   const spiritBytes = def.spiritFieldUrl ? new Uint8Array(await (await fetch(def.spiritFieldUrl)).arrayBuffer()) : null;
   root.add(terrain.group);
   // Spirit levels: the spirit structures, meshed like terrain and drawn as aurora glass.
@@ -164,7 +175,9 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
     statics.add(r);
     features.obstacles.push({ x, z, r: 0.25 + sc * 0.5 });
   }
-  mergeStatic(statics);
+  // (The Crystal Caverns' giant crystals keep their glow live: they shimmer.)
+  if (theme.id === "crystal") livenMerge(statics);
+  else mergeStatic(statics);
 
   // Grass is scattered at the densest setting; the density setting draws a share of it.
   // The Mushroom forest's Driftlings live in villages: built before the grass, which keeps off
@@ -231,13 +244,22 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const grotto = theme.id === "crystal" ? await buildGrotto(def, renderer) : null;
   if (grotto) root.add(grotto.group);
   if (village) root.add(village);
+  // The Crystal Caverns are lived in: gem clumps, glowing plants, a miners' camp, bats, glow-worms…
+  const caverns = theme.id === "crystal" && !o.noVillage
+    ? await buildCaverns({ def, paths: o.paths, pathDist, marks: o.landmarks ?? def.landmarks, walls: terrain.chunks, standing: [...standing, ...scatter.placed, ...handProps] })
+    : null;
+  if (caverns) root.add(caverns.group);
   // And its small life: frogs, snails, moths, spores.
   const forestLife = lifePlan ? await buildForestLife(def, lifePlan) : null;
   if (forestLife) root.add(forestLife.group);
   // Homesteads round the homes and junctions, and lush rims: every world but the Mushroom forest.
-  standing.push(...scatter.placed, ...(def.props ?? []).map((p) => ({ name: p.part, x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) })));
+  standing.push(...scatter.placed, ...(caverns?.placed ?? []), ...(def.props ?? []).map((p) => ({ name: p.part, x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) })));
   const homestead = !o.noVillage && q.get("homestead") !== "0" ? await buildHomestead({ def, theme, paths: o.paths, pathDist, standing, marks: o.landmarks ?? def.landmarks }) : null;
   if (homestead) root.add(homestead);
+  // Roots and the world's own life hanging under the island; ivy over the rim and down the
+  // cliffs too, where no homestead hangs its own curtains there.
+  const hanging = new HangingLife(terrain.latest, def, theme, { rimIvy: !homestead });
+  root.add(hanging.group);
   const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
     const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
     return sp.clone().setY(sp.y + 1.1);
@@ -305,8 +327,11 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       grass.setTramplers(critters ? critters.tramplers(driftlings, MAX_TRAMPLERS) : driftlings);
       grass.compute(renderer);
       themeUpdate(dt);
+      hanging.update(t);
       forestLife?.update(t, dt);
       grotto?.update(t, rig.camera.position);
+      tickCaverns(t);
+      caverns?.update(t, dt);
       butterflies.update(t, dt, driftlings);
       critters?.update(t, dt, driftlings);
       if (++fireflyTick % 3 === 0) fireflies.attract = shell.pickGround(cursor);

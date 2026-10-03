@@ -24,7 +24,7 @@ const cdp = await ctx.newCDPSession(page);
 await cdp.send("Profiler.enable");
 await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
 if (loadMode) await cdp.send("Profiler.start");
-await page.goto(`http://localhost:5173${path}`);
+await page.goto(`${process.env.BASE ?? "http://localhost:5173"}${path}`);
 await page.waitForFunction(() => window.__perf && window.__perf().firstFrame > 0, null, { timeout: 180000 });
 if (!loadMode) {
   await page.waitForTimeout(5000);

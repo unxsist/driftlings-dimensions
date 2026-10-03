@@ -5,7 +5,7 @@ import { mergeStatic } from "../gfx/mergeStatic";
 import { lighthouseLamp } from "./lighthouse";
 import type { PropPlacement } from "./worldDefs";
 
-const KITS: KitName[] = ["meadow", "crystal", "cloud", "mushroom", "items",
+const KITS: KitName[] = ["meadow", "crystal", "cloud", "mushroom", "items", "clutter",
   "cove",
 ];
 

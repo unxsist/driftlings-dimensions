@@ -6,7 +6,7 @@ import { loadModel } from "../gfx/assets";
  * with its pivot at the base centre. Loaded once, cloned per use. A kit that isn't there (yet)
  * just yields nothing, and callers fall back to their own simple shapes.
  */
-export type KitName = "meadow" | "crystal" | "cloud" | "mushroom" | "items" | "galaxy"
+export type KitName = "meadow" | "crystal" | "cloud" | "mushroom" | "items" | "galaxy" | "clutter"
   // Coral Cove: the world kit, and the raft gear (small, so any level can carry rafts).
   | "cove" | "raft";
 

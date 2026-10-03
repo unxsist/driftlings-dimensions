@@ -243,7 +243,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
 
   // The island's creatures and drifting things (world/critters.ts).
   const flowersAt = flowerSpots.map((s) => s.p);
-  const critters = await buildCritters({ def, theme, pathDist, features, flowers: flowersAt, homes: (o.landmarks ?? def.landmarks)?.homes ?? [], merged: homestead, camera: rig.camera.position.clone() });
+  const critters = await buildCritters({ def, theme, pathDist, features, flowers: flowersAt, homes: (o.landmarks ?? def.landmarks)?.homes ?? [], merged: homestead, camera: rig.camera });
   if (critters) root.add(critters.group);
 
   // The time of day: fireflies come out and mushrooms glow as it gets dark; the grass's backlight.

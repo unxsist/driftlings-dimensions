@@ -73,7 +73,7 @@ PAL = {
     # duck
     "duck_side": ('#efe6dc', 0.0), "chestnut": ('#c4562c', 0.0), "emerald": ('#14b088', 0.0),
     "duck_wing": ('#b8a49a', 0.0), "speculum": ('#4c6cf0', 0.0), "duck_tail": ('#4a3a46', 0.0),
-    "duckling": ('#ffd84a', 0.0),
+    "duckling": ('#ffe03c', 0.0),
     # fox
     "fox": ('#ff7428', 0.0), "fox_dark": ('#5a3428', 0.0),
     # bee
@@ -97,11 +97,11 @@ PAL = {
     "t_whale": ('#7c8cf2', 0.0), "whale_belly": ('#fff0e0', 0.0), "whale_groove": ('#f6cce0', 0.0), "star": ('#ffe08a', 0.85),
     # moth / beetle / bat / glowworm
     "moth_body": ('#f2e6ff', 0.0), "t_mothwing": ('#5ff0ff', 1.0), "t_mothspot": ('#2c9cc8', 0.45),
-    "t_gem": ('#34e0cf', 0.7), "beetle_under": ('#2a2c6a', 0.0),
+    "t_gem": ('#34e0cf', 0.9), "beetle_under": ('#2a2c6a', 0.0),
     "bat": ('#5e3c80', 0.0), "bat_wing": ('#a47cf0', 0.0), "bat_inner": ('#ff9cd0', 0.0), "bat_eye": ('#ffc04a', 0.9),
     "silk": ('#e8f0ff', 0.3), "t_glow": ('#5ff0ff', 1.0),
     # snail / hedgehog
-    "snail": ('#cbb8f6', 0.25), "t_shell": ('#e04fd0', 0.3), "t_shell_band": ('#ffb4f0', 0.35), "snail_eye": ('#5ff0ff', 0.9),
+    "snail": ('#cbb8f6', 0.3), "t_shell": ('#e04fd0', 0.55), "t_shell_band": ('#ffb4f0', 0.65), "snail_eye": ('#5ff0ff', 0.9),
     "hog_skin": ('#f2d2ac', 0.0), "t_spike": ('#9a6450', 0.0), "hog_foot": ('#6a4030', 0.0),
     # swift / petal / cloud
     "t_swift": ('#4e3266', 0.0), "swift_belly": ('#f4c8dc', 0.0),

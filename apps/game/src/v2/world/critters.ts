@@ -1,4 +1,4 @@
-import { Group, Vector3, type Object3D } from "three/webgpu";
+import { Group, Vector3, type Camera, type Object3D } from "three/webgpu";
 import { settings } from "../ui/settings";
 import type { Theme } from "./theme";
 import type { WorldDef } from "./worldDefs";
@@ -42,8 +42,8 @@ export interface CritterOptions {
   homes: Vector3[];
   /** Scenery that comes already merged (the homesteads): walkers keep off it, birds perch on it. */
   merged?: Object3D | null;
-  /** Where the camera starts (far things begin in its view). */
-  camera: Vector3;
+  /** The camera: far things begin in its view, and before the first frame some of the walkers move into it. */
+  camera: Camera;
 }
 
 export interface Critters {
@@ -51,6 +51,8 @@ export interface Critters {
   update(t: number, dt: number, driftlings: Vector3[]): void;
   /** The Driftlings, then the critters on the ground, for the grass to bend round (up to `max`). */
   tramplers(driftlings: Vector3[], max: number): Vector3[];
+  /** What the critters know of the island (for debugging). */
+  field: Field;
   /** Where each of a kind is now (for captures and debugging): the kinds present, if none given. */
   where(kind?: string): [number, number, number][] | string[];
 }
@@ -68,7 +70,7 @@ interface Plan {
  */
 const TOY: Record<string, number> = {
   rabbit: 1.5, duck: 1.6, duckling: 1.7, fox: 1.45, bee: 1.6, songbird: 1.7, chicken: 1.4, cat: 1.45, frog: 1.8, lilypad: 1.5, fish: 1.5,
-  dragonfly: 1.5, dove: 1.6, moth: 1.6, beetle: 1.8, bat: 1.6, snail: 1.8, hedgehog: 1.6, glowworm: 1.2, petal: 1.5,
+  dragonfly: 1.5, dove: 1.6, moth: 1.6, beetle: 2.3, bat: 1.6, snail: 2.3, hedgehog: 1.8, glowworm: 1.3, petal: 1.5,
 };
 /** Kinds on the ground that the grass bends away from, as it does round the Driftlings. */
 const TRAMPLERS = ["fox", "rabbit", "chicken", "hedgehog", "snail", "beetle", "frog"];
@@ -167,9 +169,9 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
     }
     case "cloud": {
       if (perches.length >= 2) add("dove", many(8), (h, at) => new Perchers(h, at, many(8), f, perches, DOVE, tints(["#fbf6ee", "#ece4ff", "#ffe8d8"])));
-      add("balloon", 3, (h, at) => new Balloons(h, at, 3, f, o.camera, tints(["#ff6e58", "#ffc93c", "#3ecfc6"])));
-      add("kite", 2, (h, at) => new Kites(h, at, 2, f, o.camera, tints(["#ff6e8c", "#3ecfc6"])));
-      add("whale", 1, (h, at) => new SkyWhale(h, at, f, o.camera, tints(["#7c8cf2"])[0]!));
+      add("balloon", 3, (h, at) => new Balloons(h, at, 3, f, o.camera.position, tints(["#ff6e58", "#ffc93c", "#3ecfc6"])));
+      add("kite", 2, (h, at) => new Kites(h, at, 2, f, o.camera.position, tints(["#ff6e8c", "#3ecfc6"])));
+      add("whale", 1, (h, at) => new SkyWhale(h, at, f, o.camera.position, tints(["#7c8cf2"])[0]!));
       const rabbits = spread(many(2), 2.0, 4);
       add("rabbit", rabbits.length, (h) => new Rabbits(h, f, rabbits, tints(["#fff8f0", "#f0e0ff"])));
       for (const b of brooks) add("fish", 2, (h, at) => new Leapers(h, at, 2, f, b, splash));
@@ -265,10 +267,12 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
   const walkers = TRAMPLERS.map((k) => herds.get(k)).filter((h): h is Herd => !!h);
   return {
     group,
+    field: f,
     tramplers(driftlings: Vector3[], max: number) {
-      if (!walkers.length || driftlings.length >= max) return driftlings;
+      if (!walkers.length) return driftlings;
+      // Most of the room for the Driftlings, the rest for the critters.
       trample.length = 0;
-      for (const d of driftlings) trample.push(d);
+      for (let i = 0; i < driftlings.length && trample.length < max - 10; i++) trample.push(driftlings[i]!);
       let k = 0;
       for (const h of walkers) {
         for (let i = 0; i < h.count && trample.length < max && k < pool.length; i++) {
@@ -294,8 +298,21 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
       f.driftlings = driftlings;
       if ((keepScan -= dt) <= 0 && group.parent?.parent) {
         keepScan = 1;
-        // Anything already sitting where room is wanted moves off before anyone sees it there.
-        if (scanKeep(group.parent.parent) && first) for (const l of lifes) l.settle?.();
+        const changed = scanKeep(group.parent.parent);
+        // Before the first frame: anything sitting where room is wanted moves off, and some come
+        // into the opening view (the menu's, the level's), so there's life to see from the start.
+        if (first) {
+          const cam = o.camera, v = new Vector3();
+          // (Where the rig has just put it: its matrices are otherwise last frame's.)
+          cam.updateMatrixWorld();
+          const seen = (x: number, y: number, z: number) => {
+            v.set(x, y + 0.2, z);
+            if (v.distanceTo(cam.position) > 42) return false;
+            v.project(cam);
+            return Math.abs(v.x) < 0.8 && v.y > -0.75 && v.y < 0.55 && v.z < 1;
+          };
+          for (const l of lifes) l.settle?.(seen);
+        } else if (changed) for (const l of lifes) l.settle?.(() => true);
       }
       const still = settings().access.reduceMotion;
       if (still && !first) {

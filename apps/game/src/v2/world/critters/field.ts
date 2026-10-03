@@ -192,6 +192,16 @@ export class Field {
     return null;
   }
 
+  /** A random open spot the opening view shows (null if none turns up). */
+  inView(seen: (x: number, y: number, z: number) => boolean, clear = 1.6, tries = 300): { x: number; z: number } | null {
+    const { cx, cz, rx, rz } = this.island;
+    for (let k = 0; k < tries; k++) {
+      const x = cx + (this.rnd() * 2 - 1) * rx, z = cz + (this.rnd() * 2 - 1) * rz;
+      if (this.open(x, z, clear) && seen(x, this.h(x, z), z)) return { x, z };
+    }
+    return null;
+  }
+
   /**
    * The nearest Driftling to (x, y, z) on the ground plane (ignoring any a storey above or
    * below), or a place that wants room: its distance, and where it is.

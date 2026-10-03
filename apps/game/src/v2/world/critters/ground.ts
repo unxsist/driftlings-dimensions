@@ -5,9 +5,18 @@ import type { Herd } from "./herd";
 /** Something alive that the critters' frame moves along. */
 export interface Life {
   update(t: number, dt: number): void;
-  /** Move off any place that wants room (called before the first frame when one turns up). */
-  settle?(): void;
+  /**
+   * Before the first frame: move off any place that wants room, and bring some (every other one)
+   * into the opening view if they aren't in it (`seen` says what the camera sees).
+   */
+  settle?(seen: Seen): void;
 }
+
+/** Whether the opening view shows a spot. */
+export type Seen = (x: number, y: number, z: number) => boolean;
+
+/** Should the i-th of a kind move before the first frame (it's somewhere it shouldn't be, or out of view)? */
+const misplaced = (f: Field, seen: Seen, i: number, x: number, y: number, z: number) => crowded(f, x, z) || (i % 2 === 0 && !seen(x, y, z));
 
 /** Inside a place that wants room (a campfire's circle)? */
 const crowded = (f: Field, x: number, z: number) => f.keep.some((k) => (k.x - x) ** 2 + (k.z - z) ** 2 < k.r * k.r);
@@ -44,10 +53,10 @@ export class Rabbits implements Life {
     });
   }
 
-  settle() {
+  settle(seen: Seen) {
     this.bunnies.forEach((b, i) => {
-      if (!crowded(this.f, b.x, b.z)) return;
-      const p = this.f.anywhere(2.0);
+      if (!misplaced(this.f, seen, i, b.x, b.y, b.z)) return;
+      const p = this.f.inView(seen, 2.0) ?? (crowded(this.f, b.x, b.z) ? this.f.anywhere(2.0) : null);
       if (!p) return;
       b.x = b.hx = p.x;
       b.z = b.hz = p.z;
@@ -214,10 +223,10 @@ export class Walkers implements Life {
     });
   }
 
-  settle() {
+  settle(seen: Seen) {
     this.ones.forEach((w, i) => {
-      if (!crowded(this.f, w.x, w.z)) return;
-      const p = this.f.anywhere(1.6);
+      if (!misplaced(this.f, seen, i, w.x, w.y, w.z)) return;
+      const p = this.f.inView(seen, 1.6) ?? (crowded(this.f, w.x, w.z) ? this.f.anywhere(1.6) : null);
       if (!p) return;
       w.x = w.hx = w.tx = p.x;
       w.z = w.hz = w.tz = p.z;
@@ -347,10 +356,10 @@ export class Sleepers implements Life {
     });
   }
 
-  settle() {
+  settle(seen: Seen) {
     this.ones.forEach((o, i) => {
-      if (!crowded(this.f, o.x, o.z)) return;
-      const p = this.f.anywhere(2.6);
+      if (!misplaced(this.f, seen, i, o.x, o.y, o.z)) return;
+      const p = this.f.inView(seen, 2.6) ?? (crowded(this.f, o.x, o.z) ? this.f.anywhere(2.6) : null);
       if (!p) return;
       o.x = p.x;
       o.z = p.z;

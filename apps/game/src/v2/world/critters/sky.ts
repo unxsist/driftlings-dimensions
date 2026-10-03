@@ -1,5 +1,5 @@
 import { Euler, Quaternion, Vector3, type Color } from "three/webgpu";
-import { ease, type Field } from "./field";
+import type { Field } from "./field";
 import type { Herd } from "./herd";
 import type { Life } from "./ground";
 
@@ -20,11 +20,17 @@ export class SkyWhale implements Life {
   private ang: number;
   private R: number;
 
-  constructor(private herd: Herd, private at: number, private f: Field, camera: Vector3, colour: Color) {
-    const { cx, cz } = f.island;
-    this.ang = Math.atan2(camera.z - cz, camera.x - cx) + Math.PI + 0.35;
+  constructor(private herd: Herd, private at: number, private f: Field, private camera: Vector3, colour: Color) {
+    this.ang = 0;
+    this.settle();
     this.R = reach(f) * 1.5 + 16;
     herd.tint(at, colour, 0.9);
+  }
+
+  /** Start across the island from where the camera is (before the first frame). */
+  settle() {
+    const { cx, cz } = this.f.island;
+    this.ang = Math.atan2(this.camera.z - cz, this.camera.x - cx) + Math.PI + 0.35;
   }
 
   update(t: number, dt: number) {
@@ -46,14 +52,23 @@ export class SkyWhale implements Life {
 export class Balloons implements Life {
   private ones: { ang: number; R: number; h: number; w: number; flare: number; seed: number; s: number }[] = [];
 
-  constructor(private herd: Herd, private at: number, n: number, private f: Field, camera: Vector3, colours: Color[]) {
-    const { cx, cz } = f.island;
-    const base = Math.atan2(camera.z - cz, camera.x - cx) + Math.PI;
+  constructor(private herd: Herd, private at: number, n: number, private f: Field, private camera: Vector3, colours: Color[]) {
     for (let k = 0; k < n; k++) {
-      this.ones.push({ ang: base + (k - (n - 1) / 2) * 1.1 + (f.rnd() - 0.5) * 0.4, R: reach(f) * (1.15 + f.rnd() * 0.5) + 6, h: 3 + f.rnd() * 7,
+      this.ones.push({ ang: (k - (n - 1) / 2) * 1.1 + (f.rnd() - 0.5) * 0.4, R: reach(f) * (1.15 + f.rnd() * 0.5) + 6, h: 3 + f.rnd() * 7,
         w: (0.006 + f.rnd() * 0.005) * (k % 2 ? -1 : 1), flare: 0, seed: f.rnd() * 100, s: 2.2 + f.rnd() * 0.8 });
       herd.tint(at + k, colours[k % colours.length]!, 1);
     }
+    this.settle();
+  }
+
+  private base = 0;
+
+  /** Spread across the sky beyond the island, as the camera sees it (before the first frame). */
+  settle() {
+    const { cx, cz } = this.f.island;
+    const base = Math.atan2(this.camera.z - cz, this.camera.x - cx) + Math.PI;
+    for (const o of this.ones) o.ang += base - this.base;
+    this.base = base;
   }
 
   update(t: number, dt: number) {
@@ -74,13 +89,22 @@ export class Balloons implements Life {
 export class Kites implements Life {
   private ones: { ang: number; R: number; h: number; seed: number; s: number }[] = [];
 
-  constructor(private herd: Herd, private at: number, n: number, private f: Field, camera: Vector3, colours: Color[]) {
-    const { cx, cz } = f.island;
-    const base = Math.atan2(camera.z - cz, camera.x - cx) + Math.PI * 0.5;
+  constructor(private herd: Herd, private at: number, n: number, private f: Field, private camera: Vector3, colours: Color[]) {
     for (let k = 0; k < n; k++) {
-      this.ones.push({ ang: base + k * Math.PI * 0.9 + (f.rnd() - 0.5) * 0.5, R: reach(f) * 1.02 + 2 + f.rnd() * 3, h: 3.5 + f.rnd() * 3, seed: f.rnd() * 100, s: 1.7 + f.rnd() * 0.4 });
+      this.ones.push({ ang: k * Math.PI * 0.9 + (f.rnd() - 0.5) * 0.5, R: reach(f) * 1.02 + 2 + f.rnd() * 3, h: 3.5 + f.rnd() * 3, seed: f.rnd() * 100, s: 1.7 + f.rnd() * 0.4 });
       herd.tint(at + k, colours[k % colours.length]!);
     }
+    this.settle();
+  }
+
+  private base = 0;
+
+  /** Off to the camera's side of the island (before the first frame). */
+  settle() {
+    const { cx, cz } = this.f.island;
+    const base = Math.atan2(this.camera.z - cz, this.camera.x - cx) + Math.PI * 0.5;
+    for (const o of this.ones) o.ang += base - this.base;
+    this.base = base;
   }
 
   update(t: number, dt: number) {
@@ -251,5 +275,3 @@ export class Glowworms implements Life {
   }
 }
 
-/** Ease helper for callers that settle a value over time (kept here with the drifting things). */
-export { ease };

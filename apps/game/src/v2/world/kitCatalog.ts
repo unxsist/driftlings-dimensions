@@ -141,7 +141,7 @@ const GREENERY: CatalogPart[] = [
   C("flower_pot", "Flower pot", "plants"),
   C("flower_pot_b", "Pot of lupins", "plants"),
   C("planter", "Planter", "plants"),
-  C("ivy_hang", "Ivy curtain", "plants", { lift: 0 }),
+  C("ivy_hang", "Ivy curtain", "plants"),
   C("ivy_short", "Short ivy", "plants"),
 ];
 const TERRACE: CatalogPart[] = [C("urn", "Stone urn", "ruins"), C("potted_shrub", "Potted shrub", "plants")];

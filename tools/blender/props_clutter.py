@@ -723,12 +723,12 @@ def build_well():
             xform(st, Matrix.Translation((math.cos(a) * R0, math.sin(a) * R0, z)) @ Matrix.Rotation(a + math.pi / 2, 4, 'Z'))
             tint(st, rnd.uniform(0.8, 1.04))
             parts.append(st)
-    for k in range(NB):  # cap stones
-        a = TAU * (k + 0.25) / NB
-        st = rbox("capstone", (TAU * R0 / NB * 1.0, 0.3, 0.07), (0, 0, 0), cm("c_stone_dark"), bevel=0.025, seg=1, jitter=0.006, seed=60 + k)
-        xform(st, Matrix.Translation((math.cos(a) * R0, math.sin(a) * R0, 0.64)) @ Matrix.Rotation(a + math.pi / 2, 4, 'Z'))
-        tint(st, rnd.uniform(0.88, 1.05))
-        parts.append(st)
+    # the coping: one rounded ring of stone, each stone a shade of its own
+    shades = [rnd.uniform(0.84, 1.05) for _ in range(NB)]
+    cap = M.lathe("coping", [(0.47, 0.6), (0.46, 0.66), (0.5, 0.7), (0.7, 0.71), (0.75, 0.66), (0.74, 0.6), (0.47, 0.6)], seg=18,
+                  mat=cm("c_stone_dark"), radial_fn=lambda rr, zz, phi: (rr * (1 + 0.012 * math.sin(phi * NB * 2)), zz))
+    tint(cap, lambda co: shades[int((math.atan2(co.y, co.x) % TAU) / TAU * NB) % NB] * (0.92 + 0.08 * noise.noise(co * 9)))
+    parts.append(cap)
     inner = M.lathe("inner", [(0.47, 0.66), (0.47, 0.42), (0.0, 0.42)], seg=16, mat=cm("c_stone_dark"))
     M.assign_material(inner, cm("c_water"), lambda c, n: n.z > 0.8)
     tint(inner, lambda co: 0.55 if co.z > 0.43 else 0.85)
@@ -1013,7 +1013,7 @@ def build_bush_b():
 
 
 def build_bush_c():
-    return bush("bush_c", 103, R=0.66, Hh=0.95, lobes=7, body="c_bush_deep", leaves=("c_leaf_c", "c_leaf_a", "c_leaf_c"), nleaves=50,
+    return bush("bush_c", 103, R=0.66, Hh=0.95, lobes=7, body="c_bush_deep", leaves=("c_leaf_c", "c_leaf_a", "c_leaf_c"), nleaves=40,
                 flowers=("petal_white",), nfl=4, berries=4, target=260)
 
 

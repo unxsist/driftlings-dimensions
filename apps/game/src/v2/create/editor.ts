@@ -67,7 +67,7 @@ export class Editor implements OverlayHost {
   record: Island;
   tools = {} as Record<ToolId, Tool>;
   /** The screen around the island (ui/shell.ts). */
-  ui: { test(): Promise<void>; drawer(open: boolean): void } | null = null;
+  ui: { test(): Promise<void>; drawer(open: boolean): void; readonly upright: boolean } | null = null;
   tool!: Tool;
   mode: "edit" | "test" = "edit";
 
@@ -430,11 +430,12 @@ export class Editor implements OverlayHost {
   /** The part of the screen not covered by the editor's boards (px). */
   freeArea(): { cx: number; cy: number; w: number; h: number } {
     const r = (sel: string) => this.root.querySelector(sel)?.getBoundingClientRect();
-    const rail = r(".ce-rail"), panel = r(".ce-panel"), top = r(".ce-sign");
-    const portrait = innerWidth < innerHeight;
+    const rail = r(".ce-rail"), panel = r(".ce-panel"), top = r(".ce-sign"), acts = r(".ce-acts");
+    const portrait = this.ui?.upright ?? innerWidth < innerHeight;
     const x0 = !portrait && rail?.width ? rail.right : 0;
     const x1 = !portrait && panel?.width ? panel.left : innerWidth;
-    const y0 = top?.height ? top.bottom : 0;
+    // Upright, the big buttons hang under the island's sign.
+    const y0 = Math.max(top?.height ? top.bottom : 0, portrait && acts?.height ? acts.bottom : 0);
     const y1 = portrait && panel?.height ? panel.top : innerHeight;
     return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: Math.max(200, x1 - x0), h: Math.max(200, y1 - y0) };
   }

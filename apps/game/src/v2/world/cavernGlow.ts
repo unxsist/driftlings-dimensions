@@ -139,30 +139,20 @@ export function bakeCavernMesh(mesh: Mesh): boolean {
   const g = mesh.geometry;
   const col = g.getAttribute("color");
   const n = g.getAttribute("position").count;
-  const base = src.color;
-  const e = src.emissive ?? { r: 0, g: 0, b: 0 };
-  // How strongly it glows, against its colour (the kit gives each glow its own strength).
-  const ratio = kind === "felt" ? 1 : Math.min(1.6, lum(e.r, e.g, e.b) / Math.max(1e-3, lum(base.r, base.g, base.b)));
-  // The light's colour for the glows that are mostly light (flames, lamps, the fall of light).
-  const tone = kind === "fire" || kind === "lamp" || kind === "flow" ? e : base;
+  const base = src.color, e = src.emissive ?? base;
+  // Flames, lamps and the fall of light are mostly light: they take its colour, at full strength.
+  const light = kind === "fire" || kind === "lamp" || kind === "flow";
+  const tone = light ? e : base, k = light ? 1 / Math.max(1e-3, lum(e.r, e.g, e.b)) : 1;
+  // How strongly the rest glow, against their colour (the kit gives each glow its own strength).
+  const ratio = Math.min(1.6, lum(e.r, e.g, e.b) / Math.max(1e-3, lum(base.r, base.g, base.b)));
   const out = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) {
-    const shade = col ? col.getX(i) : 1;
     const r = col ? col.getX(i) : 1, gg = col ? col.getY(i) : 1, b = col ? col.getZ(i) : 1;
-    const toneK = kind === "fire" || kind === "lamp" || kind === "flow" ? 1 / Math.max(1e-3, lum(e.r, e.g, e.b)) : 1;
-    out[i * 4] = tone.r * toneK * r;
-    out[i * 4 + 1] = tone.g * toneK * gg;
-    out[i * 4 + 2] = tone.b * toneK * b;
-    out[i * 4 + 3] = kind === "gem" ? shade : kind === "felt" ? 1 : kind === "fire" || kind === "lamp" || kind === "flow" ? 1 : ratio;
+    out.set([tone.r * k * r, tone.g * k * gg, tone.b * k * b, kind === "gem" ? r : kind === "felt" || light ? 1 : ratio], i * 4);
   }
   g.setAttribute("color", new BufferAttribute(out, 4));
   mesh.material = kindMaterial(kind);
   return true;
-}
-
-/** This material is one of the caverns' shared ones. */
-export function isCavernMaterial(m: Material): boolean {
-  return [...shared.values()].includes(m);
 }
 
 /** A fresh live material of its own, like `src` (for things that also move: they get their own position node). */

@@ -13,17 +13,19 @@ import type { WorldDef } from "./worldDefs";
  * small lights (the windows and a lantern string) for the whole village.
  */
 
-/** Where a level's homes and path nodes are (world units). */
+/** Where a level's homes and path nodes are (world units), and where the Driftlings set out. */
 export interface Landmarks {
   homes: Vector3[];
   nodes: Vector3[];
+  start?: Vector3;
 }
 
 const Q = 1024;
 /** A level's landmarks, from its path graph. */
 export function landmarksOf(level: PathLevel): Landmarks {
   const v = (p: readonly number[]) => new Vector3(p[0]! / Q, p[1]! / Q, p[2]! / Q);
-  return { homes: level.nodes.filter((n) => n.exit).map((n) => v(n.pos)), nodes: level.nodes.map((n) => v(n.pos)) };
+  const start = level.nodes[level.entrance.node];
+  return { homes: level.nodes.filter((n) => n.exit).map((n) => v(n.pos)), nodes: level.nodes.map((n) => v(n.pos)), start: start && v(start.pos) };
 }
 
 const HOUSES = ["mushroom_house_a", "mushroom_house_b", "mushroom_house_c"];

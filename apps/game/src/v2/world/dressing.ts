@@ -12,6 +12,8 @@ import { themeOf } from "./theme";
 import { scatterTheme, themedBigs, tintRock } from "./themeDecor";
 import { buildGrotto } from "./grotto";
 import { buildVillage, type Landmarks } from "./village";
+import { buildCaverns } from "./crystalDecor";
+import { livenMerge, tickCaverns } from "./cavernGlow";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { placeProps } from "./placedProps";
 import { disposeObject } from "./dispose";
@@ -144,7 +146,9 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
     r.rotation.y = rr() * 6.28;
     statics.add(r);
   }
-  mergeStatic(statics);
+  // (The Crystal Caverns' giant crystals keep their glow live: they shimmer.)
+  if (theme.id === "crystal") livenMerge(statics);
+  else mergeStatic(statics);
 
   // Grass is scattered at the densest setting; the density setting draws a share of it.
   const scattered = scatterGrass(terrain.latest, Math.round((o.grassDensity ?? Number(q.get("grass") ?? 150)) * GRASS_MAX), def.grassExclude, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)), def.steepGrass);
@@ -197,6 +201,9 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   if (grotto) root.add(grotto.group);
   const village = theme.id === "mushroom" && !o.noVillage ? await buildVillage(def, o.paths, pathDist, o.landmarks) : null;
   if (village) root.add(village);
+  // The Crystal Caverns are lived in: gem clumps, glowing plants, a miners' camp, bats, glow-worms…
+  const caverns = theme.id === "crystal" && !o.noVillage ? await buildCaverns(def, o.paths, pathDist, o.landmarks, terrain.chunks) : null;
+  if (caverns) root.add(caverns.group);
   const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
     const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
     return sp.clone().setY(sp.y + 1.1);
@@ -257,6 +264,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       grass.compute(renderer);
       themeUpdate(dt);
       grotto?.update(t, rig.camera.position);
+      tickCaverns(t);
+      caverns?.update(t, dt);
       butterflies.update(t, dt, driftlings);
       if (++fireflyTick % 3 === 0) fireflies.attract = shell.pickGround(cursor);
     },

@@ -2,6 +2,7 @@ import { Box3, Group, Raycaster, Vector3, type Material, type Mesh, type MeshSta
 import { attribute, float, mix, normalize, positionLocal, sin, uniform, vec2, vec3 } from "three/tsl";
 import { loadKit, partNow } from "./kits";
 import { mergeStatic } from "../gfx/mergeStatic";
+import { freshGlow, glowsLive, livenMaterial } from "./cavernGlow";
 import { LocalLight } from "../gfx/localLights";
 import { fade } from "../gfx/tslUtil";
 import { settings } from "../ui/settings";
@@ -40,7 +41,8 @@ export async function buildGrotto(def: WorldDef, renderer: WebGPURenderer): Prom
   const ground = def.heightAt(cx, cz);
   const back = new Vector3(-Math.sin(OPENING_YAW), 0, -Math.cos(OPENING_YAW));
   const lib = (renderer as unknown as { library: { fromMaterial(x: Material): Material } }).library;
-  const asNode = (m: Material) => ((m as unknown as { isNodeMaterial?: boolean }).isNodeMaterial ? m.clone() : lib.fromMaterial(m)) as MeshStandardNodeMaterial;
+  // (Crystals keep their live glow: they shimmer as they drift.)
+  const asNode = (m: Material) => (glowsLive(m) ? freshGlow(m) : (m as unknown as { isNodeMaterial?: boolean }).isNodeMaterial ? m.clone() : lib.fromMaterial(m)) as MeshStandardNodeMaterial;
   let seed = Math.round(cx * 31 + cz * 17) + 3;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
@@ -150,7 +152,7 @@ export async function buildGrotto(def: WorldDef, renderer: WebGPURenderer): Prom
   group.add(shards);
   mergeStatic(shards, { perVertex: { shardPhase: phaseOf }, material: drift });
   // And the shell: a few meshes as it is (one per material).
-  mergeStatic(shellPart);
+  mergeStatic(shellPart, { material: livenMaterial });
   // Crystal glow pooling on the walls behind the island (violet, cyan, rose): three small lights.
   ["#8f6bff", "#45e0f0", "#ff7ac8"].forEach((hex, k) => {
     const dir = back.clone().applyAxisAngle(new Vector3(0, 1, 0), (k - 1) * 0.75);

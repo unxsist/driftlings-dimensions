@@ -1,4 +1,4 @@
-import type { Object3D } from "three/webgpu";
+import type { Mesh, Object3D } from "three/webgpu";
 import type { World } from "@driftlings/levels3";
 import { partNow, type KitName } from "./kits";
 
@@ -71,6 +71,39 @@ const CRYSTAL: CatalogPart[] = [
   P("crystal", "lantern_post", "Miner's lamp post", "lights"),
 ];
 
+/** The Crystal Caverns' living cave and miners' camp (caverns.glb). */
+const CAVERNS: CatalogPart[] = [
+  P("caverns", "crystal_spire", "Crystal spire", "trees"),
+  P("caverns", "amethyst_cluster", "Amethyst cluster", "crystals"),
+  P("caverns", "aquamarine_cluster", "Aquamarine cluster", "crystals"),
+  P("caverns", "rose_quartz_cluster", "Rose quartz", "crystals"),
+  P("caverns", "citrine_cluster", "Citrine cluster", "crystals"),
+  P("caverns", "geode_open", "Open geode", "crystals"),
+  P("caverns", "gem_pebbles", "Gem pebbles", "crystals"),
+  P("caverns", "floating_gem_a", "Floating amethyst", "crystals", { lift: 1.8 }),
+  P("caverns", "floating_gem_b", "Floating aquamarine", "crystals", { lift: 1.6 }),
+  P("caverns", "floating_gem_c", "Floating citrine", "crystals", { lift: 1.4 }),
+  P("caverns", "gem_arch", "Gem arch", "rocks"),
+  P("caverns", "ore_vein_rock", "Gold-veined rock", "rocks"),
+  P("caverns", "mossy_stalagmite", "Mossy stalagmite", "rocks"),
+  P("caverns", "crystal_pool", "Crystal pool", "rocks"),
+  P("caverns", "light_fall", "Fall of light", "lights"),
+  P("caverns", "crystal_lantern", "Crystal lantern", "lights"),
+  P("caverns", "lantern_line", "Lantern line", "lights"),
+  P("caverns", "cave_mushrooms", "Cave mushrooms", "plants"),
+  P("caverns", "glow_ferns", "Glowing ferns", "plants"),
+  P("caverns", "crystal_flowers", "Crystal flowers", "plants"),
+  P("caverns", "glow_threads", "Glow-worm threads", "creatures", { lift: 2.4 }),
+  P("caverns", "bat_roost", "Bat roost", "creatures"),
+  P("caverns", "miner_tent", "Miner's tent", "buildings"),
+  P("caverns", "dwarf_door", "Dwarf's door", "buildings"),
+  P("caverns", "campfire_kettle", "Campfire and kettle", "odds"),
+  P("caverns", "crate_stack", "Crates", "odds"),
+  P("caverns", "barrels", "Barrels", "odds"),
+  P("caverns", "pickaxe_rack", "Pickaxe rack", "odds"),
+  P("caverns", "rail_buffer", "Rail buffer", "odds"),
+];
+
 const CLOUD: CatalogPart[] = [
   P("cloud", "arch", "Sky arch", "ruins"),
   P("cloud", "pillar", "Pillar", "ruins"),
@@ -115,13 +148,13 @@ const ODDS: CatalogPart[] = [
 /** What each world's makers find in the catalogue (their own world's kit first, odds and ends after). */
 export const CATALOG: Record<World, CatalogPart[]> = {
   meadow: [...MEADOW, ...ODDS],
-  crystal: [...CRYSTAL, ...ODDS],
+  crystal: [...CRYSTAL, ...CAVERNS, ...ODDS],
   cloud: [...CLOUD, ...ODDS],
   mushroom: [...MUSHROOM, ...ODDS],
 };
 
 /** Every part of every world (for "other worlds" and for looking a placed prop up). */
-export const ALL_PARTS: CatalogPart[] = [...MEADOW, ...CRYSTAL, ...CLOUD, ...MUSHROOM, ...ODDS];
+export const ALL_PARTS: CatalogPart[] = [...MEADOW, ...CRYSTAL, ...CAVERNS, ...CLOUD, ...MUSHROOM, ...ODDS];
 
 /** The catalogue entry for a placed prop ("props_meadow" or "meadow"), if it's listed. */
 export function catalogEntry(kit: string, part: string): CatalogPart | undefined {
@@ -129,14 +162,18 @@ export function catalogEntry(kit: string, part: string): CatalogPart | undefined
   return ALL_PARTS.find((p) => p.kit === k && p.part === part);
 }
 
-/** Pieces that belong with a part (sharing its pivot, or mounted on a hub). */
-const WITH: Record<string, { part: string; hub?: string }[]> = {
+/** Pieces that belong with a part (sharing its pivot, or mounted on a hub; `glow`: it only glows, no shadow). */
+const WITH: Record<string, { part: string; hub?: string; glow?: boolean }[]> = {
   windmill_body: [{ part: "windmill_blades", hub: "windmill_hub" }],
   cottage: [{ part: "cottage_window" }],
   mushroom_house_a: [{ part: "mushroom_house_a_window" }],
   mushroom_house_b: [{ part: "mushroom_house_b_window" }],
   mushroom_house_c: [{ part: "mushroom_house_c_window" }],
   lantern_string_frame: [{ part: "lantern_string_bulbs" }],
+  crystal_pool: [{ part: "crystal_pool_glow", glow: true }],
+  light_fall: [{ part: "light_fall_glow", glow: true }],
+  campfire_kettle: [{ part: "campfire_kettle_glow", glow: true }],
+  dwarf_door: [{ part: "dwarf_door_window", glow: true }],
 };
 
 /** A fresh copy of a kit part with its pieces put on (null if the kit or part isn't there). */
@@ -149,6 +186,7 @@ export function assemblePart(parts: Map<string, Object3D> | undefined, name: str
     const hub = w.hub ? parts?.get(w.hub) : null;
     if (hub) piece.position.copy(hub.position);
     if (w.part === "windmill_blades") piece.userData.dynamic = true;
+    if (w.glow) piece.traverse((c) => ((c as Mesh).isMesh ? ((c as Mesh).castShadow = false) : null));
     o.add(piece);
   }
   return o;

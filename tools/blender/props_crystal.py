@@ -71,9 +71,10 @@ M = {}
 
 def make_materials():
     M["rock"] = pbr("rock", lin('#474d86'), rough=0.92)
-    M["crystal_pink"] = pbr("crystal_pink", lin('#d8559e'), rough=0.28, emissive=glow_of('#d8559e', 0.5))
-    M["crystal_teal"] = pbr("crystal_teal", lin('#3fc7c9'), rough=0.28, emissive=glow_of('#3fc7c9', 0.48))
-    M["crystal_violet"] = pbr("crystal_violet", lin('#8f6ae0'), rough=0.28, emissive=glow_of('#9a78ec', 0.54))
+    # deep, saturated gems like the logo's (a pale glow over a pale body washes out to pastel under bloom)
+    M["crystal_pink"] = pbr("crystal_pink", lin('#ec3c98'), rough=0.26, emissive=glow_of('#ff48a8', 0.36))
+    M["crystal_teal"] = pbr("crystal_teal", lin('#16bccc'), rough=0.26, emissive=glow_of('#1edce4', 0.34))
+    M["crystal_violet"] = pbr("crystal_violet", lin('#7e3ee6'), rough=0.26, emissive=glow_of('#9a58ff', 0.38))
     M["geode_rim"] = pbr("geode_rim", lin('#c9b6e4'), rough=0.8)
     M["geode_inner"] = pbr("geode_inner", lin('#5a3aa8'), rough=0.5, emissive=glow_of('#6a44d0', 0.35))
     M["mushroom_cap"] = pbr("mushroom_cap", lin('#3f86e6'), rough=0.6, emissive=glow_of('#3b7fe8', 0.5))

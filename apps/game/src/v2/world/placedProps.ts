@@ -2,9 +2,10 @@ import { Group } from "three/webgpu";
 import { loadKit, type KitName } from "./kits";
 import { assemblePart } from "./kitCatalog";
 import { mergeStatic } from "../gfx/mergeStatic";
+import { livenMerge } from "./cavernGlow";
 import type { PropPlacement } from "./worldDefs";
 
-const KITS: KitName[] = ["meadow", "crystal", "cloud", "mushroom", "items"];
+const KITS: KitName[] = ["meadow", "crystal", "caverns", "cloud", "mushroom", "items"];
 
 /** The kit a prop names: "props_meadow" (the Blender script's name) or "meadow". */
 export function kitOf(name: string): KitName | null {
@@ -35,6 +36,7 @@ export async function placeProps(props: PropPlacement[], heightAt: (x: number, z
     o.scale.setScalar(p.scale ?? 1);
     group.add(o);
   }
-  if (group.children.length) mergeStatic(group);
+  // The Crystal Caverns' glowing parts keep glowing live (gems shimmer, flames flicker…).
+  if (group.children.length) (kits.some((k) => k === "crystal" || k === "caverns") ? livenMerge : mergeStatic)(group);
   return group;
 }

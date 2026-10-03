@@ -2,11 +2,12 @@ import { Box3, Color, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 
 import { loadModel } from "../gfx/assets";
 
 /**
- * The Blender prop kits (tools/blender/props_<kit>.py → /assets/<kit>.glb): named parts, each
+ * The Blender prop kits (tools/blender/props_<kit>.py → /assets/<kit>.glb; the Crystal Caverns'
+ * living cave and camp, "caverns", come out of props_crystal.py too): named parts, each
  * with its pivot at the base centre. Loaded once, cloned per use. A kit that isn't there (yet)
  * just yields nothing, and callers fall back to their own simple shapes.
  */
-export type KitName = "meadow" | "crystal" | "cloud" | "mushroom" | "items" | "galaxy";
+export type KitName = "meadow" | "crystal" | "caverns" | "cloud" | "mushroom" | "items" | "galaxy";
 
 const cache = new Map<KitName, Promise<Map<string, Object3D>>>();
 
@@ -16,7 +17,7 @@ const cache = new Map<KitName, Promise<Map<string, Object3D>>>();
  */
 export const kitShared = new WeakSet<object>();
 
-function prepare(root: Object3D) {
+function prepare(root: Object3D, kit: KitName) {
   root.traverse((o) => {
     const m = o as Mesh;
     if (!m.isMesh) return;
@@ -26,6 +27,8 @@ function prepare(root: Object3D) {
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     for (const mat of mats as MeshStandardMaterial[]) {
       kitShared.add(mat);
+      // Which kit it came from (the Crystal Caverns liven their own glowing materials, by name).
+      mat.userData.kit = kit;
       for (const v of Object.values(mat)) if (v && (v as { isTexture?: boolean }).isTexture) kitShared.add(v as object);
       // The kits bake ambient occlusion into COLOR_0: multiply it in.
       if (m.geometry.getAttribute("color")) mat.vertexColors = true;
@@ -42,7 +45,7 @@ export function loadKit(kit: KitName): Promise<Map<string, Object3D>> {
       (g) => {
         const parts = new Map<string, Object3D>();
         for (const c of g.scene.children) {
-          prepare(c);
+          prepare(c, kit);
           // Parts pivot at the origin; marker empties (a windmill's hub) keep where they are.
           if (!c.name.endsWith("_hub")) c.position.set(0, 0, 0);
           parts.set(c.name, c);

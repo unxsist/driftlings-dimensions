@@ -1,5 +1,5 @@
 import { AdditiveBlending, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Vector3, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from "three/webgpu";
-import { attribute, cos, float, fract, materialEmissive, max, positionLocal, positionWorld, sin, uniform, vec3, vertexColor } from "three/tsl";
+import { attribute, cos, float, fract, materialEmissive, max, normalWorld, positionLocal, positionWorld, sin, uniform, vec3, vertexColor } from "three/tsl";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { fade } from "../gfx/tslUtil";
 import { settings } from "../ui/settings";
@@ -65,7 +65,7 @@ function glowOf(kind: Kind, src: Material): Material {
     const p: N = positionWorld;
     const band: N = fract(p.y.mul(1.1).add(t.mul(1.4)).add(sin(p.x.mul(6.3).add(p.z.mul(4.1))).mul(0.18)));
     const streak: N = fade(0.25, 1.0, band).mul(0.75).add(0.35);
-    m.colorNode = vec3(uniform(s.emissive.clone().multiplyScalar(1.6))).mul(streak);
+    m.colorNode = (uniform(s.emissive.clone().multiplyScalar(1.6)) as N).mul(streak);
     return m;
   }
   const m = toNodeMaterial(src);
@@ -74,9 +74,10 @@ function glowOf(kind: Kind, src: Material): Material {
     // Glow from the tips (the kit darkens crystals toward their roots in COLOR_0), a slow shimmer
     // drifting through the cluster, and now and then a facet's spark.
     const vc: N = vertexColor().r;
-    const tip: N = vc.mul(vc).mul(1.05).add(0.2);
-    const shimmer: N = sin(t.mul(1.3).add(wave())).mul(0.16).add(0.92);
-    const spark: N = max(sin(t.mul(2.7).add(wave(4.7))), 0).pow(24).mul(1.4);
+    const tip: N = vc.mul(vc).mul(0.8).add(0.12);
+    const shimmer: N = sin(t.mul(1.3).add(wave())).mul(0.12).add(0.94);
+    // (A glint comes and goes with the facet's facing, so a whole facet flashes, as if catching the light.)
+    const spark: N = max(sin(t.mul(1.9).add(normalWorld.dot(vec3(5.3, 3.1, 4.4)))), 0).pow(40).mul(1.1);
     m.emissiveNode = e.mul(tip.mul(shimmer).add(spark));
   } else if (kind === "soft") {
     m.emissiveNode = e.mul(sin(t.mul(0.9).add(wave(0.7))).mul(0.18).add(0.9));
@@ -99,13 +100,21 @@ function glowOf(kind: Kind, src: Material): Material {
 
 const cache = new Map<Material, Material>();
 
+/** The caverns' own kits (other worlds' kits keep their materials as they are). */
+const OURS = new Set(["crystal", "caverns"]);
+
 /** The live stand-in for a kit material (the same one for every use of it), or the material itself if it doesn't glow. */
 export function livenMaterial(src: Material): Material {
   const kind = KIND[src.name];
-  if (!kind) return src;
+  if (!kind || !OURS.has(src.userData.kit as string)) return src;
   let m = cache.get(src);
   if (!m) cache.set(src, (m = glowOf(kind, src)));
   return m;
+}
+
+/** This kit material has a live stand-in. */
+export function glowsLive(src: Material): boolean {
+  return !!KIND[src.name] && OURS.has(src.userData.kit as string);
 }
 
 /** A fresh live material of its own (for gems that also move: they get their own position node). */

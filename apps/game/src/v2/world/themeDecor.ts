@@ -1,7 +1,7 @@
 import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicNodeMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsNodeMaterial, Vector3, type Object3D, type Scene } from "three/webgpu";
 import { LocalLight } from "../gfx/localLights";
 import { color, float, length, positionWorld, sin, smoothstep, time, uv } from "three/tsl";
-import { loadKit, partNow, sizeOf } from "./kits";
+import { loadKit, partNow, sizeOf, type KitName } from "./kits";
 import { mergeStatic } from "../gfx/mergeStatic";
 import type { Theme } from "./theme";
 import type { WorldDef } from "./worldDefs";
@@ -11,10 +11,10 @@ import type { WorldDef } from "./worldDefs";
  * for trees, what's scattered off the paths, and — at night — the stars and the moon.
  */
 
-/** What stands where a level's trees go, per world: part names and their rough heights. */
+/** What stands where a level's trees go, per world: part names ("kit:part" for another kit's). */
 const BIGS: Record<Theme["trees"], { kit: "crystal" | "cloud" | "mushroom"; parts: string[] } | null> = {
   oak: null,
-  crystal: { kit: "crystal", parts: ["crystal_giant", "crystal_cluster_b", "crystal_giant", "stalagmite_b", "crystal_cluster_a"] },
+  crystal: { kit: "crystal", parts: ["crystal_giant", "caverns:crystal_spire", "crystal_giant", "stalagmite_b", "caverns:crystal_spire", "crystal_cluster_b"] },
   ruin: { kit: "cloud", parts: ["arch", "pillar", "pillar_broken_a", "sail", "pillar"] },
   mushroom: { kit: "mushroom", parts: ["giant_mushroom_a", "giant_mushroom_b", "giant_mushroom_a", "mushroom_house", "giant_mushroom_b"] },
 };
@@ -25,13 +25,19 @@ export async function themedBigs(theme: Theme): Promise<((seed: number, h: numbe
   if (!b) return null;
   const parts = await loadKit(b.kit);
   if (!parts.size) return null;
+  const others = new Map<string, Map<string, Object3D>>();
+  for (const n of b.parts) {
+    const k = n.split(":")[0]!;
+    if (n.includes(":") && !others.has(k)) others.set(k, await loadKit(k as KitName));
+  }
   const heights = new Map<string, number>();
   return (seed, h) => {
-    const name = b.parts[seed % b.parts.length]!;
-    const o = partNow(parts, name);
+    const full = b.parts[seed % b.parts.length]!;
+    const [kit, name] = full.includes(":") ? (full.split(":") as [string, string]) : [b.kit, full];
+    const o = partNow(kit === b.kit ? parts : others.get(kit), name) ?? partNow(parts, b.parts[0]!);
     if (!o) return null;
-    let nat = heights.get(name);
-    if (nat === undefined) heights.set(name, (nat = sizeOf(o).y || 1));
+    let nat = heights.get(full);
+    if (nat === undefined) heights.set(full, (nat = sizeOf(o).y || 1));
     // Trees want 4.8–9.3 tall; the big props keep closer to their own size.
     const want = name === "mushroom_house" ? 3.6 : name.startsWith("pillar") ? 3.5 : Math.min(h, nat * 1.5);
     o.scale.setScalar(Math.max(0.6, want / nat));
@@ -43,6 +49,8 @@ export async function themedBigs(theme: Theme): Promise<((seed: number, h: numbe
 export function worldModels(theme: Theme): string[] {
   // Meadow and crystal kits are always in play (guide signposts, link props).
   const kits = new Set<string>(["meadow", "crystal"]);
+  // The Crystal Caverns' living cave and camp (world/crystalDecor.ts).
+  if (theme.id === "crystal") kits.add("caverns");
   for (const s of SCATTER[theme.id]) kits.add(s.kit);
   const b = BIGS[theme.trees];
   if (b) kits.add(b.kit);
@@ -69,12 +77,8 @@ const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mush
     { kit: "meadow", parts: ["reeds", "stepping_stones"], per100: 0.3, clear: 2, scale: [0.9, 1.2] },
     { kit: "meadow", parts: ["windmill_body"], per100: 0.06, clear: 4, scale: [1, 1] },
   ],
-  crystal: [
-    { kit: "crystal", parts: ["crystal_cluster_a", "crystal_cluster_b", "crystal_cluster_c"], per100: 1.6, clear: 2, scale: [0.7, 1.4], light: "#8fdfff" },
-    { kit: "crystal", parts: ["glow_mushrooms", "glow_moss", "glow_moss"], per100: 1.2, clear: 1.8, scale: [0.8, 1.3] },
-    { kit: "crystal", parts: ["stalagmite_a", "stalagmite_b", "geode"], per100: 0.5, clear: 2.6, scale: [0.8, 1.2] },
-    { kit: "crystal", parts: ["lantern_post"], per100: 0.25, clear: 2, scale: [1, 1] },
-  ],
+  // The Crystal Caverns scatter their own (world/crystalDecor.ts: clumps, plants, the rims, the camp…).
+  crystal: [],
   cloud: [
     { kit: "cloud", parts: ["pillar_broken_a", "pillar_broken_b", "pillar"], per100: 0.8, clear: 2.4, scale: [0.8, 1.2] },
     { kit: "cloud", parts: ["banner", "wind_chime", "bird_nest"], per100: 0.4, clear: 2.2, scale: [0.9, 1.1] },

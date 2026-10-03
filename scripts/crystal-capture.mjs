@@ -1,6 +1,6 @@
 // Crystal Caverns look development: each crystal level at the opening camera and as a whole floating
 // island (the diorama framing of lookdev-capture.mjs).
-//   node scripts/crystal-capture.mjs <pass> [level,level…] [open,diorama,close]
+//   node scripts/crystal-capture.mjs <pass> [level,level…] [open,diorama,camp,door,arch,fall,pool,roost]
 // Writes docs/crystalart/<pass>/<level>-<view>.jpg. Needs the dev server (BASE).
 import { chromium } from "playwright-core";
 import { execFileSync } from "node:child_process";
@@ -44,14 +44,19 @@ for (const lv of LEVELS) {
         v.rig.yaw = 0.8; v.rig.pitchBias = -0.22; v.rig.zoom = v.rig.zoomGoal = 0.02;
       });
       await page.waitForTimeout(5000);
-    } else if (view === "close") {
-      await page.evaluate(() => { window.__v2.solve(); window.__v2.setSpeed(1); });
-      await page.waitForTimeout(3000);
-      await page.evaluate(() => {
-        const v = window.__v2, i = v.gen.decor.island;
+    } else {
+      // A close look at one of the caverns' set pieces (camp, door, arch, fall, pool, roost), as
+      // world/crystalDecor.ts recorded them in window.__caverns.
+      const r = await page.evaluate((what) => {
+        const v = window.__v2, p = window.__caverns?.[what];
+        if (!p) return `no ${what}`;
         v.cam.follow = null;
-        v.rig.zoom = v.rig.zoomGoal = 0.75;
-      });
+        v.rig.goal.set(p[0], p[1] + 0.5, p[2]);
+        v.rig.target.copy(v.rig.goal);
+        v.rig.yaw = 0.8; v.rig.zoom = v.rig.zoomGoal = 0.85;
+        return p;
+      }, view);
+      console.log(view, JSON.stringify(r));
       await page.waitForTimeout(5000);
     }
     await jpg(page, `${lv}-${view}`);

@@ -93,10 +93,15 @@ const fieldBytes = await field;
 load.begin("actors", "Waking the Driftlings");
 const gate = bindSettings({ renderer, sun: world.sun, post: world.pipeline, world });
 const { rig } = world;
-rig.yaw = 0.8;
-rig.pitchBias = 0.12;
+// The opening view: the level's own (when the usual one would hide what matters), else the
+// island's middle from the south-east.
+const view = gen.spec.view;
+const playPitch = 0.12 + (view?.pitch ?? 0), playZoom = view?.zoom ?? 0.28;
+rig.yaw = view?.yaw ?? 0.8;
+rig.pitchBias = playPitch;
+if (view?.focus) rig.setOverview(new Vector3(view.focus[0], def.heightAt(view.focus[0], view.focus[1]), view.focus[1]));
 const controls = new PlayControls(canvas, world, def, gate);
-rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? 0.28);
+rig.zoomGoal = rig.zoom = Number(q.get("zoom") ?? playZoom);
 
 // Headless captures and tests skip the intro card (navigator.webdriver); ?intro forces it, ?nointro hides it.
 const intro = q.has("intro") || (!navigator.webdriver && !q.has("nointro"));
@@ -106,8 +111,8 @@ if (intro && !q.has("zoom") && !settings().access.reduceMotion) {
   rig.zoom = rig.zoomGoal = 0.1;
   rig.pitchBias = -0.1;
   addEventListener("driftlings:intro-go", () => {
-    rig.zoomGoal = 0.28;
-    rig.pitchBiasGoal = 0.12;
+    rig.zoomGoal = playZoom;
+    rig.pitchBiasGoal = playPitch;
   }, { once: true });
 }
 const seed = q.get("seed") ? Number(q.get("seed")) : 1;

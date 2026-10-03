@@ -38,9 +38,10 @@ export type Skill = (typeof SKILLS)[number];
  *   48 ticks. Two-way unless `oneWay`; with `power`, it only works while that point is lit.
  * - updraft: a rising column of wind; only kite-bearers ride it up (one way; Cloud Sea).
  * - tide: a low path across a sandbar that floods and drains on a fixed cycle (`tide`). Dry, anyone
- *   walks it. Flooded, walkers wait at the shore until it drains; anyone out on the sand when it
- *   floods is washed back to the shore it stepped on from (whichever way it's heading by then); a
- *   raft-bearer paddles across, even one handed its raft while being washed back (Coral Cove).
+ *   walks it. Flooded, walkers wait at the shore until it drains, then file across one after
+ *   another while there's time (the rest wait on); anyone out on the sand when it floods is washed
+ *   back to the shore it stepped on from (whichever way it's heading by then); a raft-bearer
+ *   paddles across, even one handed its raft while being washed back (Coral Cove).
  * - lagoon: water all the time; only raft-bearers paddle across (two-way; Coral Cove).
  *
  * A lift with `power` is open to everyone while its light point is lit (and needs a wisp
@@ -272,7 +273,7 @@ export type SimEvent =
   // Coral Cove.
   /** The tide came in over (`high`) or went out from a tide crossing. */
   | { t: "tide"; edge: number; high: boolean }
-  /** A driftling stopped at the shore of a flooded tide crossing to wait for low water. */
+  /** A driftling stopped at the shore of a tide crossing: under water, or others still queueing there. */
   | { t: "wait"; id: number; edge: number }
   /** The rising tide caught a driftling out on a crossing: it's washed back to the shore. */
   | { t: "wash"; id: number; edge: number }

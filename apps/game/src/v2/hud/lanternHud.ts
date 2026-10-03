@@ -69,6 +69,8 @@ export class LanternHud {
   private targetKey = "";
   private marks = new Map<number, HTMLDivElement>();
   private hintTimer = 0;
+  /** A hint waiting for the one showing to go (see `hint(…, { after })`). */
+  private hintNext: { text: string; ms: number } | null = null;
   private last: Partial<Record<string, string>> = {};
   /** Watches the level sign (its name and count set its width): the middle lantern keeps clear of it. */
   private signWatch = new ResizeObserver(() => this.hangMiddleLantern());
@@ -210,7 +212,8 @@ export class LanternHud {
     }
     this.last = {};
     clearTimeout(this.hintTimer);
-    this.hintTimer = window.setTimeout(() => hint.classList.add("gone"), 10000);
+    this.hintNext = null;
+    this.hintTimer = window.setTimeout(() => this.hintGone(), 10000);
     for (const m of this.marks.values()) m.remove();
     this.marks.clear();
     this.el.querySelectorAll(".card-wrap").forEach((c) => c.remove());
@@ -401,13 +404,32 @@ export class LanternHud {
     setTimeout(() => b.remove(), 2300);
   }
 
-  hint(text: string, ms = 5000) {
+  /**
+   * Show a hint for `ms`. With `after`, a hint already showing (the level's own, say) has its say
+   * first: this one follows once it's gone.
+   */
+  hint(text: string, ms = 5000, o: { after?: boolean } = {}) {
     const h = this.q<HTMLDivElement>(".hint");
+    if (o.after && !h.hidden && !h.classList.contains("gone")) {
+      this.hintNext = { text, ms };
+      return;
+    }
+    this.hintNext = null;
     h.hidden = false;
     h.textContent = text;
     h.classList.remove("gone");
     clearTimeout(this.hintTimer);
-    this.hintTimer = window.setTimeout(() => h.classList.add("gone"), ms);
+    this.hintTimer = window.setTimeout(() => this.hintGone(), ms);
+  }
+
+  /** The hint showing fades away (and a waiting one takes its place, after the fade). */
+  private hintGone() {
+    const h = this.q<HTMLDivElement>(".hint");
+    h.classList.add("gone");
+    const next = this.hintNext;
+    if (!next) return;
+    this.hintNext = null;
+    this.hintTimer = window.setTimeout(() => this.hint(next.text, next.ms), 1100);
   }
 
   /** The results card. Returns it; its empty `.rank-slot` is for the run's ranking (filled later). */

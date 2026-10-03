@@ -90,8 +90,11 @@
     { kit: 'cove', part: 'crab', at: [16.5, 29], rot: 200 },
   ],
   decor: { tod: 0.36, mushrooms: 0, bigTrees: [[9, 23, 7], [12.5, 13.5, 6.5], [27.2, 26.8, 5], [42, 12, 6.5], [50, 34, 7], [53, 25, 6], [19, 9, 6]] },
+  // The lagoon and its islet, the gate up on the dunes and the inlet by home all in view.
+  view: { yaw: 0.45, pitch: 0, zoom: 0.2, focus: [30.5, 23.5] },
   solution: [
     { driftling: 0, skill: 'raft' },
     { driftling: 0, guide: 'pad' },
+    { driftling: 0, rate: 99 },
   ],
 }

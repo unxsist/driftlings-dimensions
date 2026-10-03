@@ -1,24 +1,26 @@
 // Low Water Blast: the lighthouse point is cut off by a tumbledown sea wall, just past a sandbar
-// that's dry for only a few seconds of each tide. A bomber has to be lit as the water goes out:
-// too soon and it's still waiting on the shore when its fuse runs down, too late and the sea
-// catches it out on the sand and floats it back. Five seconds from the shore to the wall, and the
-// sandbar in the middle. A raft paddles round by the reef islets instead (there's a treasure out
-// there), but a raft is slow: a bomber on one never reaches the wall in time.
+// that's dry for only a few seconds of each tide. The crowd queues on the shore while it's under
+// water, then files across. A bomber has to be lit just before the water goes out, at the front
+// of the queue: too soon and it's still waiting on the shore when its fuse runs down, too late (or
+// further back in the queue) and it has reached the shut wall and turned back by the time it goes
+// off. Five seconds from the shore to the wall, and the sandbar in the middle. A raft paddles round by the
+// reef islets instead (there's a treasure out there), but a raft is slow, and a raft-bearer never
+// goes near the wall. No guide here: nothing can stand by the wall to keep a bomber there.
 {
   format: 2,
   id: 'cove-low-water-blast',
   name: 'Low Water Blast',
   world: 'cove',
-  hint: 'Light the fuse as the tide goes out: a bomber waiting on the shore, or floated back, goes off in the wrong place.',
+  hint: 'Light the fuse just before the tide goes out, on the Driftling at the front of the queue: too soon and it goes off on the shore, too late and it goes off on its way back from the wall.',
   meta: { about: 'A sea wall, a sandbar and a five-second fuse.' },
   driftlings: 14,
   quota: 10,
   perfect: 13,
   release: 1.4,
   time: 360,
-  par: 80,
-  stars: [15000, 18000],
-  skills: { bomber: 2, raft: 1, guide: 1 },
+  par: 110,
+  stars: [21000, 28000],
+  skills: { bomber: 2, raft: 1 },
   nodes: {
     start: { at: [6, 21], h: 2.0, entrance: true },
     top: { at: [11, 21.5], h: 1.8 },
@@ -86,8 +88,11 @@
     { kit: 'cove', part: 'sandcastle', at: [10.5, 25.5], rot: 30 },
   ],
   decor: { tod: 0.32, mushrooms: 0, bigTrees: [[4.5, 25.5, 6.5], [10, 15, 6], [25.5, 29.2, 4.5], [37, 19, 7], [45, 19.5, 6.5], [24, 13.5, 6], [30, 33.5, 5.5]] },
+  // The raft to the second Driftling (it paddles round by the reef), and the first lit as it waits
+  // at the front of the queue, a moment before the bar drains; the rest released quickly behind.
   solution: [
-    { driftling: 0, skill: 'bomber', after: { tick: 920 } },
-    { driftling: 2, skill: 'raft' },
+    { driftling: 1, skill: 'raft' },
+    { driftling: 0, rate: 99 },
+    { driftling: 0, skill: 'bomber', after: { tick: 910 } },
   ],
 }

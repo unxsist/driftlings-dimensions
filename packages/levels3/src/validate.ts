@@ -361,6 +361,12 @@ export function validate(spec: LevelSpec): Problem[] {
       if (d.tod !== undefined && (!isNum(d.tod) || d.tod < 0 || d.tod > 1)) err("decor", "Time of day runs from 0 to 1.");
     }
   }
+  if (s.view !== undefined) {
+    const v = s.view as unknown;
+    if (!isObj(v) || !isNum(v.yaw) || !isNum(v.zoom) || v.zoom < 0 || v.zoom > 1 || (v.pitch !== undefined && (!isNum(v.pitch) || Math.abs(v.pitch) > 0.6)) || (v.focus !== undefined && !isXZ(v.focus))) {
+      err("view", "The opening view needs a yaw and a zoom from 0 to 1 (and an optional pitch, up to 0.6 either way, and focus).");
+    } else if (v.focus !== undefined) where(v.focus, undefined, undefined, "The opening view's focus");
+  }
   if (s.demo !== undefined) {
     const d = s.demo;
     if (!isObj(d)) err("demo", "The demo settings aren't readable.");

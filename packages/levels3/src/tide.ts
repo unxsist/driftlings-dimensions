@@ -1,4 +1,4 @@
-import { TPS, WALK_SPEED, bakeEdge, edgeLen, type TideCycle } from "@driftlings/pathsim";
+import { QUEUE_GAP, TPS, WALK_SPEED, bakeEdge, edgeLen, type TideCycle } from "@driftlings/pathsim";
 import { shape } from "./shape";
 import { BASE_Y, TIDE_DEFAULT, type EdgeSpec } from "./spec";
 
@@ -17,6 +17,15 @@ export const SLOWEST_WALK = WALK_SPEED - 1;
  */
 export function dryNeeded(len: number): number {
   return 1 + Math.ceil(len / SLOWEST_WALK);
+}
+
+/**
+ * How many of a waiting crowd (all walking at the slowest pace) file across in one low tide: each
+ * steps off once the one before is a pace out (QUEUE_GAP), while there's still time to get over.
+ */
+export function perLowTide(cycle: TideCycle, len: number): number {
+  const spacing = Math.ceil(QUEUE_GAP / SLOWEST_WALK), slack = cycle.dry - dryNeeded(len);
+  return slack < 0 ? 0 : Math.floor(slack / spacing) + 1;
 }
 
 /** Can the slowest Driftling, setting off as the water goes out, cross before it comes back? */

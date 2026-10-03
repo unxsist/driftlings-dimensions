@@ -63,6 +63,13 @@ export interface LevelSpec {
    * 60°) or stops; a prism set down at a prism spot (`facet` node) splits it every way.
    */
   light?: { sources: string[]; lanes: [string, string][] };
+  /**
+   * Format 2: the opening view in play, when the island's middle at the usual angle would hide
+   * what matters: `yaw` (radians, as `CameraRig.yaw`; the game's usual is 0.8), `pitch` (radians
+   * added to the usual tilt), `zoom` (0 overview … 1 among the Driftlings; usually 0.28) and the
+   * `focus` [x, z] it looks at (default: the island's middle). Only how it looks, never how it plays.
+   */
+  view?: { yaw: number; pitch?: number; zoom: number; focus?: [number, number] };
   /** A reference way to play it (tests, demos): see PlanStep. */
   solution?: PlanStep[];
   /**

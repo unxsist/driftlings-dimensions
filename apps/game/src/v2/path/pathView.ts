@@ -121,13 +121,19 @@ export class PathView implements ActorView {
         }
         case LState.RIDE: state = S2.WALK; break;
         case LState.WAIT: {
-          // Waiting for low water: a little crowd on the shore, each a step back from the edge,
-          // facing out over the water.
+          // Waiting for low water: a little crowd on the shore, facing out over the water, in
+          // rows of three by its place in the queue (the next to step onto the sand at the front).
           state = S2.WAIT;
           const n = L.dir[i]! > 0 ? E.a : E.b;
           heading = departHeading(lv, L.edge[i]!, n);
           const h = (heading / 4096) * Math.PI * 2, fx = Math.sin(h), fz = Math.cos(h);
-          const back = 0.35 + ((h32(P.seed, i, 21) % 1000) / 1000) * 1.1, side = ((h32(P.seed, i, 22) % 1000) / 1000 - 0.5) * 1.9;
+          let rank = 0;
+          for (let j = 0; j < P.stats.spawned; j++) {
+            if (j === i || L.state[j] !== LState.WAIT || L.edge[j] !== L.edge[i] || L.dir[j] !== L.dir[i]) continue;
+            if (L.timer[j]! < L.timer[i]! || (L.timer[j] === L.timer[i] && j < i)) rank++;
+          }
+          const jit = (k: number) => ((h32(P.seed, i, k) % 1000) / 1000 - 0.5) * 0.22;
+          const back = 0.35 + Math.floor(rank / 3) * 0.5 + jit(21), side = ((rank % 3) - 1) * 0.55 + jit(22);
           wantX = (-fx * back + fz * side) * Q;
           wantZ = (-fz * back - fx * side) * Q;
           break;

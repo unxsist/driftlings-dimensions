@@ -5,7 +5,7 @@ import type { PathLevel } from "./types";
  * differently (rules, speeds, the order things happen in, scoring): old replays then no longer
  * verify, and servers know to set them aside rather than call them cheats.
  */
-export const SIM_VERSION = 3;
+export const SIM_VERSION = 4;
 
 /** Fields of a level that only label it: they never change how it plays. */
 const PRESENTATION = new Set(["id", "name", "hint"]);

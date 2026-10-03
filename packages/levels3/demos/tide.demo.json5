@@ -1,6 +1,6 @@
 // Demo: the tide. A sandbar crosses a little lagoon. The first Driftling sets out across it just
 // as the sea comes in, and floats back to the shore; there everyone waits until the water goes
-// out, then they all walk over.
+// out, then they file over one after another.
 {
   format: 2,
   id: 'demo-tide',
@@ -37,7 +37,7 @@
   decor: { auto: 'light', tod: 0.42, trees: 0, mushrooms: 0, bigTrees: [[17.5, 5.5, 4.5], [5, 5.5, 4]] },
   solution: [],
   demo: {
-    caption: 'The sea floods the sandbar and drains again: Driftlings wait on the shore for low water.',
+    caption: 'The sea floods the sandbar and drains again: Driftlings wait on the shore for low water, then file across.',
     cam: { yaw: 0.35, pitch: 0.12, zoom: 0.5, focus: [11.5, 10] },
     loop: true,
     poster: 520,

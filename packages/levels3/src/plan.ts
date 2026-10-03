@@ -7,7 +7,11 @@ import type { Compiled } from "./compile";
  *   { driftling: 1, guide: "fork", point: "bank" }            driftling 1 stands at `fork`, pointing to `bank`
  *   { driftling: 1, release: true, after: { saved: 8 } }      let the guide go once 8 are home
  *   { driftling: 3, skill: "bomber", near: "wall", within: 2 }  light it when it's near node `wall`
- * Each step waits for its driftling (and its `after` condition), then acts once.
+ *   { driftling: 0, rate: 99 }                                 release the rest faster (once driftling 0 is out)
+ *   { driftling: 0, post: "beach", point: "bay" }               plant a signpost at `beach` pointing to `bay` (or
+ *                                                              point the guide standing there)
+ * Each step waits for its driftling (and its `after` condition), then acts once. A guide step for
+ * a driftling already standing there (with a later `after`) points it somewhere else.
  */
 export interface PlanStep {
   driftling: number;
@@ -15,6 +19,10 @@ export interface PlanStep {
   guide?: string;
   point?: string;
   release?: boolean;
+  /** Set the release rate (1 … 99). */
+  rate?: number;
+  /** Plant a signpost at this node, pointing to `point` (a guide already there turns that way). */
+  post?: string;
   /** Only once this node is within `within` units (along its path) ahead. */
   near?: string;
   within?: number;
@@ -25,6 +33,11 @@ export interface PlanStep {
 export function runPlan(c: Compiled, steps: PlanStep[], seed = 1, until = c.level.timeLimit) {
   const sim = new PathSim(c.level, seed);
   const node = (n: string) => c.nodeNames.indexOf(n);
+  // The edge from node n toward `to` (a neighbouring node's name, or an edge's name).
+  const toward = (n: number, to: string) => sim.edgesAt(n).find((x) => {
+    const E = c.level.edges[x.edge]!;
+    return c.nodeNames[E.a === n ? E.b : E.a] === to || c.edges[x.edge]!.name === to;
+  })?.edge;
   const done = steps.map(() => false);
   const log: Input[] = [];
   const push = (i: Input) => {
@@ -45,6 +58,17 @@ export function runPlan(c: Compiled, steps: PlanStep[], seed = 1, until = c.leve
       if (st.after?.saved !== undefined && sim.stats.saved < st.after.saved) return;
       const i = st.driftling, L = sim.lem;
       if (st.after?.guiding && L.state[i] !== LState.GUIDE) return;
+      if (st.rate !== undefined) {
+        push({ tick: sim.tick, kind: "rate", rate: st.rate });
+        done[k] = true;
+        return;
+      }
+      if (st.post !== undefined) {
+        const n = node(st.post), e = toward(n, st.point ?? "");
+        if (e !== undefined) push({ tick: sim.tick, kind: "post", node: n, edge: e });
+        done[k] = true;
+        return;
+      }
       if (st.release) {
         if (L.state[i] === LState.GUIDE) {
           push({ tick: sim.tick, kind: "release", driftling: i });
@@ -56,11 +80,8 @@ export function runPlan(c: Compiled, steps: PlanStep[], seed = 1, until = c.leve
         const n = node(st.guide);
         if (sim.guideNode(i) === n) {
           if (st.point) {
-            const e = sim.edgesAt(n).find((x) => {
-              const E = c.level.edges[x.edge]!;
-              return c.nodeNames[E.a === n ? E.b : E.a] === st.point || c.edges[x.edge]!.name === st.point;
-            });
-            if (e) push({ tick: sim.tick, kind: "point", driftling: i, edge: e.edge });
+            const e = toward(n, st.point);
+            if (e !== undefined) push({ tick: sim.tick, kind: "point", driftling: i, edge: e });
           }
           done[k] = true;
           return;

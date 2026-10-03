@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLAG_RAFT, LState, PADDLE_SPEED, PathSim, WASH_SPEED, bakeEdge, edgeLen, tideAt, tideDry, type PathLevel, type QVec, type SimEvent, type Skill, type TideCycle } from "../src";
+import { FLAG_RAFT, LState, PADDLE_SPEED, PathSim, QUEUE_GAP, WASH_SPEED, bakeEdge, edgeLen, tideAt, tideDry, type PathLevel, type QVec, type SimEvent, type Skill, type TideCycle } from "../src";
 
 /**
  * Coral Cove's mechanics (a file of their own beside mechanics.test.ts): tide crossings that
@@ -327,6 +327,83 @@ describe("washed back to the shore it came from", () => {
     expect(states[on + 1]).toBe(LState.WAIT);
     expect(log.some((l) => l.e.t === "wash")).toBe(false);
     expect(sim.stats.saved).toBe(5);
+  });
+});
+
+describe("the queue at the shore", () => {
+  /** Every Driftling's ticks: when it stepped onto the sand (WAIT → WALK), and when the bar drained. */
+  function departures(sim: PathSim, upTo: number) {
+    const off: { id: number; tick: number }[] = [], drains: number[] = [];
+    const was: number[] = [];
+    while (sim.tick < upTo && !sim.finished) {
+      const tick = sim.tick;
+      for (const e of sim.step()) if (e.t === "tide" && !e.high) drains.push(tick);
+      for (let i = 0; i < sim.stats.spawned; i++) {
+        if (was[i] === LState.WAIT && sim.lem.state[i] === LState.WALK) off.push({ id: i, tick });
+        was[i] = sim.lem.state[i]!;
+      }
+    }
+    return { off, drains };
+  }
+
+  it("files onto the drained sand one after another, in the order it came", () => {
+    // Under water while all five gather (a long flood), then a long low tide: everyone crosses.
+    const sim = new PathSim(sandbar({ period: 2400, dry: 1000, phase: 1000 }));
+    const { off, drains } = departures(sim, 2000);
+    expect(drains[0]).toBe(1400);
+    expect(off.map((o) => o.id)).toEqual([0, 1, 2, 3, 4]);
+    // The first steps off as the water goes out; each after once the one before is a pace out.
+    expect(off[0]!.tick).toBe(drains[0]);
+    for (let k = 1; k < off.length; k++) {
+      const gap = off[k]!.tick - off[k - 1]!.tick;
+      expect(gap).toBeGreaterThanOrEqual(Math.floor(QUEUE_GAP / 21));
+      expect(gap).toBeLessThanOrEqual(Math.ceil(QUEUE_GAP / 19) + 1);
+    }
+    run(sim);
+    expect(sim.stats.saved).toBe(5);
+  });
+
+  it("a short low tide carries only so many: the rest wait for the next, and none is caught out", () => {
+    // A 4-unit bar takes the slowest about 216 ticks; dry 260 leaves room for only two or three.
+    const sim = new PathSim(sandbar({ period: 1200, dry: 260, phase: 260 }));
+    const log = run(sim);
+    const first = log.filter((l) => l.e.t === "saved" && l.tick < 1200 + 400).length;
+    expect(first).toBeGreaterThanOrEqual(1);
+    expect(first).toBeLessThan(5);
+    // Queued Driftlings only step off with time to get across: nobody is washed back.
+    expect(log.some((l) => l.e.t === "wash")).toBe(false);
+    expect(sim.stats.saved).toBe(5);
+  });
+
+  it("one reaching the shore while others still queue joins the back of the queue", () => {
+    // Under water until tick 520: the first four gather; the fifth reaches the shore as they file off.
+    const sim = new PathSim(sandbar({ period: 3000, dry: 1600, phase: 2480 }));
+    let joined = -1, who = -1;
+    while (!sim.finished && joined < 0) {
+      const tick = sim.tick;
+      for (const e of sim.step()) if (e.t === "wait" && sim.open[1] === 1) [joined, who] = [tick, e.id];
+    }
+    expect(joined).toBeGreaterThanOrEqual(520);
+    expect(who).toBe(4);
+    // It steps off last, behind the four.
+    const off: number[] = [];
+    while (!sim.finished && off.length < 5) {
+      sim.step();
+      for (let i = 0; i < 5; i++) if (!off.includes(i) && sim.lem.state[i] === LState.WALK && sim.lem.edge[i] === 1) off.push(i);
+    }
+    expect(off.at(-1)).toBe(4);
+    run(sim);
+    expect(sim.stats.saved).toBe(5);
+  });
+
+  it("a raft-bearer doesn't wait its turn", () => {
+    const sim = new PathSim(sandbar({ period: 2400, dry: 1000, phase: 1000 }, { skills: { raft: 1 } }));
+    while (sim.tick < 1401) sim.step();
+    expect(sim.lem.state[4]).toBe(LState.WAIT);
+    sim.push({ tick: sim.tick, kind: "assign", driftling: 4, skill: "raft" });
+    sim.step();
+    expect(sim.lem.state[4]).toBe(LState.WALK);
+    expect(sim.lem.state[3]).toBe(LState.WAIT);
   });
 });
 

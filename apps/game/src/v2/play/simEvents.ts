@@ -52,6 +52,12 @@ export class SimEvents {
     this.chain = 0;
   }
 
+  /** The tide's rule, the first time the water stops someone (after any hint still showing). */
+  private tellTide() {
+    this.toldTide = true;
+    this.s.hud.hint("the tide's in: Driftlings wait on the shore until it goes out", 3600, { after: true });
+  }
+
   private lemWorld(i: number) {
     return new Vector3(...this.s.view.pos(i));
   }
@@ -249,16 +255,16 @@ export class SimEvents {
           const m = links.tides.middleOf(e.edge);
           audio.sfx(e.high ? "tideIn" : "tideOut", { pos: at(m) });
           world.dirt.burst(m.add(new Vector3(0, 0.3, 0)), e.high ? 36 : 18, e.high ? 1.1 : 0.6, [0.75, 1.0, 0.98]);
-          if (e.high && !this.toldTide) {
-            this.toldTide = true;
-            hud.hint("the tide's in: Driftlings wait on the shore until it goes out", 3200);
-          }
           break;
         }
         case "wait":
           if (e.id % 4 === 0) audio.voice("hmm", { pos: at(this.lemWorld(e.id)), seed: e.id });
+          // The first Driftling to stop at high water (not just queueing at low): say why, once
+          // the level's own hint has had its say.
+          if (!this.toldTide && this.s.sim.flooded(e.edge)) this.tellTide();
           break;
         case "wash": {
+          if (!this.toldTide) this.tellTide();
           const p = this.lemWorld(e.id);
           audio.sfx("splash", { pos: at(p) });
           audio.voice("wheee", { pos: at(p), seed: e.id });

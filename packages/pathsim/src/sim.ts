@@ -26,6 +26,12 @@ export const WARP_TICKS = 48;
 export const PADDLE_SPEED = 13;
 /** Washed back along a crossing by the rising tide (Q/tick). */
 export const WASH_SPEED = 16;
+/**
+ * The crowd waiting at a shore steps onto the drained sand in single file, in the order it came:
+ * each sets off once the one before it is this far out (Q), while there's still time to get
+ * across. So a short low tide carries only so many over, and the rest wait for the next.
+ */
+export const QUEUE_GAP = 400;
 const ARRIVE_TICKS = 50;
 const EXIT_TICKS = 30;
 export const BOMB_FUSE = 5 * TPS;
@@ -498,9 +504,11 @@ export class PathSim {
           case "bomber": L.fuse[i] = BOMB_FUSE; return;
           case "raft":
             L.flags[i] = L.flags[i]! | FLAG_RAFT;
-            // Waiting at a flooded crossing: it pushes off straight away. Being washed back: it
-            // climbs aboard and paddles on, the way it was heading (as a raft caught by the flood does).
-            if (L.state[i] === LState.WAIT || L.state[i] === LState.WASH) {
+            // Waiting at a flooded crossing: it pushes off straight away (and in the queue for a
+            // dry one, it doesn't wait its turn). Being washed back: it climbs aboard and paddles
+            // on, the way it was heading (as a raft caught by the flood does).
+            if (L.state[i] === LState.WAIT && !this.flooded(L.edge[i]!)) L.state[i] = LState.WALK;
+            else if (L.state[i] === LState.WAIT || L.state[i] === LState.WASH) {
               L.state[i] = LState.PADDLE;
               this.emit({ t: "paddle", id: i, edge: L.edge[i]! });
             }
@@ -617,22 +625,28 @@ export class PathSim {
     const L = this.lem, e = L.edge[i]!;
     L.dir[i] = this.level.edges[e]!.a === n ? 1 : -1;
     if (this.level.nodes[n]!.exit) return this.atNode(i, n, e, false);
-    L.state[i] = LState.WAIT;
+    this.wait(i, e);
+  }
+
+  /** Stand waiting at the shore (it joins the back of the queue there: its ticket is the tick). */
+  private wait(i: number, e: number) {
+    this.lem.state[i] = LState.WAIT;
+    this.lem.timer[i] = this.tick;
     this.emit({ t: "wait", id: i, edge: e });
   }
 
   /**
-   * Waiting at the shore of a flooded crossing: once the water's gone out it sets off across. A
-   * signpost planted at the shore, or a guide there pointing another way, changes its mind; a
-   * raft-bearer never waits, it pushes off.
+   * Waiting at the shore of a crossing: once the water's gone out, the queue steps onto the sand
+   * in single file (see QUEUE_GAP). A signpost planted at the shore, or a guide there pointing
+   * another way, changes its mind; a raft-bearer never waits, it pushes off.
    */
   private waitAtShore(i: number) {
-    const L = this.lem, e = L.edge[i]!;
-    if (!this.flooded(e)) {
-      L.state[i] = LState.WALK;
-      return;
-    }
+    const L = this.lem, e = L.edge[i]!, flooded = this.flooded(e);
     if (L.flags[i]! & FLAG_RAFT) {
+      if (!flooded) {
+        L.state[i] = LState.WALK;
+        return;
+      }
       L.state[i] = LState.PADDLE;
       this.emit({ t: "paddle", id: i, edge: e });
       return;
@@ -640,11 +654,41 @@ export class PathSim {
     const n = this.shoreOf(i);
     if (this.takePost(i, n)) return;
     const g = this.guideAt(n);
-    if (g < 0 || g === i) return;
-    const to = L.gEdge[g]!;
-    if (to < 0 || to === e) return;
-    const w = this.way(i, to, n);
-    if (w && (w.open || w.opener)) this.take(i, n, to, w.dir, w.open);
+    if (g >= 0 && g !== i) {
+      const to = L.gEdge[g]!;
+      if (to >= 0 && to !== e) {
+        const w = this.way(i, to, n);
+        if (w && (w.open || w.opener)) return this.take(i, n, to, w.dir, w.open);
+      }
+    }
+    if (!flooded && this.nextOff(i, n, e)) L.state[i] = LState.WALK;
+  }
+
+  /** Is anyone queueing at shore n of crossing e? */
+  private queued(n: number, e: number): boolean {
+    const L = this.lem;
+    for (let j = 0; j < this.stats.spawned; j++) if (L.state[j] === LState.WAIT && L.edge[j] === e && this.shoreOf(j) === n) return true;
+    return false;
+  }
+
+  /**
+   * Is it waiting driftling i's turn to step onto the sand at shore n of crossing e: first in the
+   * queue there (by ticket, then number), with the one before it already a pace out, and still
+   * time to get across before the sea comes back? (The queue watches the water: once there isn't,
+   * the rest wait for the next low tide rather than be caught out.)
+   */
+  private nextOff(i: number, n: number, e: number): boolean {
+    const L = this.lem, E = this.level.edges[e]!;
+    if (E.tide && Math.ceil(edgeLen(E) / L.speed[i]!) >= E.tide.dry - tideAt(E.tide, this.tick)) return false;
+    const s0 = this.shoreS(e, n), out = E.a === n ? 1 : -1;
+    for (let j = 0; j < this.stats.spawned; j++) {
+      if (j === i || L.edge[j] !== e) continue;
+      const st = L.state[j];
+      if (st === LState.WAIT) {
+        if (this.shoreOf(j) === n && (L.timer[j]! < L.timer[i]! || (L.timer[j] === L.timer[i] && j < i))) return false;
+      } else if (st === LState.WALK && L.dir[j] === out && Math.abs(L.s[j]! - s0) < QUEUE_GAP) return false;
+    }
+    return true;
   }
 
   /** Is light point p lit (so what it powers works)? */
@@ -1071,15 +1115,16 @@ export class PathSim {
         this.emit({ t: "warp", id: i, edge: e });
         return;
       case "tide":
-        // Dry: across it walks. Under water: a raft paddles over; anyone else waits at the shore.
-        if (this.open[e]) L.state[i] = LState.WALK;
-        else if (L.flags[i]! & FLAG_RAFT) {
-          L.state[i] = LState.PADDLE;
-          this.emit({ t: "paddle", id: i, edge: e });
-        } else {
-          L.state[i] = LState.WAIT;
-          this.emit({ t: "wait", id: i, edge: e });
-        }
+        // Dry: across it walks (behind anyone still queueing to step off). Under water: a raft
+        // paddles over; anyone else waits at the shore.
+        if (L.flags[i]! & FLAG_RAFT) {
+          if (this.open[e]) L.state[i] = LState.WALK;
+          else {
+            L.state[i] = LState.PADDLE;
+            this.emit({ t: "paddle", id: i, edge: e });
+          }
+        } else if (this.open[e] && !this.queued(n, e)) L.state[i] = LState.WALK;
+        else this.wait(i, e);
         return;
       case "lagoon":
         L.state[i] = LState.PADDLE;

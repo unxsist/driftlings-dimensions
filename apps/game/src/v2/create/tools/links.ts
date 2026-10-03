@@ -1,5 +1,5 @@
 import { TPS, type EdgeKind } from "@driftlings/pathsim";
-import { WORLD_KINDS, dryNeeded, sandbarLength, tideCycle } from "@driftlings/levels3";
+import { WORLD_KINDS, dryNeeded, perLowTide, sandbarLength, tideCycle } from "@driftlings/levels3";
 import type { Editor } from "../editor";
 import { TOOL_ART } from "../icons";
 import { KIND, POWERED } from "../kinds";
@@ -189,8 +189,9 @@ export class LinksTool implements Tool {
     );
     if (len === null) return;
     const need = dryNeeded(len);
+    const file = perLowTide(cycle, len);
     sec.append(cycle.dry >= need
-      ? note(`The slowest Driftling crosses in ${secs(Math.ceil((need * 10) / TPS) / 10)}.`, "dim")
+      ? note(`The slowest Driftling crosses in ${secs(Math.ceil((need * 10) / TPS) / 10)}; ${file === 1 ? "only one waiting Driftling gets" : `about ${file} waiting Driftlings get`} across each low tide.`, "dim")
       : note(`Too short to cross: the slowest Driftling needs ${secs(Math.ceil((need * 10) / TPS) / 10)} of dry sand.`, "ce-ask"));
   }
 }

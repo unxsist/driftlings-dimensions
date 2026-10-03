@@ -33,7 +33,7 @@ export const MECH: Partial<Record<string, NewThing>> = {
   door: { color: "lilac", name: "Crystal doors", text: "sink into the ground while the lamp that powers them is lit." },
   rune: { color: "teal", name: "Rune stones", text: "warp anyone across to their twin. A dark pair needs its lamp lit first." },
   updraft: { color: "sky", name: "Updrafts", text: "wind rising from a vent. Only a Driftling with a kite rides it up." },
-  tide: { color: "teal", name: "Tides", text: "the sea comes in over the sandbars and goes out again, over and over. At high water Driftlings wait on the shore; anyone caught out on the sand is floated back." },
+  tide: { color: "teal", name: "Tides", text: "the sea comes in over the sandbars and goes out again, over and over. At high water Driftlings wait on the shore; as it drains they file across, as many as have time to. Anyone caught out on the sand is floated back." },
   lagoon: { color: "sky", name: "Lagoons", text: "deep water all the time. Only a Driftling with a raft paddles across." },
 };
 

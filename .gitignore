@@ -16,3 +16,6 @@ docs/gate3b/gameplay.webm
 # The local API server's database and thumbnails, and its secrets
 apps/api/data/
 apps/api/.env
+
+# i18n review shots (scripts/i18n-capture.mjs writes them; the contact sheets beside them are kept)
+docs/i18n/shots/

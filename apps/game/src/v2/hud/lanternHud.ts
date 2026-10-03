@@ -101,7 +101,8 @@ export class LanternHud {
       this.fitName();
       this.hangMiddleLantern();
     };
-    void document.fonts?.ready.then(() => this.fitName());
+    // The felt font arrives after the first layout (loadFonts adds its stylesheet), and it changes what fits.
+    document.fonts?.addEventListener("loadingdone", () => this.fitName());
     addEventListener("resize", fit);
     addEventListener(UI_SCALE_EVENT, fit);
     onLocale(() => this.relabel());

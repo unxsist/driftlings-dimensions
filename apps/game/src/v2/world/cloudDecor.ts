@@ -348,9 +348,10 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
     sky.add(o);
     drifters.push({ o, r, a: orbit ? rnd() * Math.PI * 2 : (rnd() - 0.5) * swing, w, swing, h, bob: rnd() * 6, orbit });
   };
-  drift("balloon", R + 7 + rnd() * 5, topY + 5 + rnd() * 3, 0.05, 1.25, 1.1);
-  drift("balloon_small", R + 14 + rnd() * 6, topY + 9 + rnd() * 4, 0.035, 1.15, 1.3);
-  drift("balloon_small", R + 4 + rnd() * 4, topY + 2 + rnd() * 3, 0.06, 0.95, 0.9);
+  // Two balloons, just past the far rim and well above the far islands' band (world/backdrop.ts
+  // floats them round the level, low over the cloud sea, from about the island's reach outward).
+  drift("balloon", R + 5 + rnd() * 4, topY + 6 + rnd() * 3, 0.05, 1.25, 1.1);
+  drift("balloon_small", R + 10 + rnd() * 4, topY + 10 + rnd() * 4, 0.035, 1.15, 1.3);
   // The airship flies nose first round its circle (its nose is +x).
   drift("airship", R + 46 + rnd() * 8, topY + 14 + rnd() * 5, 0.012, 1.6, 0, true);
   // Kites: a few spots on the rim, the kite up and out over the cloud sea, its string down to the spot.

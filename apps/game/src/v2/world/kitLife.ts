@@ -19,8 +19,8 @@ import { fade } from "../gfx/tslUtil";
  *  - `silk`: thin cloth (banners, pennants, prayer flags, swags) in the vertex colour, double-sided,
  *    fluttering along its normal in waves that run from where it's tied on (COLOR_0.a 1) out to its
  *    free edge (COLOR_0.a 0).
- *  - `fountain_water`: fountains and pools. Steep sheets pour down in ropy white streaks, flat water ripples
- *    and glints.
+ *  - `fountain_water`: fountains and pools. Steep sheets pour down in ropy white streaks, flat
+ *    water ripples and glints.
  */
 
 /** Seconds of forest life (frozen while motion is reduced). */

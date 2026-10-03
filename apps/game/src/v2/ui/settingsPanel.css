@@ -1,13 +1,21 @@
 /* Settings (docs/art/ref/ui-settings-lantern-felt.png): felt folder tabs on a frame of lashed logs,
    a cream felt board in two columns with sewn header plaques, ribbon sliders with wooden leaf
-   knobs, felt toggles, keycaps; Back and Apply hang from the bottom log (ui/hang.ts). */
-.ls { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 10px; background: radial-gradient(ellipse at center, rgba(70, 45, 70, 0.22), var(--lf-overlay)); backdrop-filter: blur(3px); animation: ls-fade 0.3s; font-family: var(--lf-title); color: var(--lf-ink); transition: background 0.25s, backdrop-filter 0.25s; }
+   knobs, felt toggles, keycaps; Back and Apply sit on the bottom log, lanterns hang from the top
+   log's ends (ui/hang.ts).
+   Sizes: --log is the log frame's thickness and --felt the board's felt edge; --head is the room
+   above the frame for the plush peeking over the open tab, --gut the room at the sides for the
+   lanterns. Phones and short screens (a phone on its side) thin the logs and leave out what can't
+   fit beside the frame. The board lays out its content by its own width (container queries), so
+   it fits at any window size and interface size. */
+.ls { --log: 66px; --felt: 36px; --plush: 86px; --head: 62px; --gut: 44px; --pad: 10px;
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--pad); background: radial-gradient(ellipse at center, rgba(70, 45, 70, 0.22), var(--lf-overlay)); backdrop-filter: blur(3px); animation: ls-fade 0.3s; font-family: var(--lf-title); color: var(--lf-ink); transition: background 0.25s, backdrop-filter 0.25s; }
 @keyframes ls-fade { from { opacity: 0; } }
 .ls.peek { background: transparent; backdrop-filter: none; }
 .ls.peek .frame { opacity: 0.16; }
 .ls.peek-all .frame { opacity: 0; }
-.ls.peek .frame .peek { opacity: 1; }
-.ls .frame { position: relative; width: min(1120px, calc((100vw - 20px) / var(--lf-ui-scale))); height: min(800px, calc((100vh - 20px) / var(--lf-ui-scale))); display: grid; grid-template-rows: auto minmax(0, 1fr) 48px; grid-template-columns: minmax(0, 1fr); zoom: var(--lf-ui-scale); animation: ls-drop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); transition: opacity 0.25s; }
+/* The frame keeps --head clear above it (the margin), and its height leaves room for that. */
+.ls .frame { position: relative; width: min(1120px, calc(100vw / var(--lf-ui-scale) - 2 * var(--gut))); height: min(var(--frame-h, 800px), calc((100vh - 2 * var(--pad)) / var(--lf-ui-scale) - var(--head))); margin-top: var(--head);
+  display: grid; grid-template-rows: auto minmax(0, 1fr) 48px; grid-template-columns: minmax(0, 1fr); container: frame / inline-size; zoom: var(--lf-ui-scale); animation: ls-drop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); transition: opacity 0.25s; }
 @keyframes ls-drop { from { transform: translateY(-24px); opacity: 0; } }
 :root.lf-still .ls .frame { animation: none; }
 
@@ -19,47 +27,100 @@
 .ls .tab:hover { transform: translateY(-3px); }
 .ls .tab:focus-visible { outline: none; filter: drop-shadow(0 0 6px rgba(255, 230, 160, 0.9)); }
 .ls .tab.on { height: 72px; color: #fff; filter: drop-shadow(0 0 6px rgba(255, 230, 160, 0.85)) drop-shadow(0 0 18px rgba(255, 200, 110, 0.6)); text-shadow: 0 1px 2px rgba(40, 60, 20, 0.55); }
-.ls .tabs > .peek { position: absolute; bottom: 40px; width: 86px; translate: -50% 0; z-index: -1; transition: left 0.3s cubic-bezier(0.3, 1.4, 0.5, 1); }
+/* The plush: its top stands --head above the tab row (placed over the open tab by settingsPanel.ts). */
+.ls .tabs > .peek { position: absolute; bottom: 40px; width: var(--plush); translate: -50% 0; z-index: -1; transition: left 0.3s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .ls .tab .tb { width: 54px; right: -26px; top: -16px; }
 
-/* The box: the felt board, the log frame over its edges, anchors on the top and bottom logs. */
+/* The box: the felt board, the log frame over its edges, anchors on the top and bottom logs (their
+   places scale with the logs' thickness). */
 .ls .box { position: relative; z-index: 1; min-height: 0; }
-.ls .logs { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-.ls .ftop { position: absolute; left: 4px; right: 4px; top: 14px; height: 40px; pointer-events: none; }
-.ls .fbot { position: absolute; left: 8px; right: 8px; bottom: 12px; height: 42px; pointer-events: none; }
-.ls .board { position: absolute; inset: 38px 40px 40px; z-index: 1; overflow-y: auto; padding: 18px 26px 16px; scrollbar-width: thin; scrollbar-color: #c8ad86 transparent; }
+.ls .box > .logs { position: absolute; inset: 0; z-index: 3; pointer-events: none; border-width: var(--log); border-image-width: var(--log); }
+.ls .ftop { position: absolute; left: 4px; right: 4px; top: calc(var(--log) * 0.21); height: calc(var(--log) * 0.6); pointer-events: none; }
+.ls .fbot { position: absolute; left: 8px; right: 8px; bottom: calc(var(--log) * 0.18); height: calc(var(--log) * 0.64); pointer-events: none; }
+/* The felt's size is set by the frame, never by what's on it: a size container, so a short board
+   can set its rows closer (below). */
+.ls .box > .board { position: absolute; inset: calc(var(--log) * 0.58) calc(var(--log) * 0.6) calc(var(--log) * 0.6); z-index: 1; display: flex; border-width: var(--felt); border-image-width: var(--felt); container: felt / size; }
+/* The board's content scrolls inside the felt, fading out softly at an edge with more beyond it
+   (settingsPanel.ts sets more-up / more-down), so nothing ever looks cut off. */
+.ls .board > .scroll { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 26px 16px; container: board / inline-size; scrollbar-width: thin; scrollbar-color: #c8ad86 transparent;
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--fade-t, 0px), #000 calc(100% - var(--fade-b, 0px)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--fade-t, 0px), #000 calc(100% - var(--fade-b, 0px)), transparent); }
+.ls .board > .scroll.more-up { --fade-t: 26px; }
+.ls .board > .scroll.more-down { --fade-b: 46px; }
 .ls .box > .hang-lantern { z-index: 4; }
 .ls .box > .hang-lantern.fl { left: 4px; }
 .ls .box > .hang-lantern.fr { right: 4px; }
 
-/* Two columns, each opened by a sewn plaque. */
-.ls .cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 4px 30px; }
-/* Where the right-hand column is only a note, the controls get the room (the mockup's Audio). */
-.ls .cols:has(> .col + .col .note-card) { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
-/* Audio: eight rows on one board (the mockup), so they sit a little closer. */
-.ls .cols:has([data-k="audio.ambience"]) .row { min-height: 46px; margin: 3px 0; padding-block: 2px; }
-.ls .cols:has([data-k="audio.ambience"]) .divider { margin: 2px 0; }
-.ls .cols:has([data-k="audio.ambience"]) .plq { margin-bottom: 4px; }
-.ls .cols > .col + .col { border-left: 2px dashed rgba(160, 120, 80, 0.32); padding-left: 30px; }
-.ls .plq { position: relative; display: inline-flex; align-items: center; gap: 10px; margin: 6px 0 8px -6px; padding: 4px 34px 4px 10px; font-weight: 600; font-size: 24px; color: var(--lf-ink-strong); }
+/* One column, each part opened by a sewn plaque; two columns once the board is wide enough for
+   two columns of full rows. */
+.ls .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 22px; }
+.ls .col { min-width: 0; container: col / inline-size; }
+.ls .cols > .col + .col { margin-top: 10px; }
+@container board (min-width: 880px) {
+  .ls .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  /* Where the right-hand column is only a note, the controls get the room (the mockup's Audio);
+     where it's two columns of keys, the keys get a little more, so their names stay on one line. */
+  .ls .cols:has(> .col + .col .note-card) { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+  .ls .cols:has(> .col + .col > .keys:not(.one)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); }
+  .ls .cols > .col + .col { margin-top: 0; border-left: 2px dashed rgba(160, 120, 80, 0.32); padding-left: 22px; }
+}
+.ls .plq { position: relative; display: inline-flex; align-items: center; gap: 10px; max-width: calc(100% - 20px); margin: 6px 0 8px -6px; padding: 0 34px 0 10px; font-weight: 600; font-size: 24px; color: var(--lf-ink-strong); }
 .ls .plq + * { margin-top: 0; }
 .ls .col .plq ~ .plq { margin-top: 18px; }
 .ls .plq .ic svg { width: 24px; height: 24px; color: var(--lf-ink-3); display: block; }
 .ls .plq .sp-sprig { right: -26px; top: -10px; width: 58px; rotate: -18deg; }
 
-/* Rows: a stitched felt strip, an icon, a label (and a subline), the control. */
-.ls .row { display: grid; grid-template-columns: 28px minmax(118px, 1fr) minmax(130px, 1.7fr) 54px; align-items: center; gap: 12px; min-height: 58px; margin: 6px 0; padding: 5px 16px; border-radius: 26px;
+/* Rows: a stitched felt strip, an icon, a label (and a subline), the control (and its value). */
+.ls .row { display: grid; grid-template-columns: 28px minmax(min-content, 1fr) minmax(96px, 1.25fr) 50px; grid-template-areas: "ic txt ctl val"; align-items: center; column-gap: 10px; min-height: 58px; margin: 6px 0; padding: 5px 14px 5px 16px; border-radius: 26px;
   background: linear-gradient(180deg, rgba(255, 252, 244, 0.6), rgba(245, 232, 210, 0.5)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -2px 3px rgba(150, 110, 70, 0.12), 0 1px 2px rgba(120, 85, 50, 0.14);
   outline: 1.8px dashed rgba(160, 120, 80, 0.36); outline-offset: -5px; }
-.ls .row.wide { grid-template-columns: 26px minmax(150px, 1fr) auto; }
-.ls .row.wide:has(.sg) { grid-template-columns: 26px minmax(130px, 0.8fr) minmax(0, 1.4fr); }
+.ls .row.wide { grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-areas: "ic txt ctl"; }
+/* Choices: a short label ("Style") takes only its own width, so the pills get the room and stay
+   on one line; a long subline wraps past 30% of the strip. */
+.ls .row.wide:has(> .sg) { grid-template-columns: 26px fit-content(30%) minmax(0, 1fr); }
+/* Choices that won't fit beside their label on one line (settingsPanel.ts marks the row "stack")
+   take the strip's whole width under it instead, as on a phone, rather than wrap one under. */
+@container col (min-width: 400px) {
+  .ls .row.wide.stack { grid-template-columns: 26px minmax(0, 1fr); grid-template-areas: "ic txt" "ctl ctl"; row-gap: 5px; padding-block: 8px 9px; }
+  .ls .row.wide.stack > .sg { justify-content: flex-start; }
+}
+.ls .row > .ic { grid-area: ic; }
+.ls .row > .txt { grid-area: txt; min-width: 0; }
+.ls .row > .ss, .ls .row > .tg, .ls .row > .sg { grid-area: ctl; }
+.ls .row > .tg { justify-self: end; }
+.ls .row > .val { grid-area: val; }
+/* The knob overhangs the ribbon's ends by half its width: room for it, clear of the label and the value. */
+.ls .row > .ss { margin-inline: 10px 16px; }
 .ls .row .ic svg { width: 25px; height: 25px; color: var(--lf-ink-3); display: block; }
-.ls .row .lbl { font-weight: 600; font-size: 20px; line-height: 1.15; color: var(--lf-ink-strong); }
-.ls .row .lbl small { display: block; font-family: var(--lf-body); font-size: 13px; font-weight: 700; color: var(--lf-ink-2); margin-top: 1px; }
-.ls .row .val { text-align: right; font-weight: 600; font-size: 19px; color: var(--lf-ink-3); font-variant-numeric: tabular-nums; }
+.ls .row .txt .lbl { display: block; font-weight: 600; font-size: 20px; line-height: 1.15; color: var(--lf-ink-strong); }
+/* A slider's or choice's label stays on one line ("Blur strength"), so the sliders' ribbons line
+   up; choices that then don't fit beside it go under it (.stack). */
+.ls .row:not(.wide) .txt .lbl, .ls .row.wide:has(> .sg) .txt .lbl { white-space: nowrap; }
+.ls .row .txt .sub { display: block; font-family: var(--lf-body); font-size: 13px; font-weight: 700; line-height: 1.25; color: var(--lf-ink-2); margin-top: 1px; }
+.ls .row > .val { text-align: right; font-weight: 600; font-size: 19px; color: var(--lf-ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ls .divider { position: relative; height: 22px; margin: 6px 6px; }
 .ls .divider::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed rgba(160, 120, 80, 0.4); }
 .ls .divider i { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, #f2c14e 0 30%, #7fa84c 32% 100%); box-shadow: 0 0 0 4px #f6e8cc; }
+/* Audio: eight rows on one board (the mockup), so they sit a little closer. */
+@container col (min-width: 400px) {
+  .ls .cols:has([data-k="audio.ambience"]) .row { min-height: 42px; margin: 2px 0; padding-block: 2px; }
+  .ls .cols:has([data-k="audio.ambience"]) .divider { margin: 0 6px; }
+  .ls .cols:has([data-k="audio.ambience"]) .plq { margin-bottom: 4px; }
+}
+/* A short board (a tablet on its side, a small laptop): the parts a little closer; Audio's rows,
+   switches and keys closer still, so all eight rows fit on a tablet's board too. */
+@container felt (max-height: 500px) {
+  .ls .plq { margin-block: 2px 6px; }
+  .ls .col .plq ~ .plq { margin-top: 14px; }
+  .ls .row { margin: 4px 0; }
+  .ls .cols:has([data-k="audio.ambience"]) .krow { min-height: 40px; }
+  .ls .cols:has([data-k="audio.ambience"]) .note-card.small { margin-top: 8px; }
+  @container col (min-width: 400px) {
+    .ls .cols:has([data-k="audio.ambience"]) .row { min-height: 38px; }
+    .ls .cols:has([data-k="audio.ambience"]) .tg { --w: 92px; --k: 38px; }
+    .ls .cols:has([data-k="audio.ambience"]) .divider { height: 12px; }
+  }
+}
 
 /* Slider: a felt channel, a stitched coloured ribbon, a wooden leaf knob. */
 .ls .ss { position: relative; height: 38px; cursor: pointer; touch-action: none; }
@@ -70,27 +131,28 @@
 .ls .ss .knob { position: absolute; top: -1px; width: 40px; height: 40px; margin-left: -20px; filter: drop-shadow(0 3px 3px rgba(40, 25, 10, 0.45)); pointer-events: none; }
 .ls .ss:focus-visible { outline: 3px dashed #e8b64a; outline-offset: 4px; border-radius: 12px; }
 
-/* Toggle: a fat felt pill, On (moss) or Off (rose), the knob at its end. */
-.ls .tg { position: relative; width: 100px; height: 44px; border-width: 4px 12px; border-image-width: 22px 24px; font-weight: 600; font-size: 18px; color: #fff; cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.28)); text-shadow: 0 1px 2px rgba(60, 30, 20, 0.5); }
-.ls .tg .lbl { position: absolute; top: 50%; translate: 0 -50%; right: 6px; }
-.ls .tg.on .lbl { left: 6px; right: auto; }
-.ls .tg .knob { position: absolute; top: 50%; left: -10px; width: 44px; height: 44px; translate: 0 -50%; transition: left 0.22s cubic-bezier(0.3, 1.5, 0.5, 1); filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.4)); }
-.ls .tg.on .knob { left: 42px; }
+/* Toggle: a fat felt pill, On (moss, cream letters) or Off (stone, brown ink), the knob at its end. */
+.ls .tg { --w: 100px; --k: 44px; position: relative; width: var(--w); height: var(--k); border-width: 4px 12px; border-image-width: 22px 24px; font-weight: 600; font-size: 17px; line-height: 1; cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.28)); }
+.ls .tg .st { position: absolute; top: 50%; translate: 0 -50%; right: 6px; color: var(--lf-ink-3); }
+.ls .tg.on .st { left: 6px; right: auto; color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 2px rgba(70, 32, 14, 0.85); }
+.ls .tg .knob { position: absolute; top: 50%; left: -10px; width: var(--k); height: var(--k); translate: 0 -50%; transition: left 0.22s cubic-bezier(0.3, 1.5, 0.5, 1); filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.4)); }
+.ls .tg.on .knob { left: calc(var(--w) - 14px - var(--k)); }
 .ls .tg:focus-visible { outline: 3px dashed #e8b64a; outline-offset: 4px; border-radius: 22px; }
 
 /* Segmented choices: small felt pills. */
 .ls .sg { display: inline-flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
-.ls .sg button { min-height: 38px; padding: 2px 12px; border-width: 4px 10px; border-image-width: 50% 18px; font-weight: 600; font-size: 15.5px; color: var(--lf-ink-3); cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.2)); }
+.ls .sg button { min-height: 38px; padding: 2px 8px; border-width: 4px 9px; border-image-width: 50% 18px; font-weight: 600; font-size: 15.5px; color: var(--lf-ink-3); cursor: pointer; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.2)); }
 .ls .sg button.on { color: #fff; text-shadow: 0 1px 2px rgba(40, 60, 20, 0.5); }
 
 /* Keys: rows with wooden keycaps. */
 .ls .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
 .ls .keys.one { grid-template-columns: 1fr; }
-.ls .krow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 46px; padding: 3px 8px 3px 14px; border-radius: 24px; font-weight: 600; font-size: 16px; color: var(--lf-ink-strong);
+.ls .krow { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 46px; padding: 3px 8px 3px 12px; border-radius: 24px; font-weight: 600; font-size: 16px; color: var(--lf-ink-strong);
   background: linear-gradient(180deg, rgba(255, 252, 244, 0.55), rgba(245, 232, 210, 0.45)); outline: 1.6px dashed rgba(160, 120, 80, 0.32); outline-offset: -4px; }
 .ls .kc { min-width: 44px; min-height: 40px; padding: 5px 10px; font-weight: 600; font-size: 17px; color: var(--lf-ink-strong); cursor: pointer; }
 .ls .kc.listening { filter: drop-shadow(0 0 6px #ffe3a0) drop-shadow(0 0 12px rgba(255, 190, 90, 0.8)); animation: ls-pulse 0.9s ease-in-out infinite; font-size: 14px; }
 @keyframes ls-pulse { 50% { transform: scale(1.06); } }
+:root.lf-still .ls .kc.listening { animation: none; }
 .ls .note { font-family: var(--lf-body); font-size: 14px; font-weight: 700; color: var(--lf-ink-2); margin: 10px 4px 0; line-height: 1.4; }
 .ls .note .reset { font: inherit; color: var(--lf-ink-strong); text-decoration: underline dotted; cursor: pointer; background: none; border: 0; padding: 0; }
 .ls .scheme-help { font-family: var(--lf-body); font-size: 13.5px; font-weight: 700; color: var(--lf-ink-2); margin: -2px 0 6px 40px; line-height: 1.35; }
@@ -101,40 +163,112 @@
 .ls .note-card p { margin: 6px 0; }
 .ls .preview .pv-discs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0 8px; }
 .ls .preview .pv-discs .sp-disc { width: 62px; height: 62px; }
+/* A small note under the audio keys: the embroidery beside a line (the mockup's cottage corner). */
+.ls .note-card.small { display: grid; grid-template-columns: 46% 1fr; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 14px; font-size: 14px; }
+.ls .note-card.small .emb { width: 100%; margin: 0; }
+.ls .note-card.small p { margin: 0; }
 
-/* The foot sits on the bottom log: Back and Apply on its corners (the mockup), the small helpers between. */
+/* A narrow column (a phone, or a big interface on a small window): each row's control goes on its
+   own line under the label, its value beside the label, the subline under both. */
+@container col (max-width: 399px) {
+  .ls .row, .ls .row.wide { grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-areas: "ic lbl val" ". sub sub" ". ctl ctl"; column-gap: 8px; padding: 7px 10px 8px; border-radius: 22px; }
+  .ls .row.wide { grid-template-areas: "ic lbl ctl" ". sub sub"; }
+  /* Choices take the strip's whole width (under the icon too), so they wrap less. */
+  .ls .row.wide:has(> .sg) { grid-template-columns: 24px minmax(0, 1fr); grid-template-areas: "ic lbl" ". sub" "ctl ctl"; }
+  .ls .row > .txt { display: contents; }
+  .ls .row .txt .lbl { grid-area: lbl; font-size: 18px; text-wrap: balance; }
+  .ls .row:not(.wide) .txt .lbl, .ls .row.wide:has(> .sg) .txt .lbl { white-space: normal; }
+  .ls .row .txt .sub { grid-area: sub; margin-top: 3px; }
+  .ls .row > .ss { margin-top: 2px; margin-inline: 8px 18px; }
+  .ls .row > .sg { justify-content: flex-start; margin-top: 6px; }
+  .ls .row > .val { font-size: 17px; }
+  .ls .tg { --w: 80px; --k: 38px; font-size: 16px; }
+  .ls .keys { grid-template-columns: minmax(0, 1fr); }
+  .ls .scheme-help { margin-left: 34px; }
+}
+/* A phone's column: the plaques a size down, so the longest still sits on one line. */
+@container col (max-width: 299px) { .ls .plq { max-width: 100%; gap: 8px; padding: 3px 30px 3px 8px; font-size: 20px; } }
+
+/* The foot sits on the bottom log: Back on its left corner, Apply on its right (the mockup), the
+   small helpers beside Apply. */
 .ls .foot { position: relative; z-index: 5; display: flex; align-items: center; gap: 12px; margin-top: -40px; padding: 0 6px; }
+.ls .foot .back { margin-right: auto; }
 .ls .foot .apply { margin-left: 12px; }
-.ls .foot button { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 21px; color: var(--lf-ink-strong); cursor: pointer; transition: filter 0.2s; }
+.ls .foot button { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 21px; color: var(--lf-ink-strong); cursor: pointer; transition: filter 0.2s; white-space: nowrap; }
 .ls .foot button:hover, .ls .foot button:focus-visible { outline: none; filter: drop-shadow(0 0 6px #fff1c0) drop-shadow(0 0 12px rgba(255, 190, 90, 0.7)); }
 .ls .foot .fi { width: 34px; height: 34px; margin: -6px 0; }
 .ls .foot .back { padding: 10px 30px 12px 20px; min-height: 60px; font-size: 23px; }
 .ls .foot .apply { padding: 10px 28px; min-height: 60px; font-size: 23px; color: #fff; text-shadow: 0 1px 2px rgba(30, 60, 20, 0.55); }
 .ls .foot .small { font-size: 15px; padding: 7px 16px; min-height: 44px; }
 .ls .foot .small svg { width: 18px; height: 18px; }
-.ls .foot [data-resettab] { margin-left: auto; }
 
-/* Decoration outside the frame: flowers at the lower left, a plush on a stack of books at the right. */
-.ls .box > .d1 { left: -64px; bottom: -6px; width: 140px; z-index: 4; }
-.ls .box > .d2 { right: -92px; bottom: -14px; width: 160px; z-index: 4; }
-.ls .box > .d3 { right: -48px; bottom: 74px; width: 84px; z-index: 4; }
-@media (max-width: 1340px) { .ls .box > .d2, .ls .box > .d3 { display: none; } .ls .box > .d1 { left: -30px; width: 110px; } }
+/* Decoration outside the frame: flowers at the lower left, a plush on a stack of books at the right.
+   --side is the room beside the frame, in the frame's own px (so the interface size counts; 100%
+   is the box's width wherever it's used). The flowers lean out only as far as that room goes;
+   the books and their plush need about 100 px of it, and shrink to nothing without. */
+.ls .box { --side: calc((100vw / var(--lf-ui-scale) - 100%) / 2); }
+.ls .box > .d1 { left: max(-64px, calc(4px - var(--side))); bottom: -6px; width: clamp(70px, calc(var(--side) * 2), 140px); z-index: 4; }
+.ls .box > .d2 { right: -92px; bottom: -14px; width: clamp(0px, calc((var(--side) - 100px) * 80), 160px); z-index: 4; }
+.ls .box > .d3 { right: -48px; bottom: 74px; width: clamp(0px, calc((var(--side) - 100px) * 80), 84px); z-index: 4; }
+/* A portrait screen has height to spare: a taller board, less to scroll. */
+@media (orientation: portrait) { .ls { --frame-h: 1040px; } }
+/* Not much height: a smaller plush, so it needs less room above the frame. */
+@media (max-height: 760px) { .ls { --plush: 70px; --head: 42px; } }
 
-@media (max-width: 900px) {
-  .ls .cols { grid-template-columns: minmax(0, 1fr); }
-  .ls .cols > .col + .col { border-left: 0; padding-left: 0; }
+/* A narrower frame (a smaller window, or a bigger interface): only the open tab says its name and
+   the foot's words go a size down; narrower still, the small helpers go (Back and Apply stay),
+   then every tab is just its icon. By the frame's own width, so the interface size counts too. */
+@container frame (max-width: 1059px) {
   .ls .tabs { padding: 0 30px; gap: 4px; }
   .ls .tab { font-size: 17px; padding: 0 8px 14px; }
   .ls .tab:not(.on) span { display: none; }
+}
+@container frame (max-width: 899px) {
   .ls .foot .apply { margin-left: 8px; } .ls .foot button { font-size: 18px; }
-  .ls .board { inset: 36px 34px 38px; padding: 12px 14px; }
+  .ls .board > .scroll { padding: 10px 16px 14px; }
   .ls .foot { padding: 18px 20px 0; }
 }
-@media (max-width: 720px) { .ls .tab span { display: none; } .ls .foot .small { display: none; } }
-/* A small note under the audio keys: the embroidery beside a line (the mockup's cottage corner). */
-.ls .note-card.small { display: grid; grid-template-columns: 46% 1fr; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 14px; font-size: 14px; }
-.ls .note-card.small .emb { width: 100%; margin: 0; }
-.ls .note-card.small p { margin: 0; }
+@container frame (max-width: 839px) { .ls .foot .small { display: none; } }
+@container frame (max-width: 640px) { .ls .tab span { display: none; } }
+
+/* A phone: six icon tabs across the top, thinner logs, no room beside the frame for the lanterns,
+   a smaller plush; Back and Apply share the bottom log. */
+@media (max-width: 600px) {
+  .ls { --log: 46px; --felt: 20px; --plush: 58px; --head: 30px; --gut: 6px; --pad: 8px; }
+  .ls .tabs { height: 78px; padding: 0 2px; gap: 2px; margin-bottom: -16px; }
+  .ls .tab { height: 52px; padding: 0 6px 10px; border-width: 6px 12px 2px; border-image-width: 17px 18px 3px; }
+  .ls .tab.on { height: 60px; }
+  .ls .tab svg { width: 24px; height: 24px; }
+  .ls .tab .tb { width: 36px; right: -6px; top: -14px; }
+  .ls .tabs > .peek { bottom: 30px; }
+  .ls .box > .hang-lantern { display: none; }
+  .ls .board > .scroll { padding: 6px 6px 12px; }
+  .ls .foot { gap: 8px; padding: 14px 2px 0; margin-top: -40px; }
+  .ls .foot .back { padding: 8px 20px 10px 14px; min-height: 52px; font-size: 20px; }
+  .ls .foot .apply { margin-left: 0; padding: 8px 20px; min-height: 52px; font-size: 20px; }
+  .ls .foot .apply .more { display: none; }
+  .ls .foot .fi { width: 28px; height: 28px; }
+}
+
+/* A short screen (a phone on its side): low tabs and no plush over them, thinner logs, a lower
+   foot with just Back and Apply, so the board keeps the height. */
+@media (max-height: 560px) {
+  .ls { --log: 44px; --felt: 18px; --head: 0px; --pad: 6px; }
+  .ls .frame { grid-template-rows: auto minmax(0, 1fr) 24px; }
+  .ls .tabs { height: 56px; margin-bottom: -14px; }
+  .ls .tabs > .peek { display: none; }
+  .ls .tab { height: 44px; padding-bottom: 10px; font-size: 17px; }
+  .ls .tab.on { height: 50px; }
+  .ls .tab svg { width: 24px; height: 24px; }
+  .ls .tab .tb { width: 32px; right: -20px; top: -14px; }
+  .ls .board > .scroll { padding: 4px 16px 10px; }
+  .ls .plq { margin: 2px 0 6px -6px; font-size: 21px; }
+  .ls .foot { padding: 0 6px; margin-top: -30px; }
+  .ls .foot .small { display: none; }
+  .ls .foot .apply { margin-left: 0; }
+  .ls .foot .back, .ls .foot .apply { min-height: 46px; font-size: 18px; padding-block: 4px 6px; }
+  .ls .foot .fi { width: 28px; height: 28px; }
+}
 
 /* Colour: every tab in its own felt (the logo's colours), cream letters outlined in brown; the
    one that's open stands taller and glows. Its board's plaques take its colour too. */

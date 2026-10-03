@@ -140,6 +140,7 @@ export class TerrainGen {
         if (best < 0) this.h[k] = by;
       }
     }
+    this.carveWater();
     // Rolling ground away from the paths (flat on the paths themselves).
     for (let iz = 0; iz < this.nz; iz++) for (let ix = 0; ix < this.nx; ix++) {
       const k = iz * this.nx + ix;
@@ -148,6 +149,39 @@ export class TerrainGen {
       // Gentle knolls and dells away from the paths: the meadow rolls.
       const away = smooth01(1.2, 5, this.pathD[k]!);
       this.h[k] = this.h[k]! + ((fbm(x * 0.07, 3, z * 0.07, 3) - 0.42) * 1.9 + (fbm(x * 0.2, 9, z * 0.2, 2) - 0.5) * 0.4) * away;
+    }
+  }
+
+  /**
+   * Sandbars and lagoons (Coral Cove): the ground sinks to their paths, a causeway along a bar and
+   * a channel along a lagoon, sloping back up to the land beside them. Otherwise a short bar lies
+   * under the plateaus its shores and the paths to them spread, and the sea that floods it in the
+   * sim would never be seen rising over the sand the Driftlings walk on.
+   */
+  private carveWater() {
+    const FALL = 1.4;
+    for (const e of this.c.edges) {
+      if (e.link !== "tide" && e.link !== "lagoon") continue;
+      const half = e.width / 2, r = half + FALL;
+      for (let k = 0; k + 1 < e.pts.length; k++) {
+        const a = e.pts[k]!, b = e.pts[k + 1]!;
+        const vx = b[0] - a[0], vz = b[2] - a[2], vv = vx * vx + vz * vz || 1;
+        const ix0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - r) / G)), ix1 = Math.min(this.nx - 1, Math.ceil((Math.max(a[0], b[0]) + r) / G));
+        const iz0 = Math.max(0, Math.floor((Math.min(a[2], b[2]) - r) / G)), iz1 = Math.min(this.nz - 1, Math.ceil((Math.max(a[2], b[2]) + r) / G));
+        for (let iz = iz0; iz <= iz1; iz++) for (let ix = ix0; ix <= ix1; ix++) {
+          const c = iz * this.nx + ix, h = this.h[c]!;
+          if (Number.isNaN(h)) continue;
+          const x = (ix + 0.5) * G, z = (iz + 0.5) * G;
+          const t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[2]) * vz) / vv));
+          const d = Math.hypot(x - a[0] - vx * t, z - a[2] - vz * t);
+          if (d >= r) continue;
+          const y = a[1] + (b[1] - a[1]) * t;
+          if (h <= y) continue;
+          // Flat across the path itself, then easing back up to the land.
+          const u = smooth01(half, r, d);
+          this.h[c] = Math.min(h, y + (h - y) * u);
+        }
+      }
     }
   }
 

@@ -1,4 +1,5 @@
 import { cutawayOpacity } from "../gfx/cutaway";
+import { cutOut } from "../gfx/tslUtil";
 import { Box3, DoubleSide, Group, Mesh, MeshStandardNodeMaterial, Vector3, type Material, type Object3D } from "three/webgpu";
 import { loadModel } from "../gfx/assets";
 import { attribute, color, mix, mx_noise_float, positionWorld, vec3, texture, uv } from "three/tsl";
@@ -29,8 +30,10 @@ export async function loadTree(): Promise<Object3D> {
     const mat = m.material as Material & { alphaTest?: number; side?: number; name: string };
     if (mat.name === "leaves") {
       const src = mat as Material & { map?: import("three/webgpu").Texture };
-      const lm = new MeshStandardNodeMaterial({ roughness: 0.8, side: DoubleSide, alphaTest: 0.45, transparent: false });
+      const lm = new MeshStandardNodeMaterial({ roughness: 0.8, side: DoubleSide, transparent: false });
       lm.map = src.map ?? null;
+      // The leaf cards' cut-out, in their shadows too.
+      cutOut(lm, 0.45, src.map ? texture(src.map, uv()).a.greaterThan(0.45) : undefined);
       const vc = attribute("color", "vec3");
       const n = mx_noise_float(positionWorld.mul(2.1));
       // Treat baked vertex colours as sRGB (square them to linear), then vary the greens.
@@ -54,7 +57,7 @@ export async function loadTree(): Promise<Object3D> {
       // Warm light scattering through leaves on the sun side.
       cm.emissiveNode = color("#ffcf7a").mul(0.04);
       cm.opacityNode = cutawayOpacity();
-      cm.alphaTest = 0.5;
+      cutOut(cm, 0.5);
       m.material = cm;
     }
   });

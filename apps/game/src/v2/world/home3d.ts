@@ -6,7 +6,7 @@ import { LocalLight } from "../gfx/localLights";
 import { loadModel } from "../gfx/assets";
 import { atan, attribute, color, float, length, mix, mx_noise_float, normalView, positionLocal, positionWorld, sin, texture, time, uniform, uv, vec3 } from "three/tsl";
 import { cutawayOpacity } from "../gfx/cutaway";
-import { fade } from "../gfx/tslUtil";
+import { cutOut, fade } from "../gfx/tslUtil";
 import { GlowParticles } from "./particles";
 import { aurora } from "./portals";
 
@@ -276,12 +276,14 @@ function canopyMaterial(c: Color) {
   m.colorNode = color(c).mul((vc as any).mul(0.55).add(0.55)).mul(mix(vec3(0.8, 0.9, 0.8), vec3(1.05, 1.08, 0.95), n.mul(0.5).add(0.5)));
   m.emissiveNode = color("#ffcf7a").mul(0.05);
   m.opacityNode = cutawayOpacity();
-  m.alphaTest = 0.5;
+  cutOut(m, 0.5);
   return m;
 }
 function leavesMaterial(map: import("three/webgpu").Texture | null) {
-  const m = new MeshStandardNodeMaterial({ roughness: 0.8, side: DoubleSide, alphaTest: 0.45 });
+  const m = new MeshStandardNodeMaterial({ roughness: 0.8, side: DoubleSide });
   m.map = map;
+  // The leaf cards' cut-out, in their shadows too.
+  cutOut(m, 0.45, map ? texture(map, uv()).a.greaterThan(0.45) : undefined);
   const vc = attribute("color", "vec3");
   const n = mx_noise_float(positionWorld.mul(2.1));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

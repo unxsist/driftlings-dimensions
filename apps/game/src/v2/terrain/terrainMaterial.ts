@@ -1,4 +1,4 @@
-import { fade } from "../gfx/tslUtil";
+import { cutOut, fade } from "../gfx/tslUtil";
 import { cutawayOpacity } from "../gfx/cutaway";
 import { DataTexture, DoubleSide, LinearFilter, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RGBAFormat, UnsignedByteType } from "three/webgpu";
 import { palette } from "../world/theme";
@@ -171,7 +171,7 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
   // are drawn as crafted plank props instead: cut the wood-dominant surface out of the mesh.
   // …and dissolve whatever stands between the camera and what you're looking at.
   m.opacityNode = float(1).sub(smoothstep(0.35, 0.55, w.z)).mul(cutawayOpacity());
-  m.alphaTest = 0.5;
+  cutOut(m, 0.5);
   return m;
 }
 

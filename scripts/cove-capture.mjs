@@ -134,8 +134,10 @@ if (want("galaxy")) {
 }
 
 if (want("intro")) {
+  // Each with what came before already met, so the card shows its own new thing (and its demo).
+  const met = { "cove-low-tide": ["skill:guide", "mech:drop"], "cove-switch-islet": ["skill:guide", "mech:drop", "mech:tide", "mech:gate"] };
   for (const name of ["cove-low-tide", "cove-switch-islet"]) {
-    const { ctx, page } = await newPage();
+    const { ctx, page } = await newPage(met[name]);
     await page.goto(`${BASE}/play.html?file=${name}&noauto&intro`);
     await page.waitForFunction(() => window.__v2?.sim && !document.getElementById("loading"), null, { timeout: 120000 });
     await page.waitForTimeout(9000);

@@ -66,7 +66,7 @@ export function worldModels(theme: Theme): string[] {
   if (theme.id !== "mushroom" && theme.id !== "cove") kits.add("clutter");
   // The far islands, in the worlds that float them (world/backdrop.ts).
   if (floatsIsles(theme.id)) kits.add("farisles");
-  return ["galaxy", "tree", "rocks", "flowers", "mushrooms", "butterfly", "portal", "home", "driftling", "tools", "umbrella", "items", "raft", ...(theme.id === "meadow" ? [] : ["outfits"]), ...(theme.id === "cove" ? ["outfits_cove"] : []), ...kits].map((n) => `/assets/${n}.glb`);
+  return ["galaxy", "tree", "rocks", "flowers", "mushrooms", "butterfly", "critters", "portal", "home", "driftling", "tools", "umbrella", "items", "raft", ...(theme.id === "meadow" ? [] : ["outfits"]), ...(theme.id === "cove" ? ["outfits_cove"] : []), ...kits].map((n) => `/assets/${n}.glb`);
 }
 
 /** Rocks take on the world's stone (a multiply tint on their materials). */
@@ -132,9 +132,10 @@ export interface Scattered {
  * Scatter the world's props, clear of `avoid` (a village's houses, the Cloud Sea's gardens, a
  * level's own props); returns a
  * per-frame updater (windmill sails turn, the kits' life goes on) and what was put where (the
- * homesteads keep clear of it, and stack hay round a windmill).
+ * homesteads keep clear of it, and stack hay round a windmill). `onPlace` hears of each prop as
+ * it's placed, before they're merged (the critters note perches, hives, lights).
  */
-export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number, avoid: { x: number; z: number; r: number }[] = []): Promise<{ update: (dt: number) => void; placed: Scattered[] }> {
+export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number, avoid: { x: number; z: number; r: number }[] = [], onPlace?: (part: string, o: Object3D) => void): Promise<{ update: (dt: number) => void; placed: Scattered[] }> {
   const spinners: Object3D[] = [];
   const list = SCATTER[theme.id];
   const kits = new Map<string, Map<string, Object3D>>();
@@ -187,6 +188,7 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
       o.position.set(x, h - 0.05, z);
       o.rotation.y = rnd() * Math.PI * 2;
       g.add(o);
+      onPlace?.(name, o);
       placed.push({ name, x, z, r: s.clear * 0.6 });
       if (s.light && lights < 6 && rnd() < 0.35) {
         const l = new LocalLight(s.light, 3, 7, 1.8);

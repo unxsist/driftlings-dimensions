@@ -1,7 +1,11 @@
 /* Create (create.html): the island editor's screen, on the game's kit (ui/sprites.css, ui/hang.ts).
    A log beam across the top with the island's sign, the status board and the big buttons hung
    from it; the tool rail down the left; the context panel on the right (a bottom drawer on an
-   upright tablet); the map; a line of help; toasts, the long-press menu and cards. */
+   upright tablet); the map; a line of help; toasts, the long-press menu and cards.
+   The layout follows the room the editor has in its own (zoomed) px, which ui/shell.ts measures
+   and marks on .ce: .wide (the status hangs between the signs, the help line shows), .short and
+   .tight (less height), .narrow and .slim (less width), .compact (smaller big buttons), .upright
+   and .phone (the panel is a bottom drawer). */
 .ce { position: fixed; inset: 0; pointer-events: none; font-family: var(--lf-body); color: var(--lf-ink); zoom: var(--lf-ui-scale); z-index: 5; }
 .ce > * { pointer-events: auto; }
 .ce .hang-lantern, .ce .ce-beam { pointer-events: none; }
@@ -21,10 +25,14 @@
 .ce .ce-sign { position: absolute; top: 40px; left: 18px; display: flex; align-items: center; gap: 12px; padding: 16px 18px 10px 16px; min-width: 330px; max-width: 470px; z-index: 3; }
 .ce .ce-sign .tt { flex: 1; min-width: 0; }
 .ce .ce-sign .world { font-size: 11.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--lf-ink-2); }
-.ce .ce-sign .name { font-family: var(--lf-title); font-weight: 600; font-size: 25px; line-height: 1.05; color: var(--lf-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85); }
+.ce .ce-sign .name { font-family: var(--lf-title); font-weight: 600; font-size: calc(25px * var(--fit, 1)); line-height: 1.05; color: var(--lf-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85); }
 .ce .ce-sign .hist { display: flex; gap: 4px; }
 .ce .ce-sign .hist .kd { width: 46px; height: 46px; }
-.ce .ce-status { position: absolute; top: 40px; left: calc(50% - 226px); width: 300px; padding: 10px 14px 6px; z-index: 3; text-align: center; box-sizing: border-box; }
+/* The status board: hung from the beam between the signs when there's room (shell.ts sets its
+   left there); otherwise a strip along the bottom, centred between the map and the panel. */
+.ce .ce-status { position: absolute; z-index: 3; text-align: center; box-sizing: border-box; }
+.ce.wide .ce-status { top: 40px; width: 300px; padding: 10px 14px 6px; }
+.ce:not(.wide) .ce-status { bottom: 12px; left: var(--strip-x, 50%); translate: -50% 0; min-width: 280px; padding: 8px 14px 4px; }
 .ce .ce-status .flow { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .ce .ce-status .heads { display: flex; justify-content: center; }
 .ce .ce-status .heads .sp-head { width: 26px; margin: -1px -2px; filter: drop-shadow(0 2px 1px rgba(40, 25, 10, 0.3)); }
@@ -54,12 +62,14 @@
 .ce .b-test.glow:not(:disabled) { filter: drop-shadow(0 0 10px rgba(255, 220, 120, 0.85)) drop-shadow(0 4px 5px rgba(50, 30, 15, 0.3)); }
 
 /* ── The tool rail ───────────────────────────────────────────────────────── */
-.ce .ce-rail { position: absolute; left: 8px; top: 150px; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 10px 6px; z-index: 2; }
-.ce .ce-tool { position: relative; display: flex; flex-direction: column; align-items: center; width: 80px; padding: 2px 0 1px; border: 0; background: none; }
+/* Down the left; .short and .tight (below) keep it above the bottom edge. */
+.ce .ce-rail { position: absolute; left: 8px; top: 150px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 10px 6px; z-index: 2; }
+.ce .ce-tool { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; width: 80px; padding: 2px 0 1px; border: 0; background: none; }
 .ce .ce-tool .d { position: relative; display: block; width: 46px; height: 46px; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; }
 .ce .ce-tool .d svg { position: absolute; inset: 14%; width: 72%; height: 72%; }
 .ce .ce-tool .d .sp-ring { opacity: 0; transition: opacity 0.2s; }
-.ce .ce-tool .nm { font-family: var(--lf-title); font-size: 13px; font-weight: 600; line-height: 1.05; margin-top: 1px; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 246, 225, 0.8); white-space: nowrap; }
+/* Positioned, so it draws over the disc's glow rather than under it. */
+.ce .ce-tool .nm { position: relative; z-index: 1; font-family: var(--lf-title); font-size: 13px; font-weight: 600; line-height: 1.05; margin-top: 1px; padding: 0 6px; border-radius: 8px; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 246, 225, 0.8); white-space: nowrap; }
 .ce .ce-tool .k { position: absolute; top: 2px; left: 6px; width: 17px; height: 17px; border-radius: 5px; font-size: 10.5px; font-weight: 800; line-height: 17px; text-align: center; color: var(--lf-ink-3); background: linear-gradient(180deg, #f6e6c8, #dcc097); box-shadow: inset 0 -2px 0 rgba(110, 80, 45, 0.3); }
 .ce .ce-tool .bad { position: absolute; top: 0; right: 8px; min-width: 20px; height: 20px; border-radius: 10px; font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; color: #fff; box-shadow: 0 0 0 2px #fff6e6; }
 .ce .ce-tool .bad.err { background: #d9566a; }
@@ -67,7 +77,8 @@
 .ce .ce-tool:hover .d { transform: translateY(-2px) rotate(-5deg) scale(1.05); }
 .ce .ce-tool.on .d { transform: scale(1.08); filter: drop-shadow(0 0 6px #fff1b8) drop-shadow(0 0 14px rgba(255, 196, 90, 0.9)); }
 .ce .ce-tool.on .d .sp-ring { opacity: 1; }
-.ce .ce-tool.on .nm { color: #7a3e10; }
+/* The tool in hand: its name on a little butter-felt tag, the strongest label in the rail. */
+.ce .ce-tool.on .nm { color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 246, 225, 0.7); background: linear-gradient(180deg, #ffe39a, var(--lf-butter)); box-shadow: 0 0 0 1.5px rgba(176, 112, 24, 0.55), 0 2px 3px rgba(60, 35, 20, 0.3); }
 
 /* ── The context panel ───────────────────────────────────────────────────── */
 .ce .ce-panel { position: absolute; right: 12px; top: 156px; bottom: 64px; width: 372px; display: flex; flex-direction: column; z-index: 2; box-sizing: border-box; }
@@ -180,14 +191,18 @@
 .ce .ce-check.go:hover { box-shadow: inset 0 0 0 2px rgba(232, 176, 48, 0.8); }
 
 /* ── Map, frame, help, toasts ────────────────────────────────────────────── */
-.ce .ce-mini { position: absolute; left: 138px; bottom: 12px; width: 236px; height: 170px; padding: 10px 14px; z-index: 2; box-sizing: border-box; }
+/* Along the bottom, left to right: the map (beside the rail), the frame button, the help line
+   (or the status strip) up to the panel. */
+.ce .ce-mini { position: absolute; left: 150px; bottom: 12px; width: 236px; height: 170px; padding: 10px 14px; z-index: 2; box-sizing: border-box; }
 .ce .ce-mini canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
-.ce .ce-frame { position: absolute; left: 384px; bottom: 18px; width: 54px; height: 54px; border: 0; z-index: 2; }
+.ce .ce-frame { position: absolute; left: 396px; bottom: 18px; width: 54px; height: 54px; border: 0; z-index: 2; }
 .ce .ce-frame svg { position: absolute; inset: 14%; width: 72%; height: 72%; }
-.ce .ce-tip { position: absolute; left: 452px; right: 396px; bottom: 12px; margin: 0 auto; width: fit-content; max-width: calc(100vw - 848px); padding: 6px 18px 8px; font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--lf-ink-3); text-align: center; pointer-events: none; }
+.ce .ce-tip { position: absolute; left: 464px; right: 396px; bottom: 12px; margin: 0 auto; width: fit-content; padding: 6px 18px 8px; font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--lf-ink-3); text-align: center; pointer-events: none; }
+/* No room for the help line beside the status strip: the panel's head says the same. */
+.ce:not(.wide) .ce-tip { display: none; }
 .ce .ce-tip b { font-family: var(--lf-title); font-weight: 600; color: var(--lf-ink-strong); margin-right: 6px; }
-.ce .ce-toasts { position: absolute; top: 236px; left: 50%; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 6; }
-.ce .ce-toast { padding: 6px 20px 8px; font-size: 15px; font-weight: 700; color: var(--lf-ink-strong); max-width: 520px; text-align: center; animation: ce-pop 0.32s cubic-bezier(0.3, 1.6, 0.5, 1); transition: opacity 0.5s, translate 0.5s; }
+.ce .ce-toasts { position: absolute; top: 236px; left: var(--free-x, 50%); width: var(--free-w, auto); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 6; }
+.ce .ce-toast { padding: 6px 20px 8px; font-size: 15px; font-weight: 700; color: var(--lf-ink-strong); max-width: min(520px, 100%); box-sizing: border-box; text-align: center; animation: ce-pop 0.32s cubic-bezier(0.3, 1.6, 0.5, 1); transition: opacity 0.5s, translate 0.5s; }
 .ce .ce-toast.out { opacity: 0; translate: 0 -8px; }
 @keyframes ce-pop { from { transform: scale(0.8); opacity: 0; } }
 :root.lf-still .ce .ce-toast { animation: none; }
@@ -201,10 +216,11 @@
 .ce .ce-mi .ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; }
 
 /* ── Cards (keep the clear, share, my islands) ───────────────────────────── */
-.ce .ce-modal { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: var(--lf-overlay); padding: 16px; }
+/* At most the editor's own room: 100vw and 100vh would measure the window, not the zoomed editor. */
+.ce .ce-modal { position: fixed; inset: 0; z-index: 30; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; background: var(--lf-overlay); padding: 16px; box-sizing: border-box; }
 .ce .ce-modal[hidden] { display: none; }
-.ce .ce-card { width: min(470px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: visible; box-sizing: border-box; text-align: center; animation: ce-pop 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
-.ce .ce-card.wide { width: min(820px, calc(100vw - 32px)); text-align: left; overflow: auto; }
+.ce .ce-card { width: min(470px, 100%); max-height: 100%; overflow: visible; box-sizing: border-box; text-align: center; animation: ce-pop 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.ce .ce-card.wide { width: min(820px, 100%); text-align: left; overflow: auto; }
 .ce .ce-card h2.ce-card-title { display: table; margin: -58px auto 14px; padding: 4px 34px 6px; font-size: 26px; text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85); }
 .ce .ce-card h2 { margin: 0 0 8px; font-family: var(--lf-title); font-weight: 600; font-size: 28px; color: var(--lf-ink-strong); }
 .ce .ce-card .ce-actions { justify-content: center; }
@@ -259,45 +275,66 @@
 .ce-label.press > .in { pointer-events: auto; }
 .ce-label.press:hover .steep { background: #ffe39a; }
 
-/* ── Smaller screens: a landscape tablet ─────────────────────────────────── */
-@media (max-height: 860px) {
-  .ce .ce-rail { top: 138px; padding: 6px 4px; }
-  .ce .ce-tool { padding: 1px 0; }
-  .ce .ce-tool .d { width: 42px; height: 42px; }
-  .ce .ce-tool .nm { font-size: 12px; }
-  .ce .ce-panel { top: 146px; }
-  .ce .ce-mini { height: 150px; width: 210px; }
-  .ce .ce-frame { left: 356px; }
-  .ce .ce-tip { left: 424px; max-width: calc(100vw - 820px); }
-}
-/* Narrower: the status is a felt strip at the bottom, above the help line. */
-.ce .ce-status.strip { top: auto; bottom: 64px; left: 50%; translate: -50% 0; width: auto; min-width: 280px; padding: 8px 14px 4px; }
-@media (max-width: 1250px) {
-  .ce .ce-status.strip { bottom: 12px; }
-  .ce .ce-panel { width: 340px; }
-  .ce .ce-tip { display: none; }
-}
+/* ── Less height (a landscape tablet, a laptop, a big interface size) ────── */
+.ce.short .ce-rail { top: 138px; padding: 6px 4px; }
+.ce.short .ce-tool { padding: 1px 0; }
+.ce.short .ce-tool .d { width: 42px; height: 42px; }
+.ce.short .ce-tool .nm { font-size: 12px; }
+.ce.short .ce-panel { top: 146px; }
+.ce.short .ce-mini { left: 148px; height: 150px; width: 210px; }
+.ce.short .ce-frame { left: 368px; }
+.ce.short .ce-tip { left: 436px; }
+/* Less still: smaller discs, and the rail scrolls rather than run off the bottom. */
+.ce.tight .ce-rail { max-height: calc(100% - 150px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 4px 4px; }
+.ce.tight .ce-tool { padding: 0; }
+.ce.tight .ce-tool .d { width: 38px; height: 38px; }
+.ce.tight .ce-tool .nm { font-size: 11.5px; margin-top: 0; }
+.ce.tight .ce-tool .k { top: 0; }
+/* Less width: a slimmer panel; less still (a narrow landscape window), no map either: the frame
+   button takes its place, and the status strip the room it leaves. */
+.ce.narrow .ce-panel { width: 340px; }
+.ce.slim .ce-mini { display: none; }
+.ce.slim .ce-frame { left: 148px; }
 
-/* ── A tablet held upright (or a narrow window): the panel becomes a bottom drawer ── */
-@media (max-width: 900px) and (orientation: portrait) {
-  .ce .ce-sign { left: 10px; min-width: 0; max-width: calc(100vw - 20px); right: 10px; }
-  .ce .ce-acts { right: auto; left: 10px; }
-  .ce .ce-status.strip { bottom: calc(var(--rail-h) + var(--drawer-h) + 10px); left: 10px; translate: none; min-width: 0; }
-  .ce .ce-status { display: block; left: 10px; right: auto; top: auto; bottom: calc(var(--rail-h) + var(--drawer-h) + 8px); width: auto; max-width: calc(100vw - 20px); padding: 8px 12px 6px; }
-  .ce { --rail-h: 96px; --drawer-h: 70px; }
-  .ce.drawer-open { --drawer-h: 44vh; }
-  .ce .ce-rail { top: auto; left: 0; right: 0; bottom: 0; flex-direction: row; overflow-x: auto; overflow-y: hidden; justify-content: flex-start; padding: 6px 10px 4px; height: var(--rail-h); box-sizing: border-box; scrollbar-width: none; }
-  .ce .ce-tool { flex: none; width: 76px; }
-  .ce .ce-panel { left: 0; right: 0; width: auto; top: auto; bottom: calc(var(--rail-h) - 8px); height: calc(var(--drawer-h) + 30px); border-width: 26px; transition: height 0.28s cubic-bezier(0.3, 1.2, 0.5, 1); }
-  .ce .ce-grip { display: block; position: absolute; top: -22px; left: 50%; translate: -50% 0; width: 96px; height: 44px; border: 0; background: none; }
-  .ce .ce-grip i { display: block; width: 56px; height: 7px; margin: 14px auto; border-radius: 4px; background: rgba(138, 84, 40, 0.5); }
-  .ce:not(.drawer-open) .ce-pbody { display: none; }
-  .ce .ce-phead { margin: -10px -4px 4px; }
-  .ce .ce-mini { display: none; }
-  .ce .ce-frame { left: auto; right: 12px; bottom: calc(var(--rail-h) + var(--drawer-h) + 10px); }
-  .ce .ce-toasts { top: 250px; }
-  .ce .ce-tip { display: none; }
-}
+/* ── Upright (a phone, a tablet held upright): the panel becomes a bottom drawer ── */
+.ce.upright { --rail-h: 96px; --drawer-h: 70px; }
+.ce.upright.drawer-open { --drawer-h: 44%; }
+.ce.upright .ce-sign { left: 10px; right: 10px; min-width: 0; max-width: none; }
+/* The big buttons hang from the island's sign (shell.ts), so no rope crosses it. */
+.ce.upright .ce-acts { right: auto; left: 10px; max-width: calc(100% - 20px); box-sizing: border-box; }
+.ce.upright .ce-status { left: 10px; translate: none; bottom: calc(var(--rail-h) + var(--drawer-h) + 8px); min-width: 0; max-width: calc(100% - 96px); padding: 8px 12px 6px; }
+.ce.upright .ce-rail { top: auto; left: 0; right: 0; bottom: 0; flex-direction: row; overflow-x: auto; overflow-y: hidden; justify-content: flex-start; padding: 6px 10px 4px; height: var(--rail-h); scrollbar-width: none; }
+.ce.upright .ce-tool { width: 76px; }
+.ce.upright .ce-panel { left: 0; right: 0; width: auto; top: auto; bottom: calc(var(--rail-h) - 8px); height: calc(var(--drawer-h) + 30px); border-width: 26px; transition: height 0.28s cubic-bezier(0.3, 1.2, 0.5, 1); }
+.ce.upright .ce-grip { display: block; position: absolute; top: -22px; left: 50%; translate: -50% 0; width: 96px; height: 44px; border: 0; background: none; }
+.ce.upright .ce-grip i { display: block; width: 56px; height: 7px; margin: 14px auto; border-radius: 4px; background: rgba(138, 84, 40, 0.5); }
+.ce.upright:not(.drawer-open) .ce-pbody { display: none; }
+.ce.upright .ce-phead { margin: -10px -4px 4px; }
+.ce.upright .ce-mini { display: none; }
+.ce.upright .ce-frame { left: auto; right: 12px; bottom: calc(var(--rail-h) + var(--drawer-h) + 10px); }
+.ce.upright .ce-toasts { top: calc(var(--top-end, 238px) + 14px); }
+
+/* Compact big buttons (a phone, a narrow landscape window): each its picture over its name. */
+.ce.compact .ce-acts { padding: 12px 8px 8px; }
+.ce.compact .ce-acts .row { gap: 4px; justify-content: center; }
+.ce.compact .ce-big { flex-direction: column; justify-content: center; gap: 1px; min-width: 104px; min-height: 64px; padding: 2px 0 4px; border-width: 8px 14px; font-size: 15px; line-height: 1.05; }
+.ce.compact .ce-big svg.ce-art { width: 28px; height: 28px; }
+.ce.compact .ce-big .ce-ic { width: 26px; height: 26px; }
+.ce.compact .b-test { font-size: 17px; min-height: 64px; padding: 2px 4px 4px; }
+
+/* A phone: a tighter sign (the name may take two lines), and the big buttons across the board. */
+.ce.phone .ce-sign { gap: 8px; padding: 14px 12px 8px 10px; }
+.ce.phone .ce-sign .b-back { width: 46px; height: 46px; flex: none; }
+.ce.phone .ce-sign .hist { gap: 2px; }
+.ce.phone .ce-sign .hist .kd { width: 44px; height: 44px; }
+.ce.phone .ce-sign .name { font-size: calc(21px * var(--fit, 1)); line-height: 1.05; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ce.phone .ce-acts { right: 10px; padding: 12px 6px 8px; }
+.ce.phone .ce-big { flex: 1 1 auto; min-width: 0; }
+/* My islands on a phone: a smaller picture beside the name, the buttons across underneath. */
+.ce.phone .ce-isle { grid-template-columns: 88px 1fr; }
+.ce.phone .ce-isle .pic { grid-row: auto; width: 88px; }
+.ce.phone .ce-isle .ce-actions { grid-column: 1 / -1; }
+.ce.phone .ce-newworlds { grid-template-columns: 1fr; }
 @media (pointer: coarse) {
   .ce .ce-tool .k { display: none; }
 }

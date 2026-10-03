@@ -13,6 +13,35 @@ import type { TestRun } from "../test";
 import { publish, snapshot } from "../publish";
 import { putIsland } from "../drafts";
 
+/** The status board's width when it hangs between the signs (create.css `.ce.wide .ce-status`). */
+const STATUS_W = 300;
+/** The island's sign at its widest (create.css `.ce-sign`). */
+const SIGN_MAX = 470;
+
+/** Take a board down from its ropes (hang.ts only redraws what still hangs). */
+function unhang(el: HTMLElement) {
+  if (el.dataset.hang === undefined) return;
+  delete el.dataset.hang;
+  el.querySelectorAll(":scope > .hang-part").forEach((p) => p.remove());
+  el.classList.remove("hang-sways", "hang-free");
+  el.style.transformOrigin = "";
+}
+
+/**
+ * Shrink the island's name (create.css `--fit`) until it fits its sign, as far as three quarters
+ * of its size: "My Crystal Caverns island" fits whole. Past that, it ends in an ellipsis.
+ */
+function fitName(name: HTMLElement) {
+  let fit = 1;
+  name.style.setProperty("--fit", "1");
+  // Too wide on one line, or (a phone's two lines) a whole line too tall: the letters' own
+  // height pokes a px or two out of any line, which doesn't count.
+  while ((name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 6) && fit > 0.76) {
+    fit -= 0.04;
+    name.style.setProperty("--fit", fit.toFixed(2));
+  }
+}
+
 /** Tools in rail order, with their keyboard digit. */
 export const RAIL: ToolId[] = ["paths", "shape", "links", "ways", "land", "light", "dress", "sky", "rules", "checklist"];
 
@@ -28,7 +57,9 @@ export class EditorUi {
   private panelBox: HTMLElement;
   private panelHead: HTMLElement;
   private tip: HTMLElement;
+  /** The status board, and the body inside it that renderStatus() rewrites (the ropes stay). */
   private status: HTMLElement;
+  private statusBody: HTMLElement;
   private toasts: HTMLElement;
   private menuEl: HTMLElement;
   private modalEl: HTMLElement;
@@ -45,7 +76,7 @@ export class EditorUi {
       <div class="ce-beam sp-beam" data-anchor="ce-beam" data-tie="0.48"></div>
       ${hungLantern({ anchor: "ce-beam", left: "14px", drop: 20, size: 40, cls: "l1" })}
       ${hungLantern({ anchor: "ce-beam", right: "16px", drop: 18, size: 38, cls: "l2" })}
-      <div class="ce-sign sp-sign" data-hang="ce-beam" data-eyes="30,-30" data-eye-y="14" data-drop="16" data-sway="0.25">
+      <div class="ce-sign sp-sign" data-hang="ce-beam" data-eyes="30,-30" data-eye-y="14" data-drop="16" data-sway="0.25" data-anchor="ce-sign" data-tie="0.86" data-tie-as="eye">
         ${discButton({ cls: "b-back", color: "rose", icon: "home", title: "Back to the menu" })}
         <div class="tt"><div class="world"></div><div class="name"></div></div>
         <div class="hist">
@@ -53,7 +84,7 @@ export class EditorUi {
           <button class="sp-disc kd b-redo" title="Redo (⇧⌘Z)" aria-label="Redo" style="--disc:${disc("cream")}">${TOOL_ART.redo}</button>
         </div>
       </div>
-      <div class="ce-status sp-sign" data-eyes="24,-24" data-eye-y="12" data-sway="0.3" aria-live="polite"></div>
+      <div class="ce-status sp-sign" data-eyes="24,-24" data-eye-y="12" data-sway="0.3"><div class="ce-status-body" aria-live="polite"></div></div>
       <div class="ce-acts sp-sign" data-hang="ce-beam" data-eyes="28,-28" data-eye-y="12" data-drop="16" data-sway="0.25">
         <div class="row">
           <button class="ce-big b-islands sp-pill cream" title="Your islands: new, open, copy, import, export">${TOOL_ART.islands}<span>My islands</span></button>
@@ -83,6 +114,7 @@ export class EditorUi {
     this.panelHead = $(".ce-phead");
     this.tip = $(".ce-tip");
     this.status = $(".ce-status");
+    this.statusBody = $(".ce-status-body");
     this.toasts = $(".ce-toasts");
     this.menuEl = $(".ce-menu");
     this.modalEl = $(".ce-modal");
@@ -104,21 +136,60 @@ export class EditorUi {
     }, true);
     this.buildRail();
     const rigging = rig(root);
-    // Wide screens hang the status board from the beam between the signs; narrower ones show it
-    // as a felt strip over the island's lower edge instead (no rope to tie it to there).
-    const wide = matchMedia("(min-width: 1400px)");
-    // Upright tablets: the big buttons hang lower, under the island's sign.
-    const upright = matchMedia("(max-width: 900px) and (orientation: portrait)");
-    const acts = $<HTMLElement>(".ce-acts");
+    const sign = $<HTMLElement>(".ce-sign"), acts = $<HTMLElement>(".ce-acts"), frame = $<HTMLElement>(".ce-frame"), panel = $<HTMLElement>(".ce-panel");
+    const rail = $<HTMLElement>(".ce-rail"), name = $<HTMLElement>(".ce-sign .name");
+    // The layout follows the room the editor really has. It is zoomed by the interface size, so
+    // this measures in its own px (offsetWidth); a media query would measure the window, and at
+    // 130% the boards would run into each other.
     const place = () => {
-      if (wide.matches) this.status.setAttribute("data-hang", "ce-beam");
-      else this.status.removeAttribute("data-hang");
-      this.status.classList.toggle("strip", !wide.matches);
-      acts.dataset.drop = upright.matches ? "104" : "16";
+      const w = root.offsetWidth, h = root.offsetHeight;
+      if (!w || !h || sign.offsetParent === null) return;
+      // Upright (a phone, a tablet held upright): the panel is a drawer over a rail along the
+      // bottom, and the big buttons hang from the island's sign rather than the beam.
+      const upright = w <= 900 && h >= w, phone = upright && w < 600, slim = !upright && w < 1100;
+      root.classList.toggle("upright", upright);
+      root.classList.toggle("phone", phone);
+      root.classList.toggle("short", !upright && h <= 860);
+      root.classList.toggle("narrow", !upright && w < 1250);
+      // A narrow landscape window: no map (the frame button takes its place), so the status
+      // strip has room between it and the panel.
+      root.classList.toggle("slim", slim);
+      // The big buttons' pictures over their names, so the two signs fit side by side.
+      root.classList.toggle("compact", phone || slim);
+      // Smaller discs when the rail (nine or ten tools) wouldn't reach the bottom otherwise.
+      root.classList.remove("tight");
+      root.classList.toggle("tight", !upright && rail.offsetTop + rail.offsetHeight + 12 > h);
+      acts.dataset.hang = upright ? "ce-sign" : "ce-beam";
+      acts.dataset.drop = upright ? "30" : "16";
+      // Side by side, the island's sign stops short of the big buttons (its name shrinks to fit).
+      sign.style.maxWidth = upright ? "" : `${Math.min(SIGN_MAX, acts.offsetLeft - 14 - sign.offsetLeft)}px`;
+      fitName(name);
+      // Room between the two signs: the status board hangs from the beam there. Otherwise it is
+      // a strip along the bottom between the map and the panel (and the line of help, which says
+      // what the panel's head says, gives it the room).
+      const from = sign.offsetLeft + sign.offsetWidth, to = acts.offsetLeft;
+      const wide = !upright && to - from >= STATUS_W + 24;
+      root.classList.toggle("wide", wide);
+      if (wide) {
+        this.status.dataset.hang = "ce-beam";
+        this.status.style.left = `${Math.round((from + to - STATUS_W) / 2)}px`;
+      } else {
+        unhang(this.status);
+        this.status.style.left = "";
+        if (!upright) root.style.setProperty("--strip-x", `${Math.round((frame.offsetLeft + frame.offsetWidth + panel.offsetLeft) / 2)}px`);
+      }
       rigging.refresh();
+      // Toasts come in over the island: between the rail and the panel, under the hung boards.
+      const l = upright ? 0 : rail.offsetLeft + rail.offsetWidth, r = upright ? w : panel.offsetLeft;
+      root.style.setProperty("--free-x", `${Math.round((l + r) / 2)}px`);
+      root.style.setProperty("--free-w", `${Math.round(r - l - 24)}px`);
+      root.style.setProperty("--top-end", `${Math.round(Math.max(sign.offsetTop + sign.offsetHeight, acts.offsetTop + acts.offsetHeight))}px`);
     };
-    wide.addEventListener("change", place);
-    upright.addEventListener("change", place);
+    // The window, the interface size, the island's name (the sign's width) and the tools on the
+    // rail (Light comes and goes with the world) all move things; so does coming back from a test
+    // (the boards were hidden).
+    const ro = new ResizeObserver(place);
+    for (const e of [root, sign, acts, rail]) ro.observe(e);
     place();
     ed.onRefresh = (why) => this.refresh(why);
     ed.onToast = (t, tone) => this.toast(t, tone);
@@ -136,11 +207,16 @@ export class EditorUi {
       b.onclick = () => {
         this.ed.setTool(id);
         // Upright: tools that are mostly their panel open the drawer; map tools leave the island in view.
-        if (innerWidth < innerHeight && innerWidth < 1000) this.drawer(["rules", "checklist", "sky", "dress"].includes(id));
+        if (this.upright) this.drawer(["rules", "checklist", "sky", "dress"].includes(id));
       };
       rail.append(b);
       this.railButtons.set(id, b);
     });
+  }
+
+  /** Laid out upright (a phone or a tablet held upright): the panel is a bottom drawer. */
+  get upright(): boolean {
+    return this.el.classList.contains("upright");
   }
 
   /** The bottom drawer (a tablet held upright): open or tucked away. */
@@ -152,7 +228,11 @@ export class EditorUi {
   refresh(why: string) {
     const ed = this.ed, s = ed.spec;
     // Top: the island's name and world, undo and redo.
-    this.el.querySelector(".ce-sign .name")!.textContent = s.name;
+    const name = this.el.querySelector<HTMLElement>(".ce-sign .name")!;
+    if (name.textContent !== s.name) {
+      name.textContent = s.name;
+      fitName(name);
+    }
     this.el.querySelector(".ce-sign .world")!.textContent = themeOf(s.world).name;
     (this.el.querySelector(".b-undo") as HTMLButtonElement).disabled = !ed.doc.canUndo;
     (this.el.querySelector(".b-redo") as HTMLButtonElement).disabled = !ed.doc.canRedo;
@@ -208,7 +288,7 @@ export class EditorUi {
     else if (clear) chips.push(`<span class="chip old">clear out of date</span>`);
     if (ed.record.published) chips.push(`<span class="chip shared">shared · ${ed.record.published.code}</span>`);
     parts.push(`<div class="chips">${chips.join("")}</div>`);
-    this.status.innerHTML = parts.join("");
+    this.statusBody.innerHTML = parts.join("");
   }
 
   toast(text: string, tone: "ok" | "warn" | "bad" = "ok") {
@@ -234,9 +314,11 @@ export class EditorUi {
       return b;
     }));
     m.hidden = false;
-    const r = m.getBoundingClientRect();
-    m.style.left = `${Math.min(innerWidth - r.width - 8, Math.max(8, x + 6))}px`;
-    m.style.top = `${Math.min(innerHeight - r.height - 8, Math.max(8, y + 6))}px`;
+    // The pointer and the box are in the window's px; the menu's left and top in the editor's own
+    // (zoomed by the interface size).
+    const r = m.getBoundingClientRect(), k = this.el.getBoundingClientRect().width / (this.el.offsetWidth || 1) || 1;
+    m.style.left = `${Math.min(innerWidth - r.width - 8, Math.max(8, x + 6)) / k}px`;
+    m.style.top = `${Math.min(innerHeight - r.height - 8, Math.max(8, y + 6)) / k}px`;
   }
 
   closeMenu() {

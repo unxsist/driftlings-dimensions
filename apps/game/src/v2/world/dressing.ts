@@ -233,7 +233,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   if (village) root.add(village);
   // The Crystal Caverns are lived in: gem clumps, glowing plants, a miners' camp, bats, glow-worms…
   const caverns = theme.id === "crystal" && !o.noVillage
-    ? await buildCaverns({ def, paths: o.paths, pathDist, marks: o.landmarks ?? def.landmarks, walls: terrain.chunks, standing: [...standing, ...scatter.placed, ...(def.props ?? []).map((p) => ({ x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) }))] })
+    ? await buildCaverns({ def, paths: o.paths, pathDist, marks: o.landmarks ?? def.landmarks, walls: terrain.chunks, standing: [...standing, ...scatter.placed, ...handProps] })
     : null;
   if (caverns) root.add(caverns.group);
   // And its small life: frogs, snails, moths, spores.

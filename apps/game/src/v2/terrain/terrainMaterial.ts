@@ -18,14 +18,27 @@ export const terrainLook = {
   cliffStone: uniform(0),
   /** World x, z → the path map's uv. */
   pathScale: uniform(vec2(0, 0) as never) as any,
-  /**
-   * The rock the island hangs from (the level's WorldDef `root`): the world y of its top, how
-   * deep it hangs, and how tall its strata are. Far below everything until a level sets it.
-   */
-  rootTop: uniform(-999),
-  rootDepth: uniform(20),
-  rootBand: uniform(3),
 };
+
+/**
+ * The rock an island hangs from, as its terrain draws it (the level's WorldDef `root`): the world
+ * y of its top, how deep it hangs, and how tall its strata are. Each terrain material has its
+ * own (a teaching demo's island beside the level's); far below everything until it's set.
+ */
+export interface RootLook {
+  top: { value: number };
+  depth: { value: number };
+  band: { value: number };
+}
+
+/** Set a terrain material's root (from the level's WorldDef `root`; unset: no root drawn). */
+export function setRootLook(m: MeshStandardNodeMaterial, root: { rim: number; bottom: number; band: number } | undefined) {
+  const r = m.userData.root as RootLook | undefined;
+  if (!r) return;
+  r.top.value = root?.rim ?? -999;
+  r.depth.value = root ? Math.max(4, root.rim - root.bottom) : 20;
+  r.band.value = root?.band ?? 3;
+}
 
 /** Distance to the nearest path, ÷ 3, in red (far everywhere until a level sets its map). */
 const far = new DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1, RGBAFormat, UnsignedByteType);
@@ -86,10 +99,12 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
   // The root under the island: layered rock, each stratum its own shade of the world's stone
   // (some warmer, like sandstone), a dark seam between them, rain streaks down the faces, warm
   // light bounced up from the land near its top and cooler, dimmer rock deeper down.
-  const depth = terrainLook.rootTop.sub(p.y);
+  const root = { top: uniform(-999), depth: uniform(20), band: uniform(3) };
+  m.userData.root = root satisfies RootLook;
+  const depth = root.top.sub(p.y);
   const rooty = smoothstep(0.2, 2.2, depth);
-  const under = depth.div(terrainLook.rootDepth).clamp(0, 1);
-  const ph = depth.add(n1.mul(0.9)).div(terrainLook.rootBand);
+  const under = depth.div(root.depth).clamp(0, 1);
+  const ph = depth.add(n1.mul(0.9)).div(root.band);
   const layer = fract(sin(floor(ph).mul(12.9898)).mul(43758.5453));
   const seam = fade(0.0, 0.07, fract(ph)).mul(fade(1.0, 0.9, fract(ph)));
   // Strata by turns: pale stone, darker stone, a warm brown layer, now and then a cream one.

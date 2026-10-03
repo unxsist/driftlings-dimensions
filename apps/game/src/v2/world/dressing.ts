@@ -1,7 +1,7 @@
-import { Group, Vector2, Vector3, Vector4, type Object3D } from "three/webgpu";
+import { Group, Vector2, Vector3, Vector4, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
 import { fbm } from "@driftlings/field";
 import { Terrain } from "../terrain/terrain";
-import { setPathMap, terrainLook } from "../terrain/terrainMaterial";
+import { setPathMap, setRootLook, terrainLook } from "../terrain/terrainMaterial";
 import { LanternLights, MAX_LANTERNS, SpiritMotes, lanternUniforms, spiritMaterial } from "./spirit";
 import { Fireflies } from "./particles";
 import { heightOf, loadRocks, loadTree, placeTree, swayTrees, type Tree } from "./props";
@@ -54,11 +54,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   terrainLook.pathDirt.value = def.pathMap ? theme.pathDirt ?? 0 : 0;
   terrainLook.cliffStone.value = theme.cliffStone ?? 0;
   setPathMap(def.pathMap);
-  // The rock the island hangs from: its strata and shading, and the low haze kept under its tip.
-  terrainLook.rootTop.value = def.root?.rim ?? -999;
-  terrainLook.rootDepth.value = def.root ? Math.max(4, def.root.rim - def.root.bottom) : 20;
-  terrainLook.rootBand.value = def.root?.band ?? 3;
-  shell.hazeFloor.value = def.root ? def.root.bottom + 1 : 3;
+  // The low haze kept under the root's tip (a teaching demo's stand-in shell has none).
+  if (shell.hazeFloor) shell.hazeFloor.value = def.root ? def.root.bottom + 1 : 3;
   const q = new URLSearchParams(location.search);
   const { scene, rig, center, renderer } = shell;
   const root = new Group();
@@ -69,6 +66,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const treeP = loadTree(), bigsP = themedBigs(theme), rockP = loadRocks();
   const propsP = def.props?.length ? placeProps(def.props, groundHeight) : null;
   const terrain = o.terrain ?? new Terrain((await def.field).slice());
+  // The rock the island hangs from: its strata and shading.
+  setRootLook(terrain.material as MeshStandardNodeMaterial, def.root);
   const spiritBytes = def.spiritFieldUrl ? new Uint8Array(await (await fetch(def.spiritFieldUrl)).arrayBuffer()) : null;
   root.add(terrain.group);
   // Spirit levels: the spirit structures, meshed like terrain and drawn as aurora glass.

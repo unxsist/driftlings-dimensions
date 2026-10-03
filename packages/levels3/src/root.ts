@@ -261,7 +261,7 @@ export class IslandRoot {
     for (const b of this.boulders) {
       const dx = x - b.x, dy = y - b.y, dz = z - b.z, reach = Math.max(b.rx, b.ry, b.rz) + 2.5;
       if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
-      d = Math.min(d, sdEllipsoid(x, y, z, b.x, b.y, b.z, b.rx, b.ry, b.rz) + (vnoise(x * 1.1, y * 1.1, z * 1.1) - 0.5) * 0.35);
+      d = Math.min(d, sdEllipsoid(x, y, z, b.x, b.y, b.z, b.rx, b.ry, b.rz) + (fbm(x * 0.8, y * 0.8, z * 0.8, 2) - 0.37) * 0.9);
     }
     return d;
   }
@@ -269,19 +269,19 @@ export class IslandRoot {
   /** Boulders half out of the cliffs just under the rim, well below the land. */
   private placeBoulders(rr: () => number) {
     const { R } = this;
-    const want = Math.round(Math.max(6, Math.min(26, R * 1.8)));
+    const want = Math.round(Math.max(5, Math.min(18, R * 1.2)));
     for (let tries = 0; this.boulders.length < want && tries < want * 80; tries++) {
       const k = Math.floor(rr() * this.shore.length);
       const s = this.shore[k]!;
       if (s < 0.3 || s > 1.4) continue;
       const land = this.h[k]!;
       const r = (0.9 + rr() * 1.3) * Math.min(1.3, Math.max(0.8, R / 11));
-      const ry = r * (0.65 + rr() * 0.25);
+      const ry = r * (0.45 + rr() * 0.25);
       const y = this.rim - (this.wall * 0.6 + rr() * (this.wall + 3));
       if (y + ry > land - 2.3) continue;
       const x = ((k % this.nx) + 0.5) * this.G, z = (Math.floor(k / this.nx) + 0.5) * this.G;
       if (this.boulders.some((b) => Math.hypot(b.x - x, b.z - z, b.y - y) < b.rx + r * 0.8)) continue;
-      this.boulders.push({ x, y, z, rx: r * (0.9 + rr() * 0.4), ry, rz: r * (0.9 + rr() * 0.4) });
+      this.boulders.push({ x, y, z, rx: r * (0.8 + rr() * 0.6), ry, rz: r * (0.8 + rr() * 0.6) });
     }
   }
 

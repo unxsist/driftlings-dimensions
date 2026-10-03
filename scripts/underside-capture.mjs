@@ -36,7 +36,7 @@ for (const name of levels) {
     const r = Math.max(i.rx, i.rz);
     // LOW=1: aimed lower, at the root's middle (the default matches the earlier passes).
     const y = (v.gen.terrain.heightAt(i.cx, i.cz) || 16) - 5;
-    v.rig.goal.set(i.cx, low && v.gen.terrain.root ? v.gen.terrain.root.rim - 9 : y, i.cz);
+    v.rig.goal.set(i.cx, low ? y - 5 : y, i.cz);
     // Aimed inside the rock: keep the cutaway window shut.
     v.cutaway.on.value = 0;
     // BARE=1: the world alone, no HUD.

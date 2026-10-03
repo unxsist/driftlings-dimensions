@@ -3,12 +3,13 @@ import { ICONS, plain } from "../ui/kit";
 import { thumbSrc } from "../net";
 import { art, button, count, h } from "./dom";
 
-/** The four worlds as the hub shows them: a name, a felt colour and a little icon. */
+/** The worlds as the hub shows them: a name, a felt colour and a little icon. */
 export const WORLD_INFO: Record<World, { name: string; felt: string; icon: string }> = {
   meadow: { name: "Meadow", felt: "sage", icon: ICONS.leaf },
   crystal: { name: "Crystal", felt: "lilac", icon: '<path d="M12 2.8l5.2 6.4L12 21.2 6.8 9.2z"/><path d="M6.8 9.2h10.4M12 2.8l-2 6.4 2 12 2-12z"/>' },
   cloud: { name: "Cloud", felt: "sky", icon: '<path d="M6.5 18.5h11a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.8 1.4 3.3 3.3 0 0 0-.6 6.6z"/>' },
   mushroom: { name: "Mushroom", felt: "pink", icon: '<path d="M3.5 12.5a8.5 7.5 0 0 1 17 0z"/><path d="M9.8 12.5v5.5a2.2 2.2 0 0 0 4.4 0v-5.5"/><circle cx="9" cy="8.6" r="1" fill="currentColor"/><circle cx="14.5" cy="7.6" r="1.2" fill="currentColor"/>' },
+  cove: { name: "Coral Cove", felt: "teal", icon: '<path d="M3 15c3-2 6 2 9 0s6-2 9 0"/><path d="M3 19c3-2 6 2 9 0s6-2 9 0"/><path d="M12 11V4.5M12 4.5c-2.5 0-4.5 1.2-5.5 3M12 4.5c2.5 0 4.5 1.2 5.5 3"/>' },
 };
 
 /** How hard players find it, from the clear rate: a word and a felt colour. */

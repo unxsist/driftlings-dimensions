@@ -66,7 +66,7 @@ done
 run driftling_v5.py ${var_args[@]+"${var_args[@]}"}
 # Gate E world outfits, modelled on a V5 rebuilt in the same session (outfits.glb)
 run outfits.py ${prop_args[@]+"${prop_args[@]}"}
-for s in props_tree.py props_rocks.py props_mushrooms.py props_flowers.py props_bridge.py props_home.py props_portal.py props_galaxy.py props_meadow.py props_crystal.py props_cloud.py props_mushroom.py props_items.py; do
+for s in props_tree.py props_rocks.py props_mushrooms.py props_flowers.py props_bridge.py props_home.py props_portal.py props_galaxy.py props_meadow.py props_clutter.py props_crystal.py props_cloud.py props_mushroom.py props_items.py; do
   run "$s" ${prop_args[@]+"${prop_args[@]}"}
 done
 

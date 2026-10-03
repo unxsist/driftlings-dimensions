@@ -31,7 +31,8 @@ export class HangingLife {
   /** Pale blossoms on the ivy (the Meadow's). */
   private blossom = float(0);
 
-  constructor(chunks: ChunkMesh[], def: WorldDef, theme: Theme) {
+  /** `rimIvy`: hang ivy over the rim and down the cliffs too (off where the homestead hangs its own). */
+  constructor(chunks: ChunkMesh[], def: WorldDef, theme: Theme, o: { rimIvy?: boolean } = {}) {
     this.group.name = "hanging-life";
     const root = def.root;
     if (!root) return;
@@ -50,7 +51,7 @@ export class HangingLife {
     });
     // Ivy over the rim and down the cliffs, and beards of moss under the belly.
     const ivy: number[][] = [];
-    pick(rim, Math.round(R * (cloud ? 14 : 20)), 0.36, 13).forEach((s, k) => {
+    if (o.rimIvy !== false) pick(rim, Math.round(R * (cloud ? 14 : 20)), 0.36, 13).forEach((s, k) => {
       const out = s.n.clone().setY(0).normalize();
       const h = hash(s.p.x, s.p.z, k, 17);
       const room = s.p.y - (spotBelow(def, s.p, out) ?? -1e9) - 0.4;

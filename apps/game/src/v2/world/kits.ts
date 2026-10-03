@@ -1,5 +1,6 @@
 import { Box3, Color, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three/webgpu";
 import { loadModel } from "../gfx/assets";
+import { livenKitMaterial } from "./kitLife";
 
 /**
  * The Blender prop kits (tools/blender/props_<kit>.py → /assets/<kit>.glb): named parts, each
@@ -32,6 +33,13 @@ function prepare(root: Object3D) {
       // Glowing bits: let them bloom a little.
       if (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.05) mat.emissiveIntensity = Math.max(mat.emissiveIntensity ?? 1, 2.2);
     }
+    // Vertex-coloured felt and glow (they breathe and sway): world/kitLife.ts.
+    const live = (mt: MeshStandardMaterial) => {
+      const l = livenKitMaterial(mt);
+      if (l) kitShared.add(l);
+      return l ?? mt;
+    };
+    m.material = Array.isArray(m.material) ? (m.material as MeshStandardMaterial[]).map(live) : live(m.material as MeshStandardMaterial);
   });
 }
 

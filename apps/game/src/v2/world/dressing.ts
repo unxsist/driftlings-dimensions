@@ -1,4 +1,4 @@
-import { Group, Vector2, Vector3, Vector4, type Object3D } from "three/webgpu";
+import { Group, Vector2, Vector3, Vector4, type Mesh, type Object3D } from "three/webgpu";
 import { fbm } from "@driftlings/field";
 import { Terrain } from "../terrain/terrain";
 import { setPathMap, terrainLook } from "../terrain/terrainMaterial";
@@ -16,6 +16,8 @@ import { buildForestLife, planForestLife } from "./forestLife";
 import { propFootprints } from "./kitCatalog";
 import { buildHomestead, type Standing } from "./homestead";
 import { mergeStatic } from "../gfx/mergeStatic";
+import { isLiving } from "./kitLife";
+import { kitShared } from "./kits";
 import { placeProps } from "./placedProps";
 import { disposeObject } from "./dispose";
 import type { Shell } from "./shell";
@@ -250,6 +252,9 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
 
   const placed = await propsP;
   if (placed) root.add(placed);
+  // The kits' living felt and glow, wherever it stands (giants, scatter, village, placed props):
+  // one batch per material for the whole island.
+  if (theme.id === "mushroom") mergeLiving(root);
 
   // The time of day: fireflies come out and mushrooms glow as it gets dark; the grass's backlight.
   // (And the weather: how many fireflies.)
@@ -317,3 +322,17 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
 }
 
 export type Dressing = Awaited<ReturnType<typeof dressIsland>>;
+
+/**
+ * Merge the island's already-merged batches of living kit materials (world/kitLife.ts) into one
+ * per material, and free the batches they replace (never a kit's own geometry).
+ */
+function mergeLiving(root: Object3D) {
+  const was: Mesh[] = [];
+  root.traverse((o) => {
+    const m = o as Mesh;
+    if (m.isMesh && isLiving(m.material)) was.push(m);
+  });
+  mergeStatic(root, { filter: (m) => isLiving(m.material) });
+  for (const m of was) if (!m.parent && !kitShared.has(m.geometry)) m.geometry.dispose();
+}

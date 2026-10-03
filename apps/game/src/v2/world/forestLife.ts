@@ -78,6 +78,8 @@ export async function buildForestLife(def: WorldDef, plan: LifePlan): Promise<Fo
   if (!parts.has("frog")) return null;
   const group = new Group();
   group.name = "forest-life";
+  // It all moves: never merged into the island's batches.
+  group.userData.dynamic = true;
   const rnd = seeded(def);
   const preset = settings().graphics.preset;
   const low = preset === "low", mid = preset === "medium";

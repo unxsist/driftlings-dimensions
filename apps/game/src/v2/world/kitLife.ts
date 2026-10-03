@@ -56,6 +56,11 @@ export function livenKitMaterial(mat: MeshStandardMaterial): Material | null {
   return m;
 }
 
+/** Whether a material is one of the living kit materials. */
+export function isLiving(mat: unknown): boolean {
+  return !Array.isArray(mat) && [...living.values()].includes(mat as Material);
+}
+
 /** Move the forest's clock on (once a frame, from whoever dresses the island). */
 export function tickLife(dt: number) {
   if (!settings().access.reduceMotion) lifeClock.value += Math.min(dt, 0.1);

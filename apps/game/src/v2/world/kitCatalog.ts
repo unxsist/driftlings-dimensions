@@ -11,7 +11,7 @@ import { partNow, type KitName } from "./kits";
  * windows, a windmill and its sails on the hub): `assemblePart()` builds them whole, for the
  * editor and for `placeProps()` alike, so a placed windmill always has its sails.
  */
-export type Shelf = "trees" | "rocks" | "plants" | "buildings" | "creatures" | "lights" | "crystals" | "ruins" | "odds";
+export type Shelf = "trees" | "rocks" | "plants" | "homestead" | "buildings" | "creatures" | "lights" | "crystals" | "ruins" | "odds";
 
 export interface CatalogPart {
   kit: KitName;
@@ -28,6 +28,7 @@ export const SHELVES: { id: Shelf; name: string }[] = [
   { id: "trees", name: "Trees & giants" },
   { id: "rocks", name: "Rocks" },
   { id: "plants", name: "Flowers & plants" },
+  { id: "homestead", name: "Homestead" },
   { id: "buildings", name: "Buildings" },
   { id: "creatures", name: "Creatures" },
   { id: "lights", name: "Lights" },
@@ -145,16 +146,51 @@ const ODDS: CatalogPart[] = [
   P("items", "wisp_jar", "Wisp jar", "lights"),
 ];
 
+/** The homesteads' clutter and the lush rims' plants (props_clutter.py; world/homestead.ts places them too). */
+const C = (part: string, name: string, shelf: Shelf, o: Partial<CatalogPart> = {}) => P("clutter", part, name, shelf, o);
+const HOMESTEAD: CatalogPart[] = [
+  C("barrel", "Barrel", "homestead"),
+  C("crate", "Crate", "homestead"),
+  C("crates_stack", "Stacked crates", "homestead"),
+  C("woodpile", "Woodpile", "homestead"),
+  C("log_bench", "Log seat", "homestead"),
+  C("stump_axe", "Stump and axe", "homestead"),
+  C("bucket", "Bucket", "homestead"),
+  C("cart", "Hand cart", "homestead"),
+  C("hay_bale", "Hay bale", "homestead"),
+  C("hay_bales", "Hay stack", "homestead"),
+  C("mailbox", "Mailbox", "homestead"),
+  C("washing_line", "Washing line", "homestead"),
+  C("garden_patch", "Vegetable patch", "homestead"),
+  C("well", "Well", "buildings"),
+  C("picket_fence", "Picket fence", "buildings"),
+];
+const GREENERY: CatalogPart[] = [
+  C("bush_a", "Round bush", "plants"),
+  C("bush_b", "Flowering bush", "plants"),
+  C("bush_c", "Berry bush", "plants"),
+  C("fern", "Fern", "plants"),
+  C("lupins", "Lupins", "plants"),
+  C("flower_pot", "Flower pot", "plants"),
+  C("flower_pot_b", "Pot of lupins", "plants"),
+  C("planter", "Planter", "plants"),
+  C("ivy_hang", "Ivy curtain", "plants"),
+  C("ivy_short", "Short ivy", "plants"),
+];
+const TERRACE: CatalogPart[] = [C("urn", "Stone urn", "ruins"), C("potted_shrub", "Potted shrub", "plants")];
+const CAMP: CatalogPart[] = [C("pick_stump", "Pickaxe in a stump", "odds"), C("crystal_crate", "Crate of crystals", "crystals")];
+const pick = (names: string[]) => [...HOMESTEAD, ...GREENERY].filter((p) => names.includes(p.part));
+
 /** What each world's makers find in the catalogue (their own world's kit first, odds and ends after). */
 export const CATALOG: Record<World, CatalogPart[]> = {
-  meadow: [...MEADOW, ...ODDS],
-  crystal: [...CRYSTAL, ...CAVERNS, ...ODDS],
-  cloud: [...CLOUD, ...ODDS],
-  mushroom: [...MUSHROOM, ...ODDS],
+  meadow: [...MEADOW, ...HOMESTEAD, ...GREENERY, ...ODDS],
+  crystal: [...CRYSTAL, ...CAVERNS, ...CAMP, ...pick(["barrel", "crate", "crates_stack", "woodpile", "bucket", "cart", "log_bench", "fern", "ivy_hang", "ivy_short"]), ...ODDS],
+  cloud: [...CLOUD, ...TERRACE, ...pick(["barrel", "crate", "crates_stack", "bucket", "flower_pot", "flower_pot_b", "planter", "bush_b", "lupins", "ivy_hang", "ivy_short"]), ...ODDS],
+  mushroom: [...MUSHROOM, ...pick(["barrel", "crate", "crates_stack", "bucket", "log_bench", "woodpile"]), ...ODDS],
 };
 
 /** Every part of every world (for "other worlds" and for looking a placed prop up). */
-export const ALL_PARTS: CatalogPart[] = [...MEADOW, ...CRYSTAL, ...CAVERNS, ...CLOUD, ...MUSHROOM, ...ODDS];
+export const ALL_PARTS: CatalogPart[] = [...MEADOW, ...CRYSTAL, ...CAVERNS, ...CLOUD, ...MUSHROOM, ...ODDS, ...HOMESTEAD, ...GREENERY, ...TERRACE, ...CAMP];
 
 /** The catalogue entry for a placed prop ("props_meadow" or "meadow"), if it's listed. */
 export function catalogEntry(kit: string, part: string): CatalogPart | undefined {

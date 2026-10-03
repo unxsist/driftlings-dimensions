@@ -9,6 +9,7 @@ import { cavernClock, freshGlow, glowsOnly, livenMerge, tickCaverns, toNodeMater
 import { settings } from "../ui/settings";
 import type { WorldDef } from "./worldDefs";
 import type { Landmarks } from "./village";
+import type { Footprint, Standing } from "./homestead";
 
 /**
  * The Crystal Caverns, lived in: gem clusters in clumps of the logo's colours, glowing plants
@@ -29,17 +30,43 @@ type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 export interface Caverns {
   group: Group;
+  /** What stands on the ground now (the homesteads keep clear of it). */
+  placed: Standing[];
   /** Each frame: the caverns' clock, the campfire's flicker and embers. */
   update(t: number, dt: number): void;
 }
 
+export interface CavernsInput {
+  def: WorldDef;
+  /** The ground paths (world points), and distance to the nearest one. */
+  paths: Vector3[][];
+  pathDist: (x: number, z: number) => number;
+  /** The level's homes, portal, junctions and ways. */
+  marks?: Landmarks;
+  /** The terrain's meshes, to find the cliff faces crystals grow out of (none: they don't). */
+  walls?: Object3D[];
+  /** What already stands on the island (rocks, the world's scatter, the level's props). */
+  standing?: Footprint[];
+}
+
+const WAY_CELL = 2;
 /** Room on the island: what's level, what's clear of the paths and of everything placed. */
 class Ground {
-  readonly taken: { x: number; z: number; r: number }[] = [];
-  constructor(private def: WorldDef, private trail: (x: number, z: number) => number, readonly nodes: Vector3[]) {
+  readonly taken: Footprint[] = [];
+  /** What the caverns put down (for the homesteads). */
+  readonly own: Standing[] = [];
+  private ways = new Map<number, Vector3[]>();
+  constructor(private def: WorldDef, private trail: (x: number, z: number) => number, readonly nodes: Vector3[], ways: Vector3[]) {
     for (const [x, z] of def.trees) this.taken.push({ x, z, r: 1.7 });
+    for (const [x, z, r] of def.clearings ?? []) this.taken.push({ x, z, r });
+    for (const w of ways) {
+      const k = Math.floor(w.x / WAY_CELL) * 4096 + Math.floor(w.z / WAY_CELL);
+      let b = this.ways.get(k);
+      if (!b) this.ways.set(k, (b = []));
+      b.push(w);
+    }
   }
-  /** Distance to any path: the walks, and the cart tracks, gates and doors the terrain knows of. */
+  /** Distance to any way the Driftlings go: the walks, cart tracks, gates and doors, bridges, climbs, drops and lifts. */
   path(x: number, z: number) {
     const m = this.def.pathMap;
     let d = this.trail(x, z);
@@ -47,6 +74,8 @@ class Ground {
       const ix = Math.floor(x / m.cell), iz = Math.floor(z / m.cell);
       if (ix >= 0 && iz >= 0 && ix < m.nx && iz < m.nz) d = Math.min(d, m.dist[iz * m.nx + ix]!);
     }
+    const gx = Math.floor(x / WAY_CELL), gz = Math.floor(z / WAY_CELL);
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const w of this.ways.get((gx + i) * 4096 + gz + j) ?? []) d = Math.min(d, Math.hypot(w.x - x, w.z - z));
     return d;
   }
   land(x: number, z: number) {
@@ -63,8 +92,9 @@ class Ground {
   free(x: number, z: number, r: number) {
     return this.taken.every((t) => Math.hypot(t.x - x, t.z - z) > t.r + r);
   }
-  take(x: number, z: number, r: number) {
+  take(x: number, z: number, r: number, name = "caverns") {
     this.taken.push({ x, z, r });
+    this.own.push({ name, x, z, r });
   }
   /** Room for a prop of radius r: on land, level, `clear` beyond its edge from any path, off the junctions. */
   fits(x: number, z: number, r: number, clear = 0.7, tol = 0.6) {
@@ -92,11 +122,9 @@ const SMALL = new Set(["gem_pebbles", "crystal_flowers", "glow_threads", "glow_f
 /** Lights for the whole cave decor. */
 const MAX_LIGHTS = 8;
 
-/**
- * Dress a crystal island. `walls`: the terrain's meshes, to find the cliff faces crystals grow
- * out of (none: they don't).
- */
-export async function buildCaverns(def: WorldDef, trails: Vector3[][], pathDist: (x: number, z: number) => number, marks?: Landmarks, walls: Object3D[] = []): Promise<Caverns | null> {
+/** Dress a crystal island. */
+export async function buildCaverns(o: CavernsInput): Promise<Caverns | null> {
+  const { def, paths: trails, pathDist, marks, walls = [] } = o;
   const [cav, cry] = await Promise.all([loadKit("caverns"), loadKit("crystal")]);
   if (!cav.size) return null;
   const group = new Group();
@@ -107,10 +135,12 @@ export async function buildCaverns(def: WorldDef, trails: Vector3[][], pathDist:
   let seed = Math.round(cx * 53 + cz * 29) + 5;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const pick = <T>(a: T[]) => a[Math.floor(rnd() * a.length)]!;
-  const ground = new Ground(def, pathDist, marks?.nodes ?? []);
+  const ground = new Ground(def, pathDist, marks?.nodes ?? [], marks?.ways ?? []);
+  for (const f of o.standing ?? []) ground.taken.push(f);
   const homes = marks?.homes ?? [];
-  for (const h of homes) ground.take(h.x, h.z, 3.4);
-  if (marks?.start) ground.take(marks.start.x, marks.start.z, 2.6);
+  const start = marks?.entrances?.[0];
+  for (const h of homes) ground.taken.push({ x: h.x, z: h.z, r: 3.4 });
+  if (start) ground.taken.push({ x: start.x, z: start.z, r: 2.6 });
   const lights: { at: Vector3; color: string; k: number; reach: number }[] = [];
   /** Where the set pieces went (window.__caverns, for looking at them: scripts/crystal-capture.mjs). */
   const spots: Record<string, [number, number, number]> = {};
@@ -185,12 +215,11 @@ export async function buildCaverns(def: WorldDef, trails: Vector3[][], pathDist:
   // ─── The miners' camp, by home ────────────────────────────────────────────────────────────
   const anchor = homes[0] ?? new Vector3(cx, def.heightAt(cx, cz), cz);
   let fire: Vector3 | null = null;
-  // Round the fire: the tent (its door to the fire), crates, barrels, tools, a lantern; each has a
-  // few places it may go (forward f toward the path, r to the right), the first that fits wins.
+  // Round the fire: the tent (its door to the fire), the tools, a lantern; each has a few places it
+  // may go (forward f toward the path, r to the right), the first that fits wins. (The homesteads
+  // bring the camp's crates, barrels and woodpile by home: world/homestead.ts keeps clear of this.)
   const RING: { name: string; R: number; at: [number, number][] }[] = [
     { name: "miner_tent", R: 1.45, at: [[-3, -0.4], [-2.6, 2.4], [-2.6, -2.4], [-1, 3.2], [-1, -3.2]] },
-    { name: "crate_stack", R: 0.85, at: [[-1.6, 2.5], [-1.9, -2.6], [0.4, 2.9], [0.4, -2.9]] },
-    { name: "barrels", R: 0.8, at: [[-1.3, -2.7], [-1.4, 2.7], [1.0, -2.6], [1.0, 2.6]] },
     { name: "pickaxe_rack", R: 0.85, at: [[0.4, 2.8], [0.4, -2.8], [-3.2, 1.6], [-3.2, -1.6]] },
     { name: "crystal_lantern", R: 0.45, at: [[1.2, -2.0], [1.2, 2.0], [-1.6, 1.4], [-1.6, -1.4]] },
     { name: "gem_pebbles", R: 0.45, at: [[1.3, 1.1], [1.3, -1.1], [-1.2, 0.2]] },
@@ -250,7 +279,7 @@ export async function buildCaverns(def: WorldDef, trails: Vector3[][], pathDist:
   }
 
   // ─── A dwarf's door near where the Driftlings set out ─────────────────────────────────────
-  const doorAnchor = marks?.start ?? new Vector3(cx, 0, cz);
+  const doorAnchor = start ?? new Vector3(cx, 0, cz);
   const doorAt = find(900, around(doorAnchor, 4, 15), (x, z) => ground.path(x, z) < 6.5 && ground.fits(x, z, 1.8, 1.0, 0.7))
     ?? find(600, anywhere, (x, z) => ground.path(x, z) < 7 && ground.fits(x, z, 1.8, 1.0, 0.7));
   if (doorAt) {
@@ -260,6 +289,13 @@ export async function buildCaverns(def: WorldDef, trails: Vector3[][], pathDist:
     put("dwarf_door", x, z, yaw, 1.05, 0.1);
     mark("door", x, z);
     ground.take(x, z, 2.0);
+    // The dwarf's yard: barrels on one side of the door, crates on the other.
+    for (const [name, f, r, R] of [["barrels", 0.5, 2.7, 0.8], ["crate_stack", 0.2, -2.8, 0.85]] as const) {
+      const bx = x + tx * f - tz * r, bz = z + tz * f + tx * r;
+      if (!ground.fits(bx, bz, R, 0.5, 0.6)) continue;
+      put(name, bx, bz, yaw + (rnd() - 0.5) * 0.6);
+      ground.take(bx, bz, R);
+    }
     lights.push({ at: new Vector3(x + tx * 1.4, def.heightAt(x, z) + 1.1, z + tz * 1.4), color: "#ffb04a", k: 3, reach: 5.5 });
   }
 
@@ -269,7 +305,7 @@ export async function buildCaverns(def: WorldDef, trails: Vector3[][], pathDist:
   const archWant = area > 1400 ? 2 : 1;
   for (const s of [...samples].sort(() => rnd() - 0.5)) {
     if (arches >= archWant) break;
-    if (s.p.distanceTo(anchor) < 6 || (marks?.start && s.p.distanceTo(marks.start) < 5)) continue;
+    if (s.p.distanceTo(anchor) < 6 || (start && s.p.distanceTo(start) < 5)) continue;
     const fit = across(s, 1.75, 0.65);
     if (!fit) continue;
     put("gem_arch", s.p.x, s.p.z, fit.yaw, 1, 0.12, fit.y);
@@ -531,6 +567,7 @@ export async function buildCaverns(def: WorldDef, trails: Vector3[][], pathDist:
 
   return {
     group,
+    placed: ground.own,
     update(t) {
       tickCaverns(t);
       if (settings().access.reduceMotion) return;

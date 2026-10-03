@@ -54,6 +54,8 @@ export function worldModels(theme: Theme): string[] {
   for (const s of SCATTER[theme.id]) kits.add(s.kit);
   const b = BIGS[theme.trees];
   if (b) kits.add(b.kit);
+  // The homesteads' clutter and the lush rims (world/homestead.ts); the Mushroom forest has its villages.
+  if (theme.id !== "mushroom") kits.add("clutter");
   return ["galaxy", "tree", "rocks", "flowers", "mushrooms", "butterfly", "portal", "home", "driftling", "tools", "umbrella", "items", ...(theme.id === "meadow" ? [] : ["outfits"]), ...kits].map((n) => `/assets/${n}.glb`);
 }
 
@@ -91,18 +93,33 @@ const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mush
   ],
 };
 
-/** Scatter the world's props; returns a per-frame updater (windmill sails turn). */
-export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number): Promise<(dt: number) => void> {
+/** Where a scattered prop stands, and how much room it keeps clear. */
+export interface Scattered {
+  name: string;
+  x: number;
+  z: number;
+  r: number;
+}
+
+/**
+ * Scatter the world's props; returns a per-frame updater (windmill sails turn) and what was put
+ * where (the homesteads keep clear of it, and stack hay round a windmill).
+ */
+export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pathDist: (x: number, z: number) => number): Promise<{ update: (dt: number) => void; placed: Scattered[] }> {
   const spinners: Object3D[] = [];
   const list = SCATTER[theme.id];
   const kits = new Map<string, Map<string, Object3D>>();
   for (const s of list) if (!kits.has(s.kit)) kits.set(s.kit, await loadKit(s.kit));
-  if ([...kits.values()].every((k) => !k.size)) return () => {};
+  if ([...kits.values()].every((k) => !k.size)) return { update: () => {}, placed: [] };
   const { cx, cz, rx, rz } = def.island;
   const area = Math.PI * rx * rz;
   let seed = Math.round(cx * 131 + cz * 71) + 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const placed: { x: number; z: number; r: number }[] = [];
+  const placed: Scattered[] = [];
+  // Keep clear of the homes (the lantern trees are big) and the portals.
+  const marks = def.landmarks;
+  for (const h of marks?.homes ?? []) placed.push({ name: "home", x: h.x, z: h.z, r: 4 });
+  for (const e of marks?.entrances ?? []) placed.push({ name: "portal", x: e.x, z: e.z, r: 2.6 });
   const g = new Group();
   let lights = 0;
   for (const s of list) {
@@ -135,7 +152,7 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
       o.position.set(x, h - 0.05, z);
       o.rotation.y = rnd() * Math.PI * 2;
       g.add(o);
-      placed.push({ x, z, r: s.clear * 0.6 });
+      placed.push({ name, x, z, r: s.clear * 0.6 });
       if (s.light && lights < 6 && rnd() < 0.35) {
         const l = new LocalLight(s.light, 3, 7, 1.8);
         l.position.set(x, h + 1.2, z);
@@ -148,8 +165,11 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
   // Everything but the turning sails is still: merge it into a few meshes.
   mergeStatic(g);
   scene.add(g);
-  return (dt) => {
-    for (const b of spinners) b.rotation.z += dt * 0.6;
+  return {
+    update: (dt) => {
+      for (const b of spinners) b.rotation.z += dt * 0.6;
+    },
+    placed: placed.filter((p) => p.name !== "home" && p.name !== "portal"),
   };
 }
 

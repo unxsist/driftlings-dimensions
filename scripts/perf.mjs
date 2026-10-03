@@ -1,6 +1,6 @@
 // Performance harness: load time and frame times (CPU and GPU, uncapped) for the menu, the galaxy
 // and three levels, per graphics preset, read from the game's stats (window.__perf, gfx/stats.ts).
-//   node scripts/perf.mjs <label> [--presets ultra,high,low] [--scenes menu,galaxy,l1,l5,l8] [--shots] [--set key=value,…] [--eval "js run once the scene is ready"]
+//   node scripts/perf.mjs <label> [--presets ultra,high,low] [--scenes menu,galaxy,l1,l5,l8] [--shots] [--set key=value,…] [--eval "js run once the scene is ready"] [--query "a=1&b"]
 //   node scripts/perf.mjs --compare <before> <after>
 // Results go to docs/perf/<label>.json (and docs/perf/shots/<label>/ with --shots).
 // Needs the dev server on :5173 (or BASE=http://localhost:<port>). Don't edit source files while it runs (HMR reloads the page).
@@ -96,7 +96,7 @@ for (const preset of presets) {
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    const url = `${process.env.BASE ?? "http://localhost:5173"}${S.path}${S.path.includes("?") ? "&" : "?"}perf`;
+    const url = `${process.env.BASE ?? "http://localhost:5173"}${S.path}${S.path.includes("?") ? "&" : "?"}perf${opt("query", "") ? `&${opt("query", "")}` : ""}`;
     await page.goto(url);
     await page.waitForFunction(`(${S.ready}) && window.__perf && window.__perf().firstFrame > 0`, null, { timeout: 180000 });
     if (opt("eval")) await page.evaluate(opt("eval"));

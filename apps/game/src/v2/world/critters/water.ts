@@ -225,6 +225,19 @@ export class LilyPond implements Life {
     return best;
   }
 
+  /** A frog jumps from where it sits to (tx, ty, tz): onto pad `to`, or (-1) into the water. */
+  private jump(fr: LilyPond["frogs"][number], tx: number, ty: number, tz: number, to: number) {
+    fr.fx = fr.x;
+    fr.fy = fr.y;
+    fr.fz = fr.z;
+    fr.tx = tx;
+    fr.ty = ty;
+    fr.tz = tz;
+    fr.to = to;
+    fr.jump = 0;
+    fr.yaw = Math.atan2(tx - fr.x, tz - fr.z);
+  }
+
   update(t: number, dt: number) {
     const f = this.f;
     this.pads.forEach((p, i) => {
@@ -287,21 +300,10 @@ export class LilyPond implements Life {
       fr.y = p.y + Math.sin(t * 1.3 + p.seed) * 0.004 - p.dip * 0.025;
       f.threat(fr.x, fr.y, fr.z, threat);
       fr.wait -= dt;
-      const startJump = (tx: number, ty: number, tz: number, to: number) => {
-        fr.fx = fr.x;
-        fr.fy = fr.y;
-        fr.fz = fr.z;
-        fr.tx = tx;
-        fr.ty = ty;
-        fr.tz = tz;
-        fr.to = to;
-        fr.jump = 0;
-        fr.yaw = Math.atan2(tx - fr.x, tz - fr.z);
-      };
       if (threat.d < 1.6) {
         // Plop: a hop away from the bank into open water.
         const ax = fr.x - threat.x, az = fr.z - threat.z, ad = Math.hypot(ax, az) || 1;
-        startJump(fr.x + (ax / ad) * 0.45, fr.y - 0.2, fr.z + (az / ad) * 0.45, -1);
+        this.jump(fr, fr.x + (ax / ad) * 0.45, fr.y - 0.2, fr.z + (az / ad) * 0.45, -1);
         return;
       }
       if (fr.wait <= 0) {
@@ -310,7 +312,7 @@ export class LilyPond implements Life {
           const to = this.freePad(fr, 1.8, fr.pad);
           if (to >= 0) {
             const q = this.pads[to]!;
-            startJump(q.x, q.y, q.z, to);
+            this.jump(fr, q.x, q.y, q.z, to);
             return;
           }
         }

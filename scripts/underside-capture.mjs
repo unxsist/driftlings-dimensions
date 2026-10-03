@@ -38,7 +38,7 @@ for (const name of levels) {
     const y = (v.gen.terrain.heightAt(i.cx, i.cz) || 16) - 5;
     v.rig.goal.set(i.cx, low ? y - 5 : y, i.cz);
     // Aimed inside the rock: keep the cutaway window shut.
-    v.cutaway.on.value = 0;
+    if (v.cutaway) v.cutaway.on.value = 0;
     // BARE=1: the world alone, no HUD.
     if (bare) for (const el of document.body.children) if (el.tagName !== "CANVAS") el.style.visibility = "hidden";
     v.rig.target.copy(v.rig.goal);

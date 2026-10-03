@@ -52,6 +52,14 @@ Models went from 9.4 MB to 4.2 MB.
 - **Lights:** the four lantern lights only exist on levels with lantern-bearers. Every point light
   costs every lit pixel, even at intensity zero.
 - **God rays** march at half the CSS resolution, so retina doesn't pay 4× for soft shafts.
+- **Far islands** (`world/backdrop.ts`, the farisles kit): about 150 islands round each open-sky
+  level (fewer, every other one, on `low`), merged into three meshes (rock and buildings,
+  windows, waterfalls), none casting shadows: +3 draw calls and about 330k triangles in the main
+  pass, 2–5% of a frame's 6–16M. Their colours are in the vertex colours (one material for
+  every world), the drift is in the vertex shader. Building them takes well under 60 ms while the
+  level loads. On Brookside Stroll (ultra) frames matched the idle lookdev baseline with them on
+  (cpu 17.6 against 18.1 ms, gpu 12.5 against 12.9 ms); other runs that day were too noisy to
+  tell (the machine was busy), see `backdrop.json` and `backdrop-off.json`.
 - **Galaxy:**
   - Colours, phases and speeds are uniforms rather than baked constants, so its hundreds of
     materials share a handful of shaders. That took shader compile from 8.5 s to 0.3 s.
@@ -111,6 +119,14 @@ Models went from 9.4 MB to 4.2 MB.
   merges into five meshes (four of them cast shadows). On Brookside Stroll that is about 350k
   triangles in the main pass and 140k in the shadow pass, about 3% of the frame's 15.5M. No new
   shaders mid-game (`hitch.mjs`: 0). `?homestead=0` leaves them out, to compare.
+- **Far islands** (`world/backdrop.ts`, the farisles kit): about 150 islands round each open-sky
+  level (fewer, every other one, on `low`), merged into three meshes (rock and buildings,
+  windows, waterfalls), none casting shadows: +3 draw calls and about 330k triangles in the main
+  pass, 2–5% of a frame's 6–16M. Their colours are in the vertex colours (one material for
+  every world), the drift is in the vertex shader. Building them takes well under 60 ms while the
+  level loads. On Brookside Stroll (ultra) frames matched the idle lookdev baseline with them on
+  (cpu 17.6 against 18.1 ms, gpu 12.5 against 12.9 ms); other runs that day were too noisy to
+  tell (the machine was busy), see `backdrop.json` and `backdrop-off.json`.
 - **Galaxy:**
   - Each world's island parts are merged into one mesh per material, and they bob in the vertex
     shader on each island's own phase. Draw calls went from 730 to 326.

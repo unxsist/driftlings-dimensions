@@ -161,15 +161,16 @@
 .ce .ce-kind.on { background: #fff2c4; box-shadow: inset 0 0 0 3px #e8b030, 0 0 12px rgba(255, 200, 90, 0.6); }
 
 /* Skills: the game's badges with − and +. */
-.ce .ce-skills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 6px; }
+.ce .ce-skills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 6px; }
 .ce .ce-skill { display: flex; flex-direction: column; align-items: center; }
 .ce .ce-skill .patch { position: relative; width: 64px; height: 64px; border: 0; padding: 0; transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .ce .ce-skill .patch .sp-ic { inset: 14%; width: 72%; height: 72%; }
 .ce .ce-skill .patch:hover { transform: translateY(-2px) rotate(-4deg); }
 .ce .ce-skill.zero .patch { filter: saturate(0.2) opacity(0.6); }
 .ce .ce-skill .tag { margin-top: -14px; z-index: 1; min-width: 32px; text-align: center; font-family: var(--lf-title); font-weight: 600; font-size: 16px; color: var(--lf-ink-strong); }
-.ce .ce-skill .row { display: flex; align-items: center; gap: 2px; }
-.ce .ce-skill .nm { font-size: 12px; font-weight: 800; color: var(--lf-ink-3); min-width: 44px; text-align: center; }
+/* The name on its own line, the − and + under it: three skills fit across the panel. */
+.ce .ce-skill .row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 6px; }
+.ce .ce-skill .nm { flex-basis: 100%; order: -1; font-size: 12px; font-weight: 800; color: var(--lf-ink-3); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ce .ce-skill .pm { width: 30px; height: 30px; border: 0; border-radius: 50%; font-size: 20px; font-weight: 800; line-height: 1; color: var(--lf-ink-strong); background: radial-gradient(circle at 35% 30%, #f0dcb8, #c9a57a 70%, #a27c52); box-shadow: 0 0 0 1.5px var(--lf-wood-edge); }
 @media (pointer: coarse) { .ce .ce-skill .pm { width: 40px; height: 40px; } }
 

@@ -400,13 +400,18 @@ export class LanternHud {
   /** The results card. Returns it; its empty `.rank-slot` is for the run's ranking (filled later). */
   results(r: { passed: boolean; saved: number; quota: number; total: number; stars: number; score: number; timeText: string; rows: [string, string][]; note: string; best?: boolean }, actions: { retry(): void; next?(): void; map(): void; mapLabel?: string }): HTMLDivElement {
     const title = r.passed ? (r.saved === r.total ? "Everyone's home!" : "Level complete!") : "Not quite…";
-    const star = (on: boolean, i: number) => `<img${on ? ' class="on"' : ""} src="/ui/${on ? "star_on" : "star_off"}.png" alt="${on ? "star" : ""}" style="animation-delay:${0.3 + i * 0.25}s">`;
-    // Each line of the score on its own stitched felt strip, led by a felt dot in its colour.
+    // An earned star shines like the logo's: a pool of light on the felt round it, and a twinkle.
+    const star = (on: boolean, i: number) => `<span class="st${on ? " on" : ""}" style="--d:${0.3 + i * 0.25}s"><img src="/ui/${on ? "star_on" : "star_off"}.png" alt="${on ? "star" : ""}"></span>`;
+    // Each line of the score on its own stitched felt strip, tinted and led by a felt dot in its colour.
     const dots: FeltColor[] = ["sage", "sky", "lilac", "peach", "pink", "teal"];
+    const rows = r.rows.map(([k, v], i) => {
+      const c = dots[i % dots.length]!;
+      return `<div class="rw" style="--tint:var(--lf-${c})"><i class="dot sp-disc" style="--disc:${disc(c)}"></i><span class="k">${k}</span><span class="v">${v}</span></div>`;
+    }).join("");
     const body = `
       <div class="sub">${r.saved} of ${r.total} home · needed ${r.quota} · ${r.timeText}</div>
-      <div class="stars${r.stars > 0 ? " lit" : ""}">${[0, 1, 2].map((i) => star(i < r.stars, i)).join("")}</div>
-      <div class="rows">${r.rows.map(([k, v], i) => `<div class="rw"><i class="dot sp-disc" style="--disc:${disc(dots[i % dots.length]!)}"></i><span class="k">${k}</span><span class="v">${v}</span></div>`).join("")}</div>
+      <div class="stars">${[0, 1, 2].map((i) => star(r.passed && i < r.stars, i)).join("")}</div>
+      <div class="rows">${rows}</div>
       <div class="total">${r.score.toLocaleString()}${r.best ? ' <small class="best">new best!</small>' : ""}</div>
       <div class="note">${r.note}</div>
       <div class="rank-slot" aria-live="polite"></div>

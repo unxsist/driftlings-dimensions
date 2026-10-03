@@ -228,10 +228,13 @@ export class DemoWindow {
     const r = parseFloat(getComputedStyle(this.slot).borderTopLeftRadius) || 0;
     // Opaque everywhere but a rounded rectangle, turned and placed like the slot, and only along
     // the rows the fold shows (a gradient down the slot: the card stays where the fold hides it,
-    // and comes in softly where the fold's edges fade).
+    // and comes in softly where the fold's edges fade, clear bands and all, as the fold's own
+    // mask in hud/lanternHud.css).
     const m = `matrix(${ux! / w} ${uy! / w} ${vx! / h} ${vy! / h} ${x} ${y})`;
     const span = Math.max(1, y1! - y0!);
-    const g = `<linearGradient id='g' gradientUnits='userSpaceOnUse' x1='0' y1='${y0}' x2='0' y2='${y1}'><stop offset='0' stop-color='white'/><stop offset='${Math.min(0.5, f0! / span)}' stop-color='black'/><stop offset='${Math.max(0.5, 1 - f1! / span)}' stop-color='black'/><stop offset='1' stop-color='white'/></linearGradient>`;
+    const at = (d: number) => Math.min(0.5, d / span).toFixed(4);
+    const stop = (o: string, c: string) => `<stop offset='${o}' stop-color='${c}'/>`;
+    const g = `<linearGradient id='g' gradientUnits='userSpaceOnUse' x1='0' y1='${y0}' x2='0' y2='${y1}'>${stop("0", "white")}${stop(at(f0! * 0.2), "white")}${stop(at(f0!), "black")}${stop(String(1 - +at(f1!)), "black")}${stop(String(1 - +at(f1! * 0.5)), "white")}${stop("1", "white")}</linearGradient>`;
     const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}'><defs>${g}<mask id='m'><rect width='100%' height='100%' fill='white'/><rect width='${w}' height='${h}' rx='${r}' transform='${m}' fill='url(#g)'/></mask></defs><rect width='100%' height='100%' mask='url(#m)'/></svg>`;
     const url = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
     const s = this.wrap!.style;

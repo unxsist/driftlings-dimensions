@@ -290,11 +290,15 @@ export async function buildCaverns(o: CavernsInput): Promise<Caverns | null> {
     mark("door", x, z);
     ground.take(x, z, 2.0);
     // The dwarf's yard: barrels on one side of the door, crates on the other.
-    for (const [name, f, r, R] of [["barrels", 0.5, 2.7, 0.8], ["crate_stack", 0.2, -2.8, 0.85]] as const) {
-      const bx = x + tx * f - tz * r, bz = z + tz * f + tx * r;
-      if (!ground.fits(bx, bz, R, 0.5, 0.6)) continue;
-      put(name, bx, bz, yaw + (rnd() - 0.5) * 0.6);
-      ground.take(bx, bz, R);
+    const YARD = [["barrels", 0.8, [[0.5, 2.7], [-1.0, 2.6], [0.9, 3.5], [-1.0, -2.6]]], ["crate_stack", 0.85, [[0.2, -2.8], [-1.0, -2.7], [0.8, -3.6], [-1.0, 2.7]]]] as const;
+    for (const [name, R, offsets] of YARD) {
+      for (const [f, r] of offsets) {
+        const bx = x + tx * f - tz * r, bz = z + tz * f + tx * r;
+        if (!ground.fits(bx, bz, R, 0.4, 0.6)) continue;
+        put(name, bx, bz, yaw + (rnd() - 0.5) * 0.6);
+        ground.take(bx, bz, R);
+        break;
+      }
     }
     lights.push({ at: new Vector3(x + tx * 1.4, def.heightAt(x, z) + 1.1, z + tz * 1.4), color: "#ffb04a", k: 3, reach: 5.5 });
   }

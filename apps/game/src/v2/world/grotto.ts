@@ -1,4 +1,4 @@
-import { Box3, Group, Raycaster, Vector3, type Material, type Mesh, type MeshStandardNodeMaterial, type Object3D, type WebGPURenderer } from "three/webgpu";
+import { Box3, Group, Quaternion, Raycaster, Vector3, type Material, type Mesh, type MeshStandardNodeMaterial, type Object3D, type WebGPURenderer } from "three/webgpu";
 import { attribute, float, mix, normalize, positionLocal, sin, uniform, vec2, vec3 } from "three/tsl";
 import { loadKit, partNow } from "./kits";
 import { mergeStatic } from "../gfx/mergeStatic";
@@ -16,7 +16,8 @@ import type { WorldDef } from "./worldDefs";
  *
  * The shell is single-sided, so wherever the camera goes round behind it, the wall between it and
  * the island simply isn't drawn. Stalactites on the camera's side draw up into the roof, so none
- * dangle in front of the play. All of it is merged into a few meshes; the shards' slow drift is in
+ * dangle in front of the play, and great gem clusters glow on the walls behind (those on the
+ * camera's side shrink into the wall). All of it is merged into a few meshes; the shards' slow drift is in
  * their shader (still with reduced motion).
  */
 
@@ -112,6 +113,50 @@ export async function buildGrotto(def: WorldDef, renderer: WebGPURenderer): Prom
   };
   group.add(hanging);
   mergeStatic(hanging, { perVertex: { rootX: rootOf(0), rootY: rootOf(1), rootZ: rootOf(2) }, material: drawUp });
+
+  // ─── Great gem clusters glowing on the walls behind (the concept's crystal-lit cavern) ─────
+  // Like the stalactites, those on the camera's side shrink into the wall, out of the way.
+  const gems = await loadKit("caverns");
+  const wall = new Group();
+  const WALL = ["amethyst_cluster", "aquamarine_cluster", "rose_quartz_cluster", "amethyst_cluster", "citrine_cluster", "aquamarine_cluster", "crystal_spire"];
+  const up = new Vector3(0, 1, 0), q = new Quaternion(), spin = new Quaternion();
+  const studs: Vector3[] = [];
+  for (let tries = 0; gems.size && studs.length < 14 && tries < 300; tries++) {
+    const a = (rnd() - 0.5) * Math.PI * 1.45, el = -0.12 + rnd() * 0.62;
+    const dir = back.clone().applyAxisAngle(up, a).multiplyScalar(Math.cos(el)).setY(Math.sin(el));
+    ray.set(new Vector3(cx, ground + 3, cz), dir);
+    const hit = ray.intersectObjects(roofMeshes, false)[0];
+    if (!hit?.face || hit.point.y < ground - 3) continue;
+    if (studs.some((p) => p.distanceTo(hit.point) < 5.5)) continue;
+    const name = WALL[studs.length % WALL.length]!;
+    const o = partNow(gems, name);
+    if (!o) continue;
+    const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    if (n.dot(dir) > 0) n.negate();
+    q.setFromUnitVectors(up, n.add(new Vector3(0, 0.35, 0)).normalize());
+    spin.setFromAxisAngle(up, rnd() * Math.PI * 2);
+    o.quaternion.copy(q).multiply(spin);
+    o.position.copy(hit.point).addScaledVector(n, -0.5);
+    o.scale.setScalar(name === "crystal_spire" ? 1.3 + rnd() * 0.4 : 3 + rnd() * 2.2);
+    o.traverse((c) => ((c as Mesh).isMesh ? (((c as Mesh).castShadow = false), ((c as Mesh).receiveShadow = false)) : null));
+    o.userData.root = [hit.point.x, hit.point.y, hit.point.z];
+    wall.add(o);
+    studs.push(hit.point.clone());
+  }
+  const sunk = new Map<Material, Material>();
+  const drawIn = (src: Material): Material => {
+    let m = sunk.get(src);
+    if (m) return m;
+    const node = asNode(src);
+    const root: N = vec3(attribute("rootX", "float"), attribute("rootY", "float"), attribute("rootZ", "float"));
+    const toRoot: N = normalize(root.xz.sub(centre));
+    const toCam: N = normalize((camera as N).xz.sub(centre));
+    node.positionNode = mix(positionLocal, root, fade(-0.15, 0.35, toRoot.dot(toCam)));
+    sunk.set(src, (m = node));
+    return m;
+  };
+  group.add(wall);
+  mergeStatic(wall, { perVertex: { rootX: rootOf(0), rootY: rootOf(1), rootZ: rootOf(2) }, material: drawIn });
 
   // ─── Floating shards: round the island's back and sides, drifting slowly ───────────────────
   const clock = uniform(0);

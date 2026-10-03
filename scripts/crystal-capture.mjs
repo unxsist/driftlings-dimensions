@@ -39,7 +39,9 @@ for (const lv of LEVELS) {
       await page.evaluate(() => {
         const v = window.__v2, i = v.gen.decor.island;
         v.cam.follow = null;
-        v.rig.goal.set(i.cx, (v.gen.terrain.heightAt(i.cx, i.cz) || 10) - 2, i.cz);
+        // (at the island's middle height: its path nodes' mean, as the middle itself may be a gap)
+        const ys = v.gen.level.nodes.map((n) => n.pos[1] / 1024);
+        v.rig.goal.set(i.cx, ys.reduce((a, b) => a + b, 0) / ys.length - 2, i.cz);
         v.rig.target.copy(v.rig.goal);
         v.rig.yaw = 0.8; v.rig.pitchBias = -0.22; v.rig.zoom = v.rig.zoomGoal = 0.02;
       });

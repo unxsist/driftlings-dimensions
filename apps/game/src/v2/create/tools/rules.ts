@@ -9,7 +9,7 @@ import { choose, el, field, note, pill, section, slider, stepper } from "../ui/w
 import { setRole } from "./inspect";
 import type { Tool } from "./tool";
 import { clock, num, pct, t } from "../../i18n";
-import { skillTitle, worldName, worldPlain } from "../../play/texts";
+import { skillName, skillTitle, worldName, worldPlain } from "../../play/texts";
 const WORLDS: { id: World; felt: FeltColor }[] = [
   { id: "meadow", felt: "sage" }, { id: "crystal", felt: "lilac" }, { id: "cloud", felt: "sky" }, { id: "mushroom", felt: "pink" },
   { id: "cove", felt: "teal" },
@@ -73,12 +73,12 @@ export class RulesTool implements Tool {
     for (const sk of SKILLS) {
       const n = s.skills[sk] ?? 0;
       const card = el("div", { class: `ce-skill ${n ? "" : "zero"}`, title: t(`rules.skill.${sk}`) });
-      const badge = el("button", { class: "patch sp-disc", type: "button", style: `--disc:${disc(skillFeltFor(sk, settings().access.colorSafe))}`, "aria-label": t("rules.oneMore", { skill: skillTitle(sk) }) });
+      const badge = el("button", { class: "patch sp-disc", type: "button", style: `--disc:${disc(skillFeltFor(sk, settings().access.colorSafe))}`, "aria-label": t("rules.oneMore", { skill: skillName(sk) }) });
       badge.innerHTML = kitIcon(sk);
       badge.onclick = () => this.skill(sk, 1);
-      const minus = el("button", { class: "pm", type: "button", "aria-label": t("rules.oneFewer", { skill: skillTitle(sk) }) }, "−");
+      const minus = el("button", { class: "pm", type: "button", "aria-label": t("rules.oneFewer", { skill: skillName(sk) }) }, "−");
       minus.onclick = () => this.skill(sk, -1);
-      const plus = el("button", { class: "pm", type: "button", "aria-label": t("rules.oneMore", { skill: skillTitle(sk) }) }, "+");
+      const plus = el("button", { class: "pm", type: "button", "aria-label": t("rules.oneMore", { skill: skillName(sk) }) }, "+");
       plus.onclick = () => this.skill(sk, 1);
       card.append(badge, el("span", { class: "tag sp-tag" }, String(n)), el("div", { class: "row" }, minus, el("span", { class: "nm" }, skillTitle(sk)), plus));
       grid.append(card);

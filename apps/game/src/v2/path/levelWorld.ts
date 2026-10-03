@@ -8,6 +8,7 @@ import { Mist } from "../world/particles";
 import { themeOf } from "../world/theme";
 import { Signposts } from "./signposts";
 import { disposeObject } from "../world/dispose";
+import { landmarksOf } from "../world/village";
 
 /** Every written level, by file name (the dev server reloads when one changes). */
 const FILES = import.meta.glob("../../../../../packages/levels3/levels/*.level.json5", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -115,6 +116,10 @@ export function worldDefOf(gen: Generated, field: Promise<Uint8Array>): WorldDef
     sun: { az: 0.3, el: 0.42, tod: gen.spec.decor?.tod ?? themeOf(gen.spec.world).tod },
     theme: gen.spec.world,
     onLand: (x, z) => !Number.isNaN(t.heightAt(x, z)) && t.edgeAt(x, z) < -1.2,
+    edgeAt: (x, z) => t.edgeAt(x, z),
+    landmarks: landmarksOf(gen.level),
+    // The title island's glade, where the main menu lights its campfire (menu.ts).
+    clearings: gen.spec.id === "v3-title-island" ? [[24, 33, 3.4]] : undefined,
     trees: d.trees,
     rocks: () => d.rocks,
     mushrooms: d.mushrooms,

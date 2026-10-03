@@ -1,7 +1,7 @@
 // The far islands (world/backdrop.ts) from every camera that sees them: the opening play camera,
 // the island framed as a diorama from several sides, the menu, and a Cloud Sea level.
 //   node scripts/backdrop-capture.mjs <pass> [part,part…] [extra query, e.g. "tod=0.1"]
-// parts: play, diorama, around, menu, cloud, dusk. Writes docs/backdrop/<pass>/*.jpg. Needs the dev
+// parts: play, diorama, around, menu, cloud, night, dusk. Writes docs/backdrop/<pass>/*.jpg. Needs the dev
 // server (BASE). The play and diorama views get side-by-side sheets against the HUD mockup.
 import { chromium } from "playwright-core";
 import { execFileSync } from "node:child_process";
@@ -97,6 +97,17 @@ if (want("menu")) {
   await page.waitForTimeout(6000);
   await jpg(page, "menu");
   vs("menu", "docs/art/ref/ui-main-menu-lantern-felt.png");
+  await ctx.close();
+}
+
+if (want("night")) {
+  const { ctx, page } = await newPage();
+  await level(page, "glowcap-village");
+  await jpg(page, "night-play");
+  await diorama(page, 0.8);
+  await jpg(page, "night-diorama");
+  await diorama(page, 3.9);
+  await jpg(page, "night-diorama-2");
   await ctx.close();
 }
 

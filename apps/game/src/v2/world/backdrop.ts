@@ -15,6 +15,11 @@ const POOLS: Partial<Record<ThemeId, { heroes: string[]; small: string[] }>> = {
     heroes: ["fi_castle", "fi_windmill", "fi_forest", "fi_castle", "fi_spire", "fi_windmill", "fi_forest", "fi_castle", "fi_windmill", "fi_temple"],
     small: ["fi_hut", "fi_pines", "fi_watch", "fi_rock_tree", "fi_shards", "fi_hut", "fi_shard", "fi_watch", "fi_pines", "fi_shards"],
   },
+  // The night forest: dark wooded isles and hamlets under the moon, every window lit.
+  mushroom: {
+    heroes: ["fi_forest", "fi_castle", "fi_spire", "fi_forest", "fi_windmill", "fi_forest", "fi_castle", "fi_spire", "fi_forest", "fi_windmill"],
+    small: ["fi_hut", "fi_pines", "fi_watch", "fi_rock_tree", "fi_shards", "fi_hut", "fi_pines", "fi_watch", "fi_shard", "fi_rock_tree"],
+  },
   cloud: {
     heroes: ["fi_temple", "fi_spire", "fi_castle", "fi_temple", "fi_spire", "fi_windmill", "fi_temple", "fi_castle", "fi_spire", "fi_forest"],
     small: ["fi_watch", "fi_rock_tree", "fi_shards", "fi_pines", "fi_watch", "fi_hut", "fi_shard", "fi_rock_tree", "fi_shards"],
@@ -30,13 +35,26 @@ const POOLS: Partial<Record<ThemeId, { heroes: string[]; small: string[] }>> = {
  * zoomed in close, which look out level. The near layer starts past the island's own reach.
  */
 const LAYERS = [
-  { n: 22, d: [6, 90], y: [-30, -12], high: 0, hero: 0.3, heroScale: [0.75, 1.0], smallScale: [1.5, 2.3] },
-  { n: 20, d: [130, 250], y: [-28, -6], high: 0.1, hero: 0.7, heroScale: [1.3, 1.75], smallScale: [2.5, 3.3] },
+  { n: 32, d: [6, 100], y: [-32, -12], high: 0, hero: 0.35, heroScale: [0.8, 1.05], smallScale: [1.9, 2.8] },
+  { n: 24, d: [130, 250], y: [-28, -6], high: 0.1, hero: 0.7, heroScale: [1.3, 1.75], smallScale: [2.5, 3.3] },
   { n: 34, d: [260, 450], y: [-30, -14], high: 0.08, hero: 0.35, heroScale: [1.5, 2.0], smallScale: [2.8, 4.0] },
   { n: 16, d: [460, 640], y: [-26, 0], high: 0.4, hero: 0.25, heroScale: [1.8, 2.3], smallScale: [3.4, 5.0] },
 ] as const;
 /** Where the higher share floats (above the backdrop's middle). */
 const HIGH = [8, 40];
+
+/**
+ * Set pieces: big islands (the world's first, second… hero) placed where the common cameras
+ * look past the island: the menu's (yaw ≈ 0.1) and every level's opening view (yaw 0.8). `off`
+ * turns them aside from straight ahead (radians), `d` is from the level's middle.
+ */
+const FEATURED = [
+  { yaw: 0.12, off: -0.34, d: 190, y: -16, s: 1.45, hero: 0 },
+  { yaw: 0.12, off: 0.2, d: 250, y: -24, s: 1.5, hero: 1 },
+  { yaw: 0.12, off: -0.05, d: 360, y: -26, s: 1.9, hero: 4 },
+  { yaw: 0.8, off: -0.5, d: 150, y: -22, s: 1.3, hero: 3 },
+  { yaw: 0.8, off: 0.42, d: 175, y: -20, s: 1.35, hero: 2 },
+];
 
 /** A small deterministic random (the backdrop looks the same every visit). */
 function rng(seed: number) {
@@ -104,10 +122,47 @@ export async function makeBackdrop(center: Vector3, theme: Theme, size: [number,
       m.userData.phase = parent.userData.phase;
       parent.add(m);
     };
+    /** One island of a kind at angle a (round the middle), d out, y up, scale s. */
+    const place = (kind: Kind, a: number, d: number, y: number, s: number) => {
+      const isle = new Group();
+      isle.position.set(center.x + Math.cos(a) * d, center.y + y, center.z + Math.sin(a) * d);
+      isle.scale.setScalar(s);
+      // Turn it so its first waterfall pours off the side facing the level (the side we see).
+      const towardMiddle = Math.atan2(-Math.sin(a), -Math.cos(a));
+      const lip = kind.falls[0];
+      const lipAngle = lip ? Math.atan2(lip.at.z, lip.at.x) : 0;
+      // A yaw θ turns local (x, z) at angle φ to angle φ - θ.
+      isle.rotation.y = lip ? lipAngle - towardMiddle + (r() - 0.5) * 0.9 : r() * Math.PI * 2;
+      isle.userData.phase = (phase = (phase + 0.618034) % 1);
+      put(kind.solid, solidMat, isle);
+      if (kind.window) put(kind.window, windowMat, isle);
+      for (const f of kind.falls) {
+        const len = kind.depth * (1.1 + r() * 0.6);
+        const w = f.width * 0.75;
+        const geo = new PlaneGeometry(w, len, 1, 1);
+        geo.translate(0, -len / 2, 0);
+        const fall = new Mesh(geo, fallMat);
+        fall.position.copy(f.at);
+        // Square on to the level (a plane's normal at local angle π/2 - ψ, then the island's yaw).
+        fall.rotation.y = Math.PI / 2 - isle.rotation.y - towardMiddle;
+        fall.userData.phase = isle.userData.phase;
+        fall.renderOrder = 3;
+        isle.add(fall);
+      }
+      g.add(isle);
+    };
+    // The set pieces: big islands where the menu and the opening view look past the island.
+    for (const f of FEATURED) {
+      const kind = kinds.get(pool.heroes[f.hero]!);
+      if (kind) place(kind, Math.atan2(-Math.cos(f.yaw), -Math.sin(f.yaw)) + f.off, f.d, f.y, f.s);
+    }
+    // The low preset floats half as many (every other one).
+    const every = settings().graphics.preset === "low" ? 2 : 1;
     LAYERS.forEach((L, li) => {
       // Spread evenly round the circle (golden angle), each layer turned from the last.
       const turn = li * 1.1 + r() * 0.5;
       for (let k = 0; k < L.n; k++) {
+        if (k % every) continue;
         const hero = r() < L.hero;
         const name = hero ? pool.heroes[hi++ % pool.heroes.length]! : pool.small[si++ % pool.small.length]!;
         const kind = kinds.get(name);
@@ -116,32 +171,10 @@ export async function makeBackdrop(center: Vector3, theme: Theme, size: [number,
         const d = (li === 0 ? reach : 0) + L.d[0] + r() * (L.d[1] - L.d[0]);
         const [y0, y1] = r() < L.high ? HIGH : L.y;
         const y = y0! + r() * (y1! - y0!);
-        const s = hero ? L.heroScale[0] + r() * (L.heroScale[1] - L.heroScale[0]) : L.smallScale[0] + r() * (L.smallScale[1] - L.smallScale[0]);
-        const isle = new Group();
-        isle.position.set(center.x + Math.cos(a) * d, center.y + y, center.z + Math.sin(a) * d);
-        isle.scale.setScalar(s);
-        // Turn it so its first waterfall pours off the side facing the level (the side we see).
-        const towardMiddle = Math.atan2(-Math.sin(a), -Math.cos(a));
-        const lip = kind.falls[0];
-        const lipAngle = lip ? Math.atan2(lip.at.z, lip.at.x) : 0;
-        // A yaw θ turns local (x, z) at angle φ to angle φ - θ.
-        isle.rotation.y = lip ? lipAngle - towardMiddle + (r() - 0.5) * 0.9 : r() * Math.PI * 2;
-        isle.userData.phase = (phase = (phase + 0.618034) % 1);
-        put(kind.solid, solidMat, isle);
-        if (kind.window) put(kind.window, windowMat, isle);
-        for (const f of kind.falls) {
-          const len = kind.depth * (1.1 + r() * 0.6);
-          const geo = new PlaneGeometry(f.width, len, 1, 1);
-          geo.translate(0, -len / 2, 0);
-          const fall = new Mesh(geo, fallMat);
-          fall.position.copy(f.at);
-          // Square on to the level (a plane's normal at local angle π/2 - ψ, then the island's yaw).
-          fall.rotation.y = Math.PI / 2 - isle.rotation.y - towardMiddle;
-          fall.userData.phase = isle.userData.phase;
-          fall.renderOrder = 3;
-          isle.add(fall);
-        }
-        g.add(isle);
+        let s = hero ? L.heroScale[0] + r() * (L.heroScale[1] - L.heroScale[0]) : L.smallScale[0] + r() * (L.smallScale[1] - L.smallScale[0]);
+        // Shards close by stay small (they pass near the camera).
+        if (li === 0 && name.startsWith("fi_shard")) s *= 0.55;
+        place(kind, a, d, y, s);
       }
     });
     mergeStatic(g, { perVertex: { phase: (m) => m.userData.phase ?? 0 } });

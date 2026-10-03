@@ -27,6 +27,7 @@ interface FarLook {
 }
 export const FAR_LOOK: Partial<Record<ThemeId, FarLook>> = {
   meadow: { rock: ["#c49a86", 0.15], grass: ["#94b244", 0], leaf: ["#78a640", 0], wall: ["#f6e2bc", 0], roof: ["#c4603e", 0], accent: ["#ffffff", 0], haze: 0.72 },
+  mushroom: { rock: ["#3a3a6a", 0.75], grass: ["#2a5a5a", 0.7], leaf: ["#245a56", 0.7], wall: ["#9a8ab8", 0.6], roof: ["#8a3a8a", 0.55], accent: ["#5a4a7a", 0.5], haze: 0.75 },
   cloud: { rock: ["#ead6bc", 0.7], grass: ["#b2d47a", 0.45], leaf: ["#8cbc68", 0.3], wall: ["#fcf8f0", 0.9], roof: ["#e8bc5c", 0.55], accent: ["#ffffff", 0], haze: 0.6 },
 };
 
@@ -67,7 +68,7 @@ const hazed = (rgb: N, k: N = float(1)): N => {
   const far: N = smoothstep(70, 720, d);
   const air: N = mix(palette.fog, palette.cloudBright, 0.3);
   const c: N = mix(rgb, air, far.mul(far.oneMinus().mul(0.6).add(1)).mul(hazeMax).mul(k).min(0.92));
-  const low: N = fade(-18, -40, positionWorld.y);
+  const low: N = fade(-24, -44, positionWorld.y);
   return mix(c, mix(palette.cloudLit, palette.cloudShade, 0.35), low.mul(0.7));
 };
 

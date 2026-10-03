@@ -11,18 +11,22 @@ import type { Tool } from "./tool";
 const SKILL_WORD: Record<Skill, string> = {
   guide: "Guide", builder: "Builder", basher: "Basher", digger: "Digger", floater: "Floater", climber: "Climber", bomber: "Bomber",
   wisp: "Wisp", lantern: "Lantern", prism: "Prism", kite: "Kite",
+  raft: "Raft",
 };
 const SKILL_WHAT: Record<Skill, string> = {
   guide: "Stands at a junction and points the way", builder: "Lays planks over a bridge gap", basher: "Tunnels through a rock wall",
   digger: "Digs down through a soft floor", floater: "Opens an umbrella: safe off high drops, glides gusts", climber: "Climbs up climbing walls",
   bomber: "Goes off: blasts a crumbly wall open", wisp: "Floats up a lift of light", lantern: "Lights spirit glass solid",
   prism: "Sets a prism down on a prism spot: light splits", kite: "Rides updrafts up",
+  raft: "Paddles across lagoons, and sandbars at high tide",
 };
 const SKILL_FELT: Record<Skill, FeltColor> = {
   guide: "cream", builder: "sage", basher: "rose", digger: "sky", floater: "sage", climber: "cream", bomber: "pink", wisp: "slate", lantern: "butter", prism: "lilac", kite: "sky",
+  raft: "teal",
 };
 const WORLDS: { id: World; felt: FeltColor }[] = [
   { id: "meadow", felt: "sage" }, { id: "crystal", felt: "lilac" }, { id: "cloud", felt: "sky" }, { id: "mushroom", felt: "pink" },
+  { id: "cove", felt: "teal" },
 ];
 
 /**

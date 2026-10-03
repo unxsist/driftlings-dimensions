@@ -18,13 +18,16 @@ import { LocalLight } from "../gfx/localLights";
  * one material (felt, brass, glass and glow told apart per vertex) serves every outfit, so
  * changing worlds never compiles a shader.
  */
-export type OutfitWorld = "cloud" | "crystal" | "mushroom";
+export type OutfitWorld = "cloud" | "crystal" | "mushroom"
+  // Coral Cove (its outfit lives in outfits_cove.glb).
+  | "cove";
 
 /** The parts each world's Driftlings wear. */
 const OUTFITS: Record<OutfitWorld, string[]> = {
   cloud: ["cloud_scarf", "cloud_goggles"],
   crystal: ["crystal_helmet", "crystal_helmet_lens"],
   mushroom: ["mushroom_hood", "mushroom_lantern", "mushroom_lantern_glass"],
+  cove: ["cove_hat", "cove_lei"],
 };
 
 /** The glow each world's lamp spills (first few Driftlings only): colour, intensity, reach. */
@@ -94,13 +97,16 @@ export class Wardrobe {
   private built = new Map<string, BufferGeometry>();
   private lamps = new Map<OutfitWorld, { bone: string; at: Vector3 }>();
 
-  /** The wardrobe (null if outfits.glb isn't there). */
+  /** The wardrobe (null if outfits.glb isn't there). Coral Cove's outfit comes from its own file. */
   static load(): Promise<Wardrobe | null> {
-    return (wardrobeP ??= loadModel("/assets/outfits.glb").then(
-      (g) => {
+    return (wardrobeP ??= Promise.all([loadModel("/assets/outfits.glb"), loadModel("/assets/outfits_cove.glb").catch(() => null)]).then(
+      (gs) => {
         const w = new Wardrobe();
-        g.scene.updateMatrixWorld(true);
-        for (const c of g.scene.children) w.parts.set(c.name, c);
+        for (const g of gs) {
+          if (!g) continue;
+          g.scene.updateMatrixWorld(true);
+          for (const c of g.scene.children) w.parts.set(c.name, c);
+        }
         return w;
       },
       () => null,
@@ -220,7 +226,7 @@ export class Wardrobe {
 }
 
 export function isOutfitWorld(world: string | undefined): world is OutfitWorld {
-  return world === "cloud" || world === "crystal" || world === "mushroom";
+  return world === "cloud" || world === "crystal" || world === "mushroom" || world === "cove";
 }
 
 /** Take an outfit off again (the geometry and material stay: they're shared). */

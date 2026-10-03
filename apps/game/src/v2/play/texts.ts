@@ -7,7 +7,9 @@ import { tapWord, touchScreen } from "../ui/kit";
  * time, what each skill does, and how to use it.
  */
 
-export const WORLD_NAME: Record<string, string> = { meadow: "The Meadow", crystal: "Crystal Caverns", cloud: "Cloud Sea Ruins", mushroom: "Mushroom Forest" };
+export const WORLD_NAME: Record<string, string> = { meadow: "The Meadow", crystal: "Crystal Caverns", cloud: "Cloud Sea Ruins", mushroom: "Mushroom Forest",
+  cove: "Coral Cove",
+};
 
 /** A few lines on why the Driftlings drift, the first time a world is visited. */
 export const STORY: Record<string, string> = {
@@ -15,6 +17,7 @@ export const STORY: Record<string, string> = {
   crystal: "Under the islands the light comes from the stone itself. The Driftlings follow any glow, so mind which one they chase.",
   cloud: "The old cloud temples float on the wind. Up here a gust can carry you across, if you've an umbrella to catch it.",
   mushroom: "Night in the forest. The caps glow, the spirit glass only holds where a lantern shines, and the Driftlings keep close together.",
+  cove: "Out where the islands ring a lagoon, the sea comes and goes on its own good time. The sandbars are there to walk at low water, the lighthouse keeps the lanterns lit, and there's always a raft for anyone in a hurry.",
 };
 
 /** The path's mechanics, for the intro card the first time a level has one. */
@@ -30,6 +33,8 @@ export const MECH: Partial<Record<string, NewThing>> = {
   door: { color: "lilac", name: "Crystal doors", text: "sink into the ground while the lamp that powers them is lit." },
   rune: { color: "teal", name: "Rune stones", text: "warp anyone across to their twin. A dark pair needs its lamp lit first." },
   updraft: { color: "sky", name: "Updrafts", text: "wind rising from a vent. Only a Driftling with a kite rides it up." },
+  tide: { color: "teal", name: "Tides", text: "the sea comes in over the sandbars and goes out again, over and over. At high water Driftlings wait on the shore; anyone caught out on the sand is floated back." },
+  lagoon: { color: "sky", name: "Lagoons", text: "deep water all the time. Only a Driftling with a raft paddles across." },
 };
 
 /** What the armed skill will do. */
@@ -45,6 +50,7 @@ export const WHAT: Record<Skill, string> = {
   lantern: "takes a lantern: lights spirit-glass bridges as it walks",
   prism: "takes a prism: sets it on the next empty pedestal, splitting the light",
   kite: "takes a kite: rides every updraft it meets up into the sky",
+  raft: "takes a raft: paddles across lagoons, and over sandbars even at high tide",
 };
 
 /** How to use a skill, shown for a moment when it's picked. */
@@ -60,4 +66,5 @@ export const INTRO: Record<Skill, string> = {
   lantern: `Lantern: ${tapWord()} a driftling to give it a lantern`,
   prism: `Prism: ${tapWord()} a driftling to carry a prism to the next pedestal`,
   kite: `Kite: ${tapWord()} a driftling to give it a kite for the updrafts`,
+  raft: `Raft: ${tapWord()} a driftling to give it a raft for the water`,
 };

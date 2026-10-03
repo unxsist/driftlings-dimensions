@@ -104,6 +104,34 @@ const MUSHROOM: CatalogPart[] = [
   P("mushroom", "moss_rock", "Mossy rock", "rocks"),
 ];
 
+/** Coral Cove (props_cove.py). */
+const COVE: CatalogPart[] = [
+  P("cove", "palm_a", "Palm", "trees"),
+  P("cove", "palm_b", "Tall leaning palm", "trees"),
+  P("cove", "palm_short", "Young palm", "trees"),
+  P("cove", "lighthouse", "Lighthouse", "buildings"),
+  P("cove", "beach_hut", "Beach hut", "buildings"),
+  P("cove", "beach_hut_b", "Striped beach hut", "buildings"),
+  P("cove", "boardwalk", "Boardwalk", "buildings"),
+  P("cove", "pier", "Pier", "buildings"),
+  P("cove", "hammock", "Hammock", "buildings"),
+  P("cove", "parasol", "Beach parasol", "odds"),
+  P("cove", "rowboat", "Rowboat", "odds"),
+  P("cove", "buoy", "Buoy", "odds"),
+  P("cove", "sandcastle", "Sandcastle", "odds"),
+  P("cove", "tide_post", "Tide post", "odds"),
+  P("cove", "tiki_lantern", "Tiki lantern", "lights"),
+  P("cove", "coral_a", "Branching coral", "plants"),
+  P("cove", "coral_b", "Fan coral", "plants"),
+  P("cove", "coral_c", "Cushion coral", "plants"),
+  P("cove", "dune_grass", "Dune grass", "plants"),
+  P("cove", "tidepool_rocks", "Tide pool", "rocks"),
+  P("cove", "driftwood", "Driftwood", "rocks"),
+  P("cove", "shells", "Shells", "creatures"),
+  P("cove", "starfish", "Starfish", "creatures"),
+  P("cove", "crab", "Crab", "creatures"),
+];
+
 const ODDS: CatalogPart[] = [
   P("items", "rope_coil", "Coil of rope", "odds"),
   P("items", "pickaxe", "Pickaxe", "odds"),
@@ -154,10 +182,11 @@ export const CATALOG: Record<World, CatalogPart[]> = {
   crystal: [...CRYSTAL, ...CAMP, ...pick(["barrel", "crate", "crates_stack", "woodpile", "bucket", "cart", "log_bench", "fern", "ivy_hang", "ivy_short"]), ...ODDS],
   cloud: [...CLOUD, ...TERRACE, ...pick(["barrel", "crate", "crates_stack", "bucket", "flower_pot", "flower_pot_b", "planter", "bush_b", "lupins", "ivy_hang", "ivy_short"]), ...ODDS],
   mushroom: [...MUSHROOM, ...pick(["barrel", "crate", "crates_stack", "bucket", "log_bench", "woodpile"]), ...ODDS],
+  cove: [...COVE, ...pick(["barrel", "crate", "crates_stack", "bucket", "log_bench"]), ...ODDS],
 };
 
 /** Every part of every world (for "other worlds" and for looking a placed prop up). */
-export const ALL_PARTS: CatalogPart[] = [...MEADOW, ...CRYSTAL, ...CLOUD, ...MUSHROOM, ...ODDS, ...HOMESTEAD, ...GREENERY, ...TERRACE, ...CAMP];
+export const ALL_PARTS: CatalogPart[] = [...MEADOW, ...CRYSTAL, ...CLOUD, ...MUSHROOM, ...COVE, ...ODDS, ...HOMESTEAD, ...GREENERY, ...TERRACE, ...CAMP];
 
 /** The catalogue entry for a placed prop ("props_meadow" or "meadow"), if it's listed. */
 export function catalogEntry(kit: string, part: string): CatalogPart | undefined {
@@ -172,6 +201,9 @@ const WITH: Record<string, { part: string; hub?: string }[]> = {
   mushroom_house_a: [{ part: "mushroom_house_a_window" }],
   mushroom_house_b: [{ part: "mushroom_house_b_window" }],
   mushroom_house_c: [{ part: "mushroom_house_c_window" }],
+  lighthouse: [{ part: "lighthouse_window" }],
+  beach_hut: [{ part: "beach_hut_window" }],
+  beach_hut_b: [{ part: "beach_hut_b_window" }],
   lantern_string_frame: [{ part: "lantern_string_bulbs" }],
 };
 

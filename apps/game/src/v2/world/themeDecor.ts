@@ -2,6 +2,7 @@ import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group,
 import { LocalLight } from "../gfx/localLights";
 import { color, float, length, positionWorld, sin, smoothstep, time, uv } from "three/tsl";
 import { loadKit, partNow, sizeOf } from "./kits";
+import { floatsIsles } from "./backdrop";
 import { mergeStatic } from "../gfx/mergeStatic";
 import type { Theme } from "./theme";
 import type { WorldDef } from "./worldDefs";
@@ -12,11 +13,12 @@ import type { WorldDef } from "./worldDefs";
  */
 
 /** What stands where a level's trees go, per world: part names and their rough heights. */
-const BIGS: Record<Theme["trees"], { kit: "crystal" | "cloud" | "mushroom"; parts: string[] } | null> = {
+const BIGS: Record<Theme["trees"], { kit: "crystal" | "cloud" | "mushroom" | "cove"; parts: string[] } | null> = {
   oak: null,
   crystal: { kit: "crystal", parts: ["crystal_giant", "crystal_cluster_b", "crystal_giant", "stalagmite_b", "crystal_cluster_a"] },
   ruin: { kit: "cloud", parts: ["arch", "pillar", "pillar_broken_a", "sail", "pillar"] },
   mushroom: { kit: "mushroom", parts: ["giant_mushroom_a", "giant_mushroom_b", "giant_mushroom_a", "mushroom_house", "giant_mushroom_b"] },
+  palm: { kit: "cove", parts: ["palm_a", "palm_b", "palm_a", "palm_short", "palm_b"] },
 };
 
 /** A maker for the world's big props (seed, wanted height) → a placed copy; null → use an oak. */
@@ -46,11 +48,12 @@ export function worldModels(theme: Theme): string[] {
   for (const s of SCATTER[theme.id]) kits.add(s.kit);
   const b = BIGS[theme.trees];
   if (b) kits.add(b.kit);
-  // The homesteads' clutter and the lush rims (world/homestead.ts); the Mushroom forest has its villages.
-  if (theme.id !== "mushroom") kits.add("clutter");
-  // The far islands float round every world but the cave (world/backdrop.ts).
-  if (theme.id !== "crystal") kits.add("farisles");
-  return ["galaxy", "tree", "rocks", "flowers", "mushrooms", "butterfly", "portal", "home", "driftling", "tools", "umbrella", "items", ...(theme.id === "meadow" ? [] : ["outfits"]), ...kits].map((n) => `/assets/${n}.glb`);
+  // The homesteads' clutter and the lush rims (world/homestead.ts); the Mushroom forest has its
+  // villages, Coral Cove its beach huts.
+  if (theme.id !== "mushroom" && theme.id !== "cove") kits.add("clutter");
+  // The far islands, in the worlds that float them (world/backdrop.ts).
+  if (floatsIsles(theme.id)) kits.add("farisles");
+  return ["galaxy", "tree", "rocks", "flowers", "mushrooms", "butterfly", "portal", "home", "driftling", "tools", "umbrella", "items", "raft", ...(theme.id === "meadow" ? [] : ["outfits"]), ...(theme.id === "cove" ? ["outfits_cove"] : []), ...kits].map((n) => `/assets/${n}.glb`);
 }
 
 /** Rocks take on the world's stone (a multiply tint on their materials). */
@@ -66,7 +69,7 @@ export function tintRock(o: Object3D, hex: string) {
 }
 
 /** Props scattered off the paths, per world: which parts, how many per 100 m² of land. */
-const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mushroom"; parts: string[]; per100: number; clear: number; scale: [number, number]; light?: string }[]> = {
+const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mushroom" | "cove"; parts: string[]; per100: number; clear: number; scale: [number, number]; light?: string }[]> = {
   meadow: [
     { kit: "meadow", parts: ["boulder_a", "boulder_b"], per100: 0.9, clear: 2.2, scale: [0.8, 1.3] },
     { kit: "meadow", parts: ["beehive_skep", "beehive_box", "sheep", "sheep"], per100: 0.35, clear: 2.6, scale: [0.9, 1.1] },
@@ -88,6 +91,12 @@ const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mush
     { kit: "mushroom", parts: ["shelf_fungi", "glow_plants", "moss_rock", "glow_plants"], per100: 1.7, clear: 1.8, scale: [0.8, 1.3], light: "#5fe8d8" },
     { kit: "mushroom", parts: ["lantern_string"], per100: 0.2, clear: 3.4, scale: [1, 1], light: "#ffb45a" },
     { kit: "mushroom", parts: ["spirit_post"], per100: 0.2, clear: 2, scale: [1, 1] },
+  ],
+  cove: [
+    { kit: "cove", parts: ["dune_grass", "dune_grass", "shells", "driftwood", "dune_grass"], per100: 1.5, clear: 1.6, scale: [0.85, 1.25] },
+    { kit: "cove", parts: ["coral_a", "coral_b", "coral_c", "tidepool_rocks", "starfish", "crab"], per100: 0.7, clear: 1.8, scale: [0.8, 1.2] },
+    { kit: "cove", parts: ["palm_short", "parasol", "sandcastle", "rowboat"], per100: 0.3, clear: 2.4, scale: [0.9, 1.1] },
+    { kit: "cove", parts: ["tiki_lantern"], per100: 0.22, clear: 2, scale: [1, 1], light: "#ffb45a" },
   ],
 };
 

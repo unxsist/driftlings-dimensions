@@ -20,6 +20,11 @@ const POOLS: Partial<Record<ThemeId, { heroes: string[]; small: string[] }>> = {
     heroes: ["fi_forest", "fi_castle", "fi_spire", "fi_forest", "fi_windmill", "fi_forest", "fi_castle", "fi_spire", "fi_forest", "fi_windmill"],
     small: ["fi_hut", "fi_pines", "fi_watch", "fi_rock_tree", "fi_shards", "fi_hut", "fi_pines", "fi_watch", "fi_shard", "fi_rock_tree"],
   },
+  // The lagoon: sandy isles with huts, groves and a lighthouse-like spire.
+  cove: {
+    heroes: ["fi_forest", "fi_windmill", "fi_spire", "fi_forest", "fi_temple", "fi_windmill", "fi_forest", "fi_spire", "fi_windmill", "fi_forest"],
+    small: ["fi_hut", "fi_rock_tree", "fi_watch", "fi_shards", "fi_hut", "fi_rock_tree", "fi_shard", "fi_hut", "fi_watch", "fi_shards"],
+  },
   cloud: {
     heroes: ["fi_temple", "fi_spire", "fi_castle", "fi_temple", "fi_spire", "fi_windmill", "fi_temple", "fi_castle", "fi_spire", "fi_forest"],
     small: ["fi_watch", "fi_rock_tree", "fi_shards", "fi_pines", "fi_watch", "fi_hut", "fi_shard", "fi_rock_tree", "fi_shards"],
@@ -62,6 +67,9 @@ const FEATURED = [
   { yaw: 0.8, off: -0.5, d: 150, y: -22, s: 1.3, hero: 3 },
   { yaw: 0.8, off: 0.42, d: 175, y: -20, s: 1.35, hero: 2 },
 ];
+
+/** Whether a world floats far islands round its levels (the cave doesn't). */
+export const floatsIsles = (id: ThemeId) => !!POOLS[id] && !!FAR_LOOK[id];
 
 /** A small deterministic random (the backdrop looks the same every visit). */
 function rng(seed: number) {
@@ -154,7 +162,7 @@ export function farIsle(kind: Kind, mats: FarMats, at: Vector3, s: number, facin
  * as the light falls, and each island bobs gently on its own.
  */
 export async function makeBackdrop(center: Vector3, theme: Theme, size: [number, number, number]) {
-  const floats = (t: Theme) => !!POOLS[t.id] && !!FAR_LOOK[t.id];
+  const floats = (t: Theme) => floatsIsles(t.id);
   /** The kit, loaded once a world wants it (the cave never does). */
   let kinds: Map<string, Kind> | null = null;
   const loadKinds = async () => (kinds ??= kindsOf(await loadModel(FAR_ISLES)));

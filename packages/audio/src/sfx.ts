@@ -37,6 +37,12 @@ export const THROTTLE: Partial<Record<SfxName, Throttle>> & { default: Throttle 
   splatPoof: { max: 5, gap: 0.03 },
   nuke: { max: 1, gap: 0.5 },
   worldRotate: { max: 2, gap: 0.2 },
+  // Coral Cove: several sandbars turning at once shouldn't pile up
+  tideIn: { max: 2, gap: 0.3 },
+  tideOut: { max: 2, gap: 0.3 },
+  paddle: { max: 6, gap: 0.04 },
+  splash: { max: 4, gap: 0.05 },
+  raft: { max: 3, gap: 0.05 },
 };
 
 function sparkles(c: SfxCore, o: AudioNode, t: number, n: number, spread: number, base: number): void {
@@ -356,5 +362,104 @@ export const RECIPES: Record<SfxName, Recipe> = {
       osc.stop(tt + 0.9);
     }
     return 2.6;
+  },
+
+  // ---- Coral Cove: the tide and the rafts
+  /** The tide rising over a sandbar: a soft rushing swell, foam fizzing up as it spreads. */
+  tideIn(o, t, p, c) {
+    const s = c.synth;
+    s.noiseHit(o, t, { type: "lowpass", f: 300 * p, f2: 1700 * p, glide: 0.9, q: 0.6, attack: 0.85, decay: 0.28, peak: 0.21, dur: 1.4 });
+    s.noiseHit(o, t + 0.25, { type: "bandpass", f: 700 * p, f2: 2400 * p, glide: 0.75, q: 0.7, attack: 0.65, decay: 0.22, peak: 0.08, dur: 1.1 });
+    s.tone(o, t, { f: 62 * p, f2: 88 * p, glide: 0.9, attack: 0.7, decay: 0.25, peak: 0.08, dur: 1.2 });
+    s.noiseHit(o, t + 0.6, { type: "highpass", f: 5200, attack: 0.25, decay: 0.3, peak: 0.025, dur: 1.0 });
+    for (let i = 0; i < 12; i++) {
+      const f = rand(600, 1500) * p;
+      s.tone(o, t + 0.5 + Math.pow(Math.random(), 0.7) * 0.95, { f, f2: f * rand(1.6, 2.2), glide: 0.03, decay: 0.018, peak: rand(0.02, 0.045), dur: 0.09 });
+    }
+    return 1.7;
+  },
+  /** The tide draining off: a hiss sinking and thinning out, and little trickles running away. */
+  tideOut(o, t, p, c) {
+    const s = c.synth;
+    s.noiseHit(o, t, { type: "bandpass", f: 2300 * p, f2: 600 * p, glide: 1.2, q: 0.8, attack: 0.12, decay: 0.42, peak: 0.2, dur: 1.5 });
+    s.noiseHit(o, t, { type: "lowpass", f: 1400 * p, f2: 260 * p, glide: 1.0, q: 0.6, attack: 0.08, decay: 0.3, peak: 0.15, dur: 1.2 });
+    s.noiseHit(o, t + 0.05, { type: "highpass", f: 4800, attack: 0.05, decay: 0.35, peak: 0.025, dur: 1.2 });
+    let tt = t + 0.25;
+    for (let i = 0; i < 9 && tt < t + 1.5; i++) {
+      const f = rand(1100, 2000) * p;
+      s.tone(o, tt, { f, f2: f * 0.62, glide: 0.035, decay: 0.016, peak: rand(0.025, 0.05), dur: 0.08 });
+      if (Math.random() < 0.35) s.tone(o, tt + 0.03, { f: f * 1.2, f2: f * 0.75, glide: 0.03, decay: 0.012, peak: 0.022, dur: 0.06 });
+      tt += rand(0.07, 0.2) * (1 + i * 0.12);
+    }
+    return 1.7;
+  },
+  /** One paddle stroke: the blade's wooden tap and plop going in, a swish, a drip off the blade. */
+  paddle(o, t, p, c) {
+    const s = c.synth;
+    const q = p * rand(0.94, 1.06);
+    s.tone(o, t, { type: "triangle", f: 210 * q, f2: 160 * q, glide: 0.04, decay: 0.022, peak: 0.08, dur: 0.12 });
+    s.tone(o, t + 0.008, { f: 330 * q, f2: 760 * q, glide: 0.05, decay: 0.03, peak: 0.12, dur: 0.16 });
+    s.noiseHit(o, t + 0.03, { type: "bandpass", f: 1500 * q, f2: 600 * q, glide: 0.22, q: 0.9, attack: 0.05, decay: 0.07, peak: 0.1, dur: 0.3 });
+    for (let i = 0; i < 2; i++) {
+      if (Math.random() < 0.4) continue;
+      const f = rand(900, 1600) * q;
+      s.tone(o, t + rand(0.2, 0.32), { f, f2: f * 1.7, glide: 0.025, decay: 0.014, peak: 0.03, dur: 0.07 });
+    }
+    return 0.4;
+  },
+  /** A Driftling washed off a sandbar: a playful splash, a bloop as they bob up, droplets, two bubbles in key. */
+  splash(o, t, p, c) {
+    const s = c.synth;
+    s.noiseHit(o, t, { type: "bandpass", f: 2400 * p, f2: 750 * p, glide: 0.25, q: 0.9, attack: 0.006, decay: 0.085, peak: 0.3, dur: 0.5 });
+    s.noiseHit(o, t, { type: "highpass", f: 4200, attack: 0.004, decay: 0.05, peak: 0.06, dur: 0.3 });
+    s.tone(o, t, { f: 160 * p, f2: 90 * p, glide: 0.08, decay: 0.04, peak: 0.14, dur: 0.2 });
+    s.tone(o, t + 0.16, { f: 240 * p, f2: 640 * p, glide: 0.1, attack: 0.006, decay: 0.06, peak: 0.17, dur: 0.3 });
+    for (let i = 0; i < 7; i++) {
+      const f = rand(800, 1900) * p;
+      s.tone(o, t + 0.08 + Math.random() * 0.5, { f, f2: f * 1.8, glide: 0.03, decay: 0.016, peak: rand(0.03, 0.06), dur: 0.08 });
+    }
+    const r = c.keyRoot() + 36 + snapPentatonic(semisOf(p));
+    for (const [dt, step] of [
+      [0.42, 0],
+      [0.53, 2],
+    ] as const) {
+      const f = mtof(r + pentStep(step));
+      s.tone(o, t + dt, { f: f * 0.8, f2: f, glide: 0.04, attack: 0.004, decay: 0.045, peak: 0.07, dur: 0.25 });
+    }
+    return 1.0;
+  },
+  /** Picking up a raft: a hollow wooden tok-tok and the rope lashing creaking as it lifts. */
+  raft(o, t, p, c) {
+    const ctx = c.ctx;
+    const s = c.synth;
+    for (const [dt, v] of [
+      [0, 1],
+      [0.075, 0.6],
+    ] as const) {
+      s.tone(o, t + dt, { type: "triangle", f: 520 * p, f2: 470 * p, glide: 0.02, decay: 0.02, peak: 0.2 * v, dur: 0.1 });
+      s.tone(o, t + dt, { f: 240 * p, f2: 205 * p, glide: 0.05, decay: 0.045, peak: 0.24 * v, dur: 0.2 });
+      s.noiseHit(o, t + dt, { type: "bandpass", f: 1700 * p, q: 2, decay: 0.006, peak: 0.07 * v, dur: 0.04 });
+    }
+    // the creak: a slow buzzy sawtooth through a resonant band, as in worldRotate
+    const tt = t + 0.1;
+    const osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(rand(30, 38), tt);
+    osc.frequency.linearRampToValueAtTime(rand(44, 56), tt + 0.12);
+    osc.frequency.linearRampToValueAtTime(rand(26, 34), tt + 0.22);
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(900 * p, tt);
+    bp.frequency.linearRampToValueAtTime(1150 * p, tt + 0.22);
+    bp.Q.value = 6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, tt);
+    g.gain.linearRampToValueAtTime(0.13, tt + 0.05);
+    g.gain.setValueAtTime(0.13, tt + 0.15);
+    g.gain.linearRampToValueAtTime(0, tt + 0.23);
+    osc.connect(bp).connect(g).connect(o);
+    osc.start(tt);
+    osc.stop(tt + 0.25);
+    return 0.4;
   },
 };

@@ -262,7 +262,7 @@ const meadow: WorldStyle = {
 };
 
 /** The styles from the first game (meadow, the title and the galaxy still use theirs). */
-const V1_STYLES: Record<Exclude<WorldName, "crystal" | "cloud" | "mushroom">, WorldStyle> = {
+const V1_STYLES: Record<Exclude<WorldName, "crystal" | "cloud" | "mushroom" | "cove">, WorldStyle> = {
   meadow,
   clockwork: {
     root: 50,
@@ -587,7 +587,104 @@ const mushroom: WorldStyle = {
   ambience: "night",
 };
 
-const WORLD_STYLES: Record<WorldName, WorldStyle> = { ...V1_STYLES, crystal, cloud, mushroom };
+// ---------------------------------------------------------------- Coral Cove
+
+/** Mixolydian, for the cove's sunset bridge (the flat seventh's lazy pull home). */
+const MIXOLYDIAN = [0, 2, 4, 5, 7, 9, 10];
+/** The major pentatonic with a flat seventh in place of the sixth. */
+const PENT_MIXO = [0, 2, 4, 7, 10];
+/** How far the cove's off-beat eighths lean back, in steps: a lazy lilt. */
+const COVE_LILT = 0.22;
+
+/**
+ * Coral Cove: a ukulele strumming down, down-up, up-down-up, a shaker and soft bongos
+ * leaning back on the off-beats, and a steel pan glinting now and then.
+ */
+const coveRhythm: BarGen = (b) => {
+  const { chord, push, rng } = b;
+  const strings = arpTones(chord, 12);
+  const lean = (s: number): number => (s % 4 === 2 ? COVE_LILT : 0);
+  // [step, down-strum, velocity]; a phrase's last bar stops short for a steel-pan pickup
+  const pattern: [number, boolean, number][] = [
+    [0, true, 0.5],
+    [4, true, 0.36],
+    [6, false, 0.26],
+    [10, false, 0.28],
+    [12, true, 0.38],
+    [14, false, 0.26],
+  ];
+  const strums = b.phraseEnd ? pattern.slice(0, 3) : pattern;
+  strums.forEach(([s, down, v], i) => {
+    if (i > 0 && !rng.chance(0.9)) return;
+    const until = strums[i + 1]?.[0] ?? (b.phraseEnd ? 9 : 16);
+    const notes = down ? strings : strings.slice(1).reverse();
+    notes.forEach((m, k) => {
+      push({ step: s, off: lean(s) + k * 0.08, dur: until - s, inst: "uke", midi: m, vel: v * (1 - k * 0.07), stem: "rhythm", pan: (down ? -0.3 : 0.3) + k * (down ? 0.15 : -0.15) });
+    });
+  });
+  const pan = arpTones(chord, 24);
+  if (b.phraseEnd) {
+    for (let i = 0; i < 3; i++) push({ step: 10 + i * 2, off: lean(10 + i * 2), dur: 2, inst: "steelPan", midi: pan[i] ?? 80, vel: 0.36 + i * 0.06, stem: "rhythm", pan: 0.2 + i * 0.15 });
+  } else if (rng.chance(0.3)) {
+    const at = rng.pick([7, 11]);
+    push({ step: at, dur: 2, inst: "steelPan", midi: rng.pick(pan), vel: 0.32, stem: "rhythm", pan: rng.range(-0.6, 0.6) });
+    push({ step: at + 2, off: lean(at + 2), dur: 3, inst: "steelPan", midi: rng.pick(pan), vel: 0.26, stem: "rhythm", pan: rng.range(-0.6, 0.6) });
+  }
+  // shaker on the eighths, accenting the off-beats; bongos tumbling into beats three and one
+  for (let s = 0; s < 16; s += 2) push({ step: s, off: lean(s), dur: 1, inst: "shaker", midi: 0, vel: s % 4 === 2 ? 0.4 : 0.22, stem: "rhythm", pan: 0.3 });
+  for (let s = 1; s < 16; s += 4) if (rng.chance(0.2)) push({ step: s, dur: 1, inst: "shaker", midi: 0, vel: 0.12, stem: "rhythm", pan: 0.3 });
+  push({ step: 6, off: COVE_LILT, dur: 1, inst: "bongo", midi: 67, vel: 0.3, stem: "rhythm", pan: -0.35 });
+  push({ step: 7, off: COVE_LILT / 2, dur: 1, inst: "bongo", midi: 62, vel: 0.24, stem: "rhythm", pan: -0.35 });
+  push({ step: 14, off: COVE_LILT, dur: 1, inst: "bongo", midi: 67, vel: 0.32, stem: "rhythm", pan: -0.35 });
+  if (rng.chance(0.5)) push({ step: 15, off: COVE_LILT / 2, dur: 1, inst: "bongo", midi: 62, vel: 0.22, stem: "rhythm", pan: -0.35 });
+  push({ step: 4, dur: 1, inst: "brush", midi: 0, vel: 0.3, stem: "rhythm" });
+  push({ step: 12, dur: 1, inst: "brush", midi: 0, vel: 0.3, stem: "rhythm" });
+  push({ step: 0, dur: 2, inst: "kick", midi: 0, vel: 0.32, stem: "rhythm" });
+  if (b.bar % 2 === 1) push({ step: 10, off: COVE_LILT, dur: 2, inst: "kick", midi: 0, vel: 0.18, stem: "rhythm" });
+};
+
+/** Coral Cove: sunset lagoons, a marimba singing over the strum, surf on the sand. */
+const cove: WorldStyle = {
+  ...meadow,
+  root: 56,
+  bpm: 90,
+  swing: 0.1,
+  harmony: MAJOR,
+  melody: PENT_MAJOR,
+  harmonyB: MIXOLYDIAN,
+  melodyB: PENT_MIXO,
+  progA: [
+    [0, 3, 0, 4],
+    [0, 5, 3, 4],
+    [0, 3, 4, 0],
+  ],
+  progB: [
+    [6, 3, 0, 0],
+    [5, 6, 0, 4],
+    [3, 6, 0, 0],
+  ],
+  sevenths: false,
+  seed: 111,
+  motifSeed: 111,
+  motifDensity: 0.55,
+  melodyDensity: 0.6,
+  melodyInst: "marimba",
+  melodyCenter: 77,
+  melodyVel: 0.72,
+  grace: true,
+  birds: false,
+  pad: "pad",
+  padVel: 0.5,
+  bassPattern: "root",
+  rhythm: coveRhythm,
+  tension: tensionGen({ pulse: "marimba", trem: "uke", heart: "tom", tremOct: 1 }),
+  triumph: triumphGen({ inst: "steelPan", sparkle: "steelPan", perc: true, oct: 1 }),
+  reverb: 0.4,
+  echo: 0.14,
+  ambience: "waves",
+};
+
+const WORLD_STYLES: Record<WorldName, WorldStyle> = { ...V1_STYLES, crystal, cloud, mushroom, cove };
 
 export function worldStyle(w: WorldName): WorldStyle {
   return WORLD_STYLES[w] ?? meadow;

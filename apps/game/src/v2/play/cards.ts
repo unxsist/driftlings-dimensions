@@ -93,14 +93,15 @@ export class Cards {
         if (!shows.length) return;
         const rows = [...(slot.closest(".card")?.querySelectorAll<HTMLElement>(".new .nt") ?? [])];
         // The demo gets a column of its own beside the words (wide screens; stacked when narrow).
-        const board = slot.closest<HTMLElement>(".board");
-        if (board) {
+        // Both are in the board's fold; "Let's go" stays under it.
+        const fold = slot.closest<HTMLElement>(".fold");
+        if (fold) {
           const pic = document.createElement("div"), words = document.createElement("div");
           pic.className = "intro-demo";
           words.className = "intro-words";
-          words.append(...[...board.children].filter((c) => c !== slot));
+          words.append(...[...fold.children].filter((c) => c !== slot));
           pic.append(slot);
-          board.append(pic, words);
+          fold.append(pic, words);
           slot.closest(".card-wrap")?.classList.add("has-demo");
         }
         win = new DemoWindow(this.h.teacher, slot, shows.map((s) => s.entry), {

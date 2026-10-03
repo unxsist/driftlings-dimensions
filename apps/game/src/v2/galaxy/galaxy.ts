@@ -1,10 +1,14 @@
 import "./galaxy.css";
 import {
-  AdditiveBlending, Color, BackSide, BufferGeometry, CatmullRomCurve3, CircleGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, MathUtils, Mesh,
+  AdditiveBlending, Box3, Color, BackSide, BufferGeometry, CatmullRomCurve3, CircleGeometry, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, MathUtils, Mesh,
   MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, Points, PointsNodeMaterial, Raycaster, Scene, SphereGeometry, Sprite, SpriteNodeMaterial, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material, type Object3D,
 } from "three/webgpu";
-import { atan, attribute, color, uniform, float, length, mix, mx_fractal_noise_float, normalize, positionLocal, positionWorld, sin, smoothstep, time, uv, vec2, vec3 } from "three/tsl";
+import {
+  atan, attribute, color, uniform, float, floor, fract, length, mix, mx_fractal_noise_float, mx_noise_float, normalize, normalLocal, normalView, positionLocal, positionWorld, sin, smoothstep, time, uv, vec2, vec3,
+} from "three/tsl";
+import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { createRenderer } from "../gfx/renderer";
+import { fade } from "../gfx/tslUtil";
 import { buildPipeline, look } from "../gfx/pipeline";
 import { bindSettings } from "../ui/applySettings";
 import { discButton, hungLantern, loadFonts, rig, tapWord, touchScreen } from "../ui/kit";
@@ -23,10 +27,12 @@ import { audio, initAudio } from "../audio";
 import { TwoFinger } from "../gfx/twoFinger";
 import { FAR_ISLES } from "../world/backdrop";
 import { addNeighbours } from "./neighbours";
+import { GalaxyTags, TAG_LIFT, type Isle, type TagTie } from "./tags";
+import { frameShot, orbitTo, type Rect, type Sight, type Sky } from "./frame";
 
 /**
- * The galaxy: four worlds as clusters of floating islands above a pastel cloud sea, each
- * level a lantern shrine joined to the next by a glowing golden thread — and far off, a dark
+ * The galaxy: five worlds as clusters of floating islands above a pastel cloud sea, each
+ * level a lantern shrine joined to the next by a glowing golden thread — and far off, a dusk-lit
  * castle turning in a violet vortex. Drag to look round, scroll to zoom, click a world to fly
  * there, click a lit shrine to play.
  */
@@ -113,7 +119,11 @@ function place(src: Object3D, mat: Mat, at: Vector3, s = 1, yaw = 0, byName: Rec
 
 // ─── Worlds ─────────────────────────────────────────────────────────────────
 type Shrine = { world: string; slot: number; level: string | null; pos: Vector3; light: Mesh; hit: Mesh; lit: boolean };
-interface World { id: string; name: string; centre: Vector3; group: Group; shrines: Shrine[]; open: boolean; isles: { g: Group; y: number; ph: number }[]; home?: { at: Vector3; size: number; isle: Object3D } }
+interface World {
+  id: string; name: string; centre: Vector3; group: Group; shrines: Shrine[]; open: boolean; isles: { g: Group; y: number; ph: number }[]; home?: { at: Vector3; size: number; isle: Object3D };
+  /** Each island's outline in the galaxy (its box's corners: rock, roots and everything on it), for framing the camera and keeping tags off it. */
+  outline: Vector3[][];
+}
 const worlds: World[] = [];
 const shrines: Shrine[] = [];
 const campaign = levelNames();
@@ -189,7 +199,7 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
     }
   }
   const dust: { s: Vector3; size: number }[] = [];
-  const w: World = { id, name, centre, group, shrines: [], open: own.length > 0, isles: [] };
+  const w: World = { id, name, centre, group, shrines: [], open: own.length > 0, isles: [], outline: [] };
   spots.forEach((s, k) => {
     // Each island on its own group, so it can bob on its own swell.
     const isle = new Group();
@@ -289,7 +299,7 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
       // A warm glow round a lit lantern, and a golden ring round the one to play next.
       const gm = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
       const d = length(uv().sub(0.5)).mul(2);
-      gm.colorNode = tint(p.glow).mul(smoothstep(1, 0, d).pow(2.2)).mul(sin(time.mul(2).add(uniform(k))).mul(0.15).add(1.1));
+      gm.colorNode = fade(1, 0, d).pow(2.2).mul(tint(p.glow)).mul(sin(time.mul(2).add(uniform(k))).mul(0.15).add(1.1));
       const glow = new Sprite(gm);
       glow.position.copy(sh).setY(sh.y + 1.65);
       glow.scale.setScalar(3.2);
@@ -311,6 +321,11 @@ function buildWorld(id: string, name: string, centre: Vector3, seed: number): Wo
     hit.userData.shrine = s2;
     w.shrines.push(s2);
     shrines.push(s2);
+    // The island's outline: all of it but the water pouring off (that fades into the haze).
+    group.updateMatrixWorld(true);
+    const box = new Box3();
+    for (const c of isle.children) if (!waterfalls.includes(c as Mesh)) box.expandByObject(c);
+    w.outline.push(corners(box));
   });
   // Golden threads from each shrine to the next.
   for (let k = 0; k + 1 < w.shrines.length; k++) {
@@ -366,6 +381,9 @@ function ambience(id: string, group: Group, p: Palette) {
   glow.position.set(0, -5, 0);
   group.add(glow);
 }
+
+/** A box's eight corners. */
+const corners = (b: Box3) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z));
 
 const isAncestor = (a: Object3D, o: Object3D) => {
   for (let p: Object3D | null = o.parent; p; p = p.parent) if (p === a) return true;
@@ -458,54 +476,126 @@ for (const [a, b] of [[meadow, crystal], [crystal, cloud], [cloud, mushroom], [m
   for (const sd of [0.13, 0.61]) scene.add(motes({ count: 40, seed: 3 + sd * 10, at: () => [0, 0, 0], size: [2.4, 4.5], colors: ["#fff8e8", L.nebula[2]], motion: "meteor", alpha: 1 }));
 }
 
-// The mystery: a dark castle on a crag, turning slowly inside a violet vortex, far away.
+// The mystery: a castle on a crag at dusk, turning slowly inside a violet vortex, far off past the
+// galaxy's edge, in open sky clear of the worlds: past the left edge on a wide window (where there's
+// room to the side), past the far right corner on a tall one (where there's room above). At this scale it
+// stands about 24 units tall (crag at -10, spire at +14).
+const MYSTERY = { wide: new Vector3(-98, -38, -50), tall: new Vector3(36, -8, -104), scale: 2.4 };
 const mystery = new Group();
-mystery.position.set(14, 4, -165);
+mystery.position.copy(MYSTERY.wide);
 scene.add(mystery);
 {
-  const cm = new MeshStandardNodeMaterial({ roughness: 0.9 });
-  cm.colorNode = color("#2c2340");
-  cm.emissiveNode = color("#ffb06a").mul(attribute("color", "vec4").w.mul(3));
-  const castle = place(part("castle"), cm, new Vector3(), 3.2);
-  castle.traverse((c) => ((c as Mesh).isMesh ? ((c as Mesh).renderOrder = 2) : null));
+  const castle = place(part("castle"), mysteryStone(), new Vector3(), MYSTERY.scale);
+  // The kit part's normals are smoothed over the towers' ledges and feet, so its walls face the
+  // ground and catch no light: crease them (each wall smooth round, sharp at its ledge and foot).
+  castle.traverse((c) => {
+    const m = c as Mesh;
+    if (!m.isMesh) return;
+    m.geometry = toCreasedNormals(m.geometry, Math.PI / 4);
+    m.renderOrder = 2;
+  });
   mystery.add(castle);
+  mystery.updateMatrixWorld(true);
+  mystery.userData.outline = corners(new Box3().setFromObject(castle));
   const vm = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false });
   const q = uv().sub(0.5).mul(2);
   const rr = length(q), ang = atan(q.y, q.x);
   const arms = sin(ang.mul(3).add(rr.mul(9)).sub(time.mul(0.6))).mul(0.5).add(0.5);
-  const fall = smoothstep(1.0, 0.15, rr).mul(smoothstep(0.02, 0.25, rr));
-  vm.colorNode = mix(mix(color("#241446"), color(L.nebula[0]), arms.pow(2)), color(L.nebula[2]), arms.pow(6)).mul(float(1).add(smoothstep(0.3, 0.0, rr).mul(1.5)));
+  const fall = fade(1.0, 0.15, rr).mul(smoothstep(0.02, 0.25, rr));
+  vm.colorNode = mix(mix(color("#241446"), color(L.nebula[0]), arms.pow(2)), color(L.nebula[2]), arms.pow(6)).mul(float(1).add(fade(0.3, 0.0, rr).mul(1.5)));
   vm.opacityNode = fall.mul(arms.mul(0.45).add(0.4));
-  const vortex = new Mesh(new PlaneGeometry(90, 90), vm);
-  vortex.position.set(0, 2, -14);
-  vortex.renderOrder = 1;
+  const vortex = new Mesh(new PlaneGeometry(70, 70), vm);
+  vortex.position.set(0, 2, -11);
+  // After the cloud puffs (renderOrder 3): it writes no depth, so drawn first, any puff (even one
+  // far behind it) painted it out, and the castle hung as a black blot. It glows through the haze.
+  vortex.renderOrder = 4;
   mystery.add(vortex);
   mystery.userData.vortex = vortex;
 }
+/**
+ * The mystery castle's stone, so it reads as a place far off at dusk (never a dark blot): lavender
+ * walls paling as they rise, magenta roofs, a plum crag, rimmed in the vortex's violet and cyan, and
+ * a scatter of warm windows lit in rows up the towers (the kit part is one mesh, so all of it is
+ * told apart here: roofs face up, the crag is below the walls' foot).
+ */
+function mysteryStone() {
+  type N = any; // (TSL typings fight the mixed float and vector maths: see atmosphere.ts)
+  const m = new MeshStandardNodeMaterial({ roughness: 0.85 });
+  const p = positionLocal, y = p.y, up = normalLocal.y;
+  const walls = mix(color("#5430c4"), color("#b39bff"), smoothstep(0.0, 5.5, y));
+  const crag = mix(color("#2a1250"), color("#6a2f9c"), smoothstep(-4.2, 0.6, y));
+  const roofs = smoothstep(0.22, 0.4, up).mul(smoothstep(0.9, 1.4, y));
+  m.colorNode = mix(mix(walls, crag, fade(0.7, 0.0, y)), mix(color("#c4359e"), color("#ff7ad2"), smoothstep(2.0, 6.0, y)), roofs);
+  // Windows: slits in rows up the walls (not the roofs or the crag), about one in two lit.
+  const wall: N = fade(0.3, 0.12, up.abs()).mul(smoothstep(0.9, 1.1, y));
+  const cell = vec3(p.x.add(p.z).mul(2.2), y.mul(1.5), p.z.sub(p.x).mul(0.5));
+  const f = fract(cell);
+  const slit: N = smoothstep(0.26, 0.34, f.x).mul(fade(0.74, 0.66, f.x)).mul(smoothstep(0.24, 0.32, f.y)).mul(fade(0.78, 0.7, f.y));
+  const lit: N = smoothstep(0.0, 0.15, mx_noise_float(floor(cell).mul(0.71)));
+  const rim: N = float(1).sub(normalView.z.abs()).pow(2.2);
+  m.emissiveNode = color("#ffc46a").mul(slit.mul(lit).mul(wall).mul(5))
+    .add(mix(color(L.nebula[0]), color(L.nebula[2]), smoothstep(-1.0, 4.0, y)).mul(rim.mul(0.4)))
+    .add(color("#6a46d8").mul(0.12));
+  return m;
+}
+/** Moves the mystery (and its outline) to the edge with room for it. */
+function placeMystery(tall: boolean) {
+  const to = tall ? MYSTERY.tall : MYSTERY.wide, by = to.clone().sub(mystery.position);
+  for (const p of mystery.userData.outline as Vector3[]) p.add(by);
+  mystery.position.copy(to);
+}
 
 // ─── Camera: orbit round a focus; click a world to fly there ────────────────
-const view = { yaw: SLANT.yaw, pitch: SLANT.pitch, dist: 116, focus: new Vector3(5, 0, 3) };
+/**
+ * The lens: 38° on a wide window. A taller one widens it (up to 75°), so the galaxy keeps about the
+ * width of view it has on a 3:2 screen, and looks further down on the galaxy, so the worlds spread
+ * over the height (front to back) instead of lying in a thin band across the middle. How far back the
+ * camera stands is then framed to the window (frameHome(), flyTo()).
+ */
+const LENS = { fov: 38, wide: 1.5, maxFov: 75, tallPitch: 0.8, closePitch: 0.5, near: 16, far: 600 };
+/** How far the overview sways either way round its angle while it rests (radians), and how fast. */
+const SWAY = { yaw: 0.05, speed: 0.05 };
+/** Where the overview first aims (framing then slides it to centre the galaxy in the open sky). */
+const HOME_AIM = new Vector3(5, 0, 3);
+const view = { yaw: SLANT.yaw, pitch: SLANT.pitch, dist: 116, focus: HOME_AIM.clone() };
 const goal = { yaw: view.yaw, pitch: view.pitch, dist: view.dist, focus: view.focus.clone() };
+/** The overview, framed to the window by frameHome(). */
 const HOME = { ...goal, focus: goal.focus.clone() };
-function flyTo(w: World | null) {
-  if (!w) Object.assign(goal, { ...HOME, focus: HOME.focus.clone() });
-  else {
-    goal.focus.copy(w.centre).add(new Vector3(0, 1, 0));
-    goal.dist = 42;
-    goal.pitch = 0.5;
-  }
-  focused = w;
-}
 let focused: World | null = null;
+/** Whether the player has turned or zoomed the camera since it last went home (a re-frame then leaves it be). */
+let moved = false;
+function lens() {
+  const a = innerWidth / innerHeight;
+  const half = Math.tan(MathUtils.degToRad(LENS.fov / 2));
+  const want = Math.max(half, (half * LENS.wide) / a); // the half-height that keeps the width in view
+  camera.fov = MathUtils.radToDeg(2 * Math.atan(Math.min(want, Math.tan(MathUtils.degToRad(LENS.maxFov / 2)))));
+  camera.aspect = a;
+  camera.updateProjectionMatrix();
+  HOME.pitch = SLANT.pitch + (LENS.tallPitch - SLANT.pitch) * MathUtils.clamp((LENS.wide / a - 1) / 2.25, 0, 1);
+  placeMystery(a < 1);
+}
+lens();
+/** How far the player may zoom out: well past the overview, whatever the window. */
+const farthest = () => Math.max(170, HOME.dist * 1.5);
+function flyTo(w: World | null) {
+  focused = w;
+  if (!w) {
+    moved = false;
+    Object.assign(goal, { ...HOME, focus: HOME.focus.clone() });
+    return;
+  }
+  // Close up: the world whole in the open sky, with room for its tag.
+  const shot = frameShot(camera, { yaw: goal.yaw, pitch: LENS.closePitch, dist: 42, focus: w.centre.clone().add(new Vector3(0, 1, 0)) }, sightOf([w], false), skyNow(), framing(0));
+  Object.assign(goal, { pitch: shot.pitch, dist: shot.dist, focus: shot.focus });
+}
 function updateCamera(dt: number) {
   const k = 1 - Math.exp(-dt * 3.2);
   view.yaw += (goal.yaw - view.yaw) * k;
   view.pitch += (goal.pitch - view.pitch) * k;
   view.dist += (goal.dist - view.dist) * k;
   view.focus.lerp(goal.focus, k);
-  const f = view.focus;
-  camera.position.set(f.x + Math.sin(view.yaw) * Math.cos(view.pitch) * view.dist, f.y + Math.sin(view.pitch) * view.dist, f.z + Math.cos(view.yaw) * Math.cos(view.pitch) * view.dist);
-  camera.lookAt(f);
+  orbitTo(camera, view);
+  camera.updateMatrixWorld();
 }
 
 // ─── UI ─────────────────────────────────────────────────────────────────────
@@ -516,10 +606,10 @@ ui.className = "gx lf";
 ui.innerHTML = `
   <div class="top">
     <div class="beam sp-beam" data-anchor="beam" data-tie="0.48"></div>
-    ${hungLantern({ anchor: "beam", left: "16px", drop: 22, size: 44 })}${hungLantern({ anchor: "beam", right: "12px", drop: 128, size: 42 })}
-    <div class="sign sp-sign" data-hang="beam" data-eyes="30,-30" data-eye-y="14" data-drop="18" data-sway="0.35">
+    ${hungLantern({ anchor: "beam", left: "16px", drop: 22, size: 44, cls: "l1" })}${hungLantern({ anchor: "beam", right: "12px", drop: 128, size: 42, cls: "l3" })}
+    <div class="sign sp-sign" data-hang="beam" data-eyes="38,-38" data-eye-y="18" data-drop="18" data-sway="0.35">
       <h1>The Galaxy</h1><p>pick a world, then a lantern</p><i class="sp-bloom sb" aria-hidden="true"></i><i class="sp-sprig sr" aria-hidden="true"></i></div>
-    <div class="perch sp-perch" data-hang="beam" data-eyes="10%,90%" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
+    <div class="perch sp-perch" data-hang="beam" data-eyes="27,-27" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
       <div class="discs">
         ${discButton({ cls: "b-set", color: "cream", icon: "gear", title: "Settings" })}
         ${discButton({ cls: "b-all", color: "lilac", icon: "planet", title: "See every world" })}
@@ -529,7 +619,7 @@ ui.innerHTML = `
   </div>
   <div class="labels"></div>
   <div class="card sp-panel" hidden></div>
-  <div class="hint sp-pill">${touchScreen() ? "Drag to look round · pinch to zoom · tap a world to fly there" : "Drag to look round · scroll to zoom · click a world to fly there"}</div>`;
+  <div class="hint sp-pill">${(touchScreen() ? ["Drag to look round", "pinch to zoom", "tap a world to fly there"] : ["Drag to look round", "scroll to zoom", "click a world to fly there"]).map((p) => `<span>${p}</span>`).join(" · ")}</div>`;
 document.body.appendChild(ui);
 rig(ui);
 (ui.querySelector(".b-home") as HTMLButtonElement).onclick = () => (location.href = "/");
@@ -538,6 +628,16 @@ rig(ui);
 const labels = ui.querySelector(".labels") as HTMLDivElement;
 const card = ui.querySelector(".card") as HTMLDivElement;
 const levelTitle = (n: string) => parseSpec(levelText(n)).name;
+// The tags keep clear of the HUD wherever it ends up (the perch moves on narrow screens).
+const tags = new GalaxyTags(labels, () => [...ui.querySelectorAll(".top .beam, .top .sign, .top .perch, .top .hang-lantern, .hint")]);
+/** Where a world's tag is tied: on top of its home island, or under it (the island bobs with its world). */
+function worldTie(w: World): TagTie {
+  const home = w.home!, isle = w.isles[0]!.g;
+  return (below) => w.group.position.clone().add(isle.position).add(home.at).add(new Vector3(0, (below ? -2.2 : 0.3) * home.size, 0));
+}
+/** The mystery's outline, and where its tag is tied: on its spire, or under its crag. */
+const mysteryOutline = mystery.userData.outline as Vector3[];
+const mysteryTie: TagTie = (below) => mystery.position.clone().setY(mysteryOutline.reduce((y, p) => (below ? Math.min(y, p.y) : Math.max(y, p.y)), below ? Infinity : -Infinity));
 const worldLabels = worlds.map((w) => {
   const el = document.createElement("div");
   const stars = w.shrines.reduce((s, x) => s + (x.level ? bestOf(x.level)?.stars ?? 0 : 0), 0);
@@ -545,13 +645,68 @@ const worldLabels = worlds.map((w) => {
   el.className = `wl sp-pill ${w.open ? WORLD_FELT[w.id] ?? "cream" : "stone locked"}`;
   el.innerHTML = `${w.name}<small>${w.open ? `${stars} / ${w.shrines.filter((s) => s.level).length * 3} stars` : "coming soon"}</small>`;
   el.onclick = () => flyTo(w);
-  labels.appendChild(el);
+  tags.add(el, worldTie(w));
   return { w, el };
 });
 const mysteryLabel = document.createElement("div");
 mysteryLabel.className = "wl sp-pill lilac mystery";
 mysteryLabel.innerHTML = `???<small>something waits at the edge</small>`;
-labels.appendChild(mysteryLabel);
+tags.add(mysteryLabel, mysteryTie);
+
+// ─── Framing: the overview, and each world close up, fit the open sky ──────
+/** What a shot of these worlds must show whole: their islands and room for their tags (and in the overview,
+ * the mystery with its tag, and the scenery islands by the worlds). */
+function sightOf(ws: World[], withMystery: boolean): Sight {
+  const tagOf = (el: HTMLElement, tie: TagTie) => ({ at: tie(false), lift: TAG_LIFT, h: tags.size(el).h });
+  return {
+    solids: [...ws.flatMap((w) => w.outline), ...(withMystery ? [mysteryOutline, ...neighbours.boxes.map(corners)] : [])],
+    tags: [...worldLabels.filter((l) => ws.includes(l.w)).map((l) => tagOf(l.el, worldTie(l.w))), ...(withMystery ? [tagOf(mysteryLabel, mysteryTie)] : [])],
+  };
+}
+/** The open sky (CSS px): the window under the beam, less the sign (and its flowers), the button perch,
+ * the lanterns and the hint, wherever they are at this size, with a little air round each (more than
+ * they sway). */
+function skyNow(): Sky {
+  const boxes = (sel: string, air: number): Rect[] => [...ui.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => ({ l: r.left - air, t: r.top - air, r: r.right + air, b: r.bottom + air }));
+  const beam = boxes(".top .beam", 0)[0];
+  return { room: { l: 8, t: beam ? beam.b : 0, r: innerWidth - 8, b: innerHeight - 6 }, keepOut: boxes(".top .sign, .top .sign .sb, .top .perch, .top .hang-lantern, .hint", 8) };
+}
+const framing = (sway: number) => ({ W: innerWidth, H: innerHeight, near: LENS.near, far: LENS.far, sway });
+/** Frames the overview to the window: every world and the mystery whole in the open sky, with their tags. */
+function frameHome() {
+  lens();
+  const shot = frameShot(camera, { yaw: SLANT.yaw, pitch: HOME.pitch, dist: HOME.dist, focus: HOME_AIM }, sightOf(worlds, true), skyNow(), framing(SWAY.yaw));
+  HOME.dist = shot.dist;
+  HOME.focus.copy(shot.focus);
+  if (focused) flyTo(focused);
+  else if (!moved) Object.assign(goal, { pitch: HOME.pitch, dist: HOME.dist, focus: HOME.focus.clone() });
+}
+/** What the framing was made for: the window and the tags' sizes, and the sky (the HUD's place). When
+ * they change, it re-frames; the sky only when something in it moved further than the signs and
+ * lanterns sway (SKY_SWAY px: the long-roped lantern swings about 11; the air round each takes most of it). */
+let framedFor: { key: string; sky: Sky } | null = null;
+const SKY_SWAY = 12;
+let nextLook = 0;
+const skyMoved = (a: Sky, b: Sky) => {
+  const far = (p: Rect, q: Rect) => Math.max(Math.abs(p.l - q.l), Math.abs(p.t - q.t), Math.abs(p.r - q.r), Math.abs(p.b - q.b)) > SKY_SWAY;
+  return far(a.room, b.room) || a.keepOut.length !== b.keepOut.length || a.keepOut.some((k, i) => far(k, b.keepOut[i]!));
+};
+function keepFramed(now: number, snap: boolean) {
+  if (now < nextLook && framedFor) return;
+  nextLook = now + 250;
+  const sky = skyNow();
+  const key = JSON.stringify([innerWidth, innerHeight, worldLabels.map((l) => tags.size(l.el)), tags.size(mysteryLabel)]);
+  if (framedFor && key === framedFor.key && !skyMoved(sky, framedFor.sky)) return;
+  framedFor = { key, sky };
+  frameHome();
+  // Before the first frame is shown, the camera starts where it should be.
+  if (snap) Object.assign(view, { ...goal, focus: goal.focus.clone() });
+}
+addEventListener("resize", () => {
+  lens();
+  framedFor = null;
+});
 
 let carded: Shrine | null = null;
 function showCard(s: Shrine | null) {
@@ -579,9 +734,18 @@ let drag: { x: number; y: number; moved: number } | null = null;
 // Two fingers: pinch to come closer, twist to turn, slide up or down to tilt.
 const twoFinger = new TwoFinger(canvas, {
   start: () => (drag = null),
-  pinch: (k) => (goal.dist = MathUtils.clamp(goal.dist / k, 16, 170)),
-  pan: (_dx, dy) => (goal.pitch = MathUtils.clamp(goal.pitch + dy * 0.003, 0.08, 1.2)),
-  turn: (da) => (goal.yaw += da * settings().controls.camera.rotate),
+  pinch: (k) => {
+    goal.dist = MathUtils.clamp(goal.dist / k, LENS.near, farthest());
+    moved = true;
+  },
+  pan: (_dx, dy) => {
+    goal.pitch = MathUtils.clamp(goal.pitch + dy * 0.003, 0.08, 1.2);
+    moved = true;
+  },
+  turn: (da) => {
+    goal.yaw += da * settings().controls.camera.rotate;
+    moved = true;
+  },
 });
 canvas.addEventListener("pointerdown", (e: PointerEvent) => {
   if (twoFinger.active) return;
@@ -600,6 +764,7 @@ addEventListener("pointermove", (e: PointerEvent) => {
   drag.y = e.clientY;
   goal.yaw -= dx * 0.004 * settings().controls.camera.rotate;
   goal.pitch = MathUtils.clamp(goal.pitch + dy * 0.003, 0.08, 1.2);
+  if (drag.moved > 6) moved = true;
 });
 addEventListener("pointerup", (e: PointerEvent) => {
   if (drag && drag.moved < (e.pointerType === "touch" ? 12 : 6)) click();
@@ -608,7 +773,8 @@ addEventListener("pointerup", (e: PointerEvent) => {
 canvas.addEventListener("wheel", (e: WheelEvent) => {
   e.preventDefault();
   const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
-  goal.dist = MathUtils.clamp(goal.dist * Math.exp(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0012) * settings().controls.camera.zoom), 16, 170);
+  goal.dist = MathUtils.clamp(goal.dist * Math.exp(e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0012) * settings().controls.camera.zoom), LENS.near, farthest());
+  moved = true;
   if (e.deltaX) goal.yaw += e.deltaX * unit * 0.003;
 }, { passive: false });
 addEventListener("keydown", (e: KeyboardEvent) => {
@@ -652,14 +818,32 @@ const capTilt = () => (look.tilt.value = Math.min(look.tilt.value, 0.4));
 capTilt();
 onSettings(capTilt);
 look.close.value = 0;
-addEventListener("resize", () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-});
 const project = (p: Vector3) => {
   const v = p.clone().project(camera);
   return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, behind: v.z > 1 };
 };
+/** Every island's box on screen this frame (and the mystery's), with its world's tag, for the tags to keep off. */
+const outlines = [
+  ...worldLabels.flatMap(({ w, el }) => w.outline.map((pts) => ({ pts, owner: el as HTMLElement | null }))),
+  { pts: mysteryOutline, owner: mysteryLabel },
+  ...neighbours.boxes.map((b) => ({ pts: corners(b), owner: null })),
+];
+const pv = new Vector3();
+function isleBoxes(): Isle[] {
+  const out: Isle[] = [];
+  for (const { pts, owner } of outlines) {
+    const b = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
+    let seen = true;
+    for (const p of pts) {
+      pv.copy(p).project(camera);
+      if (pv.z > 1) seen = false;
+      const x = (pv.x * 0.5 + 0.5) * innerWidth, y = (-pv.y * 0.5 + 0.5) * innerHeight;
+      b.l = Math.min(b.l, x); b.r = Math.max(b.r, x); b.t = Math.min(b.t, y); b.b = Math.max(b.b, y);
+    }
+    if (seen) out.push({ box: b, owner });
+  }
+  return out;
+}
 (window as unknown as Record<string, unknown>).__galaxy = {
   flyTo: (id: string | null) => flyTo(worlds.find((w) => w.id === id) ?? null), worlds, camera, goal, view, scene,
   /** Where a level's shrine is on screen (for scripted walkthroughs). */
@@ -677,11 +861,14 @@ stopModels();
 // The first frame compiles every shader (a second or so); the loading screen stays up over it.
 load.begin("shaders", "Lighting the lanterns");
 let loaded = false;
+/** When the first frame was drawn (until the loading screen has gone, a re-frame cuts rather than glides). */
+let firstFrame = 0;
 renderer.setAnimationLoop(() => {
   const now = performance.now();
   if (!gate.frame(now)) return;
   if (!loaded) {
     loaded = true;
+    firstFrame = now;
     requestAnimationFrame(() => {
       load.end("shaders");
       load.finish();
@@ -690,7 +877,13 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const t = now / 1000;
-  if (!drag && !focused && !settings().access.reduceMotion) goal.yaw += dt * 0.012;
+  keepFramed(now, now - firstFrame < 500);
+  // At rest the overview sways a little round its angle (framed to stay whole all through it); once
+  // the player has turned it themselves, it drifts slowly on round.
+  if (!drag && !focused && !settings().access.reduceMotion) {
+    if (moved) goal.yaw += dt * 0.012;
+    else goal.yaw = HOME.yaw + Math.sin(t * SWAY.speed) * SWAY.yaw;
+  }
   updateCamera(dt);
   // Islands bob gently, each world on its own swell.
   const still = settings().access.reduceMotion;
@@ -712,21 +905,15 @@ renderer.setAnimationLoop(() => {
   }
   mystery.rotation.y = Math.sin(t * 0.05) * 0.2;
   (mystery.userData.vortex as Mesh).lookAt(camera.position);
-  // Labels over each world; the card over the hovered shrine.
-  for (const { w, el } of worldLabels) {
-    const p = project(w.centre.clone().add(new Vector3(0, 9, 0)));
-    el.style.display = p.behind ? "none" : "";
-    el.style.translate = `${p.x}px ${p.y}px`;
-    el.classList.toggle("on", focused === w);
-  }
-  const mp = project(mystery.position.clone().add(new Vector3(0, 26, 0)));
-  mysteryLabel.style.display = mp.behind ? "none" : "";
-  mysteryLabel.style.translate = `${mp.x}px ${mp.y}px`;
+  // The tags over the worlds; the card over the hovered shrine (kept whole on screen).
+  for (const { w, el } of worldLabels) el.classList.toggle("on", focused === w);
+  tags.place(project, isleBoxes);
   hover = drag && drag.moved > 6 ? null : pickShrine();
   showCard(hover);
   if (hover) {
     const p = project(hover.pos.clone().add(new Vector3(0, 1.4, 0)));
-    card.style.translate = `${p.x}px ${p.y}px`;
+    const hw = card.offsetWidth / 2, top = card.offsetHeight + 22;
+    card.style.translate = `${MathUtils.clamp(p.x, hw + 8, innerWidth - hw - 8)}px ${Math.max(p.y, top + 8)}px`;
   }
   canvas.style.cursor = hover ? (hover.lit ? "pointer" : "help") : drag && drag.moved > 6 ? "grabbing" : "grab";
   pipeline.render();

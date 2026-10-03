@@ -4,6 +4,14 @@ bomb, a rope coil, a wisp, a lantern, a prism, a kite and a raft), and the butto
 appliqué (gear, map, pause, play, home, speed, rewind, restart, nuke, back, check, plus, minus,
 planet, book, hammer).
 
+The button icons sit on every felt in the kit (cream discs, and the vivid pills and wayplanks of
+the menu, the cards and the HUD), next to cream labels outlined in brown. So they're made the same
+way: cream felt (with gold where a touch of colour helps), sewn onto a backing of brown felt that
+shows all round as an outline (`backing()`). That reads on any felt, like the logo's letters on
+their felt border. The skills sit on twelve vivid felts (one each, ui/kit.ts SKILL_FELT), so they
+get the same brown backing, a little thinner (`skill_shot()`): a green umbrella on teal felt or a
+rope coil on butter then still stands clear.
+
 Each renders on a transparent square, seen from the front and a little above, and is laid over a
 disc by the CSS (`.ic` in sprites.css).
 
@@ -22,7 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ui_sprites as U                      # noqa: E402
 from ui_sprites import (felt_mat, thread_mat, wood_mat, rope_mat, quilted, stitch_on, outline_prism, rounded_rect,
                         densify, blob, apply_transform_, srgb, node, TAU)  # noqa: E402
-from common import args, uvsphere, lathe, tube, pbr, link, apply_modifiers, shade_smooth, join  # noqa: E402
+from common import args, uvsphere, lathe, tube, pbr, link, apply_modifiers, shade_smooth, join, mesh_object  # noqa: E402
 from mathutils import Vector, Matrix, Euler, noise  # noqa: E402
 from ui_out import staged, pack            # noqa: E402
 
@@ -32,6 +40,13 @@ for a in ARGS:
     if a.startswith("--only="):
         ONLY = [o for o in a.split("=", 1)[1].split(",") if o]
 RES = 256
+
+# The button appliqué's colours: the labels' cream and brown ink (ui/lantern.css), the logo's gold.
+CREAM = "#fffaf0"
+INK = "#5a2c16"
+GOLD = "#ffbf2a"
+TAN = "#c4925e"          # thread on cream felt
+BOMB = "#5b46d6"         # bombs: a vivid indigo felt (dark enough to be a bomb, never a smudge)
 
 
 def wanted(name):
@@ -67,6 +82,84 @@ def shoot(name):
     sc.render.filepath = staged(name)
     bpy.ops.render.render(write_still=True)
     pack(name, q=88)
+
+
+def backing(grow=0.11, elev=8, hexcol=INK, voxel=0.012, skip=()):
+    """Brown felt behind everything in the scene, `grow` wider all round as the camera sees it: the
+    outline that lifts a button's appliqué off whatever felt it sits on.
+
+    Built from the icon's own silhouette, so it fits any shape: every mesh is copied, flattened along
+    the view into a thin slab just behind the deepest part, voxel-remeshed into one piece, pushed out
+    along its normals by `grow` (which also fills narrow gaps, so a pause sign's two bars share one
+    backing), and remeshed again to tidy where the push folded over itself. Meshes whose names start
+    with anything in `skip` (loose sparkles round an icon) get none."""
+    e = math.radians(elev)
+    f = Vector((0, math.cos(e), -math.sin(e)))        # the camera's forward (front_cam)
+    bpy.context.view_layer.update()                    # (some parts were turned after placing)
+    copies = []
+    for o in [o for o in bpy.data.objects if o.type == 'MESH' and not any(o.name.startswith(k) for k in skip)]:
+        me = o.data.copy()
+        me.transform(o.matrix_world)
+        copies.append(mesh_object(o.name + "_bk", me))
+    ob = join(copies, "backing")
+    ob.data.materials.clear()
+    ds = [v.co.dot(f) for v in ob.data.vertices]
+    lo, hi = min(ds), max(ds)
+    thick = voxel * 5
+    for v, d in zip(ob.data.vertices, ds):
+        v.co += f * (hi + 0.02 + thick * (d - lo) / max(hi - lo, 1e-6) - d)
+    ob.data.update()
+    m = ob.modifiers.new("rm", 'REMESH')
+    m.mode = 'VOXEL'
+    m.voxel_size = voxel
+    apply_modifiers(ob)
+    d = ob.modifiers.new("grow", 'DISPLACE')
+    d.direction = 'NORMAL'
+    d.mid_level = 0.0
+    d.strength = grow
+    apply_modifiers(ob)
+    m = ob.modifiers.new("rm", 'REMESH')
+    m.mode = 'VOXEL'
+    m.voxel_size = voxel
+    sm = ob.modifiers.new("sm", 'SMOOTH')
+    sm.factor = 0.6
+    sm.iterations = 4
+    apply_modifiers(ob)
+    shade_smooth(ob)
+    ob.data.materials.append(felt_mat("backing", hexcol, fuzz=0.35))
+    from ui_sprites import add_fuzz
+    add_fuzz(ob, count=3000, length=0.016)
+    return ob
+
+
+def light_front():
+    """Turn the sprite scene's lights (ui_sprites.new_scene, set up for cameras looking down) round
+    to light a front view: the warm key from the upper left in front, the cool fill from the right.
+    Lit from behind, the appliqué's faces only caught the fill and every colour went dusty."""
+    at = {"key": (-4.0, -5.0, 4.5), "fill": (5.0, -4.0, 1.5), "top": (0.0, -2.0, 8.0)}
+    energy = {"key": 760, "fill": 150, "top": 120}     # bright enough for cream to read as the labels' cream
+    for o in bpy.data.objects:
+        if o.type == 'LIGHT' and o.name in at:
+            o.data.energy = energy[o.name]
+            o.location = at[o.name]
+            o.rotation_euler = (Vector((0, 0, 0)) - Vector(at[o.name])).to_track_quat('-Z', 'Y').to_euler()
+
+
+def button_shot(name, size=2.2, elev=8, center=(0, 0, 0), grow=0.11):
+    """A button icon: front light, its brown backing, the camera, the render."""
+    light_front()
+    backing(grow, elev)
+    front_cam(size, elev, center)
+    shoot(name)
+
+
+def skill_shot(name, size=2.3, elev=18, center=(0, 0, 0), grow=0.085, skip=()):
+    """A skill icon: front light, a thinner brown backing (the object's own shading carries it), the
+    camera, the render."""
+    light_front()
+    backing(grow, elev, skip=skip)
+    front_cam(size, elev, center)
+    shoot(name)
 
 
 def wood(name="wood", light="#e9c993", mid="#cf9f62", dark="#9a6a3c"):
@@ -173,8 +266,7 @@ def icon_guide():
     for i in range(7):
         a = TAU * i / 7
         blob(f"g{i}", (math.cos(a) * 0.22, math.sin(a) * 0.12, -0.98), (0.2, 0.08, 0.1), a, gm)
-    front_cam(2.3, 18, (0, 0, 0))
-    shoot("icon_guide")
+    skill_shot("icon_guide", 2.45, 18, (0, 0, 0))
 
 
 def icon_builder():
@@ -199,8 +291,7 @@ def icon_builder():
             box(f"po{y}{i}", (0.09, 0.09, 0.42), (x, y, z + 0.2), wm, bevel=0.015)
             posts.append(Vector((x, y, z + 0.38)))
         tube(f"rail{y}", posts, 0.03, rm, res=6)
-    front_cam(2.35, 30, (0, 0, 0.0))
-    shoot("icon_builder")
+    skill_shot("icon_builder", 2.45, 30, (0, 0, 0.0))
 
 
 def icon_basher():
@@ -220,8 +311,7 @@ def icon_basher():
     lathe("grip", [(0.0, -0.9), (0.09, -0.9), (0.09, -0.5), (0.0, -0.5)], seg=16, mat=band)
     for ob in (h, head, collar, bpy.data.objects["grip"]):
         ob.data.transform(rot)
-    front_cam(2.3, 12, (0, 0, -0.05))
-    shoot("icon_basher")
+    skill_shot("icon_basher", 2.4, 12, (0, 0, -0.05))
 
 
 def icon_digger():
@@ -242,15 +332,15 @@ def icon_digger():
     parts.append(lathe("collar", [(0.0, -0.4), (0.1, -0.4), (0.09, -0.15), (0.0, -0.15)], seg=16, mat=st))
     for ob in parts:
         ob.data.transform(rot)
-    front_cam(2.3, 14, (0, 0, 0.05))
-    shoot("icon_digger")
+    skill_shot("icon_digger", 2.4, 14, (0, 0, 0.05))
 
 
 def icon_floater():
-    """A felt umbrella: a scalloped canopy with stitched panels, a wooden crook handle."""
+    """A felt umbrella: a scalloped canopy with stitched panels, a wooden crook handle. Blue and
+    cream panels, like the umbrella a Driftling carries (props_items.py), in the logo's brighter blue."""
     scene()
-    fm = felt_mat("canopy", "#3f8f4a")
-    fm2 = felt_mat("canopy2", "#62b35c")
+    fm = felt_mat("canopy", "#2f6fe0")
+    fm2 = felt_mat("canopy2", "#fff3dc")
     wm = wood()
     prof = [(0.0, 0.72), (0.3, 0.66), (0.6, 0.48), (0.86, 0.22), (0.98, 0.02)]
 
@@ -268,14 +358,13 @@ def icon_floater():
         tube(f"rib{k}", [Vector((math.cos(a) * r * 1.01, math.sin(a) * r * 1.01, z + 0.012)) for r, z in prof], 0.012, tm, res=3)
     tube("tip", [Vector((0, 0, 0.7)), Vector((0, 0, 0.88))], 0.035, wm, res=2)
     tube("shaft", [Vector((0, 0, 0.7)), Vector((0, 0, -0.62)), Vector((0.04, 0, -0.78)), Vector((0.2, 0, -0.84)), Vector((0.32, 0, -0.72))], 0.05, wm, res=8)
-    front_cam(2.3, 20, (0, 0, 0.02))
-    shoot("icon_floater")
+    skill_shot("icon_floater", 2.4, 20, (0, 0, 0.02))
 
 
 def icon_bomber():
     """A round felt bomb with a cap, a fuse and a spark."""
     scene()
-    fm = felt_mat("bomb", "#5a3f6e")
+    fm = felt_mat("bomb", BOMB)
     b = uvsphere("bomb", 0.62, (48, 32), (0, 0, -0.15), mat=fm)
     from ui_sprites import add_fuzz
     add_fuzz(b, count=5000, length=0.02)
@@ -290,7 +379,7 @@ def icon_bomber():
         L = 0.16 if i % 2 else 0.1
         tube(f"sp{i}", [Vector((0.4, -0.05, 0.76)), Vector((0.4 + math.cos(a) * L, -0.05, 0.76 + math.sin(a) * L))], 0.02, spark, res=2)
     # A shine and a stitched seam round the middle.
-    shine = pbr("shine", srgb("#9b84ad"), rough=0.6)
+    shine = pbr("shine", srgb("#c9bcff"), rough=0.6)
     blob("shine", (-0.22, -0.52, 0.08), (0.12, 0.04, 0.07), 0.5, shine)
     from ui_sprites import stitches as stitch_line
     pts = [(math.cos(a) * 0.63, math.sin(a) * 0.63) for a in [TAU * i / 80 for i in range(80)]]
@@ -298,8 +387,7 @@ def icon_bomber():
     if s:
         s.location = (0, 0, -0.15)
         s.rotation_euler = (math.radians(75), 0, 0)
-    front_cam(2.3, 16, (0, 0, 0.05))
-    shoot("icon_bomber")
+    skill_shot("icon_bomber", 2.4, 16, (0, 0, 0.05))
 
 
 def icon_climber():
@@ -315,8 +403,7 @@ def icon_climber():
     tube("shank", [Vector((0.2, -0.2, 0.6)), Vector((0.0, -0.2, 0.75))], 0.05, st, res=2)
     for s in (-1, 1):
         tube(f"prong{s}", [Vector((0.0, -0.2, 0.75)), Vector((s * 0.22, -0.2, 0.86)), Vector((s * 0.3, -0.2, 0.72)), Vector((s * 0.22, -0.2, 0.62))], 0.04, st, res=6, taper=(1, 0.4))
-    front_cam(1.95, 30, (0.05, 0, 0.18))
-    shoot("icon_climber")
+    skill_shot("icon_climber", 2.05, 30, (0.05, 0, 0.18))
 
 
 def icon_wisp():
@@ -333,19 +420,18 @@ def icon_wisp():
             y += (math.sin(a) - 0.2) * 0.9
             x += (math.sin(a) - 0.2) ** 2 * 0.5
         pts.append((x, y))
-    p = felt_piece("flame", pts, "#f4fbff", depth=0.2, inset=0.08, thread="#7fc0e8", puff=0.1)
+    p = felt_piece("flame", pts, "#e2f4ff", depth=0.2, inset=0.08, thread="#7fc0e8", puff=0.1)
     m = p.active_material
     bsdf = m.node_tree.nodes.get("Principled BSDF")
     bsdf.inputs["Emission Color"].default_value = (*srgb("#bfe8ff"), 1)
     bsdf.inputs["Emission Strength"].default_value = 0.5
     thread = U.emit_mat("spiral", "#5aa8dc", 0.6)
-    sp = [Vector((math.cos(a) * 0.04 * a, -0.16, -0.12 + math.sin(a) * 0.04 * a)) for a in [i * 0.3 for i in range(28)]]
+    sp = [Vector((math.cos(a) * 0.04 * a, -0.27, -0.12 + math.sin(a) * 0.04 * a)) for a in [i * 0.3 for i in range(28)]]
     tube("spiral", sp, 0.022, thread, res=4)
     core = U.emit_mat("core", "#ffffff", 4.0)
     for i, (x, z, r) in enumerate([(-0.66, 0.42, 0.05), (0.62, -0.3, 0.045), (-0.52, -0.55, 0.035), (0.6, 0.6, 0.04)]):
         uvsphere(f"mote{i}", r, (8, 6), (x, -0.3, z), mat=core)
-    front_cam(2.1, 8, (0, 0, 0.05))
-    shoot("icon_wisp")
+    skill_shot("icon_wisp", 2.2, 8, (0, 0, 0.05), skip=("mote",))
 
 
 def icon_lantern():
@@ -366,8 +452,7 @@ def icon_lantern():
     for k in range(6):
         a = TAU * k / 6
         tube(f"t{k}", [Vector((math.cos(a) * 0.04, math.sin(a) * 0.04, -0.66)), Vector((math.cos(a) * 0.06, math.sin(a) * 0.06, -0.95))], 0.014, tas, res=3)
-    front_cam(2.3, 10, (0, 0, 0.0))
-    shoot("icon_lantern")
+    skill_shot("icon_lantern", 2.4, 10, (0, 0, 0.0))
 
 
 def icon_prism():
@@ -395,8 +480,7 @@ def icon_prism():
         m = U.emit_mat(f"ray{i}", c, 2.2)
         a = math.radians(-8 - i * 8)
         tube(f"ray{i}", [Vector((0.28, -0.4, 0.0)), Vector((0.28 + math.cos(a) * 0.8, -0.4, math.sin(a) * 0.8))], 0.035, m, res=2)
-    front_cam(2.3, 24, (0, 0, -0.05))
-    shoot("icon_prism")
+    skill_shot("icon_prism", 2.4, 24, (0, 0, -0.05), skip=("in", "ray"))   # the light shines free
 
 
 def icon_kite():
@@ -419,8 +503,7 @@ def icon_kite():
         bm = felt_mat(f"bow{i}", cols[i])
         for s in (-1, 1):
             blob(f"bow{i}{s}", (p.x + s * 0.08, p.y - 0.02, p.z), (0.09, 0.03, 0.05), 0, bm)
-    front_cam(2.0, 6, (0.08, 0, 0.1))
-    shoot("icon_kite")
+    skill_shot("icon_kite", 2.1, 6, (0.08, 0, 0.1))
 
 
 def icon_raft():
@@ -471,8 +554,7 @@ def icon_raft():
     M = Matrix.Translation((0.02, -0.75, 0.1)) @ Matrix.Rotation(math.radians(-26), 4, 'Y')
     for ob in paddle:
         ob.data.transform(M)
-    front_cam(2.15, 30, (0.0, 0, 0.12))
-    shoot("icon_raft")
+    skill_shot("icon_raft", 2.25, 30, (0.0, 0, 0.12))
 
 
 # ---------------------------------------------------------------- buttons (felt appliqué)
@@ -490,122 +572,118 @@ def gear_pts(r_out=0.8, r_in=0.62, teeth=8, n=12):
 
 
 def icon_gear():
+    """A gold felt gear with a cream hub (Settings): gold so it reads on the cream disc too."""
     scene()
-    p = felt_piece("gear", gear_pts(), "#7f8f45", depth=0.18, inset=0.13)
-    hole = felt_piece("hub", circle(0.3), "#f4e6c8", depth=0.22, inset=0.07, loc=(0, -0.02, 0))
-    front_cam(2.0, 8)
-    shoot("icon_gear")
+    felt_piece("gear", gear_pts(), GOLD, depth=0.18, inset=0.13)
+    felt_piece("hub", circle(0.3), CREAM, depth=0.22, inset=0.07, thread=TAN, loc=(0, -0.02, 0))
+    button_shot("icon_gear", 2.1)
 
 
 def icon_map():
+    """A folded cream paper map with a red dotted trail to an X (the galaxy map)."""
     scene()
-    cols = ["#f2e1bd", "#e6cf9f", "#f2e1bd"]
+    cols = [CREAM, "#f6e2b8", CREAM]
     for i, x in enumerate((-0.52, 0.0, 0.52)):
         pts = [(x - 0.26, -0.62 + (0.06 if i % 2 else 0)), (x + 0.26, -0.62 + (0 if i % 2 else 0.06)), (x + 0.26, 0.62 + (0 if i % 2 else 0.06)), (x - 0.26, 0.62 + (0.06 if i % 2 else 0))]
-        felt_piece(f"m{i}", pts, cols[i], depth=0.08, inset=0.06, thread="#b99a73", loc=(0, -0.02 * (i % 2), 0), puff=0.03)
-    trail = pbr("trail", srgb("#c4433a"), rough=0.8)
+        felt_piece(f"m{i}", pts, cols[i], depth=0.08, inset=0.06, thread=TAN, loc=(0, -0.02 * (i % 2), 0), puff=0.03)
+    trail = felt_mat("trail", "#e8402c", fuzz=0.4)
     pts = [Vector((-0.6 + 1.1 * t, -0.15, -0.35 + math.sin(t * 6) * 0.18 + t * 0.4)) for t in [i / 30 for i in range(31)]]
-    for i in range(0, 30, 3):
-        tube(f"tr{i}", [pts[i], pts[i + 1]], 0.025, trail, res=2)
-    tube("x1", [Vector((0.42, -0.15, 0.3)), Vector((0.58, -0.15, 0.46))], 0.035, trail, res=2)
-    tube("x2", [Vector((0.42, -0.15, 0.46)), Vector((0.58, -0.15, 0.3))], 0.035, trail, res=2)
-    front_cam(2.0, 8)
-    shoot("icon_map")
+    for i in range(0, 28, 4):      # long, bold dashes: they must read on a 24 px button icon
+        tube(f"tr{i}", [pts[i], pts[i + 1], pts[i + 2]], 0.06, trail, res=2)
+    tube("x1", [Vector((0.38, -0.15, 0.26)), Vector((0.62, -0.15, 0.5))], 0.075, trail, res=2)
+    tube("x2", [Vector((0.38, -0.15, 0.5)), Vector((0.62, -0.15, 0.26))], 0.075, trail, res=2)
+    button_shot("icon_map", 2.0)
 
 
 def icon_pause():
     scene()
     for x in (-0.3, 0.3):
-        felt_piece(f"bar{x}", rounded_rect(0.34, 1.2, 0.14, 8), "#4f6c9c", depth=0.18, inset=0.08, loc=(x, 0, 0))
-    front_cam(2.0, 8)
-    shoot("icon_pause")
+        felt_piece(f"bar{x}", rounded_rect(0.34, 1.2, 0.14, 8), CREAM, depth=0.18, inset=0.08, thread=TAN, loc=(x, 0, 0))
+    button_shot("icon_pause", 2.0)
 
 
 def icon_play():
     scene()
-    felt_piece("tri", round_poly([(-0.42, 0.62), (0.62, 0.0), (-0.42, -0.62)], 0.14), "#4f6c9c", depth=0.18, inset=0.1, loc=(0.06, 0, 0))
-    front_cam(2.0, 8)
-    shoot("icon_play")
+    felt_piece("tri", round_poly([(-0.42, 0.62), (0.62, 0.0), (-0.42, -0.62)], 0.14), CREAM, depth=0.18, inset=0.1, thread=TAN, loc=(0.06, 0, 0))
+    button_shot("icon_play", 2.0)
 
 
 def icon_speed():
     scene()
     for i, x in enumerate((-0.36, 0.3)):
-        felt_piece(f"tri{i}", round_poly([(-0.38, 0.5), (0.4, 0.0), (-0.38, -0.5)], 0.1), "#c4643c", depth=0.16, inset=0.08, loc=(x, -0.01 * i, 0))
-    front_cam(2.0, 8)
-    shoot("icon_speed")
+        felt_piece(f"tri{i}", round_poly([(-0.38, 0.5), (0.4, 0.0), (-0.38, -0.5)], 0.1), CREAM, depth=0.16, inset=0.08, thread=TAN, loc=(x, -0.01 * i, 0))
+    button_shot("icon_speed", 2.0)
 
 
 def icon_rewind():
     scene()
     for i, x in enumerate((0.36, -0.3)):
-        felt_piece(f"tri{i}", round_poly([(0.38, 0.5), (-0.4, 0.0), (0.38, -0.5)], 0.1), "#4f8a45", depth=0.16, inset=0.08, loc=(x, -0.01 * i, 0))
-    front_cam(2.0, 8)
-    shoot("icon_rewind")
+        felt_piece(f"tri{i}", round_poly([(0.38, 0.5), (-0.4, 0.0), (0.38, -0.5)], 0.1), CREAM, depth=0.16, inset=0.08, thread=TAN, loc=(x, -0.01 * i, 0))
+    button_shot("icon_rewind", 2.0)
 
 
 def icon_restart():
+    """A circular arrow, open at the top right so it reads as 'go round again', not a ring."""
     scene()
-    # An arc of felt with an arrowhead.
-    outer, inner = 0.68, 0.38
-    a0, a1 = math.radians(60), math.radians(400)
+    outer, inner = 0.64, 0.36
+    a0, a1 = math.radians(112), math.radians(392)
     n = 50
     pts = [(math.cos(a0 + (a1 - a0) * i / n) * outer, math.sin(a0 + (a1 - a0) * i / n) * outer) for i in range(n + 1)]
     pts += [(math.cos(a1 - (a1 - a0) * i / n) * inner, math.sin(a1 - (a1 - a0) * i / n) * inner) for i in range(n + 1)]
-    felt_piece("arc", pts, "#7a5fae", depth=0.16, inset=0.07)
+    felt_piece("arc", pts, CREAM, depth=0.16, inset=0.07, thread=TAN)
+    # The arrowhead at the arc's start, pointing on round (clockwise) into the gap.
     ah = a0
-    c = Vector((math.cos(ah), math.sin(ah))) * 0.53
+    c = Vector((math.cos(ah), math.sin(ah))) * ((outer + inner) / 2)
     t = Vector((-math.sin(ah), math.cos(ah)))
     nrm = Vector((math.cos(ah), math.sin(ah)))
-    head = [tuple(c + nrm * 0.3), tuple(c - nrm * 0.3), tuple(c - t * 0.34)]
-    felt_piece("head", round_poly(head, 0.05), "#7a5fae", depth=0.16, inset=0.06, loc=(0, -0.01, 0))
-    front_cam(2.0, 8)
-    shoot("icon_restart")
+    head = [tuple(c + nrm * 0.31 + t * 0.04), tuple(c - nrm * 0.31 + t * 0.04), tuple(c - t * 0.4)]
+    felt_piece("head", round_poly(head, 0.05), CREAM, depth=0.16, inset=0.06, thread=TAN, loc=(0, -0.01, 0))
+    button_shot("icon_restart", 2.1)
 
 
 def icon_nuke():
     """Three little felt bombs: everyone pops at once."""
     scene()
-    fm = felt_mat("bomb", "#5a3f6e")
+    fm = felt_mat("bomb", BOMB)
+    shine = felt_mat("shine", "#c9bcff", fuzz=0.5)
     rm = rope_mat()
     spark = U.emit_mat("spark", "#ffd45a", 6.0)
     for i, (x, z, r) in enumerate([(-0.42, -0.3, 0.36), (0.42, -0.3, 0.36), (0.0, 0.18, 0.4)]):
-        uvsphere(f"b{i}", r, (32, 20), (x, -0.1 * (i == 2), z), mat=fm)
-        tube(f"f{i}", [Vector((x, -0.1, z + r * 0.9)), Vector((x + 0.08, -0.1, z + r * 1.25))], 0.025, rm, res=3)
-        uvsphere(f"s{i}", 0.06, (8, 6), (x + 0.1, -0.12, z + r * 1.3), mat=spark)
-    front_cam(2.0, 12, (0, 0, 0.05))
-    shoot("icon_nuke")
+        y = -0.1 * (i == 2)
+        uvsphere(f"b{i}", r, (32, 20), (x, y, z), mat=fm)
+        blob(f"sh{i}", (x - r * 0.38, y - r * 0.86, z + r * 0.34), (r * 0.2, 0.03, r * 0.13), 0.5, shine)
+        tube(f"f{i}", [Vector((x, -0.1, z + r * 0.9)), Vector((x + 0.08, -0.1, z + r * 1.25))], 0.03, rm, res=3)
+        uvsphere(f"s{i}", 0.075, (8, 6), (x + 0.1, -0.12, z + r * 1.3), mat=spark)
+    button_shot("icon_nuke", 2.1, 12, (0, 0, 0.05))
 
 
 def icon_home():
     """A felt cottage: cream walls, a red roof, a little door and window."""
     scene()
-    felt_piece("walls", rounded_rect(1.0, 0.72, 0.06, 4), "#f1cf98", depth=0.14, inset=0.07, thread="#c9a77e", loc=(0, 0, -0.3))
-    felt_piece("roof", round_poly([(-0.72, 0.02), (0.0, 0.62), (0.72, 0.02)], 0.06), "#d0523e", depth=0.18, inset=0.08, loc=(0, -0.03, 0.08))
-    felt_piece("door", rounded_rect(0.26, 0.42, 0.1, 6), "#7a4a2a", depth=0.24, inset=0.05, stitches=False, loc=(-0.18, -0.03, -0.46))
-    felt_piece("win", rounded_rect(0.24, 0.22, 0.05, 4), "#ffd66b", depth=0.24, inset=0.04, stitches=False, loc=(0.24, -0.03, -0.24))
-    felt_piece("chim", rounded_rect(0.14, 0.3, 0.03, 3), "#8a5a33", depth=0.12, inset=0.04, stitches=False, loc=(0.38, 0.03, 0.42))
-    front_cam(2.0, 8, (0, 0, 0.0))
-    shoot("icon_home")
+    felt_piece("walls", rounded_rect(1.0, 0.72, 0.06, 4), CREAM, depth=0.14, inset=0.07, thread=TAN, loc=(0, 0, -0.3))
+    felt_piece("roof", round_poly([(-0.72, 0.02), (0.0, 0.62), (0.72, 0.02)], 0.06), "#e2462e", depth=0.18, inset=0.08, loc=(0, -0.03, 0.08))
+    felt_piece("door", rounded_rect(0.26, 0.42, 0.1, 6), "#8a4a26", depth=0.24, inset=0.05, stitches=False, loc=(-0.18, -0.03, -0.46))
+    felt_piece("win", rounded_rect(0.24, 0.22, 0.05, 4), "#ffcf3a", depth=0.24, inset=0.04, stitches=False, loc=(0.24, -0.03, -0.24))
+    felt_piece("chim", rounded_rect(0.14, 0.3, 0.03, 3), "#8a4a26", depth=0.12, inset=0.04, stitches=False, loc=(0.38, 0.03, 0.42))
+    button_shot("icon_home", 2.0)
 
 
 def icon_back():
     scene()
     pts = [(-0.7, 0.0), (-0.1, 0.55), (-0.1, 0.22), (0.66, 0.22), (0.66, -0.22), (-0.1, -0.22), (-0.1, -0.55)]
-    felt_piece("arrow", round_poly(pts, 0.08), "#8a5a33", depth=0.16, inset=0.07)
-    front_cam(2.0, 8)
-    shoot("icon_back")
+    felt_piece("arrow", round_poly(pts, 0.08), CREAM, depth=0.16, inset=0.07, thread=TAN)
+    button_shot("icon_back", 2.0)
 
 
 def icon_check():
     scene()
     pts = [(-0.66, 0.06), (-0.4, 0.3), (-0.16, 0.06), (0.44, 0.62), (0.7, 0.36), (-0.16, -0.48)]
-    felt_piece("tick", round_poly(pts, 0.08), "#fffaf0", depth=0.16, inset=0.07, thread="#6f9a40")
-    front_cam(2.0, 8)
-    shoot("icon_check")
+    felt_piece("tick", round_poly(pts, 0.08), CREAM, depth=0.16, inset=0.07, thread=TAN)
+    button_shot("icon_check", 2.0)
 
 
 def icon_plus():
+    """Brown ink on the stone discs (these two keep no backing: they only ever sit on stone)."""
     scene()
     pts = [(-0.18, 0.62), (0.18, 0.62), (0.18, 0.18), (0.62, 0.18), (0.62, -0.18), (0.18, -0.18), (0.18, -0.62), (-0.18, -0.62), (-0.18, -0.18), (-0.62, -0.18), (-0.62, 0.18), (-0.18, 0.18)]
     felt_piece("plus", round_poly(pts, 0.06), "#8a5a33", depth=0.16, inset=0.06)
@@ -621,39 +699,41 @@ def icon_minus():
 
 
 def icon_planet():
-    """A lilac felt planet with a golden ring (Galaxy)."""
+    """A magenta felt planet with a thick golden ring and a few gold stars (Galaxy), like the
+    planet in the logo: it stands out from the lilac felt it sits on."""
     scene()
-    fm = felt_mat("planet", "#9d7ce0")
-    uvsphere("planet", 0.55, (48, 32), (0, 0, 0), mat=fm)
-    gm = felt_mat("ring", "#ffc93c")
-    pts = [Vector((math.cos(a) * 0.92, math.sin(a) * 0.92, 0)) for a in [TAU * i / 64 for i in range(65)]]
-    r = tube("ring", pts, 0.07, gm, res=4)
+    fm = felt_mat("planet", "#e03a9c")
+    uvsphere("planet", 0.53, (48, 32), (0, 0, 0), mat=fm)
+    gm = felt_mat("ring", "#ffc21e")
+    pts = [Vector((math.cos(a) * 0.86, math.sin(a) * 0.86, 0)) for a in [TAU * i / 64 for i in range(65)]]
+    r = tube("ring", pts, 0.095, gm, res=4)
     r.rotation_euler = (math.radians(14), math.radians(-20), 0)
     apply_transform_(r)
-    # Clip the ring's back half behind the planet: it's drawn as is (the sphere hides it).
-    sm = felt_mat("spot", "#c3a7ea")
-    blob("spot", (-0.2, -0.45, 0.22), (0.14, 0.05, 0.1), 0.4, sm)
-    front_cam(2.1, 22)
-    shoot("icon_planet")
+    # (The ring's back half is drawn as is: the sphere hides it.)
+    sm = felt_mat("spot", "#ff8fcf")
+    blob("spot", (-0.2, -0.43, 0.22), (0.14, 0.05, 0.1), 0.4, sm)
+    star = U.emit_mat("star", "#ffe27a", 1.2)
+    for i, (x, z) in enumerate([(0.18, 0.3), (0.3, -0.05), (-0.05, 0.4)]):
+        uvsphere(f"st{i}", 0.045, (8, 6), (x, -0.52 + abs(x) * 0.3, z), mat=star)
+    button_shot("icon_planet", 2.15, 22)
 
 
 def icon_book():
-    """An open book of felt pages (Credits)."""
+    """An open book of felt pages in a gold cover (Credits, How it works)."""
     scene()
-    cover = felt_mat("cover", "#4f7fb3")
-    pages = felt_mat("pages", "#f8eedb", fuzz=0.4)
+    cover = felt_mat("cover", GOLD)
+    pages = felt_mat("pages", CREAM, fuzz=0.4)
     for s in (-1, 1):
         c = slab(f"cov{s}", rounded_rect(0.78, 1.1, 0.06, 4), 0.06, cover, loc=(s * 0.4, 0.04, 0))
         c.rotation_euler = (0, s * math.radians(-12), 0)
         p = slab(f"pg{s}", rounded_rect(0.7, 1.0, 0.04, 4), 0.1, pages, loc=(s * 0.37, -0.04, 0.0))
         p.rotation_euler = (0, s * math.radians(-12), 0)
-    ink = pbr("ink", srgb("#9a8a72"), rough=0.9)
+    ink = pbr("ink", srgb("#a0683e"), rough=0.9)
     for s in (-1, 1):
         for k in range(4):
             z = 0.28 - k * 0.17
-            tube(f"ln{s}{k}", [Vector((s * 0.14, -0.12, z)), Vector((s * 0.6, -0.12, z - 0.02 * s))], 0.012, ink, res=2)
-    front_cam(2.0, 10)
-    shoot("icon_book")
+            tube(f"ln{s}{k}", [Vector((s * 0.14, -0.12, z)), Vector((s * 0.6, -0.12, z - 0.02 * s))], 0.016, ink, res=2)
+    button_shot("icon_book", 2.1, 10)
 
 
 def icon_hammer():
@@ -667,7 +747,7 @@ def icon_hammer():
     m.rotation_euler = (0, math.pi / 2, 0)
     m.location = (0, 0, 0.55)
     apply_transform_(m)
-    band = pbr("band", srgb("#c4433a"), rough=0.8)
+    band = pbr("band", srgb("#e2462e"), rough=0.8)
     for x in (-0.28, 0.28):
         b = lathe(f"band{x}", [(0.0, -0.04), (0.29, -0.04), (0.29, 0.04), (0.0, 0.04)], seg=32, mat=band)
         b.rotation_euler = (0, math.pi / 2, 0)
@@ -675,8 +755,7 @@ def icon_hammer():
         apply_transform_(b)
     for ob in (h, m, bpy.data.objects[f"band{-0.28}"], bpy.data.objects[f"band{0.28}"]):
         ob.data.transform(rot)
-    front_cam(2.2, 14, (0, 0, -0.05))
-    shoot("icon_hammer")
+    button_shot("icon_hammer", 2.3, 14, (0, 0, -0.05))
 
 
 ICONS = [icon_guide, icon_builder, icon_basher, icon_digger, icon_floater, icon_bomber, icon_climber, icon_wisp, icon_lantern,

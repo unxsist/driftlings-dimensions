@@ -3,6 +3,7 @@ import { disc, type FeltColor } from "../../ui/kit";
 import { themeOf } from "../../world/theme";
 import { deleteIsland, listIslands, newId, putIsland, templateSpec, type Island } from "../drafts";
 import { keepOnMap } from "../ops";
+import { TOOL_ART } from "../icons";
 import type { Editor } from "../editor";
 import { el, note, pill } from "./widgets";
 import type { EditorUi } from "./shell";
@@ -43,7 +44,12 @@ export function openIslands(ed: Editor, ui: EditorUi, open: (i: Island) => Promi
       const c = el("div", { class: `ce-isle ${here ? "here" : ""}` });
       const pic = el("div", { class: "pic" });
       if (i.thumb) pic.append(el("img", { src: URL.createObjectURL(i.thumb), alt: "" }));
-      else pic.style.background = `var(--lf-cream)`;
+      else {
+        // Not pictured yet (its first test takes one): a sunset sky with its world's felt disc.
+        const felt = WORLDS.find((w) => w.id === i.spec.world)?.felt ?? "cream";
+        pic.classList.add("blank");
+        pic.innerHTML = `<span class="d sp-disc" style="--disc:${disc(felt)}">${TOOL_ART.islands}</span>`;
+      }
       c.append(pic,
         el("div", { class: "txt" },
           el("b", {}, i.spec.name),

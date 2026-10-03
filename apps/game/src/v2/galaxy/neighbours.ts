@@ -1,4 +1,4 @@
-import { Group, Vector3, type Object3D } from "three/webgpu";
+import { Box3, Group, Vector3, type Mesh, type Object3D } from "three/webgpu";
 import { loadModel } from "../gfx/assets";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { FAR_ISLES, farIsle, kindsOf } from "../world/backdrop";
@@ -28,9 +28,10 @@ const SHARDS = 26;
 /**
  * Puts each world's neighbours under its group (so they ride its swell), turned to the galaxy
  * camera's resting side (`facing`, an angle round y as atan2(z, x)), and shards about the map.
- * Returns the frame's update.
+ * Returns the frame's update, and each neighbour's box in the galaxy (to frame the map and keep tags off).
  */
 export async function addNeighbours(worlds: { id: string; group: Object3D }[], scene: Object3D, facing: number) {
+  const boxes: Box3[] = [];
   const kinds = kindsOf(await loadModel(FAR_ISLES));
   const windows = farWindows(), falls = farFalls();
   // The galaxy is a sunset: windows a little lit.
@@ -45,7 +46,14 @@ export async function addNeighbours(worlds: { id: string; group: Object3D }[], s
     const g = new Group();
     for (const n of list) {
       const kind = kinds.get(n.kind);
-      if (kind) g.add(farIsle(kind, mats, new Vector3(...n.at), n.s, facing, (phase = (phase + 0.618) % 1), r));
+      if (!kind) continue;
+      const isle = farIsle(kind, mats, new Vector3(...n.at), n.s, facing, (phase = (phase + 0.618) % 1), r);
+      g.add(isle);
+      g.updateMatrixWorld(true);
+      // Its box: rock and buildings, not the water pouring off (that fades into the haze far below).
+      const box = new Box3();
+      for (const c of isle.children) if ((c as Mesh).material !== falls) box.expandByObject(c);
+      boxes.push(box.translate(w.group.position));
     }
     mergeStatic(g, { perVertex: { phase: (m) => m.userData.phase ?? 0 } });
     w.group.add(g);
@@ -63,6 +71,7 @@ export async function addNeighbours(worlds: { id: string; group: Object3D }[], s
   mergeStatic(g, { perVertex: { phase: (m) => m.userData.phase ?? 0 } });
   scene.add(g);
   return {
+    boxes,
     /** Their drift and waterfalls run on the galaxy's clock (which stands still for reduced motion). */
     update(t: number) {
       farClock.value = t;

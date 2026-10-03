@@ -1,6 +1,6 @@
 // The UI pass: every screen at desktop and tablet sizes, plus side-by-side sheets against the
 // three mockups (docs/art/ref/ui-*-lantern-felt.png).
-//   node scripts/ui-capture.mjs <round> [part,part…] [--sizes=desktop,tablet,portrait] [--port=5175]
+//   node scripts/ui-capture.mjs <round> [part,part…] [--sizes=desktop,tablet,portrait,big,small] [--port=5175]
 // Every shot also checks the rigging (window.__rigCheck, ui/hang.ts) and lists loose ropes.
 //   parts: loading, menu, galaxy, hud, aim, markers, results, settings, intro, pause
 // Writes docs/ui-pass/<round>/<size>/<part>.jpg and docs/ui-pass/<round>/vs-*.jpg.
@@ -23,6 +23,8 @@ const VIEW = {
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
   tablet: { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   portrait: { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  big: { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 },
+  small: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
 };
 // Captures run with fixed, high settings (no first-launch auto quality), tips on.
 const SETTINGS = { graphics: { preset: "high" }, gameplay: { hints: true } };

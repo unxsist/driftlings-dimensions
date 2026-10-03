@@ -1,6 +1,6 @@
 import "./lanternHud.css";
 import type { Skill } from "@driftlings/pathsim";
-import { disc, discButton, hungLantern, kitIcon, loadFonts, rig, type FeltColor, type KitIcon } from "../ui/kit";
+import { FELT_HEX, UI_SCALE_EVENT, disc, discButton, hungLantern, kitIcon, loadFonts, rig, skillFeltFor, uiScale, type FeltColor, type KitIcon } from "../ui/kit";
 import { onSettings, settings } from "../ui/settings";
 
 export const SKILL_NAME: Record<Skill, string> = {
@@ -8,26 +8,11 @@ export const SKILL_NAME: Record<Skill, string> = {
   prism: "prism", kite: "kite",
   raft: "raft",
 };
-/** Felt per skill, as in the reference shelf (and a colour-blind-safe set). */
-const FELT: Record<Skill, FeltColor> = {
-  guide: "cream", builder: "sage", basher: "rose", digger: "sky", floater: "sage", climber: "cream", bomber: "pink", wisp: "slate", lantern: "butter",
-  prism: "lilac", kite: "sky",
-  raft: "teal",
-};
-const FELT_SAFE: Record<Skill, FeltColor> = {
-  guide: "butter", builder: "peach", basher: "pink", digger: "sky", floater: "teal", climber: "stone", bomber: "coral", wisp: "lilac", lantern: "gold",
-  prism: "slate", kite: "peach",
-  raft: "sky",
-};
-
-const HEX: Record<FeltColor, string> = {
-  cream: "#f7e4c2", sage: "#8cc860", moss: "#4e9a2c", rose: "#f27c8c", pink: "#ff8cc0", sky: "#58b2f2", lilac: "#a57cf2", butter: "#ffc93c",
-  peach: "#ffa56c", coral: "#ff6e58", teal: "#3ecfc6", stone: "#dcc8b0", slate: "#8c9ed8", gold: "#ffbf2a",
-};
-const feltOf = (s: Skill): FeltColor => (settings().access.colorSafe ? FELT_SAFE : FELT)[s];
-/** A skill's colour (for rings and cursors). */
+/** A skill's felt (ui/kit.ts), in the player's colour set. */
+const feltOf = (s: Skill): FeltColor => skillFeltFor(s, settings().access.colorSafe);
+/** A skill's colour (for rings and cursors): its felt's. */
 export function skillColor(s: Skill): string {
-  return HEX[feltOf(s)];
+  return FELT_HEX[feltOf(s)];
 }
 /** A skill's felt disc and rendered icon, for any screen that shows skills (cards, editor, hub). */
 export const skillFelt = (s: Skill): FeltColor => feltOf(s);
@@ -85,6 +70,8 @@ export class LanternHud {
   private marks = new Map<number, HTMLDivElement>();
   private hintTimer = 0;
   private last: Partial<Record<string, string>> = {};
+  /** Watches the level sign (its name and count set its width): the middle lantern keeps clear of it. */
+  private signWatch = new ResizeObserver(() => this.hangMiddleLantern());
 
   constructor(cb: HudCallbacks) {
     loadFonts();
@@ -103,7 +90,12 @@ export class LanternHud {
     this.world.append(this.curEl, this.targetEl);
     onSettings(() => this.recolour());
     rig(this.el);
-    addEventListener("resize", () => this.fitShelf());
+    const fit = () => {
+      this.fitShelf();
+      this.hangMiddleLantern();
+    };
+    addEventListener("resize", fit);
+    addEventListener(UI_SCALE_EVENT, fit);
   }
 
   setup(o: { world: string; name: string; driftlings: number; quota: number; skills: Partial<Record<Skill, number>>; hint?: string }) {
@@ -114,7 +106,7 @@ export class LanternHud {
       ${hungLantern({ anchor: "beam", left: "16px", drop: 22, size: 44, cls: "l1" })}
       ${hungLantern({ anchor: "beam", left: "520px", drop: 46, size: 38, cls: "l2" })}
       ${hungLantern({ anchor: "beam", right: "12px", drop: 128, size: 42, cls: "l3" })}
-      <div class="sign sp-sign" data-hang="beam" data-eyes="34,-34" data-eye-y="16" data-drop="18" data-sway="0.35">
+      <div class="sign sp-sign" data-hang="beam" data-eyes="42,-42" data-eye-y="20" data-drop="18" data-sway="0.35">
         <div class="hd">
           <div class="tt"><div class="world">${world}</div><div class="name">${o.name}</div></div>
           <div class="clock sp-tag"><span class="t">0:00</span><small class="p"></small></div>
@@ -123,7 +115,7 @@ export class LanternHud {
         <div class="count"></div>
         <i class="sp-bloom sb" aria-hidden="true"></i><i class="sp-sprig sr" aria-hidden="true"></i>
       </div>
-      <div class="perch sp-perch" data-hang="beam" data-eyes="6.5%,93.5%" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
+      <div class="perch sp-perch" data-hang="beam" data-eyes="27,-27" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
         <div class="discs">
           ${discButton({ cls: "b-settings", color: "cream", icon: "gear", title: "Settings (Esc)" })}
           ${discButton({ cls: "b-map", color: "sage", icon: "map", title: "Galaxy map" })}
@@ -222,13 +214,34 @@ export class LanternHud {
     for (const m of this.marks.values()) m.remove();
     this.marks.clear();
     this.el.querySelectorAll(".card-wrap").forEach((c) => c.remove());
+    this.signWatch.disconnect();
+    this.signWatch.observe(this.q(".sign"));
+  }
+
+  /**
+   * The middle lantern hangs in the middle of the gap between the level sign (and the sprig at its
+   * corner) and the button log, and stays out where that gap is too narrow for it: never behind the
+   * sign, never brushing a leaf. (In the HUD's own px, like everything it's placed among.)
+   */
+  private hangMiddleLantern() {
+    const sign = this.el.querySelector<HTMLElement>(":scope > .sign"), perch = this.el.querySelector<HTMLElement>(":scope > .perch");
+    const l2 = this.el.querySelector<HTMLElement>(":scope > .hang-lantern.l2");
+    if (!sign || !perch || !l2) return;
+    // The sprig reaches 44 px past the sign's corner.
+    const from = sign.offsetLeft + sign.offsetWidth + 44, room = perch.offsetLeft - from;
+    const w = parseFloat(l2.style.width) || 38;
+    const fits = room >= w + 32;
+    l2.style.visibility = fits ? "" : "hidden";
+    if (fits) l2.style.left = `${Math.round(from + (room - w) / 2)}px`;
   }
 
   /** Skill discs as big as the screen allows (resize only, never per frame). */
   private fitShelf() {
     const sk = this.el.querySelector<HTMLElement>(".shelf");
     if (!sk) return;
-    const scale = settings().access.uiScale || 1;
+    // The interface size in use (never the saved one: that's capped to the window), so this and
+    // the CSS agree on which layout is up.
+    const scale = uiScale();
     // The release and play-control planks either side take about 330 px; on narrow screens they
     // sit on a row of their own above the deck (lanternHud.css).
     const wide = innerWidth / scale > 1000;
@@ -400,12 +413,19 @@ export class LanternHud {
   /** The results card. Returns it; its empty `.rank-slot` is for the run's ranking (filled later). */
   results(r: { passed: boolean; saved: number; quota: number; total: number; stars: number; score: number; timeText: string; rows: [string, string][]; note: string; best?: boolean }, actions: { retry(): void; next?(): void; map(): void; mapLabel?: string }): HTMLDivElement {
     const title = r.passed ? (r.saved === r.total ? "Everyone's home!" : "Level complete!") : "Not quite…";
-    const star = (on: boolean, i: number) => `<img src="/ui/${on ? "star_on" : "star_off"}.png" alt="${on ? "star" : ""}" style="animation-delay:${0.3 + i * 0.25}s">`;
+    // An earned star shines like the logo's: a pool of light on the felt round it, and a twinkle.
+    const star = (on: boolean, i: number) => `<span class="st${on ? " on" : ""}" style="--d:${0.3 + i * 0.25}s"><img src="/ui/${on ? "star_on" : "star_off"}.png" alt="${on ? "star" : ""}"></span>`;
+    // Each line of the score on its own stitched felt strip, tinted and led by a felt dot in its colour.
+    const dots: FeltColor[] = ["sage", "sky", "lilac", "peach", "pink", "teal"];
+    const rows = r.rows.map(([k, v], i) => {
+      const c = dots[i % dots.length]!;
+      return `<div class="rw" style="--tint:var(--lf-${c})"><i class="dot sp-disc" style="--disc:${disc(c)}"></i><span class="k">${k}</span><span class="v">${v}</span></div>`;
+    }).join("");
     const body = `
       <div class="sub">${r.saved} of ${r.total} home · needed ${r.quota} · ${r.timeText}</div>
-      <div class="stars">${[0, 1, 2].map((i) => star(i < r.stars, i)).join("")}</div>
-      <div class="rows">${r.rows.map(([k, v]) => `<span>${k}</span><span class="v">${v}</span>`).join("")}</div>
-      <div class="total">${r.score.toLocaleString()}${r.best ? " <small>new best!</small>" : ""}</div>
+      <div class="stars${r.passed ? " won" : ""}">${[0, 1, 2].map((i) => star(r.passed && i < r.stars, i)).join("")}${r.passed ? confetti() : ""}</div>
+      <div class="rows">${rows}</div>
+      <div class="total">${r.score.toLocaleString()}${r.best ? ' <small class="best">new best!</small>' : ""}</div>
       <div class="note">${r.note}</div>
       <div class="rank-slot" aria-live="polite"></div>
       <div class="actions">
@@ -414,6 +434,9 @@ export class LanternHud {
         ${actions.next ? `<button class="sp-pill gold glow r-next">Next level ${kitIcon("play", "bi")}</button>` : ""}
       </div>`;
     const wrap = hudCard("results", title, body, this.el);
+    // A bloom on the title sign, and a Driftling peeking over the top of the board.
+    wrap.querySelector(".title")!.insertAdjacentHTML("beforeend", '<i class="sp-bloom" aria-hidden="true"></i>');
+    wrap.querySelector(".board")!.insertAdjacentHTML("beforeend", '<i class="sp-plush peek" aria-hidden="true"></i>');
     (wrap.querySelector(".r-retry") as HTMLButtonElement).onclick = () => {
       wrap.remove();
       actions.retry();
@@ -421,14 +444,35 @@ export class LanternHud {
     (wrap.querySelector(".r-map") as HTMLButtonElement).onclick = () => actions.map();
     const nx = wrap.querySelector(".r-next") as HTMLButtonElement | null;
     if (nx && actions.next) nx.onclick = () => actions.next!();
-    (nx ?? (wrap.querySelector(".r-retry") as HTMLButtonElement)).focus();
+    (nx ?? (wrap.querySelector(".r-retry") as HTMLButtonElement)).focus({ preventScroll: true });
     return wrap;
   }
 }
 
 /**
+ * Felt confetti for a level passed: bits of the palette (dots, strips and little stars) thrown up
+ * from behind the stars as they land, drifting down and away. The same throw every time.
+ */
+function confetti(n = 26): string {
+  const cols = ["rose", "butter", "sky", "sage", "lilac", "peach", "teal", "pink", "coral"];
+  const shapes = ["dot", "strip", "star", "dot", "strip"];
+  let bits = "";
+  for (let i = 0; i < n; i++) {
+    // All the way round, in a wide flat oval (the card is wider than the room above the stars):
+    // higher up than down, and some only a little way out.
+    const a = Math.PI * 2 * ((((i * 11) % n) + 0.5) / n);
+    const far = 0.45 + 0.55 * (((i * 37) % 23) / 22);
+    const x = Math.round(Math.cos(a) * 235 * far), y = Math.round(Math.sin(a) * (Math.sin(a) < 0 ? 66 : 38) * far - 6);
+    const r = (i % 2 ? 1 : -1) * (90 + ((i * 53) % 220));
+    bits += `<i class="${shapes[i % shapes.length]}" style="--c:var(--lf-${cols[i % cols.length]});--x:${x}px;--y:${y}px;--r:${r}deg;--d:${(0.85 + ((i * 3) % 11) * 0.035).toFixed(2)}s"></i>`;
+  }
+  return `<span class="confetti" aria-hidden="true">${bits}</span>`;
+}
+
+/**
  * A card over the level (results, intro, pause): a felt board under a wooden title sign, hung on
  * two ropes from the HUD's log beam (ui/hang.ts ties them on). Returns the overlay (`.card-wrap`).
+ * A card is never taller than the room under the beam: its words scroll in the board's `.fold`.
  */
 export function hudCard(cls: string, title: string, body: string, parent: Element = document.querySelector(".lh") ?? document.body): HTMLDivElement {
   const wrap = document.createElement("div");
@@ -438,6 +482,18 @@ export function hudCard(cls: string, title: string, body: string, parent: Elemen
       <div class="title sp-sign">${title}</div>
       <div class="board sp-panel">${body}</div>
     </div>`;
+  // The words go in a fold that scrolls when the card is taller than the screen (a felt arrow
+  // at its foot while there's more below); the buttons under them (a row of `.actions`, the
+  // `.tiny` line) stay in sight. A column of buttons is the card's content (the pause menu), so
+  // it folds with the words.
+  const board = wrap.querySelector(".board")!;
+  const fold = document.createElement("div");
+  fold.className = "fold";
+  fold.append(...board.childNodes);
+  const more = document.createElement("i");
+  more.className = "more";
+  more.setAttribute("aria-hidden", "true");
+  board.append(fold, more, ...fold.querySelectorAll(":scope > .actions:not(.col), :scope > .tiny"));
   parent.appendChild(wrap);
   return wrap;
 }

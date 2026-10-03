@@ -60,6 +60,8 @@ PAL = {
     "cream": "#fbe5bd", "sage": "#86cc3e", "moss": "#3f9a22", "rose": "#ff5d7a", "pink": "#ff6fc4",
     "sky": "#3eabff", "lilac": "#a65cf2", "butter": "#ffcc22", "peach": "#ff9a45", "coral": "#ff5638",
     "teal": "#14c9b8", "stone": "#e6d0ae", "slate": "#6c78f0", "gold": "#ffbe12",
+    # Felt-only: a deep blue so each of the twelve skills has a felt of its own (the kite's).
+    "cobalt": "#2f66e0",
 }
 # Felt reads lighter than its swatch under the key light: a touch deeper so it lands on the token.
 DEEPEN = {"cream": 0.0, "stone": 0.02}

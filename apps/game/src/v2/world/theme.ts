@@ -101,7 +101,11 @@ export const THEMES: Record<ThemeId, Theme> = {
   meadow: {
     id: "meadow", name: "The Meadow", tod: 0.42,
     sky: { dusk: { zen: "#2a2070", mid: "#b05ab0", hor: "#ff8a6a" }, day: { zen: "#b09ae0", mid: "#ffbc96", hor: "#ffe2b0" }, below: "#e0b4b4",
-      noon: { zen: "#3f7ff0", mid: "#93bdfb", hor: "#fff1d6", below: "#b9cff5", fog: "#d9e6fb", cloudLit: "#fffaf2", cloudShade: "#a9bdf0", sun: "#fff2dc" } },
+      // A clear, joyful blue (the title island): no warm horizon, which would mix with the blue to
+      // grey, and deep enough that the tone mapping's paling of bright colours still leaves it blue.
+      // Looking down, the "sky" is the cloud sea: blue gaps (`below`, and `hor` near the horizon)
+      // between soft white clouds, their shade a sky blue rather than violet, which greys them.
+      noon: { zen: "#1f50e6", mid: "#2f86ff", hor: "#3a9bff", below: "#1f6cff", fog: "#5aa4ff", cloudLit: "#ffffff", cloudShade: "#7fb2ff", sun: "#fff2dc" } },
     hemi: ["#ffe2c4", "#6e4a8a"], hemiK: 0.9, sunK: 1.2, sunColor: "#ffb870", night: false,
     colors: MEADOW_COLORS, stoneMoss: 0.85, trees: "oak", rockTint: "#ffffff", mushroomGlow: 0,
     butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 0.8, grassGlow: 0, grassK: 1, pathDirt: 1, cliffStone: 1, flowerK: 2.2, flowerSize: 1.7, flowerTint: { bell_blue: "#f08cb4" },

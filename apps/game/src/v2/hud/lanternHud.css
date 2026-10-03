@@ -1,6 +1,8 @@
 /* The in-game HUD (docs/art/ref/ui-hud-lantern-felt.png): a log beam with lanterns, the level sign
    and the four main discs hung from it (ui/hang.ts), the skill shelf at the bottom. */
-.lh { position: fixed; inset: 0; pointer-events: none; zoom: var(--lf-ui-scale); font-family: var(--lf-title); color: var(--lf-ink); }
+/* Its zoom, --lh-k: the interface size, times --lh-fit on a window smaller than any layout is
+   made for (lanternHud.ts fit). */
+.lh { --lh-k: calc(var(--lf-ui-scale) * var(--lh-fit, 1)); position: fixed; inset: 0; pointer-events: none; zoom: var(--lh-k); font-family: var(--lf-title); color: var(--lf-ink); }
 .lh-world { position: fixed; inset: 0; pointer-events: none; font-family: var(--lf-title); }
 .lh > *, .lh-world > * { pointer-events: auto; }
 .lh .passive, .lh .passive *, .lh-world .passive, .lh-world .passive * { pointer-events: none; }
@@ -20,6 +22,10 @@
    the card hangs right where it is. */
 .lh .hang-lantern.l2 { transition: opacity 0.3s; }
 .lh:has(.card-wrap) > .hang-lantern.l2 { opacity: 0; }
+/* A top board a card's ropes would come down across is taken in while the card is up
+   (lanternHud.ts clearForCards). */
+.lh > :is(.sign, .perch) { transition: opacity 0.3s, visibility 0.3s; }
+.lh > .taken-in { opacity: 0; visibility: hidden; }
 
 /* The level sign. */
 .lh .sign { position: absolute; top: 40px; left: 64px; min-width: 280px; max-width: 520px; padding: 20px 20px 12px 24px; pointer-events: none; z-index: 3; }
@@ -37,7 +43,11 @@
 .lh .sign .count .sub { margin-left: auto; font-family: var(--lf-body); font-size: 13px; font-weight: 800; color: var(--lf-ink-2); }
 .lh .sign .count .ok { color: var(--lf-ok); }
 .lh .sign .sb { left: -58px; bottom: -48px; width: 104px; z-index: 4; }
-.lh .sign .sr { right: -34px; top: -8px; width: 66px; rotate: -24deg; z-index: 4; }
+/* The sprig sprouts from the top right corner, just outside the right rope's eyelet (never over it). */
+.lh .sign .sr { right: -44px; top: 4px; width: 58px; rotate: -16deg; z-index: 4; }
+/* Left off when the button log hangs close by (lanternHud.ts fit), or a card's rope comes down
+   just past it (clearForCards). */
+.lh .sign:is(.snug, .bare) .sr { display: none; }
 
 /* The four main discs on a short log, hung from the beam. The log runs on 44 px past the discs at
    each end, and the ropes are tied round those bare ends (data-eyes "27,-27"; a wrap is about
@@ -50,7 +60,7 @@
 /* Three planks in a row: release (left), the skills deck (the mockup's shelf), play controls. */
 /* Over the top boards (z 4): on a cramped screen the tip and the status line above the shelf may
    reach them, and they go over the wood, never under it. */
-.lh .shelf { --sd: 112px; position: absolute; z-index: 4; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 14px; max-width: calc(100vw / var(--lf-ui-scale) - 12px); }
+.lh .shelf { --sd: 112px; position: absolute; z-index: 4; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 14px; max-width: calc(100vw / var(--lh-k) - 12px); }
 .lh .shelf .plank { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .lh .deck { position: relative; padding: 16px 34px 14px; }
 .lh .side { position: relative; padding: 12px 18px 16px; margin-bottom: 4px; }
@@ -96,7 +106,7 @@
 .lh .ctl .kd { width: 50px; height: 50px; }
 
 /* Guidance above the shelf: the status plaque (what the armed skill will do) and the tip. */
-.lh .shelf .over { position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw / var(--lf-ui-scale) - 32px); }
+.lh .shelf .over { position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw / var(--lh-k) - 32px); }
 .lh .plaque, .lh .hint { font-weight: 600; font-size: 17px; color: var(--lf-ink-strong); padding: 6px 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; transition: opacity 0.25s; }
 .lh .plaque.no { color: #fff; text-shadow: 0 1px 2px rgba(110, 30, 30, 0.55); }
 .lh .plaque.ok { color: #fff; text-shadow: 0 1px 2px rgba(30, 70, 20, 0.55); }
@@ -204,16 +214,18 @@
 
    The top, `data-top`: `wide` is the sign and the log as above. `small`: smaller heads and discs,
    when the full-size boards would meet (an upright tablet). */
-.lh:is([data-top="small"], [data-top="tight"], [data-top="stack"]) .sign { left: 40px; min-width: 0; max-width: 360px; padding: 18px 16px 10px 18px; }
-.lh:is([data-top="small"], [data-top="tight"], [data-top="stack"]) .sign .name { font-size: 25px; }
-.lh:is([data-top="small"], [data-top="tight"], [data-top="stack"]) .sign .faces { grid-template-columns: repeat(var(--per, 6), minmax(0, 30px)); }
-.lh:is([data-top="small"], [data-top="tight"], [data-top="stack"]) .sign .faces .sp-head { width: calc(100% + 4px); }
+.lh:not([data-top="wide"]) .sign { left: 40px; min-width: 0; max-width: 360px; padding: 18px 16px 10px 18px; }
+.lh:not([data-top="wide"]) .sign .name { font-size: 25px; }
+.lh:not([data-top="wide"]) .sign .faces { grid-template-columns: repeat(var(--per, 6), minmax(0, 30px)); }
+.lh:not([data-top="wide"]) .sign .faces .sp-head { width: calc(100% + 4px); }
 .lh[data-top="small"] .perch { --kd: 72px; }
 /* `tight`: the log smaller still and in the corner, where the right lantern was. */
 .lh.lh[data-top="tight"] .perch { --kd: 52px; right: 14px; }
 .lh[data-top="tight"] > .hang-lantern.l3 { display: none; }
 /* The sign sits further left in these: the left lantern goes small, at the very edge, clear of it. */
-.lh:is([data-top="small"], [data-top="tight"], [data-top="stack"]) > .hang-lantern.l1 { left: 4px !important; width: 32px !important; }
+.lh:not([data-top="wide"]) > .hang-lantern.l1 { left: 4px !important; width: 32px !important; }
+/* …and the sign's flowers tuck in from the screen's edge. */
+.lh:not([data-top="wide"]) .sign .sb { left: -36px; }
 /* `stack` (a phone held upright): the sign centred, and the log hung under it on two short ropes
    from eyelets near its foot (the sign is an anchor too), centred as well; small lanterns either
    side of the sign. */
@@ -221,10 +233,19 @@
 .lh[data-top="stack"] .sign :is(.sb, .sr) { display: none; }
 .lh[data-top="stack"] .perch { --kd: 62px; --hang-on: hud-sign; --hang-drop: 34; left: 0; right: 0; margin-inline: auto; }
 .lh[data-top="stack"] > .hang-lantern.l3 { right: 4px !important; width: 32px !important; --hang-drop: 22; }
+/* `mini` (a small phone on its side, where nothing fits beside the sign and there's no height to
+   hang the log under it): the log as small as it goes in the corner, no lanterns at the sides, and
+   the sign takes the room that's left, its name cut short if it must be. */
+.lh.lh[data-top="mini"] .perch { --kd: 46px; right: 10px; }
+.lh[data-top="mini"] > .hang-lantern:is(.l1, .l3) { display: none; }
+.lh[data-top="mini"] .sign { left: 12px; max-width: calc(100% - (4 * (46px - 6px) + 6px + 88px) - 10px - 12px - 24px); }
+.lh.lh[data-top="mini"] .sign .sb { left: -10px; }
+.lh[data-top="mini"] .sign .tt { min-width: 0; }
+.lh[data-top="mini"] .sign .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* The shelf, `data-shelf`: `row` is release, skills and play controls side by side, as above.
    `tiered` (an upright tablet or phone): the two end planks on a row of their own over the skills. */
-.lh .shelf[data-shelf="tiered"] { flex-wrap: wrap; justify-content: space-between; width: calc(100vw / var(--lf-ui-scale) - 16px); gap: 6px 10px; }
+.lh .shelf[data-shelf="tiered"] { flex-wrap: wrap; justify-content: space-between; width: calc(100vw / var(--lh-k) - 16px); gap: 6px 10px; }
 .lh .shelf[data-shelf="tiered"] .deck { order: 3; flex-basis: 100%; display: flex; justify-content: center; padding: 14px 18px 12px; }
 .lh .shelf[data-shelf="tiered"] .side { margin-bottom: 0; }
 /* The deck runs the full width there, under the end planks: no room for its flowers, and its

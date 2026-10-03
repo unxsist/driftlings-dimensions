@@ -2,7 +2,7 @@ import "./lantern.css";
 import "./sprites.css";
 import type { Skill } from "@driftlings/pathsim";
 import { ensureAppliqueDefs } from "./icons";
-export { hangOn, lantern as hungLantern, rig, checkRigging, type HangOpts, type Rigging } from "./hang";
+export { hangOn, lantern as hungLantern, rig, checkRigging, ropeXs, type HangOpts, type Rigging } from "./hang";
 
 /**
  * Shared pieces of the lantern-lit felt UI: fonts, rendered icons and felt discs, the hanging

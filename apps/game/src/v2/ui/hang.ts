@@ -75,6 +75,8 @@ export interface Rigging {
 }
 
 const PART = "hang-part";
+/** Where the eyelets go when a hanger doesn't say. */
+const EYES = "18%,82%";
 
 /** Parse one eyelet position against a width. */
 function eyeX(spec: string, w: number): number {
@@ -82,6 +84,14 @@ function eyeX(spec: string, w: number): number {
   if (t.endsWith("%")) return (parseFloat(t) / 100) * w;
   const v = parseFloat(t);
   return v < 0 || Object.is(v, -0) ? w + v : v;
+}
+
+/**
+ * Where a hanger's ropes come down: their x in its offset parent's px, from its layout box (no
+ * sway, no entry animation), for layout code that keeps other things out of their way.
+ */
+export function ropeXs(el: HTMLElement): number[] {
+  return (el.dataset.eyes ?? EYES).split(",").map((spec) => el.offsetLeft + eyeX(spec, el.offsetWidth));
 }
 
 let seed = 1;
@@ -162,7 +172,7 @@ export function rig(root: HTMLElement): Rigging {
       const ey = el.dataset.eyeY ?? "10";
       const eyY = ey.endsWith("%") ? (parseFloat(ey) / 100) * el.offsetHeight : Number(ey);
       const tie = ar.top + ar.height * Number(a.dataset.tie ?? 0.5);
-      const ropes = (el.dataset.eyes ?? "18%,82%").split(",").map((spec) => {
+      const ropes = (el.dataset.eyes ?? EYES).split(",").map((spec) => {
         const x = eyeX(spec, w);
         const sx = r.left + x * s;
         // The rope rises straight up to the anchor; where the anchor is narrower, it angles in.
@@ -219,12 +229,20 @@ export function rig(root: HTMLElement): Rigging {
         p.el.classList.add("hang-sways");
       } else p.el.classList.remove("hang-sways");
     }
+    // (Our own parts coming and going isn't news.)
+    mo.takeRecords();
   }
 
-  // New hangers (a card, a rebuilt HUD) and anchors: redraw.
+  // New hangers (a card, a rebuilt HUD) and anchors: redraw. So too when something else wipes a
+  // hanger's ropes (its contents replaced with innerHTML, as a status board's are).
+  const HUNG = "[data-hang],[data-anchor]";
   const mo = new MutationObserver((list) => {
-    for (const m of list) for (const n of [...m.addedNodes, ...m.removedNodes]) {
-      if (n instanceof HTMLElement && !n.classList.contains(PART) && (n.matches("[data-hang],[data-anchor]") || n.querySelector("[data-hang],[data-anchor]"))) return schedule();
+    for (const m of list) {
+      for (const n of m.addedNodes) if (n instanceof HTMLElement && !n.classList.contains(PART) && (n.matches(HUNG) || n.querySelector(HUNG))) return schedule();
+      for (const n of m.removedNodes) {
+        if (!(n instanceof HTMLElement)) continue;
+        if (n.classList.contains(PART) ? (m.target as Element).isConnected : n.matches(HUNG) || n.querySelector(HUNG)) return schedule();
+      }
     }
   });
   mo.observe(root, { childList: true, subtree: true });

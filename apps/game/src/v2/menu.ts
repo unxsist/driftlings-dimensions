@@ -10,7 +10,7 @@ import { DriftlingParade } from "./actors/driftlings";
 import { PathView } from "./path/pathView";
 import { levelNames, loadLevel } from "./path/levelWorld";
 import { stageLevel } from "./path/stage";
-import { headImg, kitIcon, loadFonts, uiScale, type FeltColor, type KitIcon } from "./ui/kit";
+import { UI_SCALE_EVENT, headImg, kitIcon, loadFonts, uiScale, type FeltColor, type KitIcon } from "./ui/kit";
 import { openSettings } from "./ui/settingsPanel";
 import { bindSettings } from "./ui/applySettings";
 import { settings } from "./ui/settings";
@@ -184,6 +184,7 @@ function fitMenu() {
 }
 fitMenu();
 addEventListener("resize", fitMenu);
+addEventListener(UI_SCALE_EVENT, fitMenu);
 void document.fonts?.ready.then(fitMenu);
 tagOf("play")!.focus();
 // Arrow keys walk the tags.

@@ -1,8 +1,6 @@
 /* The in-game HUD (docs/art/ref/ui-hud-lantern-felt.png): a log beam with lanterns, the level sign
    and the four main discs hung from it (ui/hang.ts), the skill shelf at the bottom. */
-/* Its zoom, --lh-k: the interface size, times --lh-fit on a window smaller than any layout is
-   made for (lanternHud.ts fit). */
-.lh { --lh-k: calc(var(--lf-ui-scale) * var(--lh-fit, 1)); position: fixed; inset: 0; pointer-events: none; zoom: var(--lh-k); font-family: var(--lf-title); color: var(--lf-ink); }
+.lh { position: fixed; inset: 0; pointer-events: none; zoom: var(--lf-ui-scale); font-family: var(--lf-title); color: var(--lf-ink); }
 .lh-world { position: fixed; inset: 0; pointer-events: none; font-family: var(--lf-title); }
 .lh > *, .lh-world > * { pointer-events: auto; }
 .lh .passive, .lh .passive *, .lh-world .passive, .lh-world .passive * { pointer-events: none; }
@@ -17,15 +15,7 @@
 /* The log beam across the top (an anchor: everything at the top hangs from it). */
 .lh .beam { position: absolute; top: -16px; left: -24px; right: -24px; pointer-events: none; z-index: 1; }
 
-/* Lanterns: only ever from the beam. The middle one hangs in the gap between the sign and the
-   button log (lanternHud.ts fit places it, or leaves it out), and goes out while a card is up:
-   the card hangs right where it is. */
-.lh .hang-lantern.l2 { transition: opacity 0.3s; }
-.lh:has(.card-wrap) > .hang-lantern.l2 { opacity: 0; }
-/* A top board a card's ropes would come down across is taken in while the card is up
-   (lanternHud.ts clearForCards). */
-.lh > :is(.sign, .perch) { transition: opacity 0.3s, visibility 0.3s; }
-.lh > .taken-in { opacity: 0; visibility: hidden; }
+/* Lanterns: only ever from the beam. */
 
 /* The level sign. */
 .lh .sign { position: absolute; top: 40px; left: 64px; min-width: 280px; max-width: 520px; padding: 20px 20px 12px 24px; pointer-events: none; z-index: 3; }
@@ -45,36 +35,29 @@
 .lh .sign .sb { left: -58px; bottom: -48px; width: 104px; z-index: 4; }
 /* The sprig sprouts from the top right corner, just outside the right rope's eyelet (never over it). */
 .lh .sign .sr { right: -44px; top: 4px; width: 58px; rotate: -16deg; z-index: 4; }
-/* Left off when the button log hangs close by (lanternHud.ts fit), or a card's rope comes down
-   just past it (clearForCards). */
-.lh .sign:is(.snug, .bare) .sr { display: none; }
 
 /* The four main discs on a short log, hung from the beam. The log runs on 44 px past the discs at
    each end, and the ropes are tied round those bare ends (data-eyes "27,-27"; a wrap is about
    21 px wide), so at any disc size (--kd) no rope ever comes down through a button. */
-.lh .perch { --kd: 98px; position: absolute; top: 104px; right: 68px; width: calc(4 * (var(--kd) - 6px) + 6px + 88px); z-index: 3; }
+.lh .perch { --kd: 98px; position: absolute; top: 104px; right: 60px; width: calc(4 * (var(--kd) - 6px) + 6px + 88px); z-index: 3; }
 .lh .perch .discs { position: absolute; left: 50%; bottom: 18%; translate: -50% 0; display: flex; gap: 0; }
 .lh .perch .kd { width: var(--kd); height: var(--kd); margin: 0 -3px; }
 
 /* The skill shelf. */
 /* Three planks in a row: release (left), the skills deck (the mockup's shelf), play controls. */
-/* Over the top boards (z 4): on a cramped screen the tip and the status line above the shelf may
-   reach them, and they go over the wood, never under it. */
-.lh .shelf { --sd: 112px; position: absolute; z-index: 4; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 14px; max-width: calc(100vw / var(--lh-k) - 12px); }
+.lh .shelf { --sd: 112px; position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 14px; max-width: calc(100vw / var(--lf-ui-scale) - 12px); }
 .lh .shelf .plank { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .lh .deck { position: relative; padding: 16px 34px 14px; }
 .lh .side { position: relative; padding: 12px 18px 16px; margin-bottom: 4px; }
 .lh .side .plank { border-image-width: 22px 26px; }
-.lh .deck > .sp-bloom.l { left: -34px; bottom: 26%; width: 66px; z-index: 2; scale: -1 1; }
+.lh .deck > .sp-bloom.l { left: -40px; bottom: 26%; width: 92px; z-index: 2; scale: -1 1; }
 .lh .deck > .sp-sprig.r { right: -36px; top: -16px; width: 80px; z-index: 2; rotate: -20deg; }
 .lh .shelf .skills { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 14px; }
-/* More skills than fit in one row (a phone): rows of --per (lanternHud.ts fit), the last centred. */
-.lh .shelf.rows .skills { flex-wrap: wrap; justify-content: center; row-gap: 4px; width: calc(var(--per) * var(--sd) + (var(--per) - 1) * 14px); }
 .lh .skill { position: relative; display: flex; flex-direction: column; align-items: center; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .lh .skill .patch { position: relative; width: var(--sd); height: var(--sd); border: 0; padding: 0; cursor: pointer; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.25s; }
 .lh .skill .patch .sp-ic { inset: 14%; width: 72%; height: 72%; }
 .lh .skill .patch .sp-ring { opacity: 0; transition: opacity 0.2s; }
-.lh .skill .tag { margin-top: calc(var(--sd) * -0.14); margin-bottom: -6px; z-index: 2; min-width: min(50px, var(--sd)); font-weight: 600; font-size: 21px; text-align: center; color: var(--lf-ink-strong); }
+.lh .skill .tag { margin-top: calc(var(--sd) * -0.14); margin-bottom: -6px; z-index: 2; min-width: 50px; font-weight: 600; font-size: 21px; text-align: center; color: var(--lf-ink-strong); }
 .lh .skill .key { opacity: 0; transition: opacity 0.18s; }
 .lh .skill:hover .key, .lh .shelf:focus-within .key { opacity: 1; }
 .lh .skill .key { position: absolute; top: 0; left: 0; z-index: 3; width: 20px; height: 20px; border-radius: 6px; font-family: var(--lf-body); font-size: 11.5px; font-weight: 800; line-height: 20px; text-align: center; color: var(--lf-ink-3);
@@ -106,7 +89,7 @@
 .lh .ctl .kd { width: 50px; height: 50px; }
 
 /* Guidance above the shelf: the status plaque (what the armed skill will do) and the tip. */
-.lh .shelf .over { position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw / var(--lh-k) - 32px); }
+.lh .shelf .over { position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw / var(--lf-ui-scale) - 32px); }
 .lh .plaque, .lh .hint { font-weight: 600; font-size: 17px; color: var(--lf-ink-strong); padding: 6px 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; transition: opacity 0.25s; }
 .lh .plaque.no { color: #fff; text-shadow: 0 1px 2px rgba(110, 30, 30, 0.55); }
 .lh .plaque.ok { color: #fff; text-shadow: 0 1px 2px rgba(30, 70, 20, 0.55); }
@@ -142,12 +125,11 @@
 @keyframes lh-fade { from { opacity: 0; } }
 /* While a card is up, the HUD under it steps aside: the level waits, so its sign, buttons and
    shelf have nothing to do, and the card has the room to itself at every size (nothing peeks out
-   round it, or through a demo's window). The beam and its lanterns stay, so the card still hangs
-   from something. On a phone the card fills the width, and the long lantern at the beam's right
-   end would hang over its corner, so that one goes too. */
-.lh > :is(.sign, .perch, .shelf, .banner), .lh > .hang-lantern.l3 { transition: opacity 0.3s, visibility 0.3s; }
-.lh:has(> .card-wrap:not(.closing)) > :is(.sign, .perch, .shelf, .banner) { visibility: hidden; opacity: 0; }
-@media (max-width: 700px) { .lh:has(> .card-wrap:not(.closing)) > .hang-lantern.l3 { visibility: hidden; opacity: 0; } }
+   round it, or through a demo's window). The beam and the lanterns at its ends stay, so the card
+   still hangs from something; the middle lantern goes out, as the card hangs right where it is
+   (its ropes would run through it). */
+.lh > :is(.sign, .perch, .shelf, .banner, .hang-lantern.l2) { transition: opacity 0.3s, visibility 0.3s; }
+.lh:has(> .card-wrap:not(.closing)) > :is(.sign, .perch, .shelf, .banner, .hang-lantern.l2) { visibility: hidden; opacity: 0; }
 /* A card never runs off the screen: it is at most as tall as the room under the beam (the
    overlay's one grid cell), its words scroll in the board's `.fold` and its buttons stay in sight
    under them. The overlay is a size container, so the card's queries below measure the room in
@@ -196,6 +178,31 @@
 .lh .card .stars .on:nth-child(3)::after { right: -20%; top: 30%; width: 28%; }
 :root.lf-still .lh .card .stars img, :root.lf-still .lh .card .stars .on::before { animation: none; }
 :root.lf-still .lh .card .stars .on::after { animation: none; opacity: 1; }
+/* A level passed: a glory of slow gold rays behind the stars, and felt confetti thrown up as they
+   land (lanternHud.ts confetti), falling away. Kept inside the card's fold, never clipped by it. */
+.lh .card .stars.won { position: relative; isolation: isolate; }
+.lh .card .stars.won::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 56%; width: 470px; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(rgba(255, 168, 30, 0.62) 0deg 6deg, rgba(255, 110, 120, 0.3) 6deg 8deg, rgba(255, 200, 80, 0) 8deg 15deg);
+  mask-image: radial-gradient(closest-side, #000 20%, rgba(0, 0, 0, 0.6) 46%, transparent 74%);
+  transform: translate(-50%, -50%) scale(1, 0.42); animation: lh-glory-in 1.1s ease-out 0.35s backwards, lh-glory 90s linear 1.5s infinite; }
+@keyframes lh-glory-in { from { opacity: 0; transform: translate(-50%, -50%) scale(0.3, 0.12); } }
+@keyframes lh-glory { to { transform: translate(-50%, -50%) scale(1, 0.42) rotate(360deg); } }
+.lh .card .stars .confetti { position: absolute; left: 50%; top: 58%; width: 0; height: 0; z-index: 2; pointer-events: none; }
+.lh .card .stars .confetti i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--c); opacity: 0;
+  box-shadow: inset 0 -2px 2px rgba(70, 35, 20, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.55); animation: lh-confetti 3s cubic-bezier(0.2, 0.75, 0.35, 1) var(--d) both; }
+.lh .card .stars .confetti i.strip { left: -5px; top: -10px; width: 9px; height: 20px; border-radius: 4px; }
+.lh .card .stars .confetti i.star { left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 2px; box-shadow: inset 0 -3px 3px rgba(70, 35, 20, 0.25);
+  clip-path: polygon(50% 0, 62% 34%, 98% 36%, 69% 58%, 80% 94%, 50% 73%, 20% 94%, 31% 58%, 2% 36%, 38% 34%); }
+@keyframes lh-confetti {
+  0% { opacity: 0; transform: translate(0, 10px) scale(0.3) rotate(0deg); }
+  8% { opacity: 1; }
+  38% { transform: translate(var(--x), var(--y)) scale(1) rotate(var(--r)); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(var(--x) * 1.1), calc(var(--y) + 110px)) scale(0.9) rotate(calc(var(--r) * 2)); }
+}
+:root.lf-still .lh .card .stars.won::before { animation: none; }
+:root.lf-still .lh .card .stars .confetti { display: none; }
+@media (prefers-reduced-motion: reduce) { .lh .card .stars.won::before { animation: none; } .lh .card .stars .confetti { display: none; } }
 /* The score, a line per stitched felt strip, each tinted with and led by a felt dot of its own colour. */
 .lh .card .rows { display: grid; gap: 5px; margin: 8px auto 4px; max-width: 380px; text-align: left; }
 .lh .card .rows .rw { --tint: var(--lf-sage); display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 36px; padding: 2px 16px 2px 9px; border-radius: 18px;
@@ -244,10 +251,6 @@
 .lh .card .actions.col button .bi { width: 34px; height: 34px; margin-right: 6px; }
 :root.lf-still .lh .card-wrap, :root.lf-still .lh .card { animation: none; }
 
-/* The room for a card. A phone on its side: the card tucks in just under the beam, between the
-   lanterns at its ends. A phone: the overlay's sides close in. */
-@media (max-height: 520px) { .lh .card-wrap { padding: 58px 64px 6px; } }
-@media (max-width: 480px) { .lh .card-wrap { padding-inline: 10px; } }
 /* A short room (a laptop at 720 px, a big interface size): the cards draw in a little. */
 @container (max-height: 700px) {
   .lh .card .board { padding-top: 16px; }
@@ -279,46 +282,11 @@
   .lh .card .actions { margin-top: 10px; }
   .lh .card .actions button { min-height: 50px; }
 }
-/* A phone on its side: smaller signs, a thinner felt rim, the pause menu's buttons two by two. */
-@container (max-height: 420px) {
-  .lh .card .title { font-size: 22px; margin-bottom: -14px; padding-inline: 18px; }
-  .lh .card .board { --rim: 24px; border-width: var(--rim); border-image-width: var(--rim); padding: 8px 10px 2px; }
-  .lh .card .board > .more::before { width: 24px; height: 24px; left: -12px; top: -19px; }
-  .lh .card .actions { margin-top: 6px; }
-  .lh .card .actions button { min-height: 46px; font-size: 17px; }
-  .lh .card-wrap.pause .card { width: min(660px, 100%); }
-  .lh .card .actions.col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; margin: 8px 0 4px; }
-  .lh .card .actions.col button { width: 100%; font-size: 18px; }
-  .lh .card .actions.col button:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 5px); }
-  .lh .card .stars .st { --s: 50px; }
-  .lh .card .stars .st:nth-child(2) { --s: 64px; margin-bottom: 6px; }
-  .lh .card .total { font-size: 30px; margin-top: 4px; }
-  .lh .card .title > .sp-bloom { left: -34px; bottom: -22px; width: 64px; }
-}
-/* …and the results card wider, its stars and total beside the score, its buttons on one row. */
-@container (max-height: 420px) and (min-width: 600px) {
-  .lh .card-wrap.results .card { width: min(720px, 100%); }
-  .lh .card-wrap.results .fold { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; align-content: center; }
-  .lh .card-wrap.results .fold > * { grid-column: 1; }
-  .lh .card-wrap.results .fold > .rows { grid-area: 1 / 2 / span 4; align-self: center; width: 100%; margin: 0; }
-  .lh .card-wrap.results .fold > .rank-slot { grid-column: 1 / -1; }
-}
-/* A phone: the felt reaches almost to the board's rim, so the pills keep their width. */
-@container (max-width: 440px) {
-  .lh .card .board { padding-inline: 4px; }
-  .lh .card .title { font-size: 26px; padding-inline: 20px; }
-  .lh .card .actions.col button { padding-left: 10px; font-size: 19px; }
-  .lh .card .actions.col button .bi { margin-right: 0; }
-  .lh .card .board > .sp-plush.peek { --pw: 46px; }
-  .lh .card .title > .sp-bloom { left: -40px; bottom: -26px; width: 62px; }
-}
-
 /* Narrow screens (tablet portrait): smaller top boards, no middle lantern. */
 @media (max-width: 960px) {
   .lh .sign { left: 40px; min-width: 250px; max-width: 360px; }
   .lh .sign .name { font-size: 25px; }
-  .lh .perch { right: 34px; width: 320px; top: 104px; }
-  .lh .perch .kd { width: 62px; height: 62px; }
+  .lh .perch { --kd: 62px; right: 34px; top: 104px; }
   .lh .hang-lantern.l2 { display: none; }
 }
 @media (max-width: 720px) {
@@ -341,80 +309,34 @@
 .lh .card .rank-list .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lh .card .rank-list .sc { font-family: var(--lf-title); font-weight: 600; color: var(--lf-ink-3); font-variant-numeric: tabular-nums; }
 
+/* A smaller window (a 1024 px tablet on its side): smaller discs, so the log (wider than they are, for
+   its bare ends) stays clear of a long level sign. */
+@media (max-width: 1100px) { .lh .perch { --kd: 84px; } }
+/* Narrow screens (an upright tablet): release and play controls on a row above the deck, smaller
+   heads on the sign, smaller corner discs. */
+@media (max-width: 1000px) {
+  .lh .shelf { flex-wrap: wrap; justify-content: space-between; width: calc(100vw / var(--lf-ui-scale) - 16px); gap: 6px 10px; }
+  .lh .deck { order: 3; flex-basis: 100%; display: flex; justify-content: center; padding: 14px 18px 12px; }
+  .lh .side { margin-bottom: 0; }
+  .lh .sign { left: 40px; min-width: 0; padding: 18px 16px 10px 18px; }
+  .lh .sign .faces { grid-template-columns: repeat(var(--per, 6), 30px); }
+  .lh .sign .faces .sp-head { width: 34px; }
+  .lh .perch { --kd: 72px; right: 34px; top: 96px; }
+  /* The sign sits further left: the left lantern goes small, at the very edge, clear of it, and
+     the sign's flowers tuck in from the screen's edge. */
+  .lh > .hang-lantern.l1 { left: 4px !important; width: 32px !important; }
+  .lh .sign .sb { left: -36px; }
+  /* The deck runs the full width, under the end planks: no room for its flowers, and its leaves
+     tuck in at the corner, on screen. */
+  .lh .deck > .sp-bloom.l { display: none; }
+  .lh .deck > .sp-sprig.r { right: -6px; top: -18px; width: 62px; }
+}
+
 /* The sign, compact like the mockup's: the name, the heads, and the count in one line under them. */
 .lh .sign .world { font-size: 11px; }
 .lh .sign .count { margin-top: 2px; font-size: 15px; }
 .lh .sign .count b { font-size: 19px; }
 .lh .sign { padding-bottom: 8px; }
-
-/* The HUD's layouts. lanternHud.ts fit() picks them from the room in the UI's own px (the window
-   over the interface size in use), the same numbers it sizes the skill discs with, so the two
-   always agree (a width media query doesn't know the interface size).
-
-   The top, `data-top`: `wide` is the sign and the log as above. `small`: smaller heads and discs,
-   when the full-size boards would meet (an upright tablet). */
-.lh:not([data-top="wide"]) .sign { left: 40px; min-width: 0; max-width: 360px; padding: 18px 16px 10px 18px; }
-.lh:not([data-top="wide"]) .sign .name { font-size: 25px; }
-.lh:not([data-top="wide"]) .sign .faces { grid-template-columns: repeat(var(--per, 6), minmax(0, 30px)); }
-.lh:not([data-top="wide"]) .sign .faces .sp-head { width: calc(100% + 4px); }
-.lh[data-top="small"] .perch { --kd: 72px; }
-/* `tight`: the log smaller still and in the corner, where the right lantern was. */
-.lh.lh[data-top="tight"] .perch { --kd: 52px; right: 14px; }
-.lh[data-top="tight"] > .hang-lantern.l3 { display: none; }
-/* The sign sits further left in these: the left lantern goes small, at the very edge, clear of it. */
-.lh:not([data-top="wide"]) > .hang-lantern.l1 { left: 4px !important; width: 32px !important; }
-/* …and the sign's flowers tuck in from the screen's edge. */
-.lh:not([data-top="wide"]) .sign .sb { left: -36px; }
-/* `stack` (a phone held upright): the sign centred, and the log hung under it on two short ropes
-   from eyelets near its foot (the sign is an anchor too), centred as well; small lanterns either
-   side of the sign. */
-.lh[data-top="stack"] .sign { left: 0; right: 0; margin-inline: auto; width: fit-content; max-width: calc(100% - 80px); padding-bottom: 22px; }
-.lh[data-top="stack"] .sign :is(.sb, .sr) { display: none; }
-.lh[data-top="stack"] .perch { --kd: 62px; --hang-on: hud-sign; --hang-drop: 34; left: 0; right: 0; margin-inline: auto; }
-.lh[data-top="stack"] > .hang-lantern.l3 { right: 4px !important; width: 32px !important; --hang-drop: 22; }
-/* `mini` (a small phone on its side, where nothing fits beside the sign and there's no height to
-   hang the log under it): the log as small as it goes in the corner, no lanterns at the sides, and
-   the sign takes the room that's left, its name cut short if it must be. */
-.lh.lh[data-top="mini"] .perch { --kd: 46px; right: 10px; }
-.lh[data-top="mini"] > .hang-lantern:is(.l1, .l3) { display: none; }
-.lh[data-top="mini"] .sign { left: 12px; max-width: calc(100% - (4 * (46px - 6px) + 6px + 88px) - 10px - 12px - 24px); }
-.lh.lh[data-top="mini"] .sign .sb { left: -10px; }
-.lh[data-top="mini"] .sign .tt { min-width: 0; }
-.lh[data-top="mini"] .sign .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* The shelf, `data-shelf`: `row` is release, skills and play controls side by side, as above.
-   `tiered` (an upright tablet or phone): the two end planks on a row of their own over the skills. */
-.lh .shelf[data-shelf="tiered"] { flex-wrap: wrap; justify-content: space-between; width: calc(100vw / var(--lh-k) - 16px); gap: 6px 10px; }
-.lh .shelf[data-shelf="tiered"] .deck { order: 3; flex-basis: 100%; display: flex; justify-content: center; padding: 14px 18px 12px; }
-.lh .shelf[data-shelf="tiered"] .side { margin-bottom: 0; }
-/* The deck runs the full width there, under the end planks: no room for its flowers, and its
-   leaves tuck in at the corner, on screen. */
-.lh .shelf[data-shelf="tiered"] .deck > .sp-bloom.l { display: none; }
-.lh .shelf[data-shelf="tiered"] .deck > .sp-sprig.r { right: -6px; top: -18px; width: 62px; }
-
-/* `short` (a phone on its side): everything in less height. Smaller heads and discs, compact
-   end planks, and the shelf kept to one row (fit() sizes the skills to the room left). */
-.lh.short .sign { padding: 14px 16px 6px 18px; }
-.lh.short .sign .name { font-size: 22px; }
-.lh.short .sign .faces { grid-template-columns: repeat(var(--per, 6), minmax(0, 22px)); margin-top: 4px; }
-.lh.short .sign .faces .sp-head { width: calc(100% + 4px); }
-.lh.short .sign .sb { left: -34px; bottom: -30px; width: 70px; }
-.lh.short .perch { --kd: 56px; }
-.lh.short .side { padding: 8px 14px 10px; margin-bottom: 0; }
-.lh.short .rate .kd { width: 40px; height: 40px; }
-.lh.short .rate .dial { width: 62px; height: 62px; }
-.lh.short .rate .dial .v { font-size: 21px; }
-.lh.short .ctl { grid-template-columns: 44px 44px; gap: 2px 6px; }
-.lh.short .ctl .kd { width: 44px; height: 44px; }
-.lh.short .deck { padding: 10px 26px 10px; }
-.lh.short .deck > .sp-bloom.l { left: -34px; width: 58px; }
-.lh.short .deck > .sp-sprig.r { right: -16px; top: -18px; width: 52px; }
-.lh.short .skill .tag { min-width: min(40px, var(--sd)); font-size: 17px; margin-bottom: -4px; }
-.lh.short .hint { font-size: 14px; }
-/* The tip and the status line share one spot there (the status line over the tip), so the tip sits
-   just above the shelf instead of a line higher. */
-.lh.short .shelf .over { display: grid; align-items: end; justify-items: center; }
-.lh.short .shelf .over > * { grid-area: 1 / 1; }
 
 /* Card buttons in vivid felt: cream letters outlined in brown (as on every vivid pill). */
 .lh .card .actions button.sp-pill:is(.moss, .sage, .sky, .lilac, .pink, .rose, .coral, .teal, .slate) { color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 2px rgba(70, 32, 14, 0.85); }

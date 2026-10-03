@@ -1,6 +1,6 @@
 import "./lanternHud.css";
 import type { Skill } from "@driftlings/pathsim";
-import { FELT_HEX, UI_SCALE_EVENT, disc, discButton, hungLantern, kitIcon, loadFonts, rig, ropeXs, skillFeltFor, uiScale, type FeltColor, type KitIcon, type Rigging } from "../ui/kit";
+import { FELT_HEX, UI_SCALE_EVENT, disc, discButton, hungLantern, kitIcon, loadFonts, rig, skillFeltFor, uiScale, type FeltColor, type KitIcon } from "../ui/kit";
 import { onSettings, settings } from "../ui/settings";
 
 export const SKILL_NAME: Record<Skill, string> = {
@@ -70,11 +70,8 @@ export class LanternHud {
   private marks = new Map<number, HTMLDivElement>();
   private hintTimer = 0;
   private last: Partial<Record<string, string>> = {};
-  private rigging: Rigging;
-  /** Watches the level sign: its count line can widen it mid-level. */
-  private signWatch = new ResizeObserver(() => this.queueFit());
-  private fitQueued = 0;
-  private cardsQueued = 0;
+  /** Watches the level sign (its name and count set its width): the middle lantern keeps clear of it. */
+  private signWatch = new ResizeObserver(() => this.hangMiddleLantern());
 
   constructor(cb: HudCallbacks) {
     loadFonts();
@@ -92,18 +89,13 @@ export class LanternHud {
     this.targetEl.hidden = true;
     this.world.append(this.curEl, this.targetEl);
     onSettings(() => this.recolour());
-    this.rigging = rig(this.el);
-    addEventListener("resize", () => this.fit());
-    addEventListener(UI_SCALE_EVENT, () => this.fit());
-    void document.fonts?.ready.then(() => this.fit());
-    // A card hung over the level, or taken down: clear its ropes' way, or put the boards back.
-    new MutationObserver(() => {
-      if (this.cardsQueued) return;
-      this.cardsQueued = requestAnimationFrame(() => {
-        this.cardsQueued = 0;
-        this.clearForCards();
-      });
-    }).observe(this.el, { childList: true });
+    rig(this.el);
+    const fit = () => {
+      this.fitShelf();
+      this.hangMiddleLantern();
+    };
+    addEventListener("resize", fit);
+    addEventListener(UI_SCALE_EVENT, fit);
   }
 
   setup(o: { world: string; name: string; driftlings: number; quota: number; skills: Partial<Record<Skill, number>>; hint?: string }) {
@@ -114,7 +106,7 @@ export class LanternHud {
       ${hungLantern({ anchor: "beam", left: "16px", drop: 22, size: 44, cls: "l1" })}
       ${hungLantern({ anchor: "beam", left: "520px", drop: 46, size: 38, cls: "l2" })}
       ${hungLantern({ anchor: "beam", right: "12px", drop: 128, size: 42, cls: "l3" })}
-      <div class="sign sp-sign" data-hang="beam" data-eyes="42,-42" data-eye-y="20" data-drop="18" data-sway="0.35" data-anchor="hud-sign" data-tie="0.9" data-tie-as="eye">
+      <div class="sign sp-sign" data-hang="beam" data-eyes="42,-42" data-eye-y="20" data-drop="18" data-sway="0.35">
         <div class="hd">
           <div class="tt"><div class="world">${world}</div><div class="name">${o.name}</div></div>
           <div class="clock sp-tag"><span class="t">0:00</span><small class="p"></small></div>
@@ -201,6 +193,7 @@ export class LanternHud {
       this.skillEls.set(s, el);
     });
     this.recolour();
+    this.fitShelf();
     // Felt Driftling heads: one per Driftling to bring home (the quota), ghosts until they're home.
     this.faces = [];
     this.facesKey = "";
@@ -221,133 +214,41 @@ export class LanternHud {
     for (const m of this.marks.values()) m.remove();
     this.marks.clear();
     this.el.querySelectorAll(".card-wrap").forEach((c) => c.remove());
-    this.fit();
     this.signWatch.disconnect();
     this.signWatch.observe(this.q(".sign"));
   }
 
-  private queueFit() {
-    if (this.fitQueued) return;
-    this.fitQueued = requestAnimationFrame(() => {
-      this.fitQueued = 0;
-      this.fit();
-    });
+  /**
+   * The middle lantern hangs in the middle of the gap between the level sign (and the sprig at its
+   * corner) and the button log, and stays out where that gap is too narrow for it: never behind the
+   * sign, never brushing a leaf. (In the HUD's own px, like everything it's placed among.)
+   */
+  private hangMiddleLantern() {
+    const sign = this.el.querySelector<HTMLElement>(":scope > .sign"), perch = this.el.querySelector<HTMLElement>(":scope > .perch");
+    const l2 = this.el.querySelector<HTMLElement>(":scope > .hang-lantern.l2");
+    if (!sign || !perch || !l2) return;
+    // The sprig reaches 44 px past the sign's corner.
+    const from = sign.offsetLeft + sign.offsetWidth + 44, room = perch.offsetLeft - from;
+    const w = parseFloat(l2.style.width) || 38;
+    const fits = room >= w + 32;
+    l2.style.visibility = fits ? "" : "hidden";
+    if (fits) l2.style.left = `${Math.round(from + (room - w) / 2)}px`;
   }
 
-  /**
-   * Lay the HUD out for the room there is, in the UI's own px (the window over the interface size
-   * in use, ui/kit.ts uiScale), so what's measured here and what the CSS draws always agree:
-   *   - `short` (a phone on its side): compact boards, the shelf in one row if it fits;
-   *   - the top (`data-top`): the sign and the button log side by side (`wide`), the same with
-   *     smaller heads and discs (`small`), smaller still with the log in the corner (`tight`), the
-   *     first that fits; else the log hung under the sign (`stack`), or on a short screen the
-   *     smallest log and a sign that gives way (`mini`); the middle lantern hangs in the gap
-   *     between them when there's room;
-   *   - the shelf (`data-shelf`): release, skills and play controls in one `row`, or the two end
-   *     planks `tiered` above the skills; the skill discs as big as fit, in as many rows as needed.
-   * Resize, interface size and the sign's own size only, never per frame.
-   */
-  private fit() {
-    const shelf = this.el.querySelector<HTMLElement>(".shelf");
-    const sign = this.el.querySelector<HTMLElement>(".sign");
-    const perch = this.el.querySelector<HTMLElement>(".perch");
-    if (!shelf || !sign || !perch || !this.el.isConnected) return;
-    // The smallest window the layouts below are made for is a 360 × 640 phone, either way up; on
-    // a smaller one the whole HUD shrinks to fit (`--lh-fit`, down to 80 %).
+  /** Skill discs as big as the screen allows (resize only, never per frame). */
+  private fitShelf() {
+    const sk = this.el.querySelector<HTMLElement>(".shelf");
+    if (!sk) return;
+    // The interface size in use (never the saved one: that's capped to the window), so this and
+    // the CSS agree on which layout is up.
     const scale = uiScale();
-    const w0 = innerWidth / scale, h0 = innerHeight / scale;
-    const shrink = Math.round(Math.max(0.8, Math.min(1, w0 > h0 ? Math.min(w0 / 640, h0 / 360) : Math.min(w0 / 360, h0 / 640))) * 1000) / 1000;
-    this.el.style.setProperty("--lh-fit", String(shrink));
-    const k = scale * shrink;
-    const W = innerWidth / k, H = innerHeight / k;
-    const short = H <= 520;
-    this.el.classList.toggle("short", short);
-
-    // The top boards: the first layout where the sign and the log clear each other. When none
-    // does, a tall screen hangs the log under the sign; a short one has no height for that, so the
-    // log goes small in the corner and the sign takes the rest (`mini`, which always fits).
-    const before = this.el.dataset.top;
-    const gapOf = () => perch.offsetLeft - (sign.offsetLeft + sign.offsetWidth);
-    let top = short ? "mini" : "stack";
-    for (const t of ["wide", "small", "tight"]) {
-      this.el.dataset.top = t;
-      if (gapOf() >= 24) {
-        top = t;
-        break;
-      }
-    }
-    this.el.dataset.top = top;
-    // The middle lantern: centred in the gap between the sign and the log, if there's room for it
-    // (never behind the sign, never where a card's ropes come down). The sign's sprig reaches
-    // about 44 px past its corner: in a narrower gap it would brush the log's rope, so it's left off.
-    const gap = top === "stack" ? 0 : gapOf();
-    sign.classList.toggle("snug", gap < 72);
-    const l2 = this.el.querySelector<HTMLElement>(".hang-lantern.l2");
-    if (l2) {
-      const w = parseFloat(l2.style.width) || 38;
-      l2.hidden = gap < w + 48 + 44;
-      if (!l2.hidden) l2.style.left = `${Math.round(sign.offsetLeft + sign.offsetWidth + 44 + (gap - 44 - w) / 2)}px`;
-    }
-    if (top !== before) this.rigging.refresh();
-
-    // The shelf: one row if the skills still get discs big enough to tap (on a short screen, where
-    // height is what's scarce, smaller ones and two rows if need be), else the end planks on a row
-    // of their own above them.
+    // The release and play-control planks either side take about 330 px; on narrow screens they
+    // sit on a row of their own above the deck (lanternHud.css).
+    const wide = innerWidth / scale > 1000;
+    const room = innerWidth / scale - 24 - (wide ? 330 : 0) - 60;
     const n = Math.max(1, this.skills.length);
-    const skills = this.q<HTMLElement>(".skills");
-    const deck = this.q<HTMLElement>(".deck");
-    const avail = W - 12;
-    let tiered = false;
-    const discs = (room: number, minSd: number, maxRows: number) => {
-      const gap = parseFloat(getComputedStyle(skills).columnGap) || 0;
-      // As few rows as give discs of minSd across (up to maxRows; where more rows are allowed at
-      // all, more still if even the smallest tappable disc wouldn't fit), then never so big that
-      // the skills take more than about a quarter of the height (a fifth under the end planks).
-      for (let rows = 1; ; rows++) {
-        const per = Math.ceil(n / rows);
-        const across = (room - (per - 1) * gap) / per;
-        if (per > 1 && ((across < minSd && rows < maxRows) || (maxRows > 1 && across < 44))) continue;
-        const sd = Math.min(124, across, (H * (tiered ? 0.2 : 0.25)) / rows - 24);
-        return { rows, per, sd: Math.max(44, Math.floor(sd)) };
-      }
-    };
-    const padX = () => {
-      const cs = getComputedStyle(deck);
-      return parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-    };
-    shelf.dataset.shelf = "row";
-    const ends = [...shelf.querySelectorAll<HTMLElement>(":scope > .side")].reduce((w, s) => w + s.offsetWidth, 0);
-    const shelfGap = parseFloat(getComputedStyle(shelf).columnGap) || 0;
-    let fit = discs(avail - ends - 2 * shelfGap - padX(), short ? 44 : 56, short ? 2 : 1);
-    if (!short && fit.sd < 56) {
-      shelf.dataset.shelf = "tiered";
-      tiered = true;
-      fit = discs(avail - padX(), 56, 3);
-    }
-    shelf.style.setProperty("--sd", `${fit.sd}px`);
-    shelf.style.setProperty("--per", String(fit.per));
-    shelf.classList.toggle("rows", fit.rows > 1);
-    this.clearForCards();
-  }
-
-  /**
-   * A card (results, intro, pause…) hangs from the beam on two long ropes. A top board those ropes
-   * would come down across (on a narrow screen, or under a wide card) is taken in while the card
-   * is up, so no rope ever runs over the sign's text or the log's buttons; the others stay, dimmed
-   * behind the card. On a phone the log hangs from the sign, so it goes with it. A rope that only
-   * passes the sign's sprig (it reaches about 48 px past the corner) just tucks the sprig away.
-   */
-  private clearForCards() {
-    const sign = this.el.querySelector<HTMLElement>(":scope > .sign");
-    const perch = this.el.querySelector<HTMLElement>(":scope > .perch");
-    if (!sign || !perch) return;
-    const card = this.el.querySelector<HTMLElement>(":scope > .card-wrap > .card");
-    const ropes = card ? ropeXs(card) : [];
-    const crossed = (b: HTMLElement, reach = 12) => ropes.some((x) => x > b.offsetLeft - 12 && x < b.offsetLeft + b.offsetWidth + reach);
-    const signIn = crossed(sign);
-    sign.classList.toggle("taken-in", signIn);
-    sign.classList.toggle("bare", !signIn && crossed(sign, 48));
-    perch.classList.toggle("taken-in", crossed(perch) || (signIn && this.el.dataset.top === "stack"));
+    const sd = Math.max(58, Math.min(124, room / n - 14));
+    sk.style.setProperty("--sd", `${Math.round(sd)}px`);
   }
 
   private recolour() {
@@ -522,7 +423,7 @@ export class LanternHud {
     }).join("");
     const body = `
       <div class="sub">${r.saved} of ${r.total} home · needed ${r.quota} · ${r.timeText}</div>
-      <div class="stars">${[0, 1, 2].map((i) => star(r.passed && i < r.stars, i)).join("")}</div>
+      <div class="stars${r.passed ? " won" : ""}">${[0, 1, 2].map((i) => star(r.passed && i < r.stars, i)).join("")}${r.passed ? confetti() : ""}</div>
       <div class="rows">${rows}</div>
       <div class="total">${r.score.toLocaleString()}${r.best ? ' <small class="best">new best!</small>' : ""}</div>
       <div class="note">${r.note}</div>
@@ -546,6 +447,26 @@ export class LanternHud {
     (nx ?? (wrap.querySelector(".r-retry") as HTMLButtonElement)).focus({ preventScroll: true });
     return wrap;
   }
+}
+
+/**
+ * Felt confetti for a level passed: bits of the palette (dots, strips and little stars) thrown up
+ * from behind the stars as they land, drifting down and away. The same throw every time.
+ */
+function confetti(n = 26): string {
+  const cols = ["rose", "butter", "sky", "sage", "lilac", "peach", "teal", "pink", "coral"];
+  const shapes = ["dot", "strip", "star", "dot", "strip"];
+  let bits = "";
+  for (let i = 0; i < n; i++) {
+    // All the way round, in a wide flat oval (the card is wider than the room above the stars):
+    // higher up than down, and some only a little way out.
+    const a = Math.PI * 2 * ((((i * 11) % n) + 0.5) / n);
+    const far = 0.45 + 0.55 * (((i * 37) % 23) / 22);
+    const x = Math.round(Math.cos(a) * 235 * far), y = Math.round(Math.sin(a) * (Math.sin(a) < 0 ? 66 : 38) * far - 6);
+    const r = (i % 2 ? 1 : -1) * (90 + ((i * 53) % 220));
+    bits += `<i class="${shapes[i % shapes.length]}" style="--c:var(--lf-${cols[i % cols.length]});--x:${x}px;--y:${y}px;--r:${r}deg;--d:${(0.85 + ((i * 3) % 11) * 0.035).toFixed(2)}s"></i>`;
+  }
+  return `<span class="confetti" aria-hidden="true">${bits}</span>`;
 }
 
 /**

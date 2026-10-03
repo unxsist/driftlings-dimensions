@@ -2,7 +2,7 @@ import "./lantern.css";
 import "./sprites.css";
 import type { Skill } from "@driftlings/pathsim";
 import { ensureAppliqueDefs } from "./icons";
-export { hangOn, lantern as hungLantern, rig, checkRigging, ropeXs, type HangOpts, type Rigging } from "./hang";
+export { hangOn, lantern as hungLantern, rig, checkRigging, type HangOpts, type Rigging } from "./hang";
 
 /**
  * Shared pieces of the lantern-lit felt UI: fonts, rendered icons and felt discs, the hanging
@@ -167,26 +167,29 @@ export function applyUiPrefs(p: { uiScale: number; reduceMotion: boolean }) {
 }
 
 // ---------------------------------------------------------------- rendered sprites
-export type FeltColor = "cream" | "sage" | "moss" | "rose" | "pink" | "sky" | "lilac" | "butter" | "peach" | "coral" | "teal" | "stone" | "slate" | "gold";
+export type FeltColor = "cream" | "sage" | "moss" | "rose" | "pink" | "sky" | "lilac" | "butter" | "peach" | "coral" | "teal" | "stone" | "slate" | "gold" | "cobalt";
 /** A felt disc's image (for `background-image` or the `--disc` of `.sp-disc`). */
 export const disc = (c: FeltColor) => `url(/ui/kit/disc_${c}.webp)`;
-/** Each felt's colour (the `--lf-*` tokens in lantern.css where there is one), for things drawn in 3D: rings, cursors. */
+/**
+ * Each felt's colour, for things drawn in 3D (rings, cursors): the `--lf-*` tokens in lantern.css,
+ * and for the felt-only tints the swatch its disc is rendered from (tools/blender/ui_scenes.py PAL).
+ */
 export const FELT_HEX: Record<FeltColor, string> = {
   cream: "#f9e6c8", sage: "#86cc3e", moss: "#3f9a22", rose: "#ff5d7a", pink: "#ff6fc4", sky: "#3eabff", lilac: "#a65cf2", butter: "#ffcc22",
-  peach: "#ff9a45", coral: "#ff5638", teal: "#14c9b8", stone: "#dcc8b0", slate: "#8c9ed8", gold: "#ffbf2a",
+  peach: "#ff9a45", coral: "#ff5638", teal: "#14c9b8", stone: "#e6d0ae", slate: "#6c78f0", gold: "#ffbe12", cobalt: "#2f66e0",
 };
 
 /**
- * Each skill's felt, the one place it's set (the HUD shelf, cards, How it works, the editor and the
- * settings preview all read it). One colour per skill, from across the logo's palette, so no shelf
- * ever shows two alike: in Sunset Meadow's eight they run peach, sage, rose, sky, teal, pink,
- * butter, slate. Skills that share a felt (digger and kite, floater and raft, climber and lantern)
- * never come in the same campaign level. The colour-blind-safe set keeps them apart by lightness too.
+ * Each skill's felt, the one place it's set (the HUD shelf and cursor, the cards, How it works, the
+ * editor's rules and the settings preview all read it). Every skill has its own, from across the
+ * logo's palette, so no shelf (and not the editor's, with all twelve) ever shows two alike: Sunset
+ * Meadow's eight run peach, sage, rose, sky, teal, pink, butter, slate. The colour-blind-safe set
+ * keeps them apart by lightness too.
  */
 const SKILL_FELT: Record<Skill, FeltColor> = {
-  guide: "peach", builder: "sage", basher: "rose", digger: "sky", floater: "teal", climber: "butter", bomber: "pink", wisp: "slate", lantern: "butter",
-  prism: "lilac", kite: "sky",
-  raft: "teal",
+  guide: "peach", builder: "sage", basher: "rose", digger: "sky", floater: "teal", climber: "butter", bomber: "pink", wisp: "slate", lantern: "coral",
+  prism: "lilac", kite: "cobalt",
+  raft: "moss",
 };
 const SKILL_FELT_SAFE: Record<Skill, FeltColor> = {
   guide: "butter", builder: "peach", basher: "pink", digger: "sky", floater: "teal", climber: "stone", bomber: "coral", wisp: "lilac", lantern: "gold",

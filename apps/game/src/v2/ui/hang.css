@@ -1,9 +1,6 @@
 /* The hanging system's parts (ui/hang.ts): ropes, rope wraps on the anchor, brass eyelets, and
    the gentle sway of everything hung. All drawn inside the hanger, so they move with it. */
 [data-hang] { isolation: isolate; }
-/* Breakpoint overrides of data-hang / data-drop (hang.ts); a hanger's own, never inherited. */
-@property --hang-on { syntax: "*"; inherits: false; }
-@property --hang-drop { syntax: "*"; inherits: false; }
 .hang-part { position: absolute; pointer-events: none; display: block; font-style: normal; }
 .hang-rope { width: var(--rope-w, 7px); margin-left: calc(var(--rope-w, 7px) / -2); transform-origin: 50% 100%; z-index: -1;
   background: url(/ui/kit/rope.webp) center top / 100% auto repeat-y; filter: drop-shadow(1px 2px 1px rgba(40, 25, 10, 0.35)); }

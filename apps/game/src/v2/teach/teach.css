@@ -77,11 +77,6 @@
   .lh .card .lib-show .demo-slot { width: min(100%, calc((100cqh - 330px) * 16 / 9)); margin-inline: auto; }
   .lib-show .lib-name { display: none; }
 }
-/* A phone on its side: the demo and its caption fit the room beside the list, which scrolls on its
-   own (the lesson's line goes: the caption tells the demo, and the lesson is lit in the list). */
-@container (max-height: 420px) {
-  .lib-show .lib-text { display: none; }
-}
 
 /* A long press on a skill opens "How it works", not the phone's own menu. */
 .lh .skill .patch { -webkit-touch-callout: none; }
@@ -100,26 +95,6 @@
   .lh .card-wrap.intro.has-demo .intro-demo { order: 0; margin: 0; }
   .lh .card-wrap.intro.has-demo .intro-demo .demo-slot { width: 100%; margin: 6px 0 0; }
   .lh .card-wrap.intro.has-demo .intro-words .new { margin-top: 8px; }
-}
-/* A phone on its side: the demo stays whole in its column, its arrows either side of the window
-   and its caption under it (the dots go: the arrows and a swipe still step through), the window
-   as big as leaves room for the caption. Beside it the words scroll on their own, fading at
-   their edges with the felt arrow under them, so the demo never scrolls away. */
-@container (min-width: 700px) and (max-height: 420px) {
-  .lh .card :is(.intro-demo, .lib-show):has(> .demo-live) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "prev slot next" "cap cap cap"; align-items: center; column-gap: 6px; }
-  .lh .card :is(.intro-demo, .lib-show) > .demo-under, .lh .card :is(.intro-demo, .lib-show) > .demo-under > .demo-nav { display: contents; }
-  .lh .card-wrap.intro.has-demo .intro-demo > .demo-slot.demo-live, .lh .card-wrap.library .lib-show > .demo-slot.demo-live { grid-area: slot; width: min(100%, calc((100cqh - 205px) * 16 / 9)); margin: 2px auto 0; }
-  .lh .card-wrap.library .lib-side { min-height: 0; }
-  .lh .card :is(.intro-demo, .lib-show) .dw-prev { grid-area: prev; }
-  .lh .card :is(.intro-demo, .lib-show) .dw-next { grid-area: next; }
-  .lh .card :is(.intro-demo, .lib-show) .demo-cap { grid-area: cap; margin: 4px 0 0; font-size: 14px; line-height: 1.25; }
-  .lh .card :is(.intro-demo, .lib-show) .dw-dots { display: none; }
-  .lh .card :is(.intro-demo, .lib-show) .dw-steps { grid-column: 1 / -1; justify-self: center; }
-  .lh .card-wrap.intro.has-demo .fold { align-items: start; scroll-timeline: none; }
-  .lh .card-wrap.intro.has-demo .intro-words { contain: size; align-self: stretch; overflow-y: auto; overscroll-behavior: contain; margin: 0 -8px; padding: 0 8px; scrollbar-width: thin; scrollbar-color: #c8ad86 transparent;
-    scroll-timeline: --lh-fold block; animation: lh-fold linear both; animation-timeline: scroll(self);
-    mask-image: linear-gradient(transparent, transparent calc(var(--lh-fade-top) * 0.2), #000 var(--lh-fade-top), #000 calc(100% - var(--lh-fade-end)), transparent calc(100% - var(--lh-fade-end) * 0.5), transparent); }
-  .lh .card-wrap.intro.has-demo .board > .more { align-self: flex-start; margin-left: calc(77% + 12px); }
 }
 
 /* The lessons list scrolls: its last row fades out rather than being cut. */

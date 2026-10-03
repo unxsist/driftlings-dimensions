@@ -23,10 +23,6 @@ import "./hang.css";
  * `data-eye-y` may also be a % of the hanger's height. Eyelet positions are from the hanger's
  * outer (border) edge, whatever border its board has.
  *
- * A breakpoint can hang a hanger elsewhere from CSS: `--hang-on: <anchor>` and `--hang-drop: <px>`
- * override `data-hang` and `data-drop` (e.g. on a phone the HUD's button log hangs from the level
- * sign instead of the beam). They don't inherit.
- *
  * Hangers sway by `rotate` about their anchor, and an entry animation may `transform: rotate()`
  * about the same point; don't position a hanger with `transform` (use left/top/margins): while
  * measuring, hangers are briefly set upright with `transform: none`.
@@ -86,26 +82,8 @@ function eyeX(spec: string, w: number): number {
   return v < 0 || Object.is(v, -0) ? w + v : v;
 }
 
-/**
- * Where a hanger's ropes come down: their x in its offset parent's px, from its layout box (no
- * sway, no entry animation), for layout code that keeps other things out of their way.
- */
-export function ropeXs(el: HTMLElement): number[] {
-  return (el.dataset.eyes ?? EYES).split(",").map((spec) => el.offsetLeft + eyeX(spec, el.offsetWidth));
-}
-
 let seed = 1;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-
-/** The anchor a hanger hangs from: `--hang-on` (set by a breakpoint) or `data-hang`. */
-function hangName(el: HTMLElement, cs = getComputedStyle(el)): string {
-  return cs.getPropertyValue("--hang-on").trim() || el.dataset.hang!;
-}
-/** How far below its anchor's tie line a hanger hangs: `--hang-drop` or `data-drop` (none: it stays put). */
-function hangDrop(el: HTMLElement, cs: CSSStyleDeclaration): number | undefined {
-  const v = cs.getPropertyValue("--hang-drop").trim() || el.dataset.drop;
-  return v === undefined || v === "" ? undefined : Number(v);
-}
 
 /** Hang everything under `root` (and keep it hung). */
 export function rig(root: HTMLElement): Rigging {
@@ -146,21 +124,19 @@ export function rig(root: HTMLElement): Rigging {
     // Drops first (they move hangers), then measure for ropes.
     for (const el of hangers) {
       watch(el);
-      const cs = getComputedStyle(el);
-      const a = anch.get(hangName(el, cs));
-      const drop = hangDrop(el, cs);
-      if (!a || drop === undefined) continue;
+      const a = anch.get(el.dataset.hang!);
+      if (!a || el.dataset.drop === undefined) continue;
       const ar = a.getBoundingClientRect();
       const r = el.getBoundingClientRect();
       const s = r.width / (el.offsetWidth || 1) || 1;
       const tie = ar.top + ar.height * Number(a.dataset.tie ?? 0.5);
-      const want = tie + drop * s;
-      const cur = parseFloat(cs.top) || 0;
+      const want = tie + Number(el.dataset.drop) * s;
+      const cur = parseFloat(getComputedStyle(el).top) || 0;
       const next = cur + (want - r.top) / s;
       if (Math.abs(next - cur) > 0.5) el.style.top = `${next.toFixed(1)}px`;
     }
     for (const el of hangers) {
-      const a = anch.get(hangName(el));
+      const a = anch.get(el.dataset.hang!);
       if (!a) {
         plans.push({ el, ropes: [], bx: 0, by: 0, topEye: false, knotH: 0, endKnot: 0, sway: 0, eyelets: false, free: true });
         continue;
@@ -278,7 +254,7 @@ export function checkRigging(slack = 4): string[] {
   const off = (p: { x: number; y: number }, r: DOMRect, d: number) => p.x < r.left - d || p.x > r.right + d || p.y < r.top - d || p.y > r.bottom + d;
   for (const el of document.querySelectorAll<HTMLElement>("[data-hang]")) {
     if (el.offsetParent === null) continue;
-    const name = hangName(el);
+    const name = el.dataset.hang!;
     const ar = anch.get(name);
     const ropes = el.querySelectorAll<HTMLElement>(":scope > .hang-rope");
     const label = `${el.className.split(" ")[0] || el.tagName} → ${name}`;

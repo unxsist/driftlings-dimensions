@@ -37,24 +37,6 @@
 .gx .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 16px; font-weight: 600; color: var(--lf-ink-strong); pointer-events: none; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; padding: 6px 16px; }
 
 @media (max-width: 960px) { .gx .perch { --kd: 64px; right: 68px; } .gx .sign { left: 40px; } .gx .sign .sb { left: -36px; } .gx .top > .hang-lantern.l1 { left: 4px !important; width: 32px !important; } }
-/* A phone held upright: no room for the log beside the sign, so it hangs under it on two short
-   ropes from eyelets near the sign's foot (the sign is an anchor too), both centred, with small
-   lanterns either side of the sign (as on the HUD). */
-@media (max-width: 720px) and (min-height: 521px) {
-  .gx .sign { left: 0; right: 0; margin-inline: auto; width: fit-content; max-width: calc(100% - 80px); padding-bottom: 20px; }
-  .gx .sign :is(.sb, .sr) { display: none; }
-  .gx .perch { --kd: 62px; --hang-on: gx-sign; --hang-drop: 34; left: 0; right: 0; margin-inline: auto; }
-  .gx .top > .hang-lantern.l3 { right: 4px !important; width: 32px !important; --hang-drop: 22; }
-}
-/* A small phone on its side: no height to hang the log under the sign, so both go small, side by
-   side, with no lanterns or leaves at the ends (as the HUD's `mini`). */
-@media (max-width: 720px) and (max-height: 520px) {
-  .gx .sign { left: 12px; padding: 14px 20px 10px 18px; }
-  .gx .sign h1 { font-size: 26px; }
-  .gx .sign :is(.sb, .sr) { display: none; }
-  .gx .perch { --kd: 50px; right: 10px; }
-  .gx .top > .hang-lantern:is(.l1, .l3) { display: none; }
-}
 /* World labels in vivid felt: cream letters outlined in brown (the .gx rule sets ink, so match it). */
 .gx .wl.sp-pill:is(.moss, .lilac, .sky, .pink, .teal, .coral) { color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 2px rgba(70, 32, 14, 0.85); }
 .gx .wl.sp-pill:is(.moss, .lilac, .sky, .pink, .teal, .coral) small { color: rgba(255, 250, 240, 0.92); }

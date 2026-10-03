@@ -35,33 +35,50 @@ export interface WaterBody {
   max: [number, number];
 }
 
-/** The water bodies of a level: tide crossings and lagoons whose water would touch share one. */
+/**
+ * The water bodies of a level: one for each tide crossing (each keeps its own tide, so two
+ * sandbars in separate basins can flood at different times), with the lagoons near it joining it;
+ * lagoons far from any tide make still bodies of their own (near ones share).
+ */
 export function waterBodies(level: PathLevel): WaterBody[] {
-  const raw: { edges: number[]; min: [number, number]; max: [number, number] }[] = [];
-  level.edges.forEach((E, k) => {
-    if (E.kind !== "tide" && E.kind !== "lagoon") return;
+  type Raw = { edges: number[]; min: [number, number]; max: [number, number] };
+  const boxOf = (k: number): Raw => {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (const p of E.pts) {
+    for (const p of level.edges[k]!.pts) {
       x0 = Math.min(x0, p[0] / Q);
       x1 = Math.max(x1, p[0] / Q);
       z0 = Math.min(z0, p[2] / Q);
       z1 = Math.max(z1, p[2] / Q);
     }
-    raw.push({ edges: [k], min: [x0 - WATER_REACH, z0 - WATER_REACH], max: [x1 + WATER_REACH, z1 + WATER_REACH] });
+    return { edges: [k], min: [x0 - WATER_REACH, z0 - WATER_REACH], max: [x1 + WATER_REACH, z1 + WATER_REACH] };
+  };
+  const overlap = (A: Raw, B: Raw) => !(A.min[0] > B.max[0] - 4 || B.min[0] > A.max[0] - 4 || A.min[1] > B.max[1] - 4 || B.min[1] > A.max[1] - 4);
+  const centre = (A: Raw) => [(A.min[0] + A.max[0]) / 2, (A.min[1] + A.max[1]) / 2];
+  const join = (A: Raw, B: Raw) => {
+    A.edges.push(...B.edges);
+    A.min = [Math.min(A.min[0], B.min[0]), Math.min(A.min[1], B.min[1])];
+    A.max = [Math.max(A.max[0], B.max[0]), Math.max(A.max[1], B.max[1])];
+  };
+  const tides: Raw[] = [], stills: Raw[] = [];
+  level.edges.forEach((E, k) => {
+    if (E.kind === "tide") tides.push(boxOf(k));
   });
-  // Merge overlapping ones (until nothing changes).
-  for (let merged = true; merged;) {
-    merged = false;
-    for (let a = 0; a < raw.length && !merged; a++) for (let b = a + 1; b < raw.length && !merged; b++) {
-      const A = raw[a]!, B = raw[b]!;
-      if (A.min[0] > B.max[0] - 4 || B.min[0] > A.max[0] - 4 || A.min[1] > B.max[1] - 4 || B.min[1] > A.max[1] - 4) continue;
-      A.edges.push(...B.edges);
-      A.min = [Math.min(A.min[0], B.min[0]), Math.min(A.min[1], B.min[1])];
-      A.max = [Math.max(A.max[0], B.max[0]), Math.max(A.max[1], B.max[1])];
-      raw.splice(b, 1);
-      merged = true;
+  level.edges.forEach((E, k) => {
+    if (E.kind !== "lagoon") return;
+    const r = boxOf(k), c = centre(r);
+    // The nearest tide it overlaps, else a still lagoon it overlaps, else a new one.
+    let best: Raw | null = null, bd = Infinity;
+    for (const t of tides) {
+      if (!overlap(r, t)) continue;
+      const d = Math.hypot(centre(t)[0]! - c[0]!, centre(t)[1]! - c[1]!);
+      if (d < bd) [best, bd] = [t, d];
     }
-  }
+    const still = best ? null : stills.find((o) => overlap(o, r));
+    if (best) join(best, r);
+    else if (still) join(still, r);
+    else stills.push(r);
+  });
+  const raw = [...tides, ...stills];
   return raw.map((r) => {
     const tideEdge = r.edges.find((k) => level.edges[k]!.kind === "tide") ?? -1;
     const lowest = (k: number) => {

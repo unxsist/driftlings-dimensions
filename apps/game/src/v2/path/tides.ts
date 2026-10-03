@@ -53,9 +53,10 @@ export class Tides {
       return;
     }
     const mat = this.waterMat();
-    for (const b of bodies) {
-      const built = this.surface(b);
-      if (!built) continue;
+    const surfaces = this.surfaces(bodies);
+    bodies.forEach((b, bi) => {
+      const built = surfaces[bi];
+      if (!built) return;
       const mesh = new Mesh(built.geo, mat);
       mesh.renderOrder = 2;
       mesh.receiveShadow = false;
@@ -63,7 +64,7 @@ export class Tides {
       mesh.frustumCulled = false;
       this.group.add(mesh);
       this.pools.push({ body: b, mesh, deep: built.deep, spots: built.spots, level: b.mid });
-    }
+    });
     // Tide posts on both shores of every crossing.
     level.edges.forEach((E) => {
       if (E.kind !== "tide") return;
@@ -82,14 +83,20 @@ export class Tides {
     this.group.add(this.sparkles.mesh);
   }
 
-  /** The level's water surface at its highest, as a grid where the ground could be under water. */
-  private surface(b: WaterBody): { geo: BufferGeometry; deep: Vector3[]; spots: Vector3[] } | null {
-    const nx = Math.max(2, Math.ceil((b.max[0] - b.min[0]) / CELL) + 1), nz = Math.max(2, Math.ceil((b.max[1] - b.min[1]) / CELL) + 1);
+  /**
+   * Every body's water surface at its highest: a grid over the ground the water can reach,
+   * flooded out from the body's own paths through every spot low enough to be under water at its
+   * high tide (so a basin fills, and the dunes round it hold the water in). All the bodies flood at
+   * once, so a spot belongs to whichever reaches it first: two lagoons never stack two waters.
+   */
+  private surfaces(bodies: WaterBody[]): ({ geo: BufferGeometry; deep: Vector3[]; spots: Vector3[] } | null)[] {
     const g = (x: number, z: number) => this.ground(x, z);
+    const i0 = Math.floor(Math.min(...bodies.map((b) => b.min[0])) / CELL), j0 = Math.floor(Math.min(...bodies.map((b) => b.min[1])) / CELL);
+    const nx = Math.ceil(Math.max(...bodies.map((b) => b.max[0])) / CELL) - i0 + 1, nz = Math.ceil(Math.max(...bodies.map((b) => b.max[1])) / CELL) - j0 + 1;
+    const X = (i: number) => (i0 + i) * CELL, Z = (j: number) => (j0 + j) * CELL;
     const floor = new Float32Array(nx * nz).fill(NaN), rim = new Float32Array(nx * nz);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const x = b.min[0] + i * CELL, z = b.min[1] + j * CELL;
-      const h = g(x, z);
+      const x = X(i), z = Z(j), h = g(x, z);
       if (Number.isNaN(h)) continue;
       floor[j * nx + i] = h;
       // How far in from the island's rim (the water thins out towards it).
@@ -103,37 +110,72 @@ export class Tides {
       }
       rim[j * nx + i] = r;
     }
-    const pos: number[] = [], fl: number[] = [], rims: number[] = [], idx: number[] = [];
-    const vid = new Int32Array(nx * nz).fill(-1);
-    const vert = (i: number, j: number) => {
-      const k = j * nx + i;
-      if (vid[k]! < 0) {
-        vid[k] = pos.length / 3;
-        pos.push(b.min[0] + i * CELL, 0, b.min[1] + j * CELL);
-        fl.push(floor[k]!);
-        rims.push(rim[k]! / RIM);
+    // Flood out from every body's paths at once, through the low ground (breadth first).
+    const owner = new Int16Array(nx * nz).fill(-1);
+    let front: number[] = [];
+    const low = (k: number, b: number) => !Number.isNaN(floor[k]!) && floor[k]! < bodies[b]!.high + 0.04;
+    const inBox = (b: WaterBody, i: number, j: number) => X(i) >= b.min[0] && X(i) <= b.max[0] && Z(j) >= b.min[1] && Z(j) <= b.max[1];
+    bodies.forEach((b, bi) => {
+      for (const e of b.edges) for (const p of this.level.edges[e]!.pts) {
+        const i = Math.round(p[0] / 1024 / CELL) - i0, j = Math.round(p[2] / 1024 / CELL) - j0;
+        if (i < 0 || j < 0 || i >= nx || j >= nz || !inBox(b, i, j)) continue;
+        const k = j * nx + i;
+        if (owner[k]! < 0 && low(k, bi)) {
+          owner[k] = bi;
+          front.push(k);
+        }
       }
-      return vid[k]!;
-    };
-    const deep: Vector3[] = [], spots: Vector3[] = [];
-    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
-      const c = [floor[j * nx + i]!, floor[j * nx + i + 1]!, floor[(j + 1) * nx + i]!, floor[(j + 1) * nx + i + 1]!];
-      if (c.some((v) => Number.isNaN(v)) || Math.min(...c) > b.high + 0.04) continue;
-      if (Math.max(rim[j * nx + i]!, rim[j * nx + i + 1]!, rim[(j + 1) * nx + i]!, rim[(j + 1) * nx + i + 1]!) <= 0) continue;
-      const a = vert(i, j), r = vert(i + 1, j), d = vert(i, j + 1), e = vert(i + 1, j + 1);
-      idx.push(a, d, r, r, d, e);
-      const x = b.min[0] + (i + 0.5) * CELL, z = b.min[1] + (j + 0.5) * CELL, lo = Math.max(...c);
-      if (lo < b.low - 0.25 && (i * 31 + j * 17) % 23 === 0) deep.push(new Vector3(x, lo, z));
-      if (lo < b.mid && (i * 13 + j * 7) % 5 === 0) spots.push(new Vector3(x, lo, z));
+    });
+    while (front.length) {
+      const next: number[] = [];
+      for (const k of front) {
+        const i = k % nx, j = (k - i) / nx, bi = owner[k]!;
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const a = i + di, c = j + dj;
+          if (a < 0 || c < 0 || a >= nx || c >= nz) continue;
+          const m = c * nx + a;
+          if (owner[m]! >= 0 || !low(m, bi) || !inBox(bodies[bi]!, a, c)) continue;
+          owner[m] = bi;
+          next.push(m);
+        }
+      }
+      front = next;
     }
-    if (!idx.length) return null;
-    const geo = new BufferGeometry();
-    geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
-    geo.setAttribute("floor", new BufferAttribute(new Float32Array(fl), 1));
-    geo.setAttribute("rim", new BufferAttribute(new Float32Array(rims), 1));
-    geo.setAttribute("normal", new BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
-    geo.setIndex(idx);
-    return { geo, deep, spots };
+    return bodies.map((b, bi) => {
+      const pos: number[] = [], fl: number[] = [], rims: number[] = [], idx: number[] = [];
+      const vid = new Map<number, number>();
+      const vert = (k: number) => {
+        let v = vid.get(k);
+        if (v === undefined) {
+          vid.set(k, (v = pos.length / 3));
+          pos.push(X(k % nx), 0, Z(Math.floor(k / nx)));
+          fl.push(floor[k]!);
+          rims.push(rim[k]! / RIM);
+        }
+        return v;
+      };
+      const deep: Vector3[] = [], spots: Vector3[] = [];
+      for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+        const ks = [j * nx + i, j * nx + i + 1, (j + 1) * nx + i, (j + 1) * nx + i + 1];
+        // A quad with a corner in this body's water (its others may be the shore it laps), and
+        // none in another's.
+        if (!ks.some((k) => owner[k] === bi) || ks.some((k) => owner[k]! >= 0 && owner[k] !== bi) || ks.some((k) => Number.isNaN(floor[k]!))) continue;
+        if (Math.max(...ks.map((k) => rim[k]!)) <= 0) continue;
+        const [a, r, d, e] = ks.map(vert) as [number, number, number, number];
+        idx.push(a, d, r, r, d, e);
+        const top = Math.max(...ks.map((k) => floor[k]!)), x = X(i) + CELL / 2, z = Z(j) + CELL / 2;
+        if (top < b.low - 0.25 && (i * 31 + j * 17) % 23 === 0) deep.push(new Vector3(x, top, z));
+        if (top < b.mid && (i * 13 + j * 7) % 5 === 0) spots.push(new Vector3(x, top, z));
+      }
+      if (!idx.length) return null;
+      const geo = new BufferGeometry();
+      geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+      geo.setAttribute("floor", new BufferAttribute(new Float32Array(fl), 1));
+      geo.setAttribute("rim", new BufferAttribute(new Float32Array(rims), 1));
+      geo.setAttribute("normal", new BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+      geo.setIndex(idx);
+      return { geo, deep, spots };
+    });
   }
 
   /**

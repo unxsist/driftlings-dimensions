@@ -2,6 +2,7 @@ import { Group } from "three/webgpu";
 import { loadKit, type KitName } from "./kits";
 import { assemblePart } from "./kitCatalog";
 import { mergeStatic } from "../gfx/mergeStatic";
+import { lighthouseLamp } from "./lighthouse";
 import type { PropPlacement } from "./worldDefs";
 
 const KITS: KitName[] = ["meadow", "crystal", "cloud", "mushroom", "items",
@@ -36,6 +37,11 @@ export async function placeProps(props: PropPlacement[], heightAt: (x: number, z
     o.rotation.y = ((p.rot ?? 0) * Math.PI) / 180;
     o.scale.setScalar(p.scale ?? 1);
     group.add(o);
+    // Coral Cove's lighthouse: its lamp lit, its beams sweeping round.
+    if (p.part === "lighthouse") {
+      const lamp = lighthouseLamp(parts.get(kit!), o);
+      if (lamp) group.add(lamp);
+    }
   }
   if (group.children.length) mergeStatic(group);
   return group;

@@ -1,5 +1,5 @@
 import { Color, Group, MeshStandardNodeMaterial, type Material, type Mesh, type MeshStandardMaterial, type Vector3 } from "three/webgpu";
-import { attribute, color, mix, vec3 } from "three/tsl";
+import { attribute, color, dot, mix, vec3 } from "three/tsl";
 import { fbm } from "@driftlings/field";
 import { loadKit, partNow } from "./kits";
 import { mergeStatic } from "../gfx/mergeStatic";
@@ -129,11 +129,14 @@ const PLANTS: Record<string, { s: [number, number]; shadow: boolean; room: numbe
   ivy_short: { s: [0.8, 1.1], shadow: false, room: 0.6 },
 };
 
-/** How lush each world's islands grow (shares of the Meadow's), and which plants. */
-const GREEN: Partial<Record<Theme["id"], { rim: number; trees: number; paths: number; ivy: number; plants: string[]; tint: string }>> = {
-  meadow: { rim: 1, trees: 1, paths: 1, ivy: 1, plants: ["bush_a", "bush_c", "bush_b", "fern", "lupins"], tint: "#ffffff" },
-  cloud: { rim: 0.45, trees: 0.4, paths: 0.5, ivy: 0.9, plants: ["bush_b", "bush_a", "lupins", "fern"], tint: "#f4fff0" },
-  crystal: { rim: 0.35, trees: 0.6, paths: 0.4, ivy: 0.5, plants: ["fern", "fern", "bush_a"], tint: "#7fd8d0" },
+/**
+ * How lush each world's islands grow (shares of the Meadow's), and which plants. `recolour` (0…1)
+ * turns the kit's greens into the world's own colour (the Crystal caverns' teal ferns and ivy).
+ */
+const GREEN: Partial<Record<Theme["id"], { rim: number; trees: number; paths: number; ivy: number; plants: string[]; tint: string; recolour: number }>> = {
+  meadow: { rim: 1, trees: 1, paths: 1, ivy: 1, plants: ["bush_a", "bush_c", "bush_b", "fern", "lupins"], tint: "#ffffff", recolour: 0 },
+  cloud: { rim: 0.45, trees: 0.4, paths: 0.5, ivy: 0.9, plants: ["bush_b", "bush_a", "lupins", "fern"], tint: "#ffffff", recolour: 0 },
+  crystal: { rim: 0.4, trees: 0.6, paths: 0.4, ivy: 0.6, plants: ["fern"], tint: "#5fe0d8", recolour: 0.85 },
 };
 
 export interface HomesteadInput {
@@ -508,7 +511,7 @@ export async function buildHomestead(o: HomesteadInput): Promise<Group | null> {
   mergeStatic(clutter);
   mergeStatic(leaves, {
     perVertex: { leafHue: (m) => (m.userData.hue as number | undefined) ?? 0.5, leafLit: (m) => (m.userData.lit as number | undefined) ?? 1 },
-    material: (m) => greeneryMaterial(m, tint),
+    material: (m) => greeneryMaterial(m, tint, green.recolour),
   });
   const g = new Group();
   g.name = "homesteads";
@@ -518,15 +521,19 @@ export async function buildHomestead(o: HomesteadInput): Promise<Group | null> {
 
 /**
  * The greenery's material: the kit's leaf colours (vertex colours) drifting a little per plant,
- * from sunny yellow-green to cool blue-green, a touch lighter or darker, times the world's tint.
+ * from sunny yellow-green to cool blue-green, a touch lighter or darker; `recolour` of it turned into
+ * the world's tint (by brightness).
  */
-function greeneryMaterial(src: Material, tint: Color): Material {
+function greeneryMaterial(src: Material, tint: Color, recolour: number): Material {
   const s = src as MeshStandardMaterial;
   const m = new MeshStandardNodeMaterial({ roughness: s.roughness ?? 0.95, metalness: 0 });
   m.name = "greenery";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const vc = attribute("color", "vec4") as any;
   const hue = attribute("leafHue", "float"), lit = attribute("leafLit", "float");
-  m.colorNode = vc.rgb.mul(mix(vec3(1.18, 1.12, 0.76), vec3(0.86, 1.03, 1.02), hue)).mul(lit).mul(color(tint));
+  const drifted = vc.rgb.mul(mix(vec3(1.18, 1.12, 0.76), vec3(0.86, 1.03, 1.02), hue)).mul(lit);
+  // Recoloured: the leaf's brightness (doubled, as greens are dim) in the world's colour.
+  const own = color(tint).mul(dot(drifted, vec3(0.3, 0.59, 0.11)).mul(2.2));
+  m.colorNode = recolour > 0 ? mix(drifted, own, recolour) : drifted;
   return m;
 }

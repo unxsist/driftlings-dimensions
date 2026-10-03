@@ -16,7 +16,7 @@ import type { WorldDef } from "./worldDefs";
 const BIGS: Record<Theme["trees"], { kit: "crystal" | "cloud" | "mushroom"; parts: string[] } | null> = {
   oak: null,
   crystal: { kit: "crystal", parts: ["crystal_giant", "crystal_cluster_b", "crystal_giant", "stalagmite_b", "crystal_cluster_a"] },
-  ruin: { kit: "cloud", parts: ["blossom_tree", "arch", "topiary_cypress", "pillar", "blossom_tree", "sail", "bell_tower", "pillar_broken_a"] },
+  ruin: { kit: "cloud", parts: ["blossom_tree", "arch", "topiary_cypress", "pillar", "blossom_tree", "sail", "pillar_broken_a"] },
   mushroom: { kit: "mushroom", parts: ["giant_mushroom_a", "giant_mushroom_b", "giant_mushroom_a", "mushroom_house", "giant_mushroom_b"] },
 };
 

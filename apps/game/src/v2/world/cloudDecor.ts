@@ -28,6 +28,11 @@ export interface CloudDecor {
 
 /** Lights for the whole garden (warm flames). */
 const MAX_LIGHTS = 3;
+/**
+ * Where the play camera looks from (play3.ts sets its yaw to 0.8): tall landmarks, balloons and
+ * kites keep to the island's far half, behind the play, rather than standing in front of it.
+ */
+const VIEW = { x: Math.sin(0.8), z: Math.cos(0.8) };
 
 export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDist: (x: number, z: number) => number, marks?: Landmarks): Promise<CloudDecor | null> {
   const parts = await loadKit("cloud");
@@ -57,31 +62,43 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
     const l = Math.hypot(gx, gz) || 1;
     return [-gx / l, -gz / l] as const;
   };
-  /** A spot that fits something of radius r, `room` clear of the paths, between minD and maxD from `from`. */
-  const spot = (from: Vector3, minD: number, maxD: number, r: number, room: number, tol = 0.5, far: { x: number; z: number; d: number }[] = []) => {
+  /** How far toward the camera a spot is (+: the near half, -: the far half), in units. */
+  const nearness = (x: number, z: number) => (x - cx) * VIEW.x + (z - cz) * VIEW.z;
+  /**
+   * A spot that fits something of radius r, `room` clear of the paths, between minD and maxD from
+   * `from`, and away from the spots in `far`; `back`: only in the island's far half.
+   */
+  const spot = (from: Vector3, minD: number, maxD: number, r: number, room: number, tol = 0.5, far: { x: number; z: number; d: number }[] = [], back = false) => {
     for (let d = minD; d <= maxD; d += 0.8) {
       const a0 = rnd() * Math.PI * 2, n = Math.max(10, Math.round(d * 2.2));
       for (let k = 0; k < n; k++) {
         const a = a0 + (k / n) * Math.PI * 2;
         const x = from.x + Math.cos(a) * d, z = from.z + Math.sin(a) * d;
         if (!onLand(x, z) || pathDist(x, z) < room || nearNode(x, z, room + 1) || !free(x, z, r)) continue;
-        if (far.some((f) => Math.hypot(f.x - x, f.z - z) < f.d)) continue;
+        if (far.some((f) => Math.hypot(f.x - x, f.z - z) < f.d) || (back && nearness(x, z) > -2)) continue;
         if (!flat(x, z, r, tol)) continue;
         return { x, z, y: def.heightAt(x, z) };
       }
     }
     return null;
   };
-  const add = (name: string, x: number, z: number, yaw: number, s = 1, dy = -0.06) => {
+  /** What went where (capture scripts read it: the group named "cloud-gardens", `userData.placed`). */
+  const placed: string[] = [];
+  g.userData.placed = placed;
+  /** Where flames burn (the rotunda's lantern, braziers): a few get a warm light. */
+  const flames: Vector3[] = [];
+  /** Put a part down at (x, z), sunk a little (dy), on the ground there or at height `y`. */
+  const add = (name: string, x: number, z: number, yaw: number, s = 1, dy = -0.06, y = def.heightAt(x, z)) => {
     const o = assemblePart(parts, name);
     if (!o) return null;
-    o.position.set(x, def.heightAt(x, z) + dy, z);
+    o.position.set(x, y + dy, z);
     o.rotation.y = yaw;
     o.scale.setScalar(s);
     g.add(o);
+    placed.push(`${name} ${x.toFixed(1)},${z.toFixed(1)}`);
+    if (name === "brazier") flames.push(new Vector3(x, o.position.y + 1.45 * s, z));
     return o;
   };
-  const flames: Vector3[] = [];
   /** Facing the nearest path (the part's front, -Y in Blender, is +z here). */
   const facePath = (x: number, z: number) => {
     const [tx, tz] = towardPath(x, z);
@@ -99,7 +116,7 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
 
   // ─── The temple garden: a rotunda among cypresses, urns and flowers, near home ──────────────
   const gardens: { x: number; z: number; d: number }[] = [];
-  const temple = spot(anchor, 5, 18, 3.4, 4.2, 0.55);
+  const temple = spot(anchor, 5, 18, 3.4, 4.2, 0.55) ?? spot(anchor, 4, Math.max(rx, rz) * 1.5, 3.1, 3.3, 0.6, [], true);
   if (temple) {
     const yaw = facePath(temple.x, temple.z);
     add("rotunda", temple.x, temple.z, yaw, 1, -0.1);
@@ -114,7 +131,7 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
     gardens.push({ x: temple.x, z: temple.z, d: 11 });
   }
   // ─── The fountain court: a fountain on a mosaic floor, urns at the corners, a bench ──────────
-  const court = spot(anchor, 8, 26, 2.9, 3.6, 0.35, gardens);
+  const court = spot(anchor, 6, Math.max(rx, rz) * 1.6, 2.7, 3.2, 0.45, gardens);
   if (court) {
     const yaw = facePath(court.x, court.z);
     add("mosaic_floor", court.x, court.z, yaw, 1.15, -0.03);
@@ -130,8 +147,9 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
     gardens.push({ x: court.x, z: court.z, d: 9 });
   }
   // ─── Landmarks: a bell tower, a wind turbine or two, a colonnade, a pergola, a balloon ───────
-  const landmark = (name: string, minD: number, maxD: number, r: number, room: number, tol: number, s = 1) => {
-    const p = spot(anchor, minD, maxD, r, room, tol, gardens);
+  const landmark = (name: string, minD: number, maxD: number, r: number, room: number, tol: number, s = 1, backOnly = false) => {
+    // Behind the play if there's room there, anywhere otherwise (unless it must be behind).
+    const p = spot(anchor, minD, maxD, r, room, tol, gardens, true) ?? (backOnly ? null : spot(anchor, minD, maxD, r, room, tol, gardens));
     if (!p) return null;
     const yaw = facePath(p.x, p.z) + (rnd() - 0.5) * 0.5;
     const o = add(name, p.x, p.z, yaw, s);
@@ -145,10 +163,10 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
   landmark("bell_tower", 6, big, 1.6, 3, 0.4);
   landmark("turbine", 8, big, 1.8, 3.4, 0.5);
   if (area > 1400) landmark("turbine", 14, big, 1.8, 3.4, 0.5, 0.85);
-  landmark("balloon_tether", 6, big, 1.6, 3.2, 0.6);
+  landmark("balloon_tether", 6, big, 1.6, 3.2, 0.6, 1, true);
   landmark("pergola", 6, big, 2.0, 2.8, 0.35);
   // The colonnade runs along the path, a little way off it.
-  const col = spot(anchor, 6, big, 3.3, 3.2, 0.35, gardens);
+  const col = spot(anchor, 6, big, 3.3, 3.2, 0.35, gardens, true) ?? spot(anchor, 6, big, 3.3, 3.2, 0.35, gardens);
   if (col) {
     const [tx, tz] = towardPath(col.x, col.z);
     // Its long side (x) along the path: across the direction to it.
@@ -158,6 +176,42 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
   }
   if (area > 900) landmark("weather_vane", 4, big, 0.7, 2.2, 0.4);
   landmark("vine_wall", 8, big, 1.6, 2.6, 0.5);
+
+  // ─── A sky dock off the far rim: planks out over the cloud sea, cargo and a lamp ────────────
+  const farA = Math.atan2(-VIEW.z, -VIEW.x);
+  for (let tries = 0; tries < 80; tries++) {
+    const a = farA + (rnd() - 0.5) * 2.4;
+    const ox = Math.cos(a), oz = Math.sin(a);
+    // Out along this way from the last of the land (onLand keeps back from the lip) to the lip:
+    // the last spot before the ground drops away.
+    let lx = NaN, lz = NaN;
+    for (let f = 0.2; f < 1.8; f += 0.015) {
+      const x = cx + ox * rx * f, z = cz + oz * rz * f;
+      if (onLand(x, z)) (lx = x), (lz = z);
+      else if (!isNaN(lx)) break;
+    }
+    if (isNaN(lx)) continue;
+    const h = def.heightAt(lx, lz);
+    let ex = NaN, ez = NaN;
+    for (let d = 0; d < 8; d += 0.2) {
+      const y = def.heightAt(lx + ox * d, lz + oz * d);
+      if (y < h - 3) break;
+      if (Math.abs(y - h) > 0.35) (ex = NaN), (ez = NaN);
+      else (ex = lx + ox * d), (ez = lz + oz * d);
+    }
+    // A real drop beyond (not a step down to a lower terrace), and room on the land behind it.
+    if (isNaN(ex) || def.heightAt(ex + ox * 4, ez + oz * 4) > h - 5) continue;
+    // Where the deck meets the land, the cargo and the lamp beside it: all off the paths.
+    const bx = ex - ox * 1.4, bz = ez - oz * 1.4, sx = -oz, sz = ox;
+    const crate = [bx - ox * 0.6 + sx * 1.5, bz - oz * 0.6 + sz * 1.5] as const, lamp = [bx + ox * 0.4 - sx * 1.4, bz + oz * 0.4 - sz * 1.4] as const;
+    if ([[bx, bz], crate, lamp].some(([x, z]) => pathDist(x!, z!) < 1.8 || nearNode(x!, z!, 3.5) || !free(x!, z!, 0.9) || Math.abs(def.heightAt(x!, z!) - h) > 0.4)) continue;
+    // The deck (3 long along its x) runs out over the edge, its top flush with the ground.
+    add("sky_dock", ex + ox * 0.9, ez + oz * 0.9, Math.atan2(-oz, ox), 1, -0.02, h);
+    add("dock_crates", crate[0], crate[1], Math.atan2(ox, oz) + 0.4, 0.9, -0.04);
+    add("dock_lamp_post", lamp[0], lamp[1], Math.atan2(ox, oz), 1, -0.04);
+    taken.push({ x: bx, z: bz, r: 2.2 });
+    break;
+  }
 
   // ─── Along the paths: silk banners beside them, pennants across them near home ─────────────
   const samples: { p: Vector3; t: Vector3 }[] = [];
@@ -194,10 +248,11 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
   for (const { p, t } of samples) {
     if (banners >= maxBanners) break;
     if (nearNode(p.x, p.z, 3) || flown.some((f) => f.distanceTo(p) < 6.5) || strung.some((s) => s.distanceTo(p) < 3)) continue;
-    const x = p.x - t.z * 1.55 * side, z = p.z + t.x * 1.55 * side;
-    if (!onLand(x, z) || pathDist(x, z) < 1.2 || !free(x, z, 0.5) || !flat(x, z, 0.5, 0.35)) continue;
-    // Its cloth across the path's direction, so it reads from the camera; magenta and sky by turns.
-    add(banners % 2 ? "banner_sky" : "banner_silk", x, z, Math.atan2(t.x, t.z) + Math.PI / 2 + (rnd() - 0.5) * 0.3, 0.95 + rnd() * 0.15);
+    const nx = -t.z * side, nz = t.x * side;
+    const x = p.x + nx * 1.8, z = p.z + nz * 1.8;
+    if (!onLand(x, z) || pathDist(x, z) < 1.4 || !free(x, z, 0.5) || !flat(x, z, 0.5, 0.35)) continue;
+    // Its cloth along the path, the emblem toward it (and the walkers); magenta and sky by turns.
+    add(banners % 2 ? "banner_sky" : "banner_silk", x, z, Math.atan2(-nx, -nz) + (rnd() - 0.5) * 0.3, 0.95 + rnd() * 0.15);
     taken.push({ x, z, r: 0.6 });
     flown.push(p.clone());
     banners++;
@@ -234,32 +289,39 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
   g.add(sky);
   const topY = Math.max(anchor.y, def.heightAt(cx, cz)) + 2;
   const R = Math.max(rx, rz);
-  const drifters: { o: Object3D; r: number; a: number; w: number; h: number; bob: number; face: number }[] = [];
-  const drift = (name: string, r: number, h: number, w: number, s: number, face = 0) => {
+  const drifters: { o: Object3D; r: number; a: number; w: number; swing: number; h: number; bob: number; orbit: boolean }[] = [];
+  /**
+   * Something drifting in the sky at radius r round the island: balloons wander to and fro across
+   * the far sky (`swing` radians wide); the airship (`orbit`) circles wide, so on the near side it
+   * passes behind the camera.
+   */
+  const drift = (name: string, r: number, h: number, w: number, s: number, swing: number, orbit = false) => {
     const o = assemblePart(parts, name);
     if (!o) return;
     o.scale.setScalar(s);
     o.traverse((c) => ((c as Mesh).isMesh ? ((c as Mesh).castShadow = false) : null));
     sky.add(o);
-    drifters.push({ o, r, a: rnd() * Math.PI * 2, w, h, bob: rnd() * 6, face });
+    drifters.push({ o, r, a: orbit ? rnd() * Math.PI * 2 : (rnd() - 0.5) * swing, w, swing, h, bob: rnd() * 6, orbit });
   };
-  drift("balloon", R + 9 + rnd() * 6, topY + 6 + rnd() * 4, 0.012, 1.3);
-  drift("balloon_small", R + 14 + rnd() * 8, topY + 10 + rnd() * 5, -0.016, 1.2);
-  drift("balloon_small", R + 6 + rnd() * 5, topY + 3 + rnd() * 3, 0.02, 1);
+  drift("balloon", R + 7 + rnd() * 5, topY + 5 + rnd() * 3, 0.05, 1.25, 1.1);
+  drift("balloon_small", R + 14 + rnd() * 6, topY + 9 + rnd() * 4, 0.035, 1.15, 1.3);
+  drift("balloon_small", R + 4 + rnd() * 4, topY + 2 + rnd() * 3, 0.06, 0.95, 0.9);
   // The airship flies nose first round its circle (its nose is +x).
-  drift("airship", R + 18 + rnd() * 6, topY + 12 + rnd() * 4, 0.01, 1.4, 1);
+  drift("airship", R + 46 + rnd() * 8, topY + 14 + rnd() * 5, 0.012, 1.6, 0, true);
   // Kites: a few spots on the rim, the kite up and out over the cloud sea, its string down to the spot.
   const kites: { o: Object3D; base: Vector3; yaw: number; ph: number }[] = [];
   for (let k = 0, tries = 0; k < 3 && tries < 400; tries++) {
     const a = rnd() * Math.PI * 2;
     const f = 0.55 + rnd() * 0.35;
     const x = cx + Math.cos(a) * rx * f, z = cz + Math.sin(a) * rz * f;
+    // Off the far and side rims (from the near one they'd fly in the camera's face).
+    if (Math.cos(a) * VIEW.x + Math.sin(a) * VIEW.z > 0.15) continue;
     if (!onLand(x, z) || pathDist(x, z) < 2 || nearNode(x, z, 3)) continue;
     if (kites.some((kt) => Math.hypot(kt.base.x - x, kt.base.z - z) < 10)) continue;
     const name = k % 2 ? "kite_box" : "kite_diamond";
     const o = assemblePart(parts, name);
     if (!o) break;
-    const s = 1.5;
+    const s = 2.1;
     const ox = Math.cos(a), oz = Math.sin(a);
     // The string runs 4 down and 3 back (toward -z) in the kite's own frame.
     const base = new Vector3(x + ox * 3 * s, def.heightAt(x, z) + 4 * s, z + oz * 3 * s);
@@ -277,7 +339,6 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
   sky.add(makePetals(new Vector3(cx, topY + 1, cz), new Vector3(rx * 2 + 10, 14, rz * 2 + 10)));
 
   // The flames' warm light (it shows at dusk): the rotunda's lantern, the braziers.
-  for (const c of g.children) if (c.name === "brazier") flames.push(c.position.clone().setY(c.position.y + 1.45 * c.scale.y));
   for (const at of flames.slice(0, MAX_LIGHTS)) {
     const l = new LocalLight("#ffb050", 2.6, 6, 1.7);
     l.position.copy(at);
@@ -286,10 +347,11 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
 
   const place = (t: number) => {
     for (const d of drifters) {
-      const a = d.a + t * d.w;
+      // Balloons: to and fro about their own spot in the far sky; the airship: round and round.
+      const a = d.orbit ? d.a + t * d.w : farA + d.a * 0.5 + Math.sin(t * d.w + d.bob) * d.swing * 0.5;
       d.o.position.set(cx + Math.cos(a) * d.r, d.h + Math.sin(t * 0.5 + d.bob) * 0.4, cz + Math.sin(a) * d.r);
       // Balloons turn slowly; the airship points along its way.
-      d.o.rotation.y = d.face ? -a - (Math.PI / 2) * Math.sign(d.w) : a * 0.3 + d.bob;
+      d.o.rotation.y = d.orbit ? -a - Math.PI / 2 : t * 0.05 + d.bob;
     }
     for (const k of kites) {
       k.o.position.set(k.base.x, k.base.y + Math.sin(t * 0.9 + k.ph) * 0.25, k.base.z);

@@ -478,7 +478,7 @@ def shelf_trunk(M):
         d = Vector((math.cos(a), math.sin(a), 0))
         L = rnd.uniform(0.7, 0.95)
         els += P.T.chain([d * 0.25 + Vector((0, 0, 0.45)), d * L * 0.6 + Vector((0, 0, 0.1)), d * L + Vector((0, 0, -0.04))], [0.18, 0.12, 0.06])
-    trunk = gnarl("st_trunk", els, "#6e4630", res=0.03, voxel=0.028, iters=3, faces=950)
+    trunk = gnarl("st_trunk", els, "#6e4630", res=0.03, voxel=0.028, iters=3, faces=800)
     for v in trunk.data.vertices:
         c = v.co
         g = 0.5 + 0.5 * math.sin(math.atan2(c.y, c.x) * 14 + c.z * 2 + noise.noise(c * 3) * 2.5)
@@ -493,9 +493,9 @@ def shelf_trunk(M):
     parts.append(blob("st_moss2", (0.3, 0.38, 0.06), (0.36, 0.26, 0.11), "#2f9a4a", seg=(10, 5), lumpy=0.2, seed=3))
     parts.append(blob("st_moss3", (-0.4, -0.36, 0.05), (0.3, 0.24, 0.09), "#2f9a4a", seg=(10, 5), lumpy=0.2, seed=4))
     colours = [("#ff8a1f", "#ffcf4a"), ("#25b8c8", "#6af5ff"), ("#d43fbf", "#ff8ae0")]
-    for k in range(11):
+    for k in range(9):
         ang = k * 2.4 + rnd.uniform(-0.2, 0.2)
-        z = 0.3 + k * 0.155
+        z = 0.3 + k * 0.19
         R = 0.32 - k * 0.012 + rnd.uniform(-0.03, 0.03)
         d = P.wall_dir(ang)
         hit, _ = P.surface_hit(trunk, Vector((0, 0, z)) + d * 3, -d)
@@ -577,8 +577,8 @@ def coral_fungi(M):
     for c, (x, y, s, hexc) in enumerate([(0.05, 0.05, 1.0, "#3ff0e0"), (-0.3, -0.18, 0.7, "#ff5fd8"), (0.3, -0.22, 0.6, "#ffcc3a"),
                                           (-0.12, 0.3, 0.55, "#a46bff")]):
         out = []
-        for k in range(4):
-            a = TAU * k / 4 + rnd.uniform(-0.4, 0.4)
+        for k in range(3):
+            a = TAU * k / 3 + rnd.uniform(-0.4, 0.4)
             d = Vector((math.cos(a) * 0.35, math.sin(a) * 0.35, 1))
             coral_branch(f"cf_{c}_{k}", Vector((x, y, 0.04)), d, 0.5 * s, 0.05 * s, 1, rnd, hexc, out)
         for o in out:
@@ -594,7 +594,7 @@ def fairy_ring(M):
     parts = []
     R = 1.3
     caps = [("#ffb21f", "#ffe07a"), ("#ff3fa8", "#ff9ae8"), ("#ff8a2a", "#ffcf4a"), ("#8a3cf0", "#c79aff"), ("#2fa8f5", "#7af5ff")]
-    n = 17
+    n = 15
     for k in range(n):
         a = TAU * k / n + rnd.uniform(-0.08, 0.08)
         rr = R + rnd.uniform(-0.1, 0.1)
@@ -740,8 +740,8 @@ def glow_flowers(M):
         top = b + Vector((math.cos(a) * 0.2, math.sin(a) * 0.2, h))
         pts = P.catmull([b, b + Vector((0, 0, h * 0.6)), top], 4)
         stems.append(P.sweep(f"gf_bs{k}", pts, 0.012, tm("#2a8a4a"), sides=5))
-        for j in range(3):
-            q = pts[-1 - j * 2] + Vector((math.cos(a + j) * 0.06, math.sin(a + j) * 0.06, -0.05))
+        for j in range(2):
+            q = pts[-1 - j * 3] + Vector((math.cos(a + j) * 0.06, math.sin(a + j) * 0.06, -0.05))
             stems.append(petal_cup(f"gf_bell{k}_{j}", q, Vector((math.cos(a) * 0.4, math.sin(a) * 0.4, -1)), 0.06, 0.1, 5, "#8a3cf0", "#ffd24a"))
     # trumpets: upright sky-blue funnels
     for k in range(2):
@@ -751,8 +751,8 @@ def glow_flowers(M):
         stems.append(P.sweep(f"gf_ts{k}", [b, b.lerp(top, 0.5) + Vector((0.02, 0, 0)), top], 0.013, tm("#2a8a4a"), sides=5))
         stems.append(petal_cup(f"gf_tr{k}", top, Vector((math.cos(a) * 0.3, math.sin(a) * 0.3, 1)), 0.085, 0.16, 6, "#2fa8f5", "#7af5ff", open_=0.8))
     # star flowers: low gold stars
-    for k in range(5):
-        a = TAU * k / 5 + rnd.uniform(-0.3, 0.3)
+    for k in range(4):
+        a = TAU * k / 4 + rnd.uniform(-0.3, 0.3)
         d = rnd.uniform(0.18, 0.3)
         b = Vector((math.cos(a) * d, math.sin(a) * d, 0.02))
         top = b + Vector((0, 0, rnd.uniform(0.18, 0.32)))
@@ -763,9 +763,9 @@ def glow_flowers(M):
                                 tm("#ffc23a", True), seg=(5, 3), rot=Matrix.Rotation(pa, 3, 'Z')))
         stems.append(P.blob(f"gf_sc{k}", tuple(top + Vector((0, 0, 0.008))), (0.018,) * 3, tm("#ff8a2a", True), seg=(5, 3)))
     # leaves: soft blades round the foot
-    for k in range(7):
-        a = TAU * k / 7 + rnd.uniform(-0.2, 0.2)
-        stems.append(P.frond(f"gf_leaf{k}", (0, 0, 0.03), a, rnd.uniform(0.28, 0.4), tm("#2a9a4a"), k + 5, lobes=1, width=0.07, rise=0.45, samples=5))
+    for k in range(6):
+        a = TAU * k / 6 + rnd.uniform(-0.2, 0.2)
+        stems.append(P.frond(f"gf_leaf{k}", (0, 0, 0.03), a, rnd.uniform(0.28, 0.4), tm("#2a9a4a"), k + 5, lobes=1, width=0.07, rise=0.45, samples=3))
     for o in stems:
         rise(o, 0.05, 1.0, 0.5)
     parts += stems
@@ -837,12 +837,12 @@ def cap_cluster(M):
 
 
 # ---------------------------------------------------------------- creatures
-def eye(name, c, r, look):
+def eye(name, c, r, look, glow=False):
     """A glossy button eye: a dark dome and a cream catch-light."""
     look = Vector(look).normalized()
-    e = P.blob(name, tuple(c), (r, r, r), tm("#2a1830"), seg=(10, 7))
+    e = P.blob(name, tuple(c), (r, r, r), tm("#2a1830", glow), seg=(10, 7))
     s = P.blob(name + "_s", tuple(c + look * r * 0.85 + Vector((0, 0, r * 0.4)) + look.cross(Vector((0, 0, 1))) * r * 0.3), (r * 0.28,) * 3,
-               tm("#fff8f0"), seg=(5, 3))
+               tm("#fff8f0", glow), seg=(5, 3))
     return [e, s]
 
 
@@ -860,8 +860,8 @@ def frog(M):
     parts.append(P.blob("fg_head", (0, -0.1, 0.25), (0.15, 0.12, 0.09), tm(G, "soft"), seg=(14, 8)))
     for sx in (-1, 1):
         parts.append(P.blob(f"fg_lid{sx}", (sx * 0.075, -0.1, 0.31), (0.06, 0.06, 0.055), tm(G, "soft"), seg=(10, 6)))
-        parts += eye(f"fg_eye{sx}", Vector((sx * 0.08, -0.135, 0.325)), 0.04, (sx * 0.3, -1, 0.2))
-        parts.append(P.blob(f"fg_cheek{sx}", (sx * 0.1, -0.19, 0.235), (0.025, 0.012, 0.016), tm("#ff7aa0"), seg=(6, 4)))
+        parts += eye(f"fg_eye{sx}", Vector((sx * 0.08, -0.135, 0.325)), 0.04, (sx * 0.3, -1, 0.2), glow="soft")
+        parts.append(P.blob(f"fg_cheek{sx}", (sx * 0.1, -0.19, 0.235), (0.025, 0.012, 0.016), tm("#ff7aa0", "soft"), seg=(6, 4)))
         # hind leg folded at the side, front leg and splayed toes
         parts.append(P.blob(f"fg_thigh{sx}", (sx * 0.15, 0.06, 0.08), (0.06, 0.11, 0.07), tm(G, "soft"), seg=(10, 6)))
         parts.append(P.blob(f"fg_foot{sx}", (sx * 0.16, -0.05, 0.015), (0.05, 0.08, 0.018), tm(D, "soft"), seg=(8, 4)))
@@ -873,7 +873,7 @@ def frog(M):
     for k, (x, y, s) in enumerate([(0.05, 0.08, 0.03), (-0.06, 0.12, 0.025), (0.0, 0.0, 0.022), (0.08, -0.02, 0.018)]):
         parts.append(P.blob(f"fg_spot{k}", (x, y, 0.27 - y * 0.35), (s, s, s * 0.4), tm(D, "soft"), seg=(6, 3)))
     sm = [Vector((math.sin(a) * 0.08, -0.2 + 0.03 * (1 - math.cos(a)), 0.215 - 0.008 * math.cos(a * 2))) for a in [(-0.9 + 1.8 * i / 8) for i in range(9)]]
-    parts.append(P.sweep("fg_smile", sm, 0.006, tm("#1f5a1f"), sides=4))
+    parts.append(P.sweep("fg_smile", sm, 0.006, tm("#1f5a1f", "soft"), sides=4))
     P.dbg(parts)
     ob = P.join(parts, "frog")
     finish_t(ob, dist=0.08, strength=0.55)

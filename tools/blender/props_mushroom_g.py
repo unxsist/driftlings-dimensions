@@ -125,7 +125,7 @@ def hollow_tree(M):
                 ((0.1, 0.0, 4.2), (0.2, -0.6, 5.3), (0.4, -0.9, 6.0)), ((0.0, 0.0, 4.2), (-0.2, 0.9, 5.4), (-0.1, 1.3, 6.1))]
     for a, b, c in branches:
         els += P.T.chain([a, b, c], [0.5, 0.32, 0.2])
-    trunk = F.gnarl("ht_trunk", els, "#7a4a32", res=0.06, voxel=0.05, iters=4, faces=2100)
+    trunk = F.gnarl("ht_trunk", els, "#7a4a32", res=0.06, voxel=0.05, iters=4, faces=1800)
     F.fibres(trunk, 0.07, 7, 6.5)
     door_r, door_z = 0.55, 0.78
     dc, _ = P.surface_hit(trunk, (0, -6, door_z), (0, 1, 0))
@@ -149,7 +149,7 @@ def hollow_tree(M):
                                         ("#38c48a", [(-1.7, 0.6, 5.9, 1.05), (0.2, 0.2, 6.7, 1.2)]),
                                         ("#1a9a86", [(-0.1, 1.3, 6.3, 0.95), (1.1, 0.9, 6.2, 0.8)])]):
         els = [P.T.ell((x, y, z), s * 1.05, s, s * 0.72) for x, y, z, s in blobs]
-        can = F.gnarl(f"ht_can{k}", els, hexc, res=0.08, voxel=0.07, iters=3, faces=520)
+        can = F.gnarl(f"ht_can{k}", els, hexc, res=0.08, voxel=0.07, iters=3, faces=460)
         can.data.materials[0] = tm(hexc, "soft")
         for v in can.data.vertices:
             v.co += v.normal * noise.noise(v.co * 1.6 + Vector((k, 0, 0))) * 0.12
@@ -181,7 +181,7 @@ def treehouse(M):
     deck_z, R = 3.0, 1.55
     spine = [(0, 0, -0.3), (0.05, 0.02, 1.2), (-0.04, 0.05, 2.3), (0.0, 0.0, 2.9)]
     els = F.stem_els(spine, [0.75, 0.56, 0.5, 0.62], roots=6, root_len=(1.1, 1.6), seed=12, root_r=0.26, clear=-math.pi / 2)
-    trunk = F.gnarl("th_trunk", els, "#7a4a32", res=0.05, voxel=0.045, iters=3, faces=1100)
+    trunk = F.gnarl("th_trunk", els, "#7a4a32", res=0.05, voxel=0.045, iters=3, faces=850)
     F.fibres(trunk, 0.05, 7, 3.0)
     parts = [trunk]
     # the deck: planks across a round frame, a rim beam, struts under it

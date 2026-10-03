@@ -51,6 +51,9 @@ export async function buildShell(o: ShellOptions) {
   applyPalette(theme);
   const q = new URLSearchParams(location.search);
   const scene = new Scene();
+  // The scene's matrices are worked out once a frame, in render(): three would do it for every
+  // pass that draws the scene (the shadows, then the picture), every object each time.
+  scene.matrixWorldAutoUpdate = false;
   /** Which world this is (the Driftlings dress for it: actors/outfits.ts). */
   scene.userData.world = theme.id;
   installLocalLights(renderer, scene);
@@ -119,6 +122,7 @@ export async function buildShell(o: ShellOptions) {
   scene.add(birds.group);
 
   rig.update(0.016);
+  scene.updateMatrixWorld();
   renderer.render(scene, rig.camera);
   const pipeline = new Post(renderer, scene, rig.camera, sun, o.webgpu);
 
@@ -292,6 +296,7 @@ export async function buildShell(o: ShellOptions) {
       birds.update(t, dt);
     },
     render: () => {
+      scene.updateMatrixWorld();
       syncLocalLights(scene, rig.camera);
       pipeline.render();
     },

@@ -170,7 +170,7 @@ export class SimDriftlings {
       root.visible = false;
       this.outfits?.dress(root, worldOf(this.group));
       const gear = this.gear.dress(root);
-      this.group.add(root);
+      // (Out of the scene until it's shown: see show().)
       const bubble = new Mesh(new SphereGeometry(0.62, 24, 16), this.bubbleMat);
       bubble.visible = false;
       bubble.renderOrder = 6;
@@ -280,10 +280,21 @@ export class SimDriftlings {
     a.clip = name;
   }
 
+  /**
+   * Show or hide a Driftling. A hidden one is out of the scene altogether: a level makes all its
+   * Driftlings at the start (a hundred on the main menu's island, fifty-odd parts each, bones and
+   * all), and three works out every object's matrices in the scene each frame, shown or not.
+   */
+  private show(a: Actor, on: boolean) {
+    a.root.visible = a.shown = on;
+    if (on && a.root.parent !== this.group) this.group.add(a.root);
+    else if (!on && a.root.parent === this.group) this.group.remove(a.root);
+  }
+
   /** Hide everyone (restart / rewind); update() shows whoever the sim has spawned. */
   reset() {
     for (const a of this.actors) {
-      a.root.visible = a.shown = false;
+      this.show(a, false);
       a.bubble.visible = false;
       a.exitFrom = null;
       a.scale = 1;
@@ -351,7 +362,7 @@ export class SimDriftlings {
       const a = this.actor(i);
       const s = L.state[i]! as LState;
       if (s === LState.DEAD || s === LState.SAVED) {
-        a.root.visible = a.shown = false;
+        this.show(a, false);
         a.bubble.visible = false;
         continue;
       }
@@ -361,7 +372,7 @@ export class SimDriftlings {
       a.pos.set((px + (L.x[i]! - px) * alpha) / Q, (py + (L.y[i]! - py) * alpha) / Q, (pz + (L.z[i]! - pz) * alpha) / Q);
       a.root.position.copy(a.pos);
       if (!a.shown) a.yaw = (L.heading[i]! / 4096) * Math.PI * 2;
-      a.shown = a.root.visible = true;
+      this.show(a, true);
       // Ease the yaw toward the sim heading along the short way round.
       // Walkers face where they're actually going (heading plus their meander).
       const target = ((s === LState.WALK ? L.face[i]! : L.heading[i]!) / 4096) * Math.PI * 2;

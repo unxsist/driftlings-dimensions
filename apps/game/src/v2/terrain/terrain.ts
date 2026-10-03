@@ -13,6 +13,10 @@ export interface ChunkMesh {
 
 /** Chunks per render batch along each axis: a batch draws 2×2×2 chunks as one mesh. */
 const BATCH = 2;
+/** Under the land (the island's root, which nothing carves) a batch is 2×4×2 chunks. */
+const BATCH_ROOT_Y = 4;
+/** A chunk's height in world units (32 cells of ¼). */
+const CHUNK_UNITS = 8;
 
 /**
  * Terrain = chunk meshes streamed from the worker; carving remeshes only dirty chunks.
@@ -27,6 +31,14 @@ export class Terrain {
   private batches = new Map<number, Mesh>();
   /** The field's size in chunks (to find a chunk's batch); set from the first bake. */
   private dims: [number, number, number] | null = null;
+  /** The field's first cell row (below 0 where the island's root hangs), from the worker. */
+  private oy = 0;
+  /**
+   * World y of the rock's top under the land (the level's root rim; set by the dressing): batches
+   * wholly below it are bigger and cast no shadow (there's nothing under them to shade, and the
+   * land above shades them).
+   */
+  rootTop: number;
   private worker: Worker;
   onUpdate: (chunks: Mesh[]) => void = () => {};
   /** Raw mesh data of the initial bake (for scattering grass/flowers). */
@@ -48,13 +60,15 @@ export class Terrain {
   private ghostMat: Material | null = null;
   ghost = false;
 
-  constructor(fieldBytes: Uint8Array, otherBytes?: Uint8Array) {
+  constructor(fieldBytes: Uint8Array, otherBytes?: Uint8Array, rootTop = -Infinity) {
+    this.rootTop = rootTop;
     this.worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     this.ready = new Promise((res) => this.waiting.push(() => res()));
     this.worker.onmessage = (ev) => {
       const msg = ev.data;
       if (msg.type === "meshes") {
         this.dims = msg.dims as [number, number, number];
+        this.oy = (msg.oy as number | undefined) ?? 0;
         if (!this.initial.length) this.initial = (msg.meshes as ChunkMesh[]).map((m) => ({ ...m, positions: m.positions.slice(), normals: m.normals.slice(), mats: m.mats.slice(), indices: m.indices.slice() }));
         this.lastMeshes = msg.meshes as ChunkMesh[];
         this.apply(msg.meshes as ChunkMesh[]);
@@ -69,7 +83,7 @@ export class Terrain {
     };
     this.worker.onerror = (e) => console.error("[terrain] worker error", e.message);
     this.worker.onmessageerror = () => console.error("[terrain] worker message error");
-    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer, otherBytes: otherBytes?.buffer }, [fieldBytes.buffer, ...(otherBytes ? [otherBytes.buffer] : [])]);
+    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer, otherBytes: otherBytes?.buffer, rootTop }, [fieldBytes.buffer, ...(otherBytes ? [otherBytes.buffer] : [])]);
   }
 
   /** Show this terrain solid, or as a ghost (with the given ghost material). */
@@ -78,7 +92,7 @@ export class Terrain {
     this.ghost = on;
     for (const m of this.batches.values()) {
       m.material = on && this.ghostMat ? this.ghostMat : this.material;
-      m.castShadow = !on;
+      m.castShadow = !on && !m.userData.root;
       m.renderOrder = on ? 4 : 0;
     }
   }
@@ -116,7 +130,14 @@ export class Terrain {
   private batchOf(ci: number): number {
     const [cx, , cz] = this.dims ?? [1, 1, 1];
     const x = ci % cx, z = Math.floor(ci / cx) % cz, y = Math.floor(ci / (cx * cz));
-    return Math.floor(x / BATCH) + Math.floor(y / BATCH) * 1024 + Math.floor(z / BATCH) * 1048576;
+    // Batch rows: under the land, tall ones (counted down from 4096); above, the usual.
+    const by = this.underLand(y) ? 4096 - Math.floor(y / BATCH_ROOT_Y) : Math.floor(y / BATCH);
+    return Math.floor(x / BATCH) + by * 1024 + Math.floor(z / BATCH) * 8388608;
+  }
+
+  /** Whether chunk row `y` lies wholly under the land, in the root's rock. */
+  private underLand(y: number): boolean {
+    return (this.oy * 0.25) + (y + 1) * CHUNK_UNITS <= this.rootTop - 1;
   }
 
   /** Re-merge one batch from its chunks' meshes. */
@@ -160,7 +181,10 @@ export class Terrain {
     g.computeBoundingSphere();
     const mesh = new Mesh(g, this.ghost && this.ghostMat ? this.ghostMat : this.material);
     if (this.ghost) mesh.renderOrder = 4;
-    mesh.castShadow = !this.ghost;
+    const [cx, , cz] = this.dims ?? [1, 1, 1];
+    const root = this.underLand(Math.floor((parts[0]!.userData.chunk as number) / (cx * cz)));
+    mesh.userData.root = root;
+    mesh.castShadow = !this.ghost && !root;
     mesh.receiveShadow = true;
     this.group.add(mesh);
     this.batches.set(b, mesh);
@@ -173,7 +197,7 @@ export class Terrain {
    */
   reload(fieldBytes: Uint8Array, brushes?: unknown[], otherBytes?: Uint8Array, otherBrushes?: unknown[]): Promise<ChunkMesh[]> {
     const baked = new Promise<ChunkMesh[]>((res) => this.waiting.push(res));
-    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer, brushes, otherBytes: otherBytes?.buffer, otherBrushes }, [fieldBytes.buffer, ...(otherBytes ? [otherBytes.buffer] : [])]);
+    this.worker.postMessage({ type: "load", bytes: fieldBytes.buffer, brushes, otherBytes: otherBytes?.buffer, otherBrushes, rootTop: this.rootTop }, [fieldBytes.buffer, ...(otherBytes ? [otherBytes.buffer] : [])]);
     return baked;
   }
 

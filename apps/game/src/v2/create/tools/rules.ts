@@ -3,7 +3,8 @@ import { CAPS, type World } from "@driftlings/levels3";
 import type { Editor } from "../editor";
 import { TOOL_ART } from "../icons";
 import { themeOf } from "../../world/theme";
-import { disc, kitIcon, type FeltColor } from "../../ui/kit";
+import { disc, kitIcon, skillFeltFor, type FeltColor } from "../../ui/kit";
+import { settings } from "../../ui/settings";
 import { choose, el, field, note, pill, section, slider, stepper } from "../ui/widgets";
 import { setRole } from "./inspect";
 import type { Tool } from "./tool";
@@ -19,10 +20,6 @@ const SKILL_WHAT: Record<Skill, string> = {
   bomber: "Goes off: blasts a crumbly wall open", wisp: "Floats up a lift of light", lantern: "Lights spirit glass solid",
   prism: "Sets a prism down on a prism spot: light splits", kite: "Rides updrafts up",
   raft: "Paddles across lagoons, and sandbars at high tide",
-};
-const SKILL_FELT: Record<Skill, FeltColor> = {
-  guide: "cream", builder: "sage", basher: "rose", digger: "sky", floater: "sage", climber: "cream", bomber: "pink", wisp: "slate", lantern: "butter", prism: "lilac", kite: "sky",
-  raft: "teal",
 };
 const WORLDS: { id: World; felt: FeltColor }[] = [
   { id: "meadow", felt: "sage" }, { id: "crystal", felt: "lilac" }, { id: "cloud", felt: "sky" }, { id: "mushroom", felt: "pink" },
@@ -85,7 +82,7 @@ export class RulesTool implements Tool {
     for (const sk of SKILLS) {
       const n = s.skills[sk] ?? 0;
       const card = el("div", { class: `ce-skill ${n ? "" : "zero"}`, title: SKILL_WHAT[sk] });
-      const badge = el("button", { class: "patch sp-disc", type: "button", style: `--disc:${disc(SKILL_FELT[sk])}`, "aria-label": `One more ${SKILL_WORD[sk]}` });
+      const badge = el("button", { class: "patch sp-disc", type: "button", style: `--disc:${disc(skillFeltFor(sk, settings().access.colorSafe))}`, "aria-label": `One more ${SKILL_WORD[sk]}` });
       badge.innerHTML = kitIcon(sk);
       badge.onclick = () => this.skill(sk, 1);
       const minus = el("button", { class: "pm", type: "button", "aria-label": `One fewer ${SKILL_WORD[sk]}` }, "−");

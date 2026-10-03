@@ -23,7 +23,10 @@ export const entryOf = (key: DemoKey): DemoEntry => ({ key, caption: demoLevel(k
  *
  * The cards sit over the canvas, so the window is a hole cut through the card overlay (a mask on
  * the card's `.card-wrap`); the picture is drawn in the canvas right under it. Both follow the
- * slot's corners every frame, so they stay together while the card swings in and sways.
+ * slot's corners every frame, so they stay together while the card swings in and sways. When
+ * the slot is in a scrolling fold of the card, the hole is cut only where the fold shows it, and
+ * fades with the fold's edges. (The HUD between the canvas and the card steps aside while a demo
+ * card is up: teach.css.)
  */
 export class DemoWindow {
   index = 0;
@@ -31,6 +34,8 @@ export class DemoWindow {
   readonly under: HTMLDivElement;
   private corners: HTMLSpanElement[];
   private wrap: HTMLElement | null;
+  /** The scrolling fold of the card the slot sits in, if any. */
+  private fold: HTMLElement | null;
   private maskKey = "";
   private gone = false;
   private shown = false;
@@ -51,6 +56,7 @@ export class DemoWindow {
       return s;
     });
     this.wrap = slot.closest<HTMLElement>(".card-wrap");
+    this.fold = slot.closest<HTMLElement>(".fold");
     this.under = document.createElement("div");
     this.under.className = "demo-under";
     slot.after(this.under);
@@ -172,11 +178,36 @@ export class DemoWindow {
     const dpr = Math.min(devicePixelRatio, 2) * (settings().graphics.preset === "low" ? 0.6 : 1);
     const k = Math.min(1, 1000 / (w * dpr));
     this.teacher.stage.setSize(w * dpr * k, h * dpr * k);
-    // The hole through the card's overlay, in the overlay's own box.
+    // Only the rows the fold shows: the picture is drawn there and nowhere else (the overlay
+    // round the card is see-through), and the hole through the card's overlay is cut there.
+    const rows = this.shows(h);
+    inset.rows.value.set(rows[0] / h, rows[1] / h);
     const wr = wrap.getBoundingClientRect();
-    const key = [a!.left - wr.left, a!.top - wr.top, ux, uy, vx, vy, wr.width, wr.height].map((v) => v.toFixed(1)).join(",");
+    const key = [a!.left - wr.left, a!.top - wr.top, ux, uy, vx, vy, wr.width, wr.height, ...rows].map((v) => v.toFixed(1)).join(",");
     if (this.shown && key !== this.maskKey) this.cut(key);
     return Number(getComputedStyle(wrap).opacity) || 0;
+  }
+
+  /**
+   * The rows of the slot its fold shows, from its top edge (screen px, `h` the slot's height
+   * there; they can run past the slot): the fold's visible box, and how far its edges fade.
+   */
+  private shows(h: number): [number, number, number, number] {
+    const all: [number, number, number, number] = [-1e4, 1e4, 0, 0];
+    const fold = this.fold;
+    if (!fold || fold.scrollHeight <= fold.clientHeight) return all;
+    // The slot's place in the fold's content (the fold is its offset parent, or above it).
+    let top = 0, e: HTMLElement | null = this.slot;
+    while (e && e !== fold) {
+      top += e.offsetTop;
+      e = e.offsetParent as HTMLElement | null;
+    }
+    if (e !== fold || !this.slot.offsetHeight) return all;
+    const s = h / this.slot.offsetHeight;
+    const cs = getComputedStyle(fold);
+    const fade = (p: string) => (parseFloat(cs.getPropertyValue(p)) || 0) * s;
+    const y0 = (fold.scrollTop - top) * s;
+    return [y0, y0 + fold.clientHeight * s, fade("--lh-fade-top"), fade("--lh-fade-end")];
   }
 
   /** The picture is drawn: cut the hole (or close it while the picture isn't there). */
@@ -192,12 +223,19 @@ export class DemoWindow {
 
   private cut(key: string) {
     this.maskKey = key;
-    const [x, y, ux, uy, vx, vy, W, H] = key.split(",").map(Number) as number[];
+    const [x, y, ux, uy, vx, vy, W, H, y0, y1, f0, f1] = key.split(",").map(Number) as number[];
     const w = Math.hypot(ux!, uy!), h = Math.hypot(vx!, vy!);
     const r = parseFloat(getComputedStyle(this.slot).borderTopLeftRadius) || 0;
-    // Opaque everywhere but a rounded rectangle, turned and placed like the slot.
+    // Opaque everywhere but a rounded rectangle, turned and placed like the slot, and only along
+    // the rows the fold shows (a gradient down the slot: the card stays where the fold hides it,
+    // and comes in softly where the fold's edges fade, clear bands and all, as the fold's own
+    // mask in hud/lanternHud.css).
     const m = `matrix(${ux! / w} ${uy! / w} ${vx! / h} ${vy! / h} ${x} ${y})`;
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}'><defs><mask id='m'><rect width='100%' height='100%' fill='white'/><rect width='${w}' height='${h}' rx='${r}' transform='${m}' fill='black'/></mask></defs><rect width='100%' height='100%' mask='url(#m)'/></svg>`;
+    const span = Math.max(1, y1! - y0!);
+    const at = (d: number) => Math.min(0.5, d / span).toFixed(4);
+    const stop = (o: string, c: string) => `<stop offset='${o}' stop-color='${c}'/>`;
+    const g = `<linearGradient id='g' gradientUnits='userSpaceOnUse' x1='0' y1='${y0}' x2='0' y2='${y1}'>${stop("0", "white")}${stop(at(f0! * 0.2), "white")}${stop(at(f0!), "black")}${stop(String(1 - +at(f1!)), "black")}${stop(String(1 - +at(f1! * 0.5)), "white")}${stop("1", "white")}</linearGradient>`;
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}'><defs>${g}<mask id='m'><rect width='100%' height='100%' fill='white'/><rect width='${w}' height='${h}' rx='${r}' transform='${m}' fill='url(#g)'/></mask></defs><rect width='100%' height='100%' mask='url(#m)'/></svg>`;
     const url = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
     const s = this.wrap!.style;
     s.setProperty("mask-image", url);

@@ -24,10 +24,10 @@ export const STORY: Record<string, string> = {
 export const MECH: Partial<Record<string, NewThing>> = {
   stone: { color: "lilac", name: "Float stones", text: "carry anyone who steps on them up to the ledge above." },
   spirit: { color: "teal", name: "Spirit glass", text: "a ghostly bridge that only holds while a lantern is near." },
-  bounce: { color: "coral", name: "Bounce caps", text: "a springy mushroom throws you up to a higher ledge." },
+  bounce: { color: "rose", name: "Bounce caps", text: "a springy mushroom throws you up to a higher ledge." },
   cart: { color: "butter", name: "Mine carts", text: "hop in for a quick ride, one way only." },
   gust: { color: "sky", name: "Gusts", text: "wind across a gap. Only Driftlings with an umbrella glide over." },
-  crumble: { color: "peach", name: "Crumbling bridges", text: "hold only a few crossings: a knot on the post for each. Then they fall away." },
+  crumble: { color: "lilac", name: "Crumbling bridges", text: "hold only a few crossings: a knot on the post for each. Then they fall away." },
   gate: { color: "butter", name: "Garden gates", text: "open only while a guide stands on their switch stone." },
   light: { color: "gold", name: "Light beams", text: "run from the crystal lamps. A prism set on a pedestal splits the beam towards every lamp around it." },
   door: { color: "lilac", name: "Crystal doors", text: "sink into the ground while the lamp that powers them is lit." },

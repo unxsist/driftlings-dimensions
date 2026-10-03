@@ -20,7 +20,8 @@ import "./hang.css";
  * `data-drop` (if set, the hanger is moved to hang this many px below the anchor's tie line),
  * `data-sway` (degrees; 0 for still), `data-eyelets="0"` (no brass eyelets: it has its own ring),
  * `data-ends="knot"` (a rope wrap at the hanger's end instead of an eyelet: a log hung from a log).
- * `data-eye-y` may also be a % of the hanger's height.
+ * `data-eye-y` may also be a % of the hanger's height. Eyelet positions are from the hanger's
+ * outer (border) edge, whatever border its board has.
  *
  * Hangers sway by `rotate` about their anchor, and an entry animation may `transform: rotate()`
  * about the same point; don't position a hanger with `transform` (use left/top/margins): while
@@ -29,7 +30,8 @@ import "./hang.css";
  * `rig(root)` watches a screen: it draws the ropes, knots and eyelets inside each hanger (so they
  * sway with it, about the anchor), and redraws them when anything resizes or a hanger is added.
  * A hanger whose anchor isn't there gets no ropes and the class `hang-free` instead.
- * `checkRigging()` lists any rope whose top end isn't on an anchor (scripts/ui-capture.mjs).
+ * `checkRigging()` lists any rope whose top end isn't on an anchor, whose bottom end isn't on its
+ * hanger, or whose eyelet or wrap sits on a button (scripts/ui-capture.mjs).
  */
 
 export interface HangOpts {
@@ -69,6 +71,8 @@ export interface Rigging {
 }
 
 const PART = "hang-part";
+/** Where the eyelets go when a hanger doesn't say. */
+const EYES = "18%,82%";
 
 /** Parse one eyelet position against a width. */
 function eyeX(spec: string, w: number): number {
@@ -116,7 +120,7 @@ export function rig(root: HTMLElement): Rigging {
     for (const a of anch.values()) watch(a);
     // Measure with every sway paused (a rotated box would skew the numbers).
     document.documentElement.classList.add("hang-measuring");
-    const plans: { el: HTMLElement; ropes: { x: number; y: number; tx: number; ty: number }[]; topEye: boolean; knotH: number; endKnot: number; sway: number; eyelets: boolean; free: boolean }[] = [];
+    const plans: { el: HTMLElement; ropes: { x: number; y: number; tx: number; ty: number }[]; bx: number; by: number; topEye: boolean; knotH: number; endKnot: number; sway: number; eyelets: boolean; free: boolean }[] = [];
     // Drops first (they move hangers), then measure for ropes.
     for (const el of hangers) {
       watch(el);
@@ -134,7 +138,7 @@ export function rig(root: HTMLElement): Rigging {
     for (const el of hangers) {
       const a = anch.get(el.dataset.hang!);
       if (!a) {
-        plans.push({ el, ropes: [], topEye: false, knotH: 0, endKnot: 0, sway: 0, eyelets: false, free: true });
+        plans.push({ el, ropes: [], bx: 0, by: 0, topEye: false, knotH: 0, endKnot: 0, sway: 0, eyelets: false, free: true });
         continue;
       }
       const ar = a.getBoundingClientRect();
@@ -144,7 +148,7 @@ export function rig(root: HTMLElement): Rigging {
       const ey = el.dataset.eyeY ?? "10";
       const eyY = ey.endsWith("%") ? (parseFloat(ey) / 100) * el.offsetHeight : Number(ey);
       const tie = ar.top + ar.height * Number(a.dataset.tie ?? 0.5);
-      const ropes = (el.dataset.eyes ?? "18%,82%").split(",").map((spec) => {
+      const ropes = (el.dataset.eyes ?? EYES).split(",").map((spec) => {
         const x = eyeX(spec, w);
         const sx = r.left + x * s;
         // The rope rises straight up to the anchor; where the anchor is narrower, it angles in.
@@ -156,11 +160,15 @@ export function rig(root: HTMLElement): Rigging {
       const tieEye = a.dataset.tieAs === "eye";
       const knotH = a.dataset.knots === "0" || tieEye ? 0 : Number(getComputedStyle(a).getPropertyValue("--knot")) || (ar.height / s) * 1.12;
       const endKnot = el.dataset.ends === "knot" ? Number(getComputedStyle(el).getPropertyValue("--knot")) || el.offsetHeight * 1.12 : 0;
-      plans.push({ el, ropes, topEye: tieEye, knotH, endKnot, sway: Number(el.dataset.sway ?? 0.5), eyelets: el.dataset.eyelets !== "0" && !endKnot, free: false });
+      // Everything above is measured from the hanger's outer (border) edge, but its parts are
+      // placed from inside its border (absolute positioning): a board with a border (a sign, a
+      // log) needs them moved back by it.
+      plans.push({ el, ropes, bx: el.clientLeft, by: el.clientTop, topEye: tieEye, knotH, endKnot, sway: Number(el.dataset.sway ?? 0.5), eyelets: el.dataset.eyelets !== "0" && !endKnot, free: false });
     }
     document.documentElement.classList.remove("hang-measuring");
     // Then write (no reads from here on: one layout per redraw).
     for (const p of plans) {
+      const X = (v: number) => (v - p.bx).toFixed(1), Y = (v: number) => (v - p.by).toFixed(1);
       for (const e of p.el.querySelectorAll(`:scope > .${PART}`)) e.remove();
       const frag = document.createDocumentFragment();
       const part = (cls: string, css: string) => {
@@ -175,14 +183,15 @@ export function rig(root: HTMLElement): Rigging {
         const dx = rp.tx - rp.x, dy = rp.ty - rp.y;
         const len = Math.hypot(dx, dy);
         if (len < 1) continue;
-        part("hang-rope", `left:${rp.x.toFixed(1)}px;top:${(rp.y - len).toFixed(1)}px;height:${len.toFixed(1)}px;rotate:${((Math.atan2(dx, -dy) * 180) / Math.PI).toFixed(2)}deg`);
-        if (p.knotH) part("hang-knot", `left:${rp.tx.toFixed(1)}px;top:${rp.ty.toFixed(1)}px;height:${p.knotH.toFixed(1)}px`);
-        if (p.topEye) part("hang-eye", `left:${rp.tx.toFixed(1)}px;top:${rp.ty.toFixed(1)}px`);
-        if (p.eyelets) part("hang-eye", `left:${rp.x.toFixed(1)}px;top:${rp.y.toFixed(1)}px`);
-        if (p.endKnot) part("hang-knot end", `left:${rp.x.toFixed(1)}px;top:${rp.y.toFixed(1)}px;height:${p.endKnot.toFixed(1)}px`);
+        part("hang-rope", `left:${X(rp.x)}px;top:${Y(rp.y - len)}px;height:${len.toFixed(1)}px;rotate:${((Math.atan2(dx, -dy) * 180) / Math.PI).toFixed(2)}deg`);
+        if (p.knotH) part("hang-knot", `left:${X(rp.tx)}px;top:${Y(rp.ty)}px;height:${p.knotH.toFixed(1)}px`);
+        if (p.topEye) part("hang-eye", `left:${X(rp.tx)}px;top:${Y(rp.ty)}px`);
+        if (p.eyelets) part("hang-eye", `left:${X(rp.x)}px;top:${Y(rp.y)}px`);
+        if (p.endKnot) part("hang-knot end", `left:${X(rp.x)}px;top:${Y(rp.y)}px;height:${p.endKnot.toFixed(1)}px`);
       }
       p.el.prepend(frag);
-      // Sway about the middle of the rope tops (the anchor), slower on longer ropes.
+      // Sway about the middle of the rope tops (the anchor), slower on longer ropes. (The
+      // transform origin is from the outer edge, like the measurements.)
       if (p.ropes.length && p.sway > 0) {
         const ox = p.ropes.reduce((a, r) => a + r.tx, 0) / p.ropes.length;
         const oy = p.ropes.reduce((a, r) => a + r.ty, 0) / p.ropes.length;
@@ -196,12 +205,20 @@ export function rig(root: HTMLElement): Rigging {
         p.el.classList.add("hang-sways");
       } else p.el.classList.remove("hang-sways");
     }
+    // (Our own parts coming and going isn't news.)
+    mo.takeRecords();
   }
 
-  // New hangers (a card, a rebuilt HUD) and anchors: redraw.
+  // New hangers (a card, a rebuilt HUD) and anchors: redraw. So too when something else wipes a
+  // hanger's ropes (its contents replaced with innerHTML, as a status board's are).
+  const HUNG = "[data-hang],[data-anchor]";
   const mo = new MutationObserver((list) => {
-    for (const m of list) for (const n of [...m.addedNodes, ...m.removedNodes]) {
-      if (n instanceof HTMLElement && !n.classList.contains(PART) && (n.matches("[data-hang],[data-anchor]") || n.querySelector("[data-hang],[data-anchor]"))) return schedule();
+    for (const m of list) {
+      for (const n of m.addedNodes) if (n instanceof HTMLElement && !n.classList.contains(PART) && (n.matches(HUNG) || n.querySelector(HUNG))) return schedule();
+      for (const n of m.removedNodes) {
+        if (!(n instanceof HTMLElement)) continue;
+        if (n.classList.contains(PART) ? (m.target as Element).isConnected : n.matches(HUNG) || n.querySelector(HUNG)) return schedule();
+      }
     }
   });
   mo.observe(root, { childList: true, subtree: true });
@@ -226,13 +243,15 @@ export function rig(root: HTMLElement): Rigging {
 }
 
 /**
- * Every rope whose top end isn't on its anchor (more than `slack` px away), or that hangs from
- * nothing: an empty list means everything is tied on. For captures and tests.
+ * Every rope whose top end isn't on its anchor (more than `slack` px away), whose bottom end isn't
+ * on its hanger, or that hangs from nothing; and every eyelet or rope wrap drawn over a button.
+ * An empty list means everything is tied on. For captures and tests.
  */
 export function checkRigging(slack = 4): string[] {
   const bad: string[] = [];
   const anch = new Map<string, DOMRect>();
   for (const a of document.querySelectorAll<HTMLElement>("[data-anchor]")) if (a.offsetParent !== null) anch.set(a.dataset.anchor!, a.getBoundingClientRect());
+  const off = (p: { x: number; y: number }, r: DOMRect, d: number) => p.x < r.left - d || p.x > r.right + d || p.y < r.top - d || p.y > r.bottom + d;
   for (const el of document.querySelectorAll<HTMLElement>("[data-hang]")) {
     if (el.offsetParent === null) continue;
     const name = el.dataset.hang!;
@@ -244,12 +263,31 @@ export function checkRigging(slack = 4): string[] {
       continue;
     }
     if (!ropes.length) bad.push(`${label}: no ropes`);
+    const hr = el.getBoundingClientRect();
     for (const r of ropes) {
-      // The rope's top end: its box rotates about its bottom, so take the far end from the eyelet.
+      // The rope's box rotates about its bottom end (the hanger's eyelet): the top end is the
+      // corner the rope leans towards, the bottom end the opposite one.
       const b = r.getBoundingClientRect();
       const ang = (parseFloat(r.style.rotate) || 0) * (Math.PI / 180);
-      const top = { x: ang > 0 ? b.right : ang < 0 ? b.left : (b.left + b.right) / 2, y: b.top };
-      if (top.x < ar.left - slack || top.x > ar.right + slack || top.y < ar.top - slack || top.y > ar.bottom + slack) bad.push(`${label}: rope top at ${Math.round(top.x)},${Math.round(top.y)} is off the anchor`);
+      const mid = (b.left + b.right) / 2;
+      const top = { x: ang > 0 ? b.right : ang < 0 ? b.left : mid, y: b.top };
+      const end = { x: ang > 0 ? b.left : ang < 0 ? b.right : mid, y: b.bottom };
+      if (off(top, ar, slack)) bad.push(`${label}: rope top at ${Math.round(top.x)},${Math.round(top.y)} is off the anchor`);
+      // The bottom end on the hanger's own board (not past the end of a log).
+      if (off(end, hr, 0)) bad.push(`${label}: rope end at ${Math.round(end.x)},${Math.round(end.y)} is off the hanger`);
+    }
+    // An eyelet or a wrap is tied to the wood, never drawn over a button on it (buttons are
+    // discs and pills: rounded boxes).
+    const buttons = [...el.querySelectorAll<HTMLElement>("button")].map((b) => b.getBoundingClientRect());
+    const onButton = (c: { x: number; y: number }, half: number, b: DOMRect) => {
+      const r = Math.min(b.width, b.height) / 2;
+      const dx = Math.max(b.left + r - c.x, 0, c.x - (b.right - r)), dy = Math.max(b.top + r - c.y, 0, c.y - (b.bottom - r));
+      return Math.hypot(dx, dy) - r < half - 2;
+    };
+    for (const p of el.querySelectorAll<HTMLElement>(":scope > .hang-eye, :scope > .hang-knot.end")) {
+      const pr = p.getBoundingClientRect();
+      const c = { x: (pr.left + pr.right) / 2, y: (pr.top + pr.bottom) / 2 };
+      if (buttons.some((b) => b.width > 0 && onButton(c, pr.width / 2, b))) bad.push(`${label}: ${p.classList.contains("hang-eye") ? "eyelet" : "rope wrap"} at ${Math.round(c.x)},${Math.round(c.y)} is on a button`);
     }
   }
   return bad;

@@ -12,10 +12,12 @@
 .gx .sign h1 { margin: 0; font-family: var(--lf-title); font-weight: 600; font-size: 32px; line-height: 1.05; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 244, 220, 0.8); }
 .gx .sign p { margin: 2px 0 0; font-family: var(--lf-body); font-size: 14px; font-weight: 800; color: var(--lf-ink-2); letter-spacing: 0.04em; }
 .gx .sign .sb { left: -58px; bottom: -52px; width: 96px; }
-.gx .sign .sr { right: -30px; top: -6px; width: 62px; rotate: -24deg; }
-.gx .perch { position: absolute; top: 110px; right: 64px; width: 330px; z-index: 3; }
+.gx .sign .sr { right: -42px; top: 4px; width: 56px; rotate: -16deg; }
+/* The log runs on 44 px past the discs at each end, and the ropes are tied round those bare ends
+   (data-eyes "27,-27"), as on the HUD's: no rope comes down through a button at any disc size. */
+.gx .perch { --kd: 76px; position: absolute; top: 110px; right: 64px; width: calc(3 * var(--kd) + 2 * 8px + 88px); z-index: 3; }
 .gx .perch .discs { position: absolute; left: 50%; bottom: 22%; translate: -50% 0; display: flex; gap: 8px; }
-.gx .kd { width: 76px; height: 76px; border: 0; padding: 0; cursor: pointer; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.gx .kd { width: var(--kd); height: var(--kd); border: 0; padding: 0; cursor: pointer; transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .gx .kd:hover { transform: translateY(-3px) rotate(-5deg) scale(1.05); }
 .gx .labels { position: fixed; inset: 0; pointer-events: none; }
 /* World tags (galaxy/tags.ts places them): felt pills over the worlds, each tied to its world by a rope. */
@@ -43,7 +45,7 @@
 .gx .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; font-size: 16px; font-weight: 600; color: var(--lf-ink-strong); pointer-events: none; padding: 6px 16px; }
 .gx .hint span { white-space: nowrap; }
 
-@media (max-width: 960px) { .gx .perch { right: 30px; width: 280px; } .gx .kd { width: 64px; height: 64px; } .gx .sign { left: 40px; } }
+@media (max-width: 960px) { .gx .perch { --kd: 64px; right: 68px; } .gx .sign { left: 40px; } .gx .sign .sb { left: -36px; } .gx .top > .hang-lantern.l1 { left: 4px !important; width: 32px !important; } }
 /* World labels in vivid felt: cream letters outlined in brown (the .gx rule sets ink, so match it). */
 .gx .wl.sp-pill:is(.moss, .lilac, .sky, .pink, .teal, .coral) { color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 2px rgba(70, 32, 14, 0.85); }
 .gx .wl.sp-pill:is(.moss, .lilac, .sky, .pink, .teal, .coral) small { color: rgba(255, 250, 240, 0.92); }

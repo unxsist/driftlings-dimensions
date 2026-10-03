@@ -791,9 +791,25 @@ def lemming_head(name, fur="#8fbf5a", face="#f3e6cc", ghost=False):
     render(name)
 
 
-def felt_star(name, hexcol, thread="#fff3d6"):
+def felt_star(name, hexcol, thread="#fff3d6", glow=0.0, glow_col="#ffe680"):
+    """A quilted felt star. `glow`: a warm light from within, brightest at its heart (the earned
+    star, lit like the logo's stars)."""
     new_scene()
     fm = felt_mat("felt", hexcol)
+    if glow:
+        nt = fm.node_tree
+        b = nt.nodes.get("Principled BSDF")
+        tc = node(nt, "ShaderNodeTexCoord")
+        dist = node(nt, "ShaderNodeVectorMath", operation='LENGTH')
+        nt.links.new(tc.outputs["Object"], dist.inputs[0])
+        fall = node(nt, "ShaderNodeMapRange")
+        fall.inputs["From Min"].default_value = 0.0
+        fall.inputs["From Max"].default_value = 0.85
+        fall.inputs["To Min"].default_value = glow
+        fall.inputs["To Max"].default_value = glow * 0.15
+        nt.links.new(dist.outputs["Value"], fall.inputs["Value"])
+        b.inputs["Emission Color"].default_value = (*srgb(glow_col), 1)
+        nt.links.new(fall.outputs["Result"], b.inputs["Emission Strength"])
     tm = thread_mat("thread", thread)
     pts = []
     for k in range(10):
@@ -1005,7 +1021,7 @@ def main():
         ("rope_h", lambda: rope("rope_h", vertical=False)),
         ("lantern", lambda: lantern("lantern")),
         ("lemming_head", lambda: lemming_head("lemming_head")),
-        ("star_on", lambda: felt_star("star_on", "#f0c04e")),
+        ("star_on", lambda: felt_star("star_on", "#ffc81e", thread="#fff8e2", glow=0.55)),
         ("star_off", lambda: felt_star("star_off", "#d9ccb6", thread="#efe5d2")),
         ("keycap", lambda: keycap("keycap")),
         ("knob", lambda: knob("knob")),

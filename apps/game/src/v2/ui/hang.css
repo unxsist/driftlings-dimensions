@@ -18,8 +18,9 @@
 @keyframes hang-sway { from { rotate: calc(var(--sway-a, 0.5deg) * -1); } to { rotate: var(--sway-a, 0.5deg); } }
 /* While hang.ts measures: every hanger upright (important beats the running animation). */
 .hang-measuring [data-hang] { rotate: none !important; transform: none !important; }
-/* A wrap round the hanger itself (a log hung from a log): above its own wood. */
-.hang-knot.end { z-index: 4; }
+/* A wrap round the hanger itself (a log hung from a log): over its own wood, but under anything
+   on it (the parts come first, so the buttons on a log paint over a wrap, never the other way). */
+.hang-knot.end { z-index: 0; }
 @media (prefers-reduced-motion: reduce) { .hang-sways { animation: none; } }
 :root.lf-still .hang-sways { animation: none; }
 

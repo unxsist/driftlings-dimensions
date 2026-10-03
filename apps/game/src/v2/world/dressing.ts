@@ -21,6 +21,7 @@ import { buildCloudDecor } from "./cloudDecor";
 import { kitMovers } from "./kitMovers";
 import { buildHomestead, type Standing } from "./homestead";
 import { mergeStatic } from "../gfx/mergeStatic";
+import { cutaway } from "../gfx/cutaway";
 import { isLiving } from "./kitLife";
 import { kitShared } from "./kits";
 import { placeProps } from "./placedProps";
@@ -86,7 +87,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   /** What the props offer the critters (perches, hives, chimneys, caps…), noted as they're placed. */
   const features = noFeatures();
   const propsP = def.props?.length ? placeProps(def.props, groundHeight, (name, o, hub) => surveyProp(features, name, o, hub)) : null;
-  const terrain = o.terrain ?? new Terrain((await def.field).slice(), undefined, def.root?.rim);
+  const baked = o.terrain ? null : await def.field;
+  const terrain = o.terrain ?? new Terrain(baked!.slice(), undefined, def.root?.rim, baked!);
   // The rock the island hangs from: its strata and shading, and its batches.
   setRootLook(terrain.material as MeshStandardNodeMaterial, def.root);
   terrain.rootTop = def.root?.rim ?? -Infinity;
@@ -321,6 +323,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
     setGrass: (k: number) => grass.setDensity((k * theme.grassK) / GRASS_MAX),
     /** The island's part of a frame: its life, the grass bending round the Driftlings. */
     update(t: number, dt: number, driftlings: Vector3[], cursor: Vector2) {
+      // (The shell has just put the cutaway where the camera looks.)
+      terrain.cutAround(cutaway.camera.value, cutaway.focus.value, cutaway.radius.value, cutaway.on.value > 0);
       fireflies.update(t, dt);
       extras?.update(dt);
       spiritMotes?.update(dt, lanterns, lanternUniforms.radius.value);

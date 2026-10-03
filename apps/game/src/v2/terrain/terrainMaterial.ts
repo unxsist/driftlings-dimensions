@@ -172,6 +172,15 @@ export function terrainMaterial(): MeshStandardNodeMaterial {
   // …and dissolve whatever stands between the camera and what you're looking at.
   m.opacityNode = float(1).sub(smoothstep(0.35, 0.55, w.z)).mul(cutawayOpacity());
   cutOut(m, 0.5);
+  // Its solid twin (`userData.solid`): the same surface and root, never cut out. A shader that
+  // can discard keeps the GPU from skipping hidden pixels (Apple's hidden surface removal, early
+  // depth elsewhere), so all the terrain under the grass was shaded in full: the island draws
+  // with this one, and only what the cut can reach with the other (Terrain.cutAround).
+  const solid = new MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0, side: DoubleSide });
+  solid.colorNode = m.colorNode;
+  solid.roughnessNode = m.roughnessNode;
+  solid.userData.root = root;
+  m.userData.solid = solid;
   return m;
 }
 

@@ -27,7 +27,8 @@ function thin(ci: number, m: { positions: Float32Array; indices: Uint32Array }) 
   return idx;
 }
 
-function meshAndPost(chunks: number[]) {
+/** Mesh these chunks and send them to the page (as part of full load `load`, if it's one). */
+function meshAndPost(chunks: number[], load?: number) {
   const out = [];
   const transfer: Transferable[] = [];
   for (const ci of chunks) {
@@ -56,7 +57,7 @@ function meshAndPost(chunks: number[]) {
     out.push({ ci, ...m, shared });
     transfer.push(m.positions.buffer, m.normals.buffer, m.mats.buffer, m.indices.buffer, shared.buffer);
   }
-  post({ type: "meshes", meshes: out, dims: [field!.cx, field!.cy, field!.cz], oy: field!.oy }, transfer);
+  post({ type: "meshes", load, meshes: out, dims: [field!.cx, field!.cy, field!.cz], oy: field!.oy }, transfer);
 }
 
 type Brush =
@@ -85,7 +86,7 @@ self.onmessage = (ev: MessageEvent) => {
 };
 
 function handle(msg: { type: string; [k: string]: any }) { // eslint-disable-line @typescript-eslint/no-explicit-any
-  if (msg.type === "load") {
+  if (msg.type === "load" || msg.type === "meshShare") {
     const t0 = performance.now();
     rootTop = msg.rootTop ?? -Infinity;
     field = deserializeField(new Uint8Array(msg.bytes));
@@ -96,8 +97,12 @@ function handle(msg: { type: string; [k: string]: any }) { // eslint-disable-lin
     if (msg.brushes) applyAll(msg.brushes);
     field.takeDirty();
     const t1 = performance.now();
-    meshAndPost(field.allChunks());
-    post({ type: "baked", ms: [t1 - t0, performance.now() - t1] });
+    // A share of the chunks (the first load is meshed by a few workers at once: terrain.ts), or all.
+    const share = msg.share as { index: number; count: number } | undefined;
+    meshAndPost(share ? field.allChunks().filter((ci) => ci % share.count === share.index) : field.allChunks(), msg.load);
+    // A helper is done (and dropped); the terrain's own worker keeps its field for the edits.
+    if (msg.type === "meshShare") post({ type: "shareDone", load: msg.load });
+    else post({ type: "baked", load: msg.load, ms: [t1 - t0, performance.now() - t1] });
   } else if (msg.type === "brushes" && field) {
     if (other && msg.otherBrushes) applyTo(other, msg.otherBrushes);
     applyAll(msg.brushes ?? []);

@@ -98,8 +98,10 @@ export class LanternHud {
     rig(this.el);
     const fit = () => {
       this.fitShelf();
+      this.fitName();
       this.hangMiddleLantern();
     };
+    void document.fonts?.ready.then(() => this.fitName());
     addEventListener("resize", fit);
     addEventListener(UI_SCALE_EVENT, fit);
     onLocale(() => this.relabel());
@@ -135,6 +137,19 @@ export class LanternHud {
     const w = this.el.querySelector(".sign .world"), n = this.el.querySelector(".sign .name");
     if (w) w.textContent = world;
     if (n) n.textContent = name;
+    this.fitName();
+  }
+
+  /** The name on one line where a size or two smaller does it (down to 75%); a longer one wraps. */
+  private fitName() {
+    const n = this.el.querySelector<HTMLElement>(".sign .name");
+    if (!n?.isConnected) return;
+    n.style.fontSize = "";
+    const cs = getComputedStyle(n), base = parseFloat(cs.fontSize) || 30;
+    const oneLine = () => n.offsetHeight < (parseFloat(getComputedStyle(n).lineHeight) || base) * 1.5;
+    let size = base;
+    while (!oneLine() && size > base * 0.75) n.style.fontSize = `${(size -= 1)}px`;
+    if (!oneLine()) n.style.fontSize = "";
   }
 
   setup(o: { world: string; name: string; driftlings: number; quota: number; skills: Partial<Record<Skill, number>>; hint?: string }) {

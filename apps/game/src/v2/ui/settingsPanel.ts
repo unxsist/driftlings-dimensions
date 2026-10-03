@@ -353,14 +353,21 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       // Still two lines under the label: the pills a little closer, so they stay one row where they can.
       if (wraps()) row.classList.add("tight");
     }
-    for (const row of root.querySelectorAll<HTMLElement>(".row:not(.wide)")) {
-      const lbl = row.querySelector<HTMLElement>(".txt .lbl"), ribbon = row.querySelector<HTMLElement>(":scope > .ss");
-      if (!lbl || !ribbon) continue;
-      lbl.style.fontSize = "";
-      const base = parseFloat(getComputedStyle(lbl).fontSize) || 20;
-      let size = base;
-      const cramped = () => row.scrollWidth > row.clientWidth + 1 || ribbon.offsetWidth < 110;
-      while (cramped() && size > base * 0.75) lbl.style.fontSize = `${(size -= 1)}px`;
+    for (const col of root.querySelectorAll<HTMLElement>(".col")) {
+      const labels: HTMLElement[] = [];
+      let least = Infinity;
+      for (const row of col.querySelectorAll<HTMLElement>(".row:not(.wide)")) {
+        const lbl = row.querySelector<HTMLElement>(".txt .lbl"), ribbon = row.querySelector<HTMLElement>(":scope > .ss");
+        if (!lbl || !ribbon) continue;
+        lbl.style.fontSize = "";
+        const base = parseFloat(getComputedStyle(lbl).fontSize) || 20;
+        let size = base;
+        const cramped = () => row.scrollWidth > row.clientWidth + 1 || ribbon.offsetWidth < 110;
+        while (cramped() && size > base * 0.75) lbl.style.fontSize = `${(size -= 1)}px`;
+        labels.push(lbl);
+        least = Math.min(least, size);
+      }
+      for (const lbl of labels) if (parseFloat(lbl.style.fontSize || "Infinity") !== least) lbl.style.fontSize = `${least}px`;
     }
   }
 

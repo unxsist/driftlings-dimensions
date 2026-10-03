@@ -21,9 +21,9 @@
   skills: { raft: 2, guide: 2 },
   nodes: {
     start: { at: [7, 27], h: 1.8, entrance: true },
-    west: { at: [15, 27], h: 1.25 },
-    landing: { at: [25, 25.5], h: 1.25 },
-    pad: { at: [28.5, 22.5], h: 1.3, switch: true },
+    west: { at: [15, 27], h: 0.8 },
+    landing: { at: [25, 25.5], h: 0.85 },
+    pad: { at: [28.5, 22.5], h: 1.0, switch: true },
     dunes: { at: [17, 16.5], h: 1.9 },
     gateA: { at: [26.5, 12.5], h: 1.9 },
     gateB: { at: [32, 12.5], h: 1.9 },

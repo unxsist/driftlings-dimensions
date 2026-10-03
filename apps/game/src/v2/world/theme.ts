@@ -93,8 +93,8 @@ const COVE: Theme = {
     waterDeep: "#1596b4", waterShallow: "#6aeedd", cloudLit: "#ffb49c", cloudBright: "#fff0dc", cloudShade: "#c88cc6", fog: "#ffc4ae",
   },
   stoneMoss: 0.35, trees: "palm", rockTint: "#f2c0a8", mushroomGlow: 0,
-  butterflies: false, fireflies: [70, 0.9], motes: [1, 0.86, 0.72], haze: 0.6, grassGlow: 0, grassK: 0.06,
-  pathDirt: 0.75, cliffStone: 0.7, flowerK: 0.45, flowerSize: 1.3, flowerTint: { bell_blue: "#ff7e9a", petal_white: "#fff2e2" },
+  butterflies: false, fireflies: [70, 0.9], motes: [1, 0.86, 0.72], haze: 0.6, grassGlow: 0, grassK: 0.035,
+  pathDirt: 0.75, cliffStone: 0.7, flowerK: 0.15, flowerSize: 1.3, flowerTint: { bell_blue: "#ff7e9a", petal_white: "#fff2e2" },
 };
 
 export const THEMES: Record<ThemeId, Theme> = {

@@ -21,8 +21,7 @@ Kinds (in game units):
   rabbit (0.42 to the ear tips)   duck (0.2)   duckling (0.1)   fox (curled asleep, 0.5 across)
   bee (0.07 long)   songbird (0.15)   chicken (0.32)   cat (sitting, 0.34)   frog (0.1)
   lilypad (0.32 across; its blossom is on the head joint)   fish (koi, 0.27)   dragonfly (0.3 span)
-  dove (0.17)   balloon (hot-air, 1.66)   kite (0.5 + its ribbon tail on the ear_l joint)
-  whale (sky whale, 3.6 long)   moth (0.14 span)   beetle (crystal beetle, 0.13)   bat (0.29 span)
+  dove (0.17)   whale (sky whale, 3.6 long)   moth (0.14 span)   beetle (crystal beetle, 0.13)   bat (0.29 span)
   glowworm (a 0.55 thread of glowing drops, hanging from its origin)
   hedgehog (0.2)   crab (0.19 across, its claws on the ear joints)   swift (flock bird, 0.4 span)
   petal (0.046)   cloudlet (1.3 wide)
@@ -91,9 +90,6 @@ PAL = {
     "koi": ('#ff6e2c', 0.0), "koi_fin": ('#ffb070', 0.1),
     # dragonfly
     "t_dragon": ('#28c8c0', 0.15), "dragon_eye": ('#4c8cf0', 0.0), "dragon_wing": ('#dcf8ff', 0.35),
-    # balloon / kite
-    "t_balloon": ('#ff6e58', 0.0), "balloon_b": ('#fff4e2', 0.0), "gold": ('#ffbf2a', 0.0), "flame": ('#ffa040', 1.0),
-    "t_kite": ('#ff6e8c', 0.0), "kite_b": ('#ffe4a0', 0.0), "ribbon_a": ('#3ecfc6', 0.0), "ribbon_b": ('#a57cf2', 0.0),
     # whale
     "t_whale": ('#7c8cf2', 0.0), "whale_belly": ('#fff0e0', 0.0), "whale_groove": ('#f6cce0', 0.0), "star": ('#ffe08a', 0.85),
     # moth / beetle / bat / glowworm
@@ -604,72 +600,6 @@ def build_dove():
                    "leg_f": (0.014, 0, 0.042), "leg_b": (-0.014, 0, 0.042)}, ao=0.07)
 
 
-def build_balloon():
-    prof = [(0.0, 0.62), (0.1, 0.632), (0.26, 0.72), (0.39, 0.88), (0.46, 1.08), (0.46, 1.26), (0.4, 1.44), (0.28, 1.58), (0.12, 1.655), (0.0, 1.665)]
-    env = lathe("env", prof, seg=16, mat=mat("t_balloon"))
-
-    def gore(c, n):
-        a = math.atan2(c.y, c.x) % TAU
-        return int(a / (TAU / 16)) % 2 == 1
-    paint(env, [("gold", lambda c, n: c.z < 0.7), ("balloon_b", gore)])
-    basket = H_box("basket", (0.21, 0.21, 0.15), (0, 0, 0.075), "honey")
-    rim = H_box("rim", (0.23, 0.23, 0.025), (0, 0, 0.15), "wood_dark")
-    ropes = [stick("rope", [(sx * 0.095, sy * 0.095, 0.15), (sx * 0.075, sy * 0.075, 0.635)], 0.0055, "rope", 4) for sx in (1, -1) for sy in (1, -1)]
-    flame = bead((0, 0, 0.36), 0.035, "flame", (8, 6))
-    burner = stick("burner", [(0, 0, 0.3), (0, 0, 0.33)], 0.03, "wood_dark", 8)
-    return finish("balloon", {"body": [env, basket, rim, burner, flame] + ropes}, {}, ground=False, ao=0.25, rays=10)
-
-
-def H_box(name, size, loc, m):
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    for v in bm.verts:
-        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2])) + Vector(loc)
-    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(size) * 0.15, segments=1, affect='EDGES', profile=0.5, clamp_overlap=True)
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    me.materials.append(mat(m))
-    return mesh_object(name, me)
-
-
-def build_kite():
-    top, left, right, bottom = Vector((0, 0, 0.5)), Vector((-0.22, 0, 0.32)), Vector((0.22, 0, 0.32)), Vector((0, 0, 0.0))
-    ctr = Vector((0, -0.03, 0.32))
-    quarters = [(top, right, "t_kite"), (right, bottom, "kite_b"), (bottom, left, "t_kite"), (left, top, "kite_b")]
-    panes = []
-    for a, b, m in quarters:
-        # a puffy triangle between the centre and two corners
-        U = (a - ctr)
-        V = (b - ctr)
-        o = [(0, 0), (1, 0), (0, 1)]
-        bm = bmesh.new()
-        P = [ctr + U * u + V * v for u, v in o]
-        cen = (P[0] + P[1] + P[2]) / 3
-        nrm = U.cross(V).normalized()
-        vs = [bm.verts.new(p) for p in P]
-        t = bm.verts.new(cen + nrm * 0.008)
-        b2 = bm.verts.new(cen - nrm * 0.004)
-        for i in range(3):
-            bm.faces.new((vs[i], vs[(i + 1) % 3], t))
-            bm.faces.new((vs[(i + 1) % 3], vs[i], b2))
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        me = bpy.data.meshes.new("pane")
-        bm.to_mesh(me)
-        bm.free()
-        me.materials.append(mat(m))
-        panes.append(mesh_object("pane", me))
-    sticks = [stick("spar", [top, bottom], 0.006, "honey", 4), stick("spar", [left, right], 0.006, "honey", 4)]
-    # The ribbon tail: a wavy string with felt bows (on the ear_l joint: it swings sideways).
-    pts = [Vector((0, 0, 0.0)), Vector((0.04, 0, -0.14)), Vector((-0.03, 0, -0.28)), Vector((0.035, 0, -0.42)), Vector((-0.01, 0, -0.56))]
-    tail = [stick("string", pts, 0.003, "rope", 4)]
-    for i, p in enumerate(pts[1:]):
-        m = ("ribbon_a", "butter", "ribbon_b", "t_kite")[i % 4]
-        for s in (1, -1):
-            tail.append(lens("bow", [(0, 0), (0.035, 0.018), (0.04, -0.014)], p, (s, 0, 0.1), (0, 0, 1), m, thick=0.006))
-    return finish("kite", {"body": panes + sticks, "ear_l": tail}, {"ear_l": (0, 0, 0)}, ground=False, ao=0.1, rays=8)
-
-
 def build_whale():
     els = [ell((0, -1.08, 0.05), 0.6, 0.66, 0.54), ell((0, -0.32, 0.0), 0.7, 0.8, 0.6), ell((0, 0.55, 0.03), 0.47, 0.6, 0.42),
            ell((0, 1.2, 0.06), 0.22, 0.42, 0.2), ell((0, -1.55, -0.02), 0.42, 0.3, 0.36)]
@@ -832,8 +762,7 @@ def build_cloudlet():
 BUILDERS = [
     ("rabbit", build_rabbit), ("duck", build_duck), ("duckling", build_duckling), ("fox", build_fox), ("bee", build_bee),
     ("songbird", build_songbird), ("chicken", build_chicken), ("cat", build_cat), ("frog", build_frog), ("lilypad", build_lilypad),
-    ("fish", build_fish), ("dragonfly", build_dragonfly), ("dove", build_dove), ("balloon", build_balloon), ("kite", build_kite),
-    ("whale", build_whale), ("moth", build_moth), ("beetle", build_beetle), ("bat", build_bat), ("glowworm", build_glowworm),
+    ("fish", build_fish), ("dragonfly", build_dragonfly), ("dove", build_dove), ("whale", build_whale), ("moth", build_moth), ("beetle", build_beetle), ("bat", build_bat), ("glowworm", build_glowworm),
     ("hedgehog", build_hedgehog), ("crab", build_crab), ("swift", build_swift), ("petal", build_petal), ("cloudlet", build_cloudlet),
 ]
 

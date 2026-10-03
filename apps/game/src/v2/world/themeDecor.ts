@@ -2,6 +2,7 @@ import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group,
 import { LocalLight } from "../gfx/localLights";
 import { color, float, length, positionWorld, sin, smoothstep, time, uv } from "three/tsl";
 import { loadKit, partNow, sizeOf, type KitName } from "./kits";
+import { assemblePart } from "./kitCatalog";
 import { floatsIsles } from "./backdrop";
 import { tickLife } from "./kitLife";
 import { mergeStatic } from "../gfx/mergeStatic";
@@ -17,7 +18,7 @@ import type { WorldDef } from "./worldDefs";
 const BIGS: Record<Theme["trees"], { kit: "crystal" | "cloud" | "mushroom" | "cove"; parts: string[] } | null> = {
   oak: null,
   crystal: { kit: "crystal", parts: ["crystal_giant", "caverns:crystal_spire", "crystal_giant", "stalagmite_b", "caverns:crystal_spire", "crystal_cluster_b"] },
-  ruin: { kit: "cloud", parts: ["arch", "pillar", "pillar_broken_a", "sail", "pillar"] },
+  ruin: { kit: "cloud", parts: ["blossom_tree", "arch", "topiary_cypress", "pillar", "blossom_tree", "sail", "pillar_broken_a"] },
   // The Mushroom forest's giants in every colour: magenta, teal, indigo-and-gold, orange, the bell trio, a
   // leaf-green parasol, an old hollow tree; now and then a cottage.
   mushroom: { kit: "mushroom", parts: ["giant_mushroom_a", "toadstool_indigo", "giant_mushroom_b", "toadstool_trio", "mushroom_house", "toadstool_amber", "parasol_mushroom", "giant_mushroom_a", "hollow_tree", "toadstool_indigo", "giant_mushroom_b"] },
@@ -39,7 +40,8 @@ export async function themedBigs(theme: Theme): Promise<((seed: number, h: numbe
   return (seed, h) => {
     const full = b.parts[seed % b.parts.length]!;
     const [kit, name] = full.includes(":") ? (full.split(":") as [string, string]) : [b.kit, full];
-    const o = partNow(kit === b.kit ? parts : others.get(kit), name) ?? partNow(parts, b.parts[0]!);
+    // Whole, with its pieces (a bell tower's bell); a part from another kit as it is.
+    const o = (kit === b.kit ? assemblePart(parts, name) : partNow(others.get(kit), name)) ?? partNow(parts, b.parts[0]!);
     if (!o) return null;
     let nat = heights.get(full);
     if (nat === undefined) heights.set(full, (nat = sizeOf(o).y || 1));
@@ -94,9 +96,11 @@ const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mush
   // The Crystal Caverns scatter their own (world/crystalDecor.ts: clumps, plants, the rims, the camp…).
   crystal: [],
   cloud: [
-    { kit: "cloud", parts: ["pillar_broken_a", "pillar_broken_b", "pillar"], per100: 0.8, clear: 2.4, scale: [0.8, 1.2] },
-    { kit: "cloud", parts: ["banner", "wind_chime", "bird_nest"], per100: 0.4, clear: 2.2, scale: [0.9, 1.1] },
-    { kit: "cloud", parts: ["steps", "rune_pedestal"], per100: 0.2, clear: 2.6, scale: [1, 1] },
+    { kit: "cloud", parts: ["pillar_broken_a", "pillar_broken_b", "pillar", "nest_pillar"], per100: 0.55, clear: 2.4, scale: [0.85, 1.15] },
+    { kit: "cloud", parts: ["cloud_bush", "flower_bed", "cloud_bush", "flower_pots", "planter_urn", "topiary_ball", "planter_box"], per100: 1.2, clear: 1.7, scale: [0.85, 1.2] },
+    { kit: "cloud", parts: ["blossom_tree", "topiary_cypress", "blossom_tree", "hedge"], per100: 0.4, clear: 2.4, scale: [0.85, 1.2] },
+    { kit: "cloud", parts: ["banner", "bird_nest", "kite_post", "sundial"], per100: 0.25, clear: 2.2, scale: [0.9, 1.1] },
+    { kit: "cloud", parts: ["steps", "marble_stairs", "rune_pedestal", "mosaic_floor"], per100: 0.15, clear: 2.6, scale: [1, 1] },
   ],
   mushroom: [
     // The wide ones first, while there's room: fairy rings, fallen logs, moss curtains, old trunks.
@@ -125,7 +129,8 @@ export interface Scattered {
 }
 
 /**
- * Scatter the world's props, clear of `avoid` (a village's houses, a level's own props); returns a
+ * Scatter the world's props, clear of `avoid` (a village's houses, the Cloud Sea's gardens, a
+ * level's own props); returns a
  * per-frame updater (windmill sails turn, the kits' life goes on) and what was put where (the
  * homesteads keep clear of it, and stack hay round a windmill). `onPlace` hears of each prop as
  * it's placed, before they're merged (the critters note perches, hives, lights).

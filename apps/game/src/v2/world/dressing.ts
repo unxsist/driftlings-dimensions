@@ -17,6 +17,8 @@ import { buildCaverns } from "./crystalDecor";
 import { livenMerge, tickCaverns } from "./cavernGlow";
 import { buildForestLife, planForestLife } from "./forestLife";
 import { propFootprints } from "./kitCatalog";
+import { buildCloudDecor } from "./cloudDecor";
+import { kitMovers } from "./kitMovers";
 import { buildHomestead, type Standing } from "./homestead";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { isLiving } from "./kitLife";
@@ -238,7 +240,13 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const mushrooms = await makeMushrooms(mushSpots);
   root.add(mushrooms.group);
 
-  const scatter = await scatterTheme(root as never, theme, def, pathDist, [...(village?.userData.taken ?? []), ...handProps, ...(lifePlan?.clearings ?? [])], (name, o) => surveyProp(features, name, o));
+  // The Cloud Sea's temple gardens, banners and sky life first (they need the most room), clear of
+  // what stands and of the level's own props; the scatter and the homesteads keep clear of them.
+  const cloudGardens = theme.id === "cloud" && !o.noVillage ? await buildCloudDecor(def, o.paths, pathDist, o.landmarks ?? def.landmarks, [...standing, ...handProps.map((p) => ({ name: "prop", ...p }))]) : null;
+  if (cloudGardens) root.add(cloudGardens.group);
+  const scatter = await scatterTheme(root as never, theme, def, pathDist, [...(village?.userData.taken ?? []), ...handProps, ...(lifePlan?.clearings ?? []), ...(cloudGardens?.standing ?? [])], (name, o) => surveyProp(features, name, o));
+  // The critters keep off the gardens too.
+  for (const g of cloudGardens?.standing ?? []) features.obstacles.push({ x: g.x, z: g.z, r: g.r });
   const themeUpdate = scatter.update;
   // The Crystal Caverns lie in a grotto; the Mushroom forest's Driftlings live in villages.
   const grotto = theme.id === "crystal" ? await buildGrotto(def, renderer) : null;
@@ -253,7 +261,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const forestLife = lifePlan ? await buildForestLife(def, lifePlan) : null;
   if (forestLife) root.add(forestLife.group);
   // Homesteads round the homes and junctions, and lush rims: every world but the Mushroom forest.
-  standing.push(...scatter.placed, ...(caverns?.placed ?? []), ...(def.props ?? []).map((p) => ({ name: p.part, x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) })));
+  standing.push(...scatter.placed, ...(caverns?.placed ?? []), ...(cloudGardens?.standing ?? []), ...(def.props ?? []).map((p) => ({ name: p.part, x: p.at[0], z: p.at[1], r: (PROP_ROOM[p.part] ?? 0.8) * (p.scale ?? 1) })));
   const homestead = !o.noVillage && q.get("homestead") !== "0" ? await buildHomestead({ def, theme, paths: o.paths, pathDist, standing, marks: o.landmarks ?? def.landmarks }) : null;
   if (homestead) root.add(homestead);
   // Roots and the world's own life hanging under the island; ivy over the rim and down the
@@ -284,6 +292,11 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   // The kits' living felt and glow, wherever it stands (giants, scatter, village, placed props):
   // one batch per material for the whole island.
   if (theme.id === "mushroom") mergeLiving(root);
+  // The Cloud Sea's kit parts stand in many groups (big props, scatter, gardens, homesteads, placed
+  // props), each merged on its own: batch them again across the island, one per material.
+  if (theme.id === "cloud") mergeKitParts(root);
+  // Rotors, bells, vanes and tethered balloons move (world/kitMovers.ts).
+  const movers = kitMovers(root);
 
   // The island's creatures and drifting things (world/critters.ts).
   const flowersAt = flowerSpots.map((s) => s.p);
@@ -329,6 +342,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
       themeUpdate(dt);
       hanging.update(t);
       forestLife?.update(t, dt);
+      movers(dt);
+      cloudGardens?.update(dt);
       grotto?.update(t, rig.camera.position);
       tickCaverns(t);
       caverns?.update(t, dt);
@@ -365,6 +380,18 @@ export type Dressing = Awaited<ReturnType<typeof dressIsland>>;
  * Merge the island's already-merged batches of living kit materials (world/kitLife.ts) into one
  * per material, and free the batches they replace (never a kit's own geometry).
  */
+/** Merge every still mesh drawn with a kit's shared material under root into one batch per material. */
+function mergeKitParts(root: Object3D) {
+  const kit = (m: Mesh) => !Array.isArray(m.material) && kitShared.has(m.material);
+  const was: Mesh[] = [];
+  root.traverse((o) => {
+    const m = o as Mesh;
+    if (m.isMesh && kit(m)) was.push(m);
+  });
+  mergeStatic(root, { filter: kit });
+  for (const m of was) if (!m.parent && !kitShared.has(m.geometry)) m.geometry.dispose();
+}
+
 function mergeLiving(root: Object3D) {
   const was: Mesh[] = [];
   root.traverse((o) => {

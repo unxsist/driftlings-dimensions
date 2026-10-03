@@ -8,7 +8,7 @@ import { Field, type Clearing } from "./critters/field";
 import { BEETLE, CHICKEN, CRAB, HEDGEHOG, Rabbits, Sleepers, Walkers, Watchers, tints, type Life } from "./critters/ground";
 import { DuckFamily, Darters, Leapers, LilyPond } from "./critters/water";
 import { BEE, Bats, Buzzers, DOVE, GULL, MOTH, Perchers, SONGBIRD, type Perch } from "./critters/air";
-import { Balloons, Cloudlets, Flock, Glowworms, Kites, Petals, SkyWhale } from "./critters/sky";
+import { Cloudlets, Flock, Glowworms, Petals, SkyWhale } from "./critters/sky";
 import { Puffs } from "./critters/puffs";
 import type { Features } from "./critters/survey";
 
@@ -20,8 +20,10 @@ export { noFeatures, surveyProp, surveyTree, type Features } from "./critters/su
  * - Meadow: rabbits, a duck and her ducklings on the brook, lily pads and frogs, leaping koi,
  *   dragonflies, a sleeping fox, bees round the hives, songbirds on posts and treetops, hens and
  *   a cat by the cottages, chimney smoke, petals on the wind, clouds and passing swifts.
- * - Cloud: doves on the pillars, hot-air balloons, kites, a sky whale, clouds, petals, swifts.
- * - Crystal: glowing moths, crystal beetles, bats on the crystals, glow-worms, glowing flakes.
+ * - Cloud: doves on the pillars, a sky whale far out in the clouds, rabbits, clouds, swifts (the
+ *   balloons, kites, airship and petals are world/cloudDecor.ts's).
+ * - Crystal: glowing moths, crystal beetles, glow-worms, glowing flakes (the bats and floating
+ *   gems are world/cavernGlow.ts's).
  * - Mushroom: hedgehogs, bats under the caps, glow-worms, night clouds (the forest's frogs, snails,
  *   moths and spores are world/forestLife.ts's).
  * - Coral Cove: gulls on the palms and the lighthouse, crabs on the sand, petals, clouds, a flock.
@@ -170,14 +172,12 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
       break;
     }
     case "cloud": {
+      // (The balloons, kites, airship and petals are world/cloudDecor.ts's.)
       if (perches.length >= 2) add("dove", many(8), (h, at) => new Perchers(h, at, many(8), f, perches, DOVE, tints(["#fbf6ee", "#ece4ff", "#ffe8d8"])));
-      add("balloon", 3, (h, at) => new Balloons(h, at, 3, f, o.camera.position, tints(["#ff6e58", "#ffc93c", "#3ecfc6"])));
-      add("kite", 2, (h, at) => new Kites(h, at, 2, f, o.camera.position, tints(["#ff6e8c", "#3ecfc6"])));
       add("whale", 1, (h, at) => new SkyWhale(h, at, f, o.camera.position, tints(["#7c8cf2"])[0]!));
       const rabbits = spread(many(2), 2.0, 4);
       add("rabbit", rabbits.length, (h) => new Rabbits(h, f, rabbits, tints(["#fff8f0", "#f0e0ff"])));
       for (const b of brooks) add("fish", 2, (h, at) => new Leapers(h, at, 2, f, b, splash));
-      add("petal", many(30), (h, at) => new Petals(h, at, many(30), f, tints(["#ff8cc0", "#fff6ee", "#c8a8ff", "#ffc4a0"]), 0.2));
       add("cloudlet", many(10), (h, at) => new Cloudlets(h, at, many(10), f, tints(["#fff4fa"])[0]!));
       add("swift", 7, (h, at) => new Flock(h, at, 7, f, tints(["#8a7ac8", "#5a4a9a"])));
       break;
@@ -186,7 +186,7 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
       if (F.lights.length) add("moth", many(10), (h, at) => new Buzzers(h, at, many(10), f, F.lights, [], MOTH, tints(["#5ff0ff", "#b48cff", "#ff8cd0", "#ffc04a"])));
       const beetles = spread(many(6), 1.6, 2.2);
       add("beetle", beetles.length, (h) => new Walkers(h, f, beetles, tints(["#34e0cf", "#ff6ec8", "#9a7cff", "#ffbf2a"]), BEETLE));
-      if (F.roosts.length) add("bat", many(5), (h, at) => new Bats(h, at, many(5), f, F.roosts, tints(["#ffffff"])));
+      // (The caverns' bats and floating gems are world/cavernGlow.ts's.)
       const worms = glowSpots(f, many(18), []);
       add("glowworm", worms.length, (h, at) => new Glowworms(h, at, worms, f, tints(["#5ff0ff", "#34e0cf", "#b48cff", "#ff8cd0"])));
       add("petal", many(20), (h, at) => new Petals(h, at, many(20), f, tints(["#9af0ff", "#d0b0ff", "#ff9ce0"]), 1.4));

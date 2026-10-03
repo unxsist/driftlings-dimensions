@@ -26,7 +26,7 @@ const MAX_TRIES = 5;
 
 /** The server will never take these, however often we ask. */
 export const NON_RETRYABLE: readonly ApiErrorCode[] = [
-  "sim_outdated", "score_mismatch", "level_mismatch", "bad_replay",
+  "sim_outdated", "score_mismatch", "level_mismatch", "bad_replay", "run_unfinished",
   "bad_request", "too_large", "not_found", "forbidden", "banned",
 ];
 

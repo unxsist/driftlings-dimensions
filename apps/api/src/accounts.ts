@@ -92,15 +92,16 @@ export async function linkIdentity(ctx: Ctx, callerId: string | null, provider: 
 /** Fold player `from` (anonymous) into player `into`, then delete `from`. One atomic batch. */
 export async function mergePlayers(ctx: Ctx, from: string, into: string): Promise<void> {
   await ctx.db.batch([
-    // Best scores: the better run wins (on the same fingerprint), else the newer level version.
+    // Best scores: the better run wins (on the same level and sim versions), else the newer run.
     sql(
       `INSERT INTO best_scores (level_key, player_id, score, ticks, saved, replay, sim_version, fingerprint, created_at)
        SELECT level_key, ?, score, ticks, saved, replay, sim_version, fingerprint, created_at FROM best_scores WHERE player_id = ? AND 1
        ON CONFLICT (level_key, player_id) DO UPDATE SET
          score = excluded.score, ticks = excluded.ticks, saved = excluded.saved, replay = excluded.replay,
          sim_version = excluded.sim_version, fingerprint = excluded.fingerprint, created_at = excluded.created_at
-       WHERE (excluded.fingerprint = best_scores.fingerprint AND (excluded.score > best_scores.score OR (excluded.score = best_scores.score AND excluded.ticks < best_scores.ticks)))
-          OR (excluded.fingerprint <> best_scores.fingerprint AND excluded.created_at > best_scores.created_at)`,
+       WHERE (excluded.fingerprint = best_scores.fingerprint AND excluded.sim_version = best_scores.sim_version
+              AND (excluded.score > best_scores.score OR (excluded.score = best_scores.score AND excluded.ticks < best_scores.ticks)))
+          OR ((excluded.fingerprint <> best_scores.fingerprint OR excluded.sim_version <> best_scores.sim_version) AND excluded.created_at > best_scores.created_at)`,
       into, from,
     ),
     sql("INSERT OR IGNORE INTO likes (player_id, level_code, created_at) SELECT ?, level_code, created_at FROM likes WHERE player_id = ?", into, from),

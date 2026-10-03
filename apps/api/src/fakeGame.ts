@@ -4,8 +4,9 @@ import type { GameRules, PreparedLevel, Replay, Verdict } from "./game";
 /**
  * A stand-in for the real game rules: the route tests use it (fast, and with outcomes chosen at
  * will), and `GAME_RULES=fake` runs the dev server on it. Nothing is simulated: a fake replay
- * simply states its outcome, `fake1:<seed>:<ticks>:<saved>`, and the "verifier" scores that
- * deterministically. Never run a public server on it: anyone could claim any score.
+ * simply states its outcome, `fake1:<seed>:<ticks>:<saved>` (with `:cut` on the end, a run that
+ * stops before the level is over), and the "verifier" scores that deterministically. Never run a
+ * public server on it: anyone could claim any score.
  */
 
 export interface FakeLevel {
@@ -17,10 +18,10 @@ export interface FakeLevel {
   edges: number;
 }
 
-const REPLAY = /^fake1:(\d{1,3}):(\d{1,7}):(\d{1,3})$/;
+const REPLAY = /^fake1:(\d{1,3}):(\d{1,7}):(\d{1,3})(:cut)?$/;
 
-/** A fake replay string. */
-export const fakeReplay = (o: { seed?: number; ticks: number; saved: number }) => `fake1:${o.seed ?? 1}:${o.ticks}:${o.saved}`;
+/** A fake replay string (`cut`: one that stops before the level is over). */
+export const fakeReplay = (o: { seed?: number; ticks: number; saved: number; cut?: boolean }) => `fake1:${o.seed ?? 1}:${o.ticks}:${o.saved}${o.cut ? ":cut" : ""}`;
 
 /** The score the fake verifier gives: saves, plus a bonus for speed. */
 export function fakeScore(level: FakeLevel, ticks: number, saved: number): number {
@@ -104,14 +105,18 @@ export function fakeGame(o: { simVersion?: string } = {}): GameRules {
       const m = REPLAY.exec(text);
       if (!m) throw new Error("not a replay");
       if (Number(m[2]) > (level as FakeLevel).maxTicks * 2) throw new Error("too long");
-      return { v: 1, seed: Number(m[1]), ticks: Number(m[2]), inputs: [{ saved: Number(m[3]) }] };
+      return { v: 1, seed: Number(m[1]), ticks: Number(m[2]), inputs: [{ saved: Number(m[3]), cut: !!m[4] }] };
     },
     verify(level, replay): Verdict {
       const l = level as FakeLevel;
-      const claimed = (replay.inputs[0] as { saved: number }).saved;
+      const { saved: claimed, cut } = replay.inputs[0] as { saved: number; cut: boolean };
       const saved = Math.min(claimed, l.driftlings);
       const score = fakeScore(l, replay.ticks, saved);
-      return { saved, dead: l.driftlings - saved, ticks: replay.ticks, score, stars: saved >= l.quota ? 1 : 0, passed: saved >= l.quota, hash: fnv(`${replay.ticks}:${saved}`) };
+      return { saved, dead: l.driftlings - saved, ticks: replay.ticks, complete: !cut, score, stars: saved >= l.quota ? 1 : 0, passed: saved >= l.quota, hash: fnv(`${replay.ticks}:${saved}`) };
+    },
+    carryOver(text) {
+      // Fake replays carry no version: they read the same under any.
+      return REPLAY.test(text) ? text : null;
     },
     limits(level) {
       const l = level as FakeLevel;

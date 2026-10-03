@@ -21,6 +21,12 @@ export interface GameRules {
   decodeReplay(text: string, level: unknown): Replay;
   /** Re-run a replay on a level and score it (pure and deterministic). */
   verify(level: unknown, replay: Replay): Verdict;
+  /**
+   * A replay recorded under an older simulation version, carried over to this one: the same
+   * inputs, marked with the current version (null if it can't be read at all). The new rules may
+   * play it out differently, so verify it again before keeping it.
+   */
+  carryOver(text: string): string | null;
   /** Limits read from a compiled level. */
   limits(level: unknown): { maxTicks: number; quota: number };
   /** Every problem with a written level (levels3's `validate`). Errors block publishing. */
@@ -48,6 +54,8 @@ export interface Verdict {
   saved: number;
   dead: number;
   ticks: number;
+  /** The level was over exactly on the replay's last tick (not cut short, not run on past it). */
+  complete: boolean;
   score: number;
   stars: number;
   passed: boolean;

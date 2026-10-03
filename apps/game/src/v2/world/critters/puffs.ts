@@ -38,7 +38,7 @@ export class Puffs implements Life {
     }
   }
 
-  update(t: number, dt: number) {
+  update(_t: number, dt: number) {
     const P = this.fx.pos, C = this.fx.col;
     const per = this.chimneys.length ? this.smoke / this.chimneys.length : 1;
     for (let i = 0; i < this.smoke; i++) {
@@ -76,7 +76,6 @@ export class Puffs implements Life {
       C[i * 4 + 2] = 1;
       C[i * 4 + 3] = (1 - d.age / 0.8) * 0.75;
     });
-    void t;
     this.fx.commit();
   }
 }

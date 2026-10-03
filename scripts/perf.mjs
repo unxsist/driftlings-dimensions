@@ -97,7 +97,7 @@ for (const preset of presets) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const url = `${process.env.BASE ?? "http://localhost:5173"}${S.path}${S.path.includes("?") ? "&" : "?"}perf${opt("query", "") ? `&${opt("query", "")}` : ""}`;
-    await page.goto(url);
+    await page.goto(url, { timeout: 180000 });
     await page.waitForFunction(`(${S.ready}) && window.__perf && window.__perf().firstFrame > 0`, null, { timeout: 180000 });
     if (opt("eval")) await page.evaluate(opt("eval"));
     // Settle: let shaders compile, the camera ease in, TAA converge. Then measure.

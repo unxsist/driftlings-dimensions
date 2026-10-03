@@ -118,7 +118,7 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
     }
     return out;
   };
-  // Puffs (smoke and splashes) and spores.
+  // Puffs: chimney smoke and splashes.
   let puffs: Puffs | null = null;
   const splash = (x: number, y: number, z: number, n?: number) => puffs?.splash(x, y, z, n);
   const brooks = f.brooks.filter((b) => b.length > 6).slice(0, 2);

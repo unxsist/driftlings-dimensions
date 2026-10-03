@@ -1,0 +1,17 @@
+node scripts/critters-cost.mjs (ultra preset; the draws the critters' group adds, shown and hidden
+by turns in the same page; their own CPU per frame: critters.update plus the grass's trampler list)
+
+{"key":"menu","kinds":15,"draws":20.3,"cpuMean":0.132,"cpuP95":0.3,"frames":183}
+{"key":"l1","kinds":9,"draws":12.4,"cpuMean":0.086,"cpuP95":0.2,"frames":179}
+{"key":"l5","kinds":5,"draws":4.7,"cpuMean":0.055,"cpuP95":0.2,"frames":222}
+{"key":"l8","kinds":4,"draws":5,"cpuMean":0.035,"cpuP95":0.1,"frames":255}
+{"key":"meadow","kinds":15,"draws":21.1,"cpuMean":0.227,"cpuP95":0.4,"frames":106}
+{"key":"brook","kinds":9,"draws":12.7,"cpuMean":0.084,"cpuP95":0.2,"frames":113}
+{"key":"cloud","kinds":8,"draws":8.4,"cpuMean":0.047,"cpuP95":0.1,"frames":197}
+{"key":"cove","kinds":5,"draws":4.3,"cpuMean":0.084,"cpuP95":0.2,"frames":248}
+
+The shell's circling birds (world/birds.ts) went from 27 meshes (a body and two wings each, 27
+draws) to one instanced swift herd (1 draw), so every world saves 26 draws there.
+
+Whole-frame timings (scripts/perf.mjs) were taken on a machine at load average 80-100 (other
+other browsers), and swung by more than any difference the critters make; they're not kept.

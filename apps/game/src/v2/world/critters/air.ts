@@ -1,4 +1,4 @@
-import { Vector3, type Color } from "three/webgpu";
+import type { Color, Vector3 } from "three/webgpu";
 import { clamp, ease, smooth, turn, type Field } from "./field";
 import type { Herd } from "./herd";
 import type { Life } from "./ground";
@@ -423,6 +423,3 @@ export class Bats implements Life {
     });
   }
 }
-
-/** Unused: keeps `Vector3` in this module's types for callers building roosts. */
-export const roostAt = (x: number, y: number, z: number, hang: boolean, yaw = 0): Roost => ({ p: new Vector3(x, y, z), hang, yaw });

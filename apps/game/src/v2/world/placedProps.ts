@@ -2,9 +2,12 @@ import { Group, type Object3D, type Vector3 } from "three/webgpu";
 import { loadKit, type KitName } from "./kits";
 import { assemblePart } from "./kitCatalog";
 import { mergeStatic } from "../gfx/mergeStatic";
+import { lighthouseLamp } from "./lighthouse";
 import type { PropPlacement } from "./worldDefs";
 
-const KITS: KitName[] = ["meadow", "crystal", "cloud", "mushroom", "items", "clutter"];
+const KITS: KitName[] = ["meadow", "crystal", "cloud", "mushroom", "items", "clutter",
+  "cove",
+];
 
 /** The kit a prop names: "props_meadow" (the Blender script's name) or "meadow". */
 export function kitOf(name: string): KitName | null {
@@ -37,6 +40,11 @@ export async function placeProps(props: PropPlacement[], heightAt: (x: number, z
     o.scale.setScalar(p.scale ?? 1);
     group.add(o);
     onPlace?.(p.part, o, parts.get(kit!)?.get(`${p.part}_hub`)?.position);
+    // Coral Cove's lighthouse: its lamp lit, its beams sweeping round.
+    if (p.part === "lighthouse") {
+      const lamp = lighthouseLamp(parts.get(kit!), o);
+      if (lamp) group.add(lamp);
+    }
   }
   if (group.children.length) mergeStatic(group);
   return group;

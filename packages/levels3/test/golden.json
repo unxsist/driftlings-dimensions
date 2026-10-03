@@ -1,5 +1,5 @@
 {
-  "simVersion": 1,
+  "simVersion": 2,
   "levels": {
     "first-steps": {
       "fingerprint": "196bbad712e20492",
@@ -154,6 +154,34 @@
       "score": 54419,
       "saved": 29,
       "ticks": 6379
+    },
+    "cove-low-tide": {
+      "fingerprint": "4e278fcf63bf2c36",
+      "hash": 3506894727,
+      "score": 15097,
+      "saved": 12,
+      "ticks": 5868
+    },
+    "cove-switch-islet": {
+      "fingerprint": "777281f7043a344e",
+      "hash": 3960306768,
+      "score": 18536,
+      "saved": 13,
+      "ticks": 5244
+    },
+    "cove-low-water-blast": {
+      "fingerprint": "b6ae8a546537b885",
+      "hash": 2221487000,
+      "score": 18671,
+      "saved": 13,
+      "ticks": 4406
+    },
+    "cove-coral-crown": {
+      "fingerprint": "9654827ea25801ff",
+      "hash": 518717047,
+      "score": 21857,
+      "saved": 17,
+      "ticks": 8419
     }
   }
 }

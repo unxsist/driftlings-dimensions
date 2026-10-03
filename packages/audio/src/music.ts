@@ -1,4 +1,5 @@
 import { STEMS, composeSection, makeMotif, type Motif, type NoteEv, type StemName, type WorldStyle } from "./composer";
+import { ShoreBed } from "./shore";
 import type { Synth } from "./synth";
 
 export type StemTargets = Record<StemName, number>;
@@ -22,6 +23,8 @@ export class WorldPlayer {
   private nextTime: number;
   private readonly stepDur: number;
   private readonly ambience: AudioScheduledSourceNode[] = [];
+  /** Coral Cove's surf, which schedules its own waves and gulls. */
+  private shore: ShoreBed | null = null;
   private stopAt = Infinity;
   dead = false;
 
@@ -89,6 +92,7 @@ export class WorldPlayer {
         /* already stopped */
       }
     }
+    this.shore?.stop(now + seconds + 0.1);
   }
 
   tick(until: number): void {
@@ -107,6 +111,7 @@ export class WorldPlayer {
       this.playStep();
       this.advance();
     }
+    this.shore?.tick(until);
   }
 
   private kill(): void {
@@ -140,6 +145,10 @@ export class WorldPlayer {
   private startAmbience(t: number): void {
     const kind = this.style.ambience;
     if (!kind) return;
+    if (kind === "waves") {
+      this.shore = new ShoreBed(this.ctx, this.synth.noise, this.ambOut, t);
+      return;
+    }
     const c = this.ctx;
     const src = c.createBufferSource();
     src.buffer = this.synth.noise;

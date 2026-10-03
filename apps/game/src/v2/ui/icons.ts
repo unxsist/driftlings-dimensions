@@ -94,6 +94,17 @@ export const SKILL_ART: Record<string, string> = {
     ${piece("M32 6L32 46 14 26z", "#ffc89a")}
     <path d="M32 46c-4 5 4 8 0 12" stroke="${INK}" stroke-width="1.6" fill="none"/>
     <path d="M28 52l4 2-4 2M30 58l4 2-4 2" stroke="#58b2f2" stroke-width="1.6" fill="none"/>`),
+  // Coral Cove: a raft of lashed logs on a ripple, a paddle across it and a coral pennant.
+  raft: wrap(`
+    <path d="M6 50c6-3 10 3 16 0s10-3 16 0 10 3 16 0 6-1 6-1" stroke="#3ecfc6" stroke-width="3" fill="none" stroke-linecap="round"/>
+    ${piece("M10 34h44v6H10z", "#d9a066")}
+    ${piece("M10 40h44v6H10z", "#c08448")}
+    ${piece("M10 28h44v6H10z", "#e8bf7c")}
+    <path d="M18 27v20M46 27v20" stroke="#b99c6e" stroke-width="2.2"/>
+    ${piece("M40 8l3 1-9 30-3-1z", "#a8743f")}
+    ${piece("M27 36c-2 6 1 11 4 11s5-4 4-8z", "#f7e4c2")}
+    <path d="M44 10v-6l9 3z" fill="#ff6e58" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+    ${st("M13 31h38M13 43h38")}`),
 };
 
 /** Embroidered tool icons for the round buttons (darker thread on felt). */

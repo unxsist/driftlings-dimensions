@@ -160,7 +160,7 @@ export type FeltColor = "cream" | "sage" | "moss" | "rose" | "pink" | "sky" | "l
 export const disc = (c: FeltColor) => `url(/ui/kit/disc_${c}.webp)`;
 
 /** The rendered icons (tools/blender/ui_icons.py): skills and buttons. */
-export type KitIcon = "guide" | "builder" | "basher" | "digger" | "floater" | "bomber" | "climber" | "wisp" | "lantern" | "prism" | "kite"
+export type KitIcon = "guide" | "builder" | "basher" | "digger" | "floater" | "bomber" | "climber" | "wisp" | "lantern" | "prism" | "kite" | "raft"
   | "gear" | "map" | "pause" | "play" | "speed" | "rewind" | "restart" | "nuke" | "home" | "back" | "check" | "plus" | "minus"
   | "planet" | "book" | "hammer";
 /** An icon as an <img> (class `sp-ic`: centred over a disc; pass another class to place it yourself). */

@@ -10,7 +10,9 @@ import { levelByCode, thumbUrl } from "../levelStore";
  */
 export const share = new Hono<AppEnv>();
 
-const WORLD_NAMES: Record<string, string> = { meadow: "the Meadow", crystal: "the Crystal Caverns", cloud: "the Cloud Sea", mushroom: "the Mushroom Forest" };
+const WORLD_NAMES: Record<string, string> = { meadow: "the Meadow", crystal: "the Crystal Caverns", cloud: "the Cloud Sea", mushroom: "the Mushroom Forest",
+  cove: "Coral Cove",
+};
 
 function page(o: { title: string; description: string; image: string | null; url: string; go: string }): string {
   const image = o.image

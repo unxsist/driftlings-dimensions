@@ -13,6 +13,7 @@ import { Glimmer } from "./glimmer";
 import { LightProps } from "./lightProps";
 import { Runes } from "./runes";
 import { Updrafts } from "./updrafts";
+import { Tides } from "./tides";
 import type { Ground } from "./spots";
 
 const Q = 1024;
@@ -47,6 +48,8 @@ export class LinkProps {
   readonly light: LightProps;
   readonly runes: Runes;
   readonly updrafts: Updrafts;
+  /** Coral Cove: lagoons and the tide over the sandbars. */
+  readonly tides: Tides;
   private life: Float32Array;
   private treasures: { m: Object3D; k: number; base: Vector3 }[] = [];
   private spirits: { e: number; lit: UNum }[] = [];
@@ -60,7 +63,8 @@ export class LinkProps {
     this.light = new LightProps(level, this.glimmer, ground);
     this.runes = new Runes(level, this.glimmer, ground);
     this.updrafts = new Updrafts(level, this.glimmer, ground);
-    this.group.add(this.light.group, this.runes.group, this.updrafts.group, this.glimmer.fx.mesh);
+    this.tides = new Tides(level, ground);
+    this.group.add(this.light.group, this.runes.group, this.updrafts.group, this.tides.group, this.glimmer.fx.mesh);
     const stone = new MeshStandardNodeMaterial({ roughness: 0.85 });
     stone.colorNode = color("#9a978f");
     const rune = new MeshStandardNodeMaterial({ roughness: 0.8 });
@@ -343,7 +347,7 @@ export class LinkProps {
   private floaters: { o: Object3D; y: number; k: number }[] = [];
   /** Swap in the Blender kits' parts when they've loaded. */
   async loadKits() {
-    await Promise.all([this.light.loadKits(), this.runes.loadKits(), this.updrafts.loadKits()]);
+    await Promise.all([this.light.loadKits(), this.runes.loadKits(), this.updrafts.loadKits(), this.tides.loadKits()]);
     this.crystalKit = await loadKit("crystal");
     for (const s of this.swaps) {
       const kit = await loadKit(s.kit);
@@ -460,6 +464,7 @@ export class LinkProps {
     this.light.update(dt, sim, still);
     this.runes.update(dt, sim, still, (p) => this.light.endOf(p));
     this.updrafts.update(dt, still);
+    this.tides.update(dt, sim, posOf);
     for (const c of this.columns) {
       if (!c.power) continue;
       const want = sim.powered(sim.level.edges[c.e]!.power) ? 1 : 0;

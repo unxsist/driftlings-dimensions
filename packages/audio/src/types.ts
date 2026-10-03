@@ -10,6 +10,7 @@ export const WORLDS = [
   "crystal",
   "cloud",
   "mushroom",
+  "cove",
 ] as const;
 export type WorldName = (typeof WORLDS)[number];
 
@@ -46,6 +47,11 @@ export const SFX_NAMES = [
   "stamp",
   "tally",
   "worldRotate",
+  "tideIn",
+  "tideOut",
+  "paddle",
+  "splash",
+  "raft",
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 

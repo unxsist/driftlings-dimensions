@@ -33,6 +33,9 @@ export const KINDS: KindInfo[] = [
   { id: "door", name: "Crystal door", color: "#b48cf2", what: "A crystal door: open only while the light point powering it is lit.", icon: '<path d="M7 21V8l5-5 5 5v13z"/><path d="M12 9v6"/>' },
   { id: "rune", name: "Teleport runes", color: "#8c7cf0", what: "Two rune stones: step on one, warp to the other (powered ones only while lit).", icon: '<circle cx="6" cy="16" r="3"/><circle cx="18" cy="8" r="3"/><path d="M9 14.5l6-5"/>' },
   { id: "updraft", name: "Updraft", color: "#a9d8f0", what: "Rising wind (one way, up): only Driftlings with a kite ride it.", icon: '<path d="M8 20V8M12 20V4M16 20V8"/><path d="M6 10l2-2 2 2M10 6l2-2 2 2M14 10l2-2 2 2"/>' },
+  // Coral Cove.
+  { id: "tide", name: "Tide crossing", color: "#5fd8cc", what: "A sandbar the sea floods and drains: walk it at low tide (or paddle a raft over at high tide).", icon: '<path d="M3 15c3-2 6 2 9 0s6-2 9 0"/><path d="M3 19c3-2 6 2 9 0s6-2 9 0"/><path d="M6 11c2-2 10-2 12 0"/>' },
+  { id: "lagoon", name: "Lagoon", color: "#2aa8c8", what: "Deep water all the time: only Driftlings with a raft paddle across.", icon: '<path d="M3 13c3-2 6 2 9 0s6-2 9 0"/><path d="M3 18c3-2 6 2 9 0s6-2 9 0"/><path d="M8 9h8l-1.5 2.5h-5z"/>' },
 ];
 
 export const KIND: Record<EdgeKind, KindInfo> = Object.fromEntries(KINDS.map((k) => [k.id, k])) as Record<EdgeKind, KindInfo>;

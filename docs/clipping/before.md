@@ -106,8 +106,9 @@ Plain walking is mostly fine (97% of walking samples within 3 cm). Everything el
   - **Coral Cove's sandbars and shores**: the sand drawn under the tide paths and round the shore
     nodes (where a waiting crowd stands back from the water) lies well below the path lines
     (`WAIT` 91% more than 10 cm off, `WALK:tide` 46%): the crowd stands in the air over the beach.
-  - Bridges' banks: builders sink 33 cm into the bank where the planks start, walkers float up to
-    48 cm where the bank's lip rounds off under the bridge's ends.
+  - Bridges: every new plank drops in from 35 cm above where the builder stands and falls
+    through its feet (the `BUILD` sink of 33 cm); walkers float up to 48 cm where the bank's lip
+    rounds off under the bridge's ends.
 - **Links that leave the ground are straight curves through the air** that know nothing of the
   rock: a drop's curve leaves the lip falling (t²) while it is still over the cliff top, so the
   body goes into the lip and down the inside of the face; a lift's line drifts forward as it

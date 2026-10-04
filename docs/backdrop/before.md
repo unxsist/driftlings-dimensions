@@ -74,3 +74,16 @@ put before and after together); `recede-low/` is the low preset.
 - Still under reduced motion (the far isles' clock stops); half as many isles and billows on the low
   preset; 0 new shaders mid-game (`node scripts/hitch.mjs cove-coral-crown`).
 - `?farmist=0` and `?recede=0` leave the mist or the receding out, to compare.
+
+Frames (`docs/perf/recede.json`, best of two runs each, alternating with `recede-base.json`, the
+same build with `?farmist=0&recede=0`, each run after a quieter spell on a shared machine):
+
+| Scene | ultra: off → on | medium: off → on |
+|---|---|---|
+| Brookside Stroll (l1) | 73.0 → 73.0 fps (0%) | 98.0 → 99.0 (+1%) |
+| Geode Deeps (l5) | 75.2 → 75.2 (0%) | 102.0 → 102.0 (0%) |
+| Glowcap Village | 84.7 → 84.0 (−1%) | 111.1 → 111.1 (0%) |
+| Coral Crown (cove) | 95.2 → 94.3 (−1%) | 117.6 → 117.6 (0%) |
+
+Against `final-after.json` (an older main) every scene is 1–5% faster, from the work merged since.
+One draw call more (the mist); 0 new shaders mid-game (`hitch.mjs` on Coral Crown and Glowcap Village).

@@ -13,6 +13,7 @@ import { PathView } from "../path/pathView";
 import { BranchArrows } from "../path/branchArrows";
 import { LinkProps } from "../path/linkProps";
 import { AirPaths } from "../path/airPaths";
+import { pathFloors, slabBrush } from "../path/pathFloor";
 import { GroundProbe, type Carve } from "../terrain/groundProbe";
 import { PathHints, type PathHintMode } from "../path/pathHints";
 import { LinkMarkers } from "../path/linkMarkers";
@@ -95,6 +96,10 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
   ground!: GroundProbe;
   /** The drawn lines of the links that leave the ground (path/airPaths.ts). */
   air!: AirPaths;
+  /** Slabs of ground laid under the paths where the baked island has none (path/pathFloor.ts), as terrain brushes. */
+  floorBrushes: unknown[] = [];
+  /** The terrain's edit count when it last showed the island as laid (baked, plus the slabs): -1, not since. */
+  private laidAt = -1;
   /** The paths' hints (the crowd's way, where a junction's ways lead) and the links' markers. */
   hints!: PathHints;
   markers!: LinkMarkers;
@@ -248,6 +253,12 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     // Where the drawn island is solid (read from its baked bytes), and the drawn lines of the links
     // that leave the ground, shaped clear of the rock from it: the Driftlings stand on what's drawn.
     this.ground = new GroundProbe(this.fieldBytes);
+    // Ground under every path walked on foot: a slab where the baked island has none (?pathfloor=0: none, to compare).
+    const floors = new URLSearchParams(location.search).get("pathfloor") === "0" ? [] : pathFloors(level, this.ground);
+    this.ground.lay(floors);
+    this.floorBrushes = floors.map(slabBrush);
+    if (this.floorBrushes.length) world.terrain.applyBrushes(this.floorBrushes);
+    this.laidAt = world.terrain.edits;
     this.air = new AirPaths(level, this.ground);
     this.driftlings.footing.probe = this.ground;
     this.links = new LinkProps(level, (x, z) => this.gen.terrain.heightAt(x, z), this.air);
@@ -379,8 +390,11 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     world.buds.reset();
     this.rewindsLeft = REWINDS;
     // (On the first start, and a restart before anything was dug, the island on show is the one
-    // baked: meshing it all again would only cost a hitch.)
-    if (!world.terrain.shows(this.fieldBytes)) void world.terrain.reload(this.fieldBytes.slice());
+    // baked, slabs and all: meshing it all again would only cost a hitch.)
+    if (!this.asLaid()) {
+      void world.terrain.reload(this.fieldBytes.slice(), this.floorBrushes);
+      this.laidAt = world.terrain.edits;
+    }
     hud.setup({
       world: worldName(spec.world), name: this.levelName(), driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !this.introShown && this.wantIntro ? undefined : this.levelHint(),
       // (The first lesson says nothing of par: it's a lesson.)
@@ -416,6 +430,11 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     this.coach?.letOut();
   }
 
+  /** Whether the terrain shows the island as laid: as baked, with the slabs under its paths, nothing carved since. */
+  private asLaid(): boolean {
+    return this.floorBrushes.length ? this.laidAt === this.world.terrain.edits : this.world.terrain.shows(this.fieldBytes);
+  }
+
   /** The level's name: a campaign level's in the player's language, a community island's as its maker wrote it. */
   private levelName(): string {
     return this.mode === "campaign" ? levelTitle(this.key) : this.mode === "prologue" ? t("prologue.name") : this.level.name;
@@ -446,7 +465,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     world.grass.clearHoles();
     const brushes: unknown[] = [];
     while (this.sim.tick < target) for (const e of this.sim.step()) this.events.terrainFor(e, brushes, true);
-    void world.terrain.reload(this.fieldBytes.slice(), brushes);
+    void world.terrain.reload(this.fieldBytes.slice(), [...this.floorBrushes, ...brushes]);
+    this.laidAt = brushes.length ? -1 : world.terrain.edits;
     this.ground.reset();
     this.ground.add(brushes as Carve[], 0);
     this.view = new PathView(this.sim, this.air, this.ground);

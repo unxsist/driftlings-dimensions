@@ -12,11 +12,30 @@ export interface Carve {
   hole?: number;
 }
 
+/**
+ * A slab of ground laid under a path where the baked island has none (path/pathFloor.ts): a box
+ * along heading (fx, fz) (Q14), half its length, width and height `hl`, `hw`, `hh`, in brush units,
+ * of material `mat` (as the terrain's `addPlank` lays it).
+ */
+export interface Slab {
+  x: number;
+  y: number;
+  z: number;
+  fx: number;
+  fz: number;
+  hl: number;
+  hw: number;
+  hh: number;
+  mat: number;
+}
+
 const N = CHUNK * CHUNK * CHUNK;
 /** Cells per world unit, and the world size of one. */
 const PER = 4, CELL = 0.25;
 /** A carve's density round its rim (as the field's carveSphere works it out). */
 const carved = (sd16: number) => -Math.max(-127, Math.min(127, Math.trunc((-sd16 * DENSITY_PER_CELL) / SUB)));
+/** A slab's density at signed distance sd16 (as the field's addPlank works it out). */
+const filled = (sd16: number) => Math.max(-127, Math.min(127, Math.trunc((-sd16 * DENSITY_PER_CELL) / SUB)));
 
 /**
  * Where the drawn island is solid, read straight from the baked terrain the meshes are made from
@@ -42,6 +61,9 @@ export class GroundProbe {
   private carves: (Carve & { seq: number })[] = [];
   /** Carves near the column being asked about. */
   private near: Carve[] = [];
+  /** Slabs laid under paths (always there: the terrain draws them before play starts), and those near. */
+  private slabs: Slab[] = [];
+  private nearSlabs: Slab[] = [];
   /** How many of the terrain's edits are drawn: carves made after that aren't there yet. */
   shown = 0;
 
@@ -103,7 +125,12 @@ export class GroundProbe {
     return out;
   }
 
-  /** Back to the island as baked (a restart). */
+  /** Slabs laid under paths (path/pathFloor.ts): ground from now on, through restarts too. */
+  lay(slabs: Slab[]) {
+    this.slabs.push(...slabs);
+  }
+
+  /** Back to the island as baked (a restart): the carves go, the slabs under paths stay. */
   reset() {
     this.carves = [];
     this.shown = 0;
@@ -123,6 +150,11 @@ export class GroundProbe {
       const r = c.r + reach * 64;
       if (Math.abs(c.x - X) < r && Math.abs(c.z - Z) < r) this.near.push(c);
     }
+    this.nearSlabs.length = 0;
+    for (const b of this.slabs) {
+      const r = Math.max(b.hl, b.hw) + b.hh + reach * 64;
+      if (Math.abs(b.x - X) < r && Math.abs(b.z - Z) < r) this.nearSlabs.push(b);
+    }
   }
 
   /** Whether a carve that's drawn reaches near the column at (x, z). */
@@ -138,8 +170,21 @@ export class GroundProbe {
     const o = this.off[ci]!;
     const at = (i & 31) + ((k & 31) << 5) + ((j & 31) << 10);
     let d = o < 0 ? this.fill[ci]! : (this.bytes[o + at]! << 24) >> 24;
+    let slabMat = -1;
+    // Slabs under paths first (laid before anything was carved), as the field's addPlank lays them.
+    for (const b of this.nearSlabs) {
+      const dx = i * SUB + 8 - b.x, dy = (j + this.oy) * SUB + 8 - b.y, dz = k * SUB + 8 - b.z;
+      const along = Math.trunc((dx * b.fx + dz * b.fz) / 16384), side = Math.trunc((-dx * b.fz + dz * b.fx) / 16384);
+      const qx = Math.abs(along) - b.hl, qy = Math.abs(dy) - b.hh, qz = Math.abs(side) - b.hw;
+      const ox = Math.max(qx, 0), oy = Math.max(qy, 0), oz = Math.max(qz, 0);
+      const fd = filled(Math.floor(Math.sqrt(ox * ox + oy * oy + oz * oz)) + Math.min(Math.max(qx, qy, qz), 0));
+      if (fd > d) {
+        d = fd;
+        if (fd > 0) slabMat = b.mat;
+      }
+    }
     if (this.near.length && d > -127) {
-      const m = o < 0 ? this.fillMat[ci]! : this.bytes[o + N + at]!;
+      const m = slabMat >= 0 ? slabMat : o < 0 ? this.fillMat[ci]! : this.bytes[o + N + at]!;
       // Carves never break stone, and crumble only when they smash (the field's carveSphere).
       if (m !== Mat.STONE) {
         const x16 = i * SUB + 8, y16 = (j + this.oy) * SUB + 8, z16 = k * SUB + 8;
@@ -169,6 +214,15 @@ export class GroundProbe {
     const c01 = this.cell(i, j, k + 1) * (1 - tx) + this.cell(i + 1, j, k + 1) * tx;
     const c11 = this.cell(i, j + 1, k + 1) * (1 - tx) + this.cell(i + 1, j + 1, k + 1) * tx;
     return (c00 * (1 - tz) + c01 * tz) * (1 - ty) + (c10 * (1 - tz) + c11 * tz) * ty;
+  }
+
+  /** The material of the island at a world point (Mat; as baked, without carves or slabs). */
+  material(x: number, y: number, z: number): number {
+    const i = Math.floor(x * PER), j = Math.floor(y * PER - this.oy), k = Math.floor(z * PER);
+    if (i < 0 || j < 0 || k < 0 || i >= this.nx || j >= this.ny || k >= this.nz) return Mat.AIR;
+    const ci = (i >> 5) + this.cx * ((k >> 5) + this.cz * (j >> 5));
+    const o = this.off[ci]!;
+    return o < 0 ? this.fillMat[ci]! : this.bytes[o + N + (i & 31) + ((k & 31) << 5) + ((j & 31) << 10)]!;
   }
 
   /** How far into rock a point is (world units, 0 in the open; the field tells up to half a unit). */

@@ -32,7 +32,9 @@ export class PathView implements ActorView {
   lem: ActorArrays;
   stats = { spawned: 0 };
   tick = 0;
-  private sway: Float32Array;
+  /** Each walker's offset to one side of its line (world units, x and z). */
+  private swayX: Float32Array;
+  private swayZ: Float32Array;
   private cliff: Uint8Array;
   /** Coral Cove: the water bodies, each edge's body, and where each Driftling stands back from it. */
   readonly water: WaterBody[];
@@ -55,7 +57,8 @@ export class PathView implements ActorView {
       state: new Uint8Array(n), flags: new Uint8Array(n), fuse: new Int16Array(n).fill(-1), count: new Int16Array(n), timer: new Int32Array(n),
       speed: new Uint8Array(n), pause: new Int16Array(n), fallStart: new Int32Array(n), fear: new Uint8Array(n), ground: new Uint8Array(n), water: new Float32Array(n).fill(NaN),
     };
-    this.sway = new Float32Array(n);
+    this.swayX = new Float32Array(n);
+    this.swayZ = new Float32Array(n);
     // Nodes where a deadly drop begins (as far as an umbrella-less walker is concerned).
     this.cliff = new Uint8Array(sim.level.nodes.length);
     for (const e of sim.level.edges) if (e.kind === "drop" && (e.drop ?? 0) > SPLAT_HEIGHT) this.cliff[e.a] = 1;
@@ -89,14 +92,17 @@ export class PathView implements ActorView {
         const g = L.gEdge[i]!;
         if (g >= 0) heading = departHeading(lv, g, L.gNode[i]!);
       }
-      // Loose single file: a personal offset from the line, drifting slowly as they go.
+      // Loose single file: a personal offset to one side of the line, drifting slowly as they go.
+      // (Eased in the world rather than kept as a side of the way it's going: a walker turning
+      // round drifts across the path instead of jumping to its other side.)
       const walking = st === LState.WALK || st === LState.GUIDE;
       const want = walking ? (((h32(P.seed, i, 11) % 1000) / 1000 - 0.5) * 0.55 + Math.sin(L.s[i]! / 1400 + i * 1.7) * 0.12) : 0;
-      this.sway[i] = this.sway[i]! + (want - this.sway[i]!) * 0.08;
       const a = (heading / 4096) * Math.PI * 2;
-      const x = p[0] + Math.round(Math.cos(a) * this.sway[i]! * Q);
+      this.swayX[i] = this.swayX[i]! + (Math.cos(a) * want - this.swayX[i]!) * 0.08;
+      this.swayZ[i] = this.swayZ[i]! + (-Math.sin(a) * want - this.swayZ[i]!) * 0.08;
+      const x = p[0] + Math.round(this.swayX[i]! * Q);
       let y = p[1];
-      const z = p[2] - Math.round(Math.sin(a) * this.sway[i]! * Q);
+      const z = p[2] + Math.round(this.swayZ[i]! * Q);
       let state: number = S2.WALK, flags = 0, count = 0, timer = 0, fallStart = y, wantX = 0, wantZ = 0, water = NaN;
       if (L.flags[i]! & FLAG_FLOATER) flags |= F2;
       if (L.flags[i]! & FLAG_CLIMBER) flags |= C2;

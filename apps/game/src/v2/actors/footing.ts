@@ -28,6 +28,8 @@ export interface Fit {
 const STEP = 0.12;
 /** The chest and the head: where a body first meets a rock face ahead. */
 const CHEST = 0.55, HEAD = 0.92, AHEAD = 0.2;
+/** Heel, middle and toe along the way it faces: a sole spans the gap between two boards. */
+const SOLE = [-0.13, 0, 0.13];
 
 /**
  * Where drawn Driftlings meet the island. The sim walks them along its path lines, which run
@@ -44,8 +46,13 @@ export class Footings {
   /** The top of a moving deck (a crumbling bridge's boards) under a point near height y, if any. */
   deck: ((x: number, y: number, z: number) => number | null) | null = null;
   private y = new Float32Array(0);
-  private push = new Float32Array(0);
-  private slide = new Float32Array(0);
+  /**
+   * How far it's drawn from where the view puts it (world x, z): stepped back off a rim or a rock
+   * face, or to one side. Kept in the world, not along the way it faces, so a walker turning round
+   * at a rim stays where it stands rather than being thrown the other way.
+   */
+  private offX = new Float32Array(0);
+  private offZ = new Float32Array(0);
   /** How fast it's dropping (units a second), where the ground fell away under it. */
   private drop = new Float32Array(0);
   private lean = new Float32Array(0);
@@ -64,8 +71,8 @@ export class Footings {
       return b;
     };
     this.y = grow(this.y, (k) => new Float32Array(k));
-    this.push = grow(this.push, (k) => new Float32Array(k));
-    this.slide = grow(this.slide, (k) => new Float32Array(k));
+    this.offX = grow(this.offX, (k) => new Float32Array(k));
+    this.offZ = grow(this.offZ, (k) => new Float32Array(k));
     this.drop = grow(this.drop, (k) => new Float32Array(k));
     this.lean = grow(this.lean, (k) => new Float32Array(k));
     this.squash = grow(this.squash, (k) => new Float32Array(k).fill(1));
@@ -77,10 +84,15 @@ export class Footings {
   /** Forget everyone (a restart, a rewind): the next fit starts afresh. */
   reset() {
     this.known.fill(0);
-    this.push.fill(0);
-    this.slide.fill(0);
+    this.offX.fill(0);
+    this.offZ.fill(0);
     this.lean.fill(0);
     this.squash.fill(1);
+  }
+
+  /** Whether driftling i is dropping where the ground fell away under it (a digger into the cave below): drawn falling. */
+  dropping(i: number): boolean {
+    return i < this.drop.length && this.drop[i]! > 0;
   }
 
   /** Driftling i left the ground (or was hidden): it starts afresh when it's back. */
@@ -100,8 +112,9 @@ export class Footings {
     if (!g || mode === Footing.AIR) {
       this.known[i] = 0;
       this.y[i] = p.y;
-      this.push[i] = 0;
-      this.slide[i] = 0;
+      this.offX[i] = 0;
+      this.offZ[i] = 0;
+      this.drop[i] = 0;
       this.lean[i] = 0;
       this.squash[i] = 1;
       return;
@@ -114,9 +127,11 @@ export class Footings {
     if (mode === Footing.SHAFT) {
       // Down a dug shaft from where it stood at its rim: off the rim into the middle, and only
       // ever down (the sim's line starts higher, at the path), onto the floor at the bottom.
-      this.push[i] = still ? 0 : this.push[i]! * Math.exp(-dt * 10);
-      p.x -= fx * this.push[i]!;
-      p.z -= fz * this.push[i]!;
+      const k = still ? 0 : Math.exp(-dt * 10);
+      this.offX[i] = this.offX[i]! * k;
+      this.offZ[i] = this.offZ[i]! * k;
+      p.x += this.offX[i]!;
+      p.z += this.offZ[i]!;
       if (this.known[i] && p.y > this.y[i]!) p.y = this.y[i]!;
       const f = g.floor(p.x, p.y, p.z, 0.05, 0.6);
       if (f !== null && f < p.y) p.y = f;
@@ -145,26 +160,35 @@ export class Footings {
     const lost = (x: number, z: number) => gone(x, z) || gone(x + fz * 0.15, z - fx * 0.15) || gone(x - fz * 0.15, z + fx * 0.15);
     // The nearest ground: back the way it came, or to one side (a path along a lip, a cave open on
     // one side, where the sway would take it out over the edge).
+    // (Of the spots as near as each other, the one nearest where it's drawn now: no shuffling
+    // from side to side as the path view moves on over the hole.)
     let side = 0;
     if (mode === Footing.GROUND && lost(p.x - fx * back, p.z - fz * back)) {
-      search: for (let d = 0.1; d <= 0.9; d += 0.1) {
-        if (!lost(p.x - fx * (back + d), p.z - fz * (back + d))) {
-          back += d + 0.05;
-          break;
+      const ox = this.offX[i]!, oz = this.offZ[i]!;
+      for (let d = 0.1; d <= 0.9; d += 0.1) {
+        // Back the way it came, or to either side, this far: [back and side to test, to step].
+        const spots = [[back + d, 0, back + d + 0.05, 0], [back, d, back, d + 0.05], [back, -d, back, -d - 0.05]] as const;
+        let best = Infinity, nb = back, ns = 0;
+        for (const [tb, ts, sb, ss] of spots) {
+          if (lost(p.x - fx * tb + fz * ts, p.z - fz * tb - fx * ts)) continue;
+          const tx = -fx * sb + fz * ss, tz = -fz * sb - fx * ss, far = (tx - ox) ** 2 + (tz - oz) ** 2;
+          if (far < best) [best, nb, ns] = [far, sb, ss];
         }
-        for (const s of [1, -1]) {
-          if (lost(p.x - fx * back + fz * s * d, p.z - fz * back - fx * s * d)) continue;
-          side = s * (d + 0.05);
-          break search;
+        if (best < Infinity) {
+          back = nb;
+          side = ns;
+          break;
         }
       }
     }
-    const k = still ? 1 : 1 - Math.exp(-dt * (back > this.push[i]! ? 30 : 10));
-    this.push[i] = this.known[i] ? this.push[i]! + (back - this.push[i]!) * k : back;
-    const ks = still ? 1 : 1 - Math.exp(-dt * (Math.abs(side) > Math.abs(this.slide[i]!) ? 30 : 10));
-    this.slide[i] = this.known[i] ? this.slide[i]! + (side - this.slide[i]!) * ks : side;
-    p.x += -fx * this.push[i]! + fz * this.slide[i]!;
-    p.z += -fz * this.push[i]! - fx * this.slide[i]!;
+    // Toward that offset (quickly when it must step further, gently when it eases back).
+    const tx = -fx * back + fz * side, tz = -fz * back - fx * side;
+    const ox = this.offX[i]!, oz = this.offZ[i]!;
+    const k = still || !this.known[i] ? 1 : 1 - Math.exp(-dt * (tx * tx + tz * tz > ox * ox + oz * oz ? 30 : 10));
+    this.offX[i] = ox + (tx - ox) * k;
+    this.offZ[i] = oz + (tz - oz) * k;
+    p.x += this.offX[i]!;
+    p.z += this.offZ[i]!;
     // Feet on the ground drawn under it (a digger whose shaft has opened into a cave below drops
     // to its floor).
     let floor = g.floor(p.x, sim, p.z, 0.55, mode === Footing.DECK ? 0.6 : 0.95);
@@ -172,8 +196,13 @@ export class Footings {
     let want = sim;
     if (mode === Footing.GROUND || mode === Footing.DIG) want = floor ?? sim;
     else if (mode === Footing.DECK) {
-      // The boards of a crumbling bridge sag and tilt as it wears: on the board under it, if any.
-      const board = this.deck?.(p.x, sim, p.z) ?? null;
+      // The boards of a crumbling bridge sag and tilt as it wears, with gaps between them: on the
+      // highest board under its sole (heel, middle or toe), if any.
+      let board: number | null = null;
+      if (this.deck) for (const f of SOLE) {
+        const b = this.deck(p.x + fx * f, sim, p.z + fz * f);
+        if (b !== null && (board === null || b > board)) board = b;
+      }
       want = board ?? (floor !== null && floor > sim - 0.05 ? floor : sim);
     }
     else if (mode === Footing.WATER) want = floor !== null ? Math.max(sim, floor) : sim;

@@ -1,0 +1,9062 @@
+{
+ "when": "2026-10-04T10:07:59.473Z",
+ "speed": 4,
+ "idleTicks": 2400,
+ "levels": {
+  "first-steps": {
+   "name": "first-steps",
+   "load": 3.956,
+   "terrain": {
+    "chunks": 53,
+    "tris": 95566
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 2740,
+       "feetN": 2740,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0074,
+        "mode": "solve",
+        "tick": 1695,
+        "id": 4,
+        "alpha": 0.696,
+        "at": [
+         28.88,
+         14.33,
+         26.11
+        ]
+       },
+       "sink": {
+        "v": 0.0075,
+        "mode": "solve",
+        "tick": 2147,
+        "id": 7,
+        "alpha": 0.568,
+        "at": [
+         27.86,
+         14.27,
+         25.89
+        ]
+       },
+       "bodyN": 2740,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 502,
+       "feetN": 502,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": {
+        "v": 0.0005,
+        "mode": "solve",
+        "tick": 643,
+        "id": 0,
+        "alpha": 0.68,
+        "at": [
+         18.99,
+         14,
+         22.05
+        ]
+       },
+       "bodyN": 502,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2621,
+     "saved": 7,
+     "frames": 662,
+     "secs": 11.028
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 2121,
+       "feetN": 2121,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0002,
+        "mode": "idle",
+        "tick": 964,
+        "id": 2,
+        "alpha": 0.008,
+        "at": [
+         18.95,
+         14,
+         22.35
+        ]
+       },
+       "sink": {
+        "v": 0.0023,
+        "mode": "idle",
+        "tick": 984,
+        "id": 2,
+        "alpha": 0.024,
+        "at": [
+         19.4,
+         14,
+         21.87
+        ]
+       },
+       "bodyN": 2121,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 259,
+       "feetN": 259,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 259,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 253,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 253,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2404,
+     "saved": 0,
+     "frames": 1263,
+     "secs": 10.021
+    }
+   },
+   "shots": [],
+   "again": [
+    {
+     "file": "shots/first-steps-again-0-FALL_drop-body.jpg",
+     "beforeFile": "shots/first-steps-worst-0-FALL_drop-body.jpg",
+     "cat": "FALL:drop",
+     "kind": "body",
+     "v": 0.25,
+     "deep": 1.361,
+     "mode": "idle",
+     "tick": 1843,
+     "id": 4,
+     "alpha": 0.824,
+     "at": [
+      30.36,
+      10.26,
+      8.29
+     ],
+     "tag": "again"
+    }
+   ],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "mind-the-gap": {
+   "name": "mind-the-gap",
+   "load": 3.299,
+   "terrain": {
+    "chunks": 56,
+    "tris": 122207
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 6155,
+       "feetN": 6155,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0096,
+        "mode": "solve",
+        "tick": 1500,
+        "id": 0,
+        "alpha": 0.024,
+        "at": [
+         27.39,
+         14.36,
+         19.63
+        ]
+       },
+       "sink": {
+        "v": 0.0111,
+        "mode": "solve",
+        "tick": 1451,
+        "id": 2,
+        "alpha": 0.856,
+        "at": [
+         27.37,
+         14.3,
+         20.38
+        ]
+       },
+       "bodyN": 6155,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bridge": {
+       "n": 3162,
+       "feetN": 3162,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0054,
+        "mode": "solve",
+        "tick": 2199,
+        "id": 7,
+        "alpha": 0.768,
+        "at": [
+         28.88,
+         14.45,
+         18.11
+        ]
+       },
+       "sink": {
+        "v": 0.0054,
+        "mode": "solve",
+        "tick": 5003,
+        "id": 7,
+        "alpha": 0.664,
+        "at": [
+         29.13,
+         14.45,
+         17.89
+        ]
+       },
+       "bodyN": 3162,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "BUILD": {
+       "n": 72,
+       "feetN": 60,
+       "over3": 36,
+       "over10": 0,
+       "float": {
+        "v": 0.0585,
+        "mode": "solve",
+        "tick": 2416,
+        "id": 1,
+        "alpha": 0.2,
+        "at": [
+         32.5,
+         14.5,
+         17
+        ]
+       },
+       "sink": null,
+       "bodyN": 72,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:bridge": {
+       "n": 2063,
+       "feetN": 2063,
+       "over3": 88,
+       "over10": 0,
+       "float": {
+        "v": 0.0386,
+        "mode": "solve",
+        "tick": 2551,
+        "id": 2,
+        "alpha": 0.896,
+        "at": [
+         18.5,
+         14,
+         23.61
+        ]
+       },
+       "sink": {
+        "v": 0.0323,
+        "mode": "solve",
+        "tick": 3815,
+        "id": 2,
+        "alpha": 0.736,
+        "at": [
+         20.8,
+         13.95,
+         24.3
+        ]
+       },
+       "bodyN": 2063,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 6038,
+     "saved": 10,
+     "frames": 1534,
+     "secs": 25.55
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 3166,
+       "feetN": 3166,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 3166,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bridge": {
+       "n": 1264,
+       "feetN": 1264,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1264,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2404,
+     "saved": 0,
+     "frames": 2135,
+     "secs": 10.021
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "up-and-over": {
+   "name": "up-and-over",
+   "load": 3.456,
+   "terrain": {
+    "chunks": 115,
+    "tris": 215342
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 3104,
+       "feetN": 3104,
+       "over3": 167,
+       "over10": 0,
+       "float": {
+        "v": 0.0721,
+        "mode": "solve",
+        "tick": 4748,
+        "id": 5,
+        "alpha": 0.28,
+        "at": [
+         45.88,
+         17.03,
+         24.37
+        ]
+       },
+       "sink": {
+        "v": 0.0783,
+        "mode": "solve",
+        "tick": 4992,
+        "id": 5,
+        "alpha": 0.264,
+        "at": [
+         46.33,
+         14.65,
+         28.38
+        ]
+       },
+       "bodyN": 3104,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 4992,
+        "id": 5,
+        "alpha": 0.264,
+        "at": [
+         46.33,
+         14.65,
+         28.38
+        ],
+        "deep": 0.072
+       },
+       "bodyAny": 86,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@climb": {
+       "n": 429,
+       "feetN": 429,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 429,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "CLIMB": {
+       "n": 1392,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1392,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": {
+        "v": 1.96,
+        "mode": "solve",
+        "tick": 2044,
+        "id": 3,
+        "alpha": 0.368,
+        "at": [
+         20.36,
+         22.21,
+         19.2
+        ]
+       },
+       "wallN": 399,
+       "wallOff": 78
+      },
+      "WALK@drop": {
+       "n": 163,
+       "feetN": 163,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 163,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FLOAT:drop": {
+       "n": 1005,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1005,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 56,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 56,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 26,
+       "feetN": 26,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0008,
+        "mode": "solve",
+        "tick": 2851,
+        "id": 3,
+        "alpha": 0.872,
+        "at": [
+         24.35,
+         23,
+         14.05
+        ]
+       },
+       "sink": {
+        "v": 0.0009,
+        "mode": "solve",
+        "tick": 2556,
+        "id": 1,
+        "alpha": 0.384,
+        "at": [
+         24.13,
+         23,
+         13.84
+        ]
+       },
+       "bodyN": 26,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 5493,
+     "saved": 6,
+     "frames": 1384,
+     "secs": 23.055
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 1102,
+       "feetN": 1102,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1102,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@climb": {
+       "n": 527,
+       "feetN": 527,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 527,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 259,
+       "feetN": 259,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 259,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 232,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 232,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2220,
+     "saved": 0,
+     "frames": 1956,
+     "secs": 9.526
+    }
+   },
+   "shots": [
+    {
+     "file": "shots/up-and-over-worst-0-CLIMB-wall.jpg",
+     "cat": "CLIMB",
+     "kind": "wall",
+     "v": 1.96,
+     "mode": "solve",
+     "tick": 2044,
+     "id": 3,
+     "alpha": 0.368,
+     "at": [
+      20.36,
+      22.21,
+      19.2
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/up-and-over-worst-1-WALK-sink.jpg",
+     "cat": "WALK",
+     "kind": "sink",
+     "v": 0.0783,
+     "mode": "solve",
+     "tick": 4992,
+     "id": 5,
+     "alpha": 0.264,
+     "at": [
+      46.33,
+      14.65,
+      28.38
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/up-and-over-worst-2-WALK-float.jpg",
+     "cat": "WALK",
+     "kind": "float",
+     "v": 0.0721,
+     "mode": "solve",
+     "tick": 4748,
+     "id": 5,
+     "alpha": 0.28,
+     "at": [
+      45.88,
+      17.03,
+      24.37
+     ],
+     "tag": "worst"
+    }
+   ],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "brookside-stroll": {
+   "name": "brookside-stroll",
+   "load": 3.407,
+   "terrain": {
+    "chunks": 92,
+    "tris": 148118
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 5289,
+       "feetN": 5289,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0177,
+        "mode": "solve",
+        "tick": 1563,
+        "id": 8,
+        "alpha": 0.936,
+        "at": [
+         18.91,
+         14.06,
+         21.65
+        ]
+       },
+       "sink": {
+        "v": 0.0166,
+        "mode": "solve",
+        "tick": 1931,
+        "id": 11,
+        "alpha": 0.568,
+        "at": [
+         19.03,
+         14,
+         21.87
+        ]
+       },
+       "bodyN": 5289,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 787,
+       "feetN": 787,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": {
+        "v": 0.0206,
+        "mode": "solve",
+        "tick": 720,
+        "id": 1,
+        "alpha": 0,
+        "at": [
+         19.08,
+         14,
+         21.88
+        ]
+       },
+       "bodyN": 787,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bridge": {
+       "n": 727,
+       "feetN": 727,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0039,
+        "mode": "solve",
+        "tick": 2175,
+        "id": 5,
+        "alpha": 0.576,
+        "at": [
+         33.88,
+         14.02,
+         28.23
+        ]
+       },
+       "sink": {
+        "v": 0.0037,
+        "mode": "solve",
+        "tick": 2603,
+        "id": 9,
+        "alpha": 0.616,
+        "at": [
+         35.63,
+         14.06,
+         29.03
+        ]
+       },
+       "bodyN": 727,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "BUILD": {
+       "n": 32,
+       "feetN": 27,
+       "over3": 15,
+       "over10": 0,
+       "float": {
+        "v": 0.0581,
+        "mode": "solve",
+        "tick": 1307,
+        "id": 0,
+        "alpha": 0.76,
+        "at": [
+         32,
+         14,
+         28.5
+        ]
+       },
+       "sink": null,
+       "bodyN": 32,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:bridge": {
+       "n": 509,
+       "feetN": 509,
+       "over3": 8,
+       "over10": 0,
+       "float": {
+        "v": 0.0305,
+        "mode": "solve",
+        "tick": 2295,
+        "id": 8,
+        "alpha": 0.552,
+        "at": [
+         30.62,
+         14,
+         28.17
+        ]
+       },
+       "sink": {
+        "v": 0.0126,
+        "mode": "solve",
+        "tick": 2215,
+        "id": 7,
+        "alpha": 0.56,
+        "at": [
+         30.16,
+         13.98,
+         28.5
+        ]
+       },
+       "bodyN": 509,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 3817,
+     "saved": 11,
+     "frames": 963,
+     "secs": 16.044
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 4273,
+       "feetN": 4273,
+       "over3": 4,
+       "over10": 0,
+       "float": {
+        "v": 0.0332,
+        "mode": "idle",
+        "tick": 2191,
+        "id": 0,
+        "alpha": 0.92,
+        "at": [
+         22.35,
+         15.04,
+         16.12
+        ]
+       },
+       "sink": {
+        "v": 0.0422,
+        "mode": "idle",
+        "tick": 2399,
+        "id": 1,
+        "alpha": 0.496,
+        "at": [
+         22.86,
+         15.41,
+         14.38
+        ]
+       },
+       "bodyN": 4273,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bridge": {
+       "n": 683,
+       "feetN": 683,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 683,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2403,
+     "saved": 0,
+     "frames": 1564,
+     "secs": 10.022
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "three-hollows": {
+   "name": "three-hollows",
+   "load": 4.031,
+   "terrain": {
+    "chunks": 175,
+    "tris": 312049
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 16136,
+       "feetN": 16136,
+       "over3": 29,
+       "over10": 0,
+       "float": {
+        "v": 0.034,
+        "mode": "solve",
+        "tick": 4101,
+        "id": 19,
+        "alpha": 0.84,
+        "at": [
+         46.61,
+         17.27,
+         14.88
+        ]
+       },
+       "sink": {
+        "v": 0.0337,
+        "mode": "solve",
+        "tick": 3097,
+        "id": 5,
+        "alpha": 0.872,
+        "at": [
+         48.61,
+         16.79,
+         15.37
+        ]
+       },
+       "bodyN": 16136,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 1362,
+       "feetN": 1362,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0068,
+        "mode": "solve",
+        "tick": 709,
+        "id": 1,
+        "alpha": 0.992,
+        "at": [
+         20.05,
+         20,
+         29.87
+        ]
+       },
+       "sink": null,
+       "bodyN": 1362,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 96,
+       "feetN": 96,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 96,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FLOAT:drop": {
+       "n": 936,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 936,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@tunnel": {
+       "n": 1060,
+       "feetN": 1060,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0077,
+        "mode": "solve",
+        "tick": 3145,
+        "id": 14,
+        "alpha": 0.872,
+        "at": [
+         35.37,
+         18.28,
+         14.78
+        ]
+       },
+       "sink": {
+        "v": 0.0227,
+        "mode": "solve",
+        "tick": 2969,
+        "id": 9,
+        "alpha": 0.832,
+        "at": [
+         43.16,
+         17.96,
+         14.88
+        ]
+       },
+       "bodyN": 1060,
+       "body": {
+        "v": 0.1875,
+        "mode": "solve",
+        "tick": 2537,
+        "id": 8,
+        "alpha": 0.952,
+        "at": [
+         34.67,
+         18.36,
+         14.29
+        ],
+        "deep": 1.968
+       },
+       "bodyAny": 2,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "BASH": {
+       "n": 80,
+       "feetN": 80,
+       "over3": 2,
+       "over10": 1,
+       "float": {
+        "v": 0.1012,
+        "mode": "solve",
+        "tick": 1754,
+        "id": 0,
+        "alpha": 0.016,
+        "at": [
+         35.78,
+         18.27,
+         14.52
+        ]
+       },
+       "sink": {
+        "v": 0.0489,
+        "mode": "solve",
+        "tick": 1750,
+        "id": 0,
+        "alpha": 0.152,
+        "at": [
+         35.76,
+         18.32,
+         14.52
+        ]
+       },
+       "bodyN": 80,
+       "body": {
+        "v": 0.1875,
+        "mode": "solve",
+        "tick": 1750,
+        "id": 0,
+        "alpha": 0.152,
+        "at": [
+         35.76,
+         18.32,
+         14.52
+        ],
+        "deep": 2.363
+       },
+       "bodyAny": 1,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:tunnel": {
+       "n": 1150,
+       "feetN": 1150,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0021,
+        "mode": "solve",
+        "tick": 2382,
+        "id": 5,
+        "alpha": 0,
+        "at": [
+         35.46,
+         18.26,
+         14.25
+        ]
+       },
+       "sink": {
+        "v": 0.0267,
+        "mode": "solve",
+        "tick": 2901,
+        "id": 12,
+        "alpha": 0.864,
+        "at": [
+         35.9,
+         18.21,
+         14.12
+        ]
+       },
+       "bodyN": 1150,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 12,
+       "feetN": 12,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 12,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 6089,
+     "saved": 19,
+     "frames": 1534,
+     "secs": 25.554
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 6593,
+       "feetN": 6593,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0233,
+        "mode": "idle",
+        "tick": 1544,
+        "id": 0,
+        "alpha": 0.136,
+        "at": [
+         31.88,
+         18.58,
+         15.44
+        ]
+       },
+       "sink": {
+        "v": 0.02,
+        "mode": "idle",
+        "tick": 2340,
+        "id": 10,
+        "alpha": 0,
+        "at": [
+         29.13,
+         18.89,
+         17.13
+        ]
+       },
+       "bodyN": 6593,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@tunnel": {
+       "n": 426,
+       "feetN": 426,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0025,
+        "mode": "idle",
+        "tick": 1672,
+        "id": 0,
+        "alpha": 0.128,
+        "at": [
+         34.37,
+         18.36,
+         14.83
+        ]
+       },
+       "sink": {
+        "v": 0.0204,
+        "mode": "idle",
+        "tick": 1720,
+        "id": 0,
+        "alpha": 0.128,
+        "at": [
+         35.33,
+         18.24,
+         14.62
+        ]
+       },
+       "bodyN": 426,
+       "body": {
+        "v": 0.1875,
+        "mode": "idle",
+        "tick": 2256,
+        "id": 6,
+        "alpha": 0.144,
+        "at": [
+         34.49,
+         18.34,
+         14.5
+        ],
+        "deep": 1.978
+       },
+       "bodyAny": 1,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2408,
+     "saved": 0,
+     "frames": 2135,
+     "secs": 10.026
+    }
+   },
+   "shots": [
+    {
+     "file": "shots/three-hollows-worst-0-WALK_tunnel-body.jpg",
+     "cat": "WALK@tunnel",
+     "kind": "body",
+     "v": 0.1875,
+     "deep": 1.968,
+     "mode": "solve",
+     "tick": 2537,
+     "id": 8,
+     "alpha": 0.952,
+     "at": [
+      34.67,
+      18.36,
+      14.29
+     ],
+     "tag": "worst"
+    }
+   ],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "crumbling-crossing": {
+   "name": "crumbling-crossing",
+   "load": 3.534,
+   "terrain": {
+    "chunks": 73,
+    "tris": 145874
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 7275,
+       "feetN": 7275,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.011,
+        "mode": "solve",
+        "tick": 1655,
+        "id": 0,
+        "alpha": 0.976,
+        "at": [
+         37.62,
+         14.71,
+         30.61
+        ]
+       },
+       "sink": {
+        "v": 0.0101,
+        "mode": "solve",
+        "tick": 2439,
+        "id": 5,
+        "alpha": 0.864,
+        "at": [
+         37.13,
+         14.68,
+         30.39
+        ]
+       },
+       "bodyN": 7275,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bridge": {
+       "n": 918,
+       "feetN": 918,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0049,
+        "mode": "solve",
+        "tick": 2379,
+        "id": 12,
+        "alpha": 0.984,
+        "at": [
+         24.61,
+         14.56,
+         31.38
+        ]
+       },
+       "sink": {
+        "v": 0.0044,
+        "mode": "solve",
+        "tick": 1948,
+        "id": 7,
+        "alpha": 0.008,
+        "at": [
+         24.59,
+         14.55,
+         31.65
+        ]
+       },
+       "bodyN": 918,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "BUILD": {
+       "n": 40,
+       "feetN": 34,
+       "over3": 22,
+       "over10": 0,
+       "float": {
+        "v": 0.0579,
+        "mode": "solve",
+        "tick": 1295,
+        "id": 0,
+        "alpha": 0.976,
+        "at": [
+         29.5,
+         14.5,
+         32
+        ]
+       },
+       "sink": {
+        "v": 0.0004,
+        "mode": "solve",
+        "tick": 1211,
+        "id": 0,
+        "alpha": 0.976,
+        "at": [
+         26.99,
+         14.5,
+         32.09
+        ]
+       },
+       "bodyN": 40,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:bridge": {
+       "n": 758,
+       "feetN": 758,
+       "over3": 19,
+       "over10": 0,
+       "float": {
+        "v": 0.0364,
+        "mode": "solve",
+        "tick": 2539,
+        "id": 12,
+        "alpha": 0.584,
+        "at": [
+         27.71,
+         14.5,
+         31.63
+        ]
+       },
+       "sink": {
+        "v": 0.0242,
+        "mode": "solve",
+        "tick": 1563,
+        "id": 3,
+        "alpha": 0.96,
+        "at": [
+         27.63,
+         14.47,
+         32.17
+        ]
+       },
+       "bodyN": 758,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@crumble": {
+       "n": 64,
+       "feetN": 64,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 64,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:crumble": {
+       "n": 73,
+       "feetN": 73,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0034,
+        "mode": "solve",
+        "tick": 2595,
+        "id": 1,
+        "alpha": 0.528,
+        "at": [
+         27.95,
+         15.03,
+         15.8
+        ]
+       },
+       "sink": {
+        "v": 0.0023,
+        "mode": "solve",
+        "tick": 2559,
+        "id": 1,
+        "alpha": 0.912,
+        "at": [
+         27.22,
+         15,
+         15.86
+        ]
+       },
+       "bodyN": 73,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 3981,
+     "saved": 14,
+     "frames": 1023,
+     "secs": 17.04
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 4872,
+       "feetN": 4872,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0075,
+        "mode": "idle",
+        "tick": 1287,
+        "id": 3,
+        "alpha": 0.528,
+        "at": [
+         22.37,
+         14.7,
+         30.38
+        ]
+       },
+       "sink": {
+        "v": 0.0086,
+        "mode": "idle",
+        "tick": 1987,
+        "id": 9,
+        "alpha": 0.488,
+        "at": [
+         23.13,
+         14.61,
+         31.15
+        ]
+       },
+       "bodyN": 4872,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bridge": {
+       "n": 753,
+       "feetN": 753,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0049,
+        "mode": "idle",
+        "tick": 2379,
+        "id": 12,
+        "alpha": 0.696,
+        "at": [
+         24.6,
+         14.56,
+         31.38
+        ]
+       },
+       "sink": {
+        "v": 0.0046,
+        "mode": "idle",
+        "tick": 1651,
+        "id": 3,
+        "alpha": 0.584,
+        "at": [
+         24.6,
+         14.55,
+         31.66
+        ]
+       },
+       "bodyN": 753,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@crumble": {
+       "n": 24,
+       "feetN": 24,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 24,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2407,
+     "saved": 0,
+     "frames": 1625,
+     "secs": 10.026
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "garden-gate": {
+   "name": "garden-gate",
+   "load": 3.374,
+   "terrain": {
+    "chunks": 63,
+    "tris": 123943
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 4368,
+       "feetN": 4368,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0116,
+        "mode": "solve",
+        "tick": 2895,
+        "id": 3,
+        "alpha": 0.864,
+        "at": [
+         35.89,
+         14.79,
+         18.86
+        ]
+       },
+       "sink": {
+        "v": 0.0097,
+        "mode": "solve",
+        "tick": 2571,
+        "id": 7,
+        "alpha": 0.768,
+        "at": [
+         38.13,
+         14.93,
+         18.33
+        ]
+       },
+       "bodyN": 4368,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@gate": {
+       "n": 1170,
+       "feetN": 1170,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0068,
+        "mode": "solve",
+        "tick": 2571,
+        "id": 11,
+        "alpha": 0.768,
+        "at": [
+         31.63,
+         14.57,
+         20.11
+        ]
+       },
+       "sink": {
+        "v": 0.0072,
+        "mode": "solve",
+        "tick": 2263,
+        "id": 8,
+        "alpha": 0.872,
+        "at": [
+         31.87,
+         14.57,
+         19.88
+        ]
+       },
+       "bodyN": 1170,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 614,
+       "feetN": 614,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 614,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:gate": {
+       "n": 1983,
+       "feetN": 1983,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": {
+        "v": 0.0027,
+        "mode": "solve",
+        "tick": 2527,
+        "id": 12,
+        "alpha": 0.872,
+        "at": [
+         29.91,
+         14.5,
+         20.83
+        ]
+       },
+       "bodyN": 1983,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 3520,
+     "saved": 13,
+     "frames": 903,
+     "secs": 15.044
+    },
+    "idle": {
+     "stats": {
+      "GUIDE": {
+       "n": 1,
+       "feetN": 1,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK": {
+       "n": 4309,
+       "feetN": 4309,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 4309,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@gate": {
+       "n": 1326,
+       "feetN": 1326,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1326,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2403,
+     "saved": 0,
+     "frames": 1505,
+     "secs": 10.025
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "wisp-lights": {
+   "name": "wisp-lights",
+   "load": 3.338,
+   "terrain": {
+    "chunks": 68,
+    "tris": 144716
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 3850,
+       "feetN": 3850,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0111,
+        "mode": "solve",
+        "tick": 3591,
+        "id": 11,
+        "alpha": 0.696,
+        "at": [
+         36.62,
+         19.37,
+         22.12
+        ]
+       },
+       "sink": {
+        "v": 0.01,
+        "mode": "solve",
+        "tick": 3063,
+        "id": 6,
+        "alpha": 0.72,
+        "at": [
+         36.63,
+         19.34,
+         21.84
+        ]
+       },
+       "bodyN": 3850,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@lift": {
+       "n": 454,
+       "feetN": 454,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 454,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LIFT": {
+       "n": 3327,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 3327,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 56,
+       "feetN": 56,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 56,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@gate": {
+       "n": 1115,
+       "feetN": 1115,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0049,
+        "mode": "solve",
+        "tick": 2971,
+        "id": 7,
+        "alpha": 0.32,
+        "at": [
+         30.38,
+         19.05,
+         21.76
+        ]
+       },
+       "sink": {
+        "v": 0.0048,
+        "mode": "solve",
+        "tick": 3095,
+        "id": 4,
+        "alpha": 0.712,
+        "at": [
+         30.12,
+         19.04,
+         21.8
+        ]
+       },
+       "bodyN": 1115,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 829,
+       "feetN": 829,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0031,
+        "mode": "solve",
+        "tick": 2211,
+        "id": 0,
+        "alpha": 0.672,
+        "at": [
+         28.55,
+         21,
+         37.04
+        ]
+       },
+       "sink": null,
+       "bodyN": 829,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:gate": {
+       "n": 1012,
+       "feetN": 1012,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1012,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 4451,
+     "saved": 13,
+     "frames": 1113,
+     "secs": 18.548
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 2059,
+       "feetN": 2059,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 2059,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@lift": {
+       "n": 455,
+       "feetN": 455,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 455,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LIFT": {
+       "n": 3073,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 3073,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 40,
+       "feetN": 40,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 40,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@gate": {
+       "n": 403,
+       "feetN": 403,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 403,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 25,
+       "feetN": 25,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 25,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2407,
+     "saved": 0,
+     "frames": 1715,
+     "secs": 10.029
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "knock-and-dig": {
+   "name": "knock-and-dig",
+   "load": 3.487,
+   "terrain": {
+    "chunks": 84,
+    "tris": 146220
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 6130,
+       "feetN": 6130,
+       "over3": 56,
+       "over10": 0,
+       "float": {
+        "v": 0.0981,
+        "mode": "solve",
+        "tick": 2880,
+        "id": 14,
+        "alpha": 0.024,
+        "at": [
+         31.12,
+         14.94,
+         29.03
+        ]
+       },
+       "sink": {
+        "v": 0.0615,
+        "mode": "solve",
+        "tick": 3027,
+        "id": 15,
+        "alpha": 0.912,
+        "at": [
+         33.62,
+         17.91,
+         18.89
+        ]
+       },
+       "bodyN": 6130,
+       "body": {
+        "v": 0.125,
+        "mode": "solve",
+        "tick": 2776,
+        "id": 11,
+        "alpha": 0.128,
+        "at": [
+         34.08,
+         14.45,
+         30.35
+        ],
+        "deep": 0.068
+       },
+       "bodyAny": 39,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 621,
+       "feetN": 621,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0014,
+        "mode": "solve",
+        "tick": 1448,
+        "id": 3,
+        "alpha": 0.136,
+        "at": [
+         27.02,
+         20,
+         24.05
+        ]
+       },
+       "sink": null,
+       "bodyN": 621,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@blast": {
+       "n": 1153,
+       "feetN": 1153,
+       "over3": 5,
+       "over10": 0,
+       "float": {
+        "v": 0.0431,
+        "mode": "solve",
+        "tick": 2100,
+        "id": 14,
+        "alpha": 0.168,
+        "at": [
+         20.87,
+         20,
+         28.36
+        ]
+       },
+       "sink": {
+        "v": 0.0237,
+        "mode": "solve",
+        "tick": 2620,
+        "id": 0,
+        "alpha": 0.056,
+        "at": [
+         27.36,
+         19.92,
+         23.85
+        ]
+       },
+       "bodyN": 1153,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 1848,
+        "id": 11,
+        "alpha": 0.408,
+        "at": [
+         21.15,
+         19.72,
+         28.11
+        ],
+        "deep": 0.021
+       },
+       "bodyAny": 23,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:blast": {
+       "n": 1080,
+       "feetN": 1080,
+       "over3": 9,
+       "over10": 0,
+       "float": {
+        "v": 0.0343,
+        "mode": "solve",
+        "tick": 2080,
+        "id": 13,
+        "alpha": 0.128,
+        "at": [
+         22.64,
+         19.57,
+         27.18
+        ]
+       },
+       "sink": {
+        "v": 0.0177,
+        "mode": "solve",
+        "tick": 2224,
+        "id": 14,
+        "alpha": 0.248,
+        "at": [
+         23.12,
+         19.49,
+         27.38
+        ]
+       },
+       "bodyN": 1080,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@dig": {
+       "n": 552,
+       "feetN": 552,
+       "over3": 107,
+       "over10": 19,
+       "float": {
+        "v": 0.1719,
+        "mode": "solve",
+        "tick": 2504,
+        "id": 11,
+        "alpha": 0.232,
+        "at": [
+         30.29,
+         19.69,
+         27.85
+        ]
+       },
+       "sink": {
+        "v": 0.2032,
+        "mode": "solve",
+        "tick": 2240,
+        "id": 8,
+        "alpha": 0.376,
+        "at": [
+         30.39,
+         19.56,
+         27.8
+        ]
+       },
+       "bodyN": 552,
+       "body": {
+        "v": 0.25,
+        "mode": "solve",
+        "tick": 2240,
+        "id": 8,
+        "alpha": 0.376,
+        "at": [
+         30.39,
+         19.56,
+         27.8
+        ],
+        "deep": 0.266
+       },
+       "bodyAny": 47,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "DIG": {
+       "n": 48,
+       "feetN": 48,
+       "over3": 18,
+       "over10": 16,
+       "float": {
+        "v": 0.262,
+        "mode": "solve",
+        "tick": 1895,
+        "id": 2,
+        "alpha": 0.904,
+        "at": [
+         30.71,
+         18.09,
+         28.58
+        ]
+       },
+       "sink": {
+        "v": 0.0138,
+        "mode": "solve",
+        "tick": 1988,
+        "id": 2,
+        "alpha": 0.016,
+        "at": [
+         30.89,
+         14.85,
+         28.66
+        ]
+       },
+       "bodyN": 48,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:DIG": {
+       "n": 15,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 15,
+       "body": {
+        "v": 0.125,
+        "mode": "solve",
+        "tick": 1903,
+        "id": 2,
+        "alpha": 0.968,
+        "at": [
+         30.71,
+         16.42,
+         28.58
+        ],
+        "deep": 0.547
+       },
+       "bodyAny": 2,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:dig": {
+       "n": 221,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 221,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 2252,
+        "id": 8,
+        "alpha": 0.136,
+        "at": [
+         30.43,
+         19.45,
+         27.95
+        ],
+        "deep": 0.284
+       },
+       "bodyAny": 8,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 47,
+       "feetN": 47,
+       "over3": 1,
+       "over10": 1,
+       "float": {
+        "v": 0.1428,
+        "mode": "solve",
+        "tick": 2875,
+        "id": 14,
+        "alpha": 0.92,
+        "at": [
+         31.07,
+         14.99,
+         28.96
+        ]
+       },
+       "sink": {
+        "v": 0.018,
+        "mode": "solve",
+        "tick": 2356,
+        "id": 9,
+        "alpha": 0.248,
+        "at": [
+         31.07,
+         14.83,
+         28.87
+        ]
+       },
+       "bodyN": 47,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:WALK": {
+       "n": 4,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 4,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 2228,
+        "id": 8,
+        "alpha": 0.256,
+        "at": [
+         30.39,
+         19.73,
+         27.81
+        ],
+        "deep": 0.076
+       },
+       "bodyAny": 1,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 3852,
+     "saved": 15,
+     "frames": 964,
+     "secs": 16.052
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 3007,
+       "feetN": 3007,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 3007,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 521,
+       "feetN": 521,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 521,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 657,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 657,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2407,
+     "saved": 0,
+     "frames": 1566,
+     "secs": 10.027
+    }
+   },
+   "shots": [
+    {
+     "file": "shots/knock-and-dig-worst-0-WALK_dig-body.jpg",
+     "cat": "WALK@dig",
+     "kind": "body",
+     "v": 0.25,
+     "deep": 0.266,
+     "mode": "solve",
+     "tick": 2240,
+     "id": 8,
+     "alpha": 0.376,
+     "at": [
+      30.39,
+      19.56,
+      27.8
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/knock-and-dig-worst-1-FALL_DIG-body.jpg",
+     "cat": "FALL:DIG",
+     "kind": "body",
+     "v": 0.125,
+     "deep": 0.547,
+     "mode": "solve",
+     "tick": 1903,
+     "id": 2,
+     "alpha": 0.968,
+     "at": [
+      30.71,
+      16.42,
+      28.58
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/knock-and-dig-worst-2-DIG-float.jpg",
+     "cat": "DIG",
+     "kind": "float",
+     "v": 0.262,
+     "mode": "solve",
+     "tick": 1895,
+     "id": 2,
+     "alpha": 0.904,
+     "at": [
+      30.71,
+      18.09,
+      28.58
+     ],
+     "tag": "worst"
+    }
+   ],
+   "again": [
+    {
+     "file": "shots/knock-and-dig-again-3-DIG-body.jpg",
+     "beforeFile": "shots/knock-and-dig-worst-0-DIG-body.jpg",
+     "cat": "DIG",
+     "kind": "body",
+     "v": 0.25,
+     "deep": 0.57,
+     "mode": "solve",
+     "tick": 1898,
+     "id": 2,
+     "alpha": 0.976,
+     "at": [
+      30.71,
+      17.12,
+      28.58
+     ],
+     "tag": "again"
+    },
+    {
+     "file": "shots/knock-and-dig-again-4-WALK_dig-body.jpg",
+     "beforeFile": "shots/knock-and-dig-worst-1-WALK_dig-body.jpg",
+     "cat": "WALK@dig",
+     "kind": "body",
+     "v": 0.1875,
+     "deep": 0.373,
+     "mode": "solve",
+     "tick": 2246,
+     "id": 8,
+     "alpha": 0.904,
+     "at": [
+      30.4,
+      19.43,
+      27.81
+     ],
+     "tag": "again"
+    },
+    {
+     "file": "shots/knock-and-dig-again-5-DIG-float.jpg",
+     "beforeFile": "shots/knock-and-dig-worst-2-DIG-float.jpg",
+     "cat": "DIG",
+     "kind": "float",
+     "v": 0.7414,
+     "mode": "solve",
+     "tick": 1910,
+     "id": 2,
+     "alpha": 0.832,
+     "at": [
+      30.71,
+      15.64,
+      28.58
+     ],
+     "tag": "again"
+    }
+   ],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "lantern-terraces": {
+   "name": "lantern-terraces",
+   "load": 4.99,
+   "terrain": {
+    "chunks": 239,
+    "tris": 382658
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 27797,
+       "feetN": 27797,
+       "over3": 88,
+       "over10": 0,
+       "float": {
+        "v": 0.0641,
+        "mode": "solve",
+        "tick": 2114,
+        "id": 0,
+        "alpha": 0.496,
+        "at": [
+         38.78,
+         12.3,
+         54.46
+        ]
+       },
+       "sink": {
+        "v": 0.0838,
+        "mode": "solve",
+        "tick": 4134,
+        "id": 28,
+        "alpha": 0.192,
+        "at": [
+         38.94,
+         12.18,
+         54.23
+        ]
+       },
+       "bodyN": 27797,
+       "body": {
+        "v": 0.25,
+        "mode": "solve",
+        "tick": 3666,
+        "id": 23,
+        "alpha": 0.48,
+        "at": [
+         37.69,
+         12.41,
+         53.21
+        ],
+        "deep": 2.652
+       },
+       "bodyAny": 52,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 1854,
+       "feetN": 1854,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1854,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@dig": {
+       "n": 939,
+       "feetN": 939,
+       "over3": 228,
+       "over10": 38,
+       "float": {
+        "v": 0.165,
+        "mode": "solve",
+        "tick": 3686,
+        "id": 28,
+        "alpha": 0.4,
+        "at": [
+         31.35,
+         16.71,
+         51.03
+        ]
+       },
+       "sink": {
+        "v": 0.1394,
+        "mode": "solve",
+        "tick": 3162,
+        "id": 21,
+        "alpha": 0.312,
+        "at": [
+         31.34,
+         16.62,
+         51.16
+        ]
+       },
+       "bodyN": 939,
+       "body": {
+        "v": 0.1875,
+        "mode": "solve",
+        "tick": 2930,
+        "id": 18,
+        "alpha": 0.712,
+        "at": [
+         31.36,
+         16.46,
+         51.08
+        ],
+        "deep": 0.336
+       },
+       "bodyAny": 101,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "DIG": {
+       "n": 49,
+       "feetN": 49,
+       "over3": 6,
+       "over10": 3,
+       "float": {
+        "v": 0.1835,
+        "mode": "solve",
+        "tick": 1554,
+        "id": 0,
+        "alpha": 0.432,
+        "at": [
+         32.04,
+         16.77,
+         51.03
+        ]
+       },
+       "sink": {
+        "v": 0.0161,
+        "mode": "solve",
+        "tick": 1614,
+        "id": 0,
+        "alpha": 0.552,
+        "at": [
+         32.15,
+         12.4,
+         51
+        ]
+       },
+       "bodyN": 49,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:DIG": {
+       "n": 9,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 9,
+       "body": {
+        "v": 0.1875,
+        "mode": "solve",
+        "tick": 1570,
+        "id": 0,
+        "alpha": 0.296,
+        "at": [
+         32.08,
+         15.36,
+         51.01
+        ],
+        "deep": 0.759
+       },
+       "bodyAny": 3,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:dig": {
+       "n": 419,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 419,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 2934,
+        "id": 18,
+        "alpha": 0.288,
+        "at": [
+         31.46,
+         16.46,
+         51.07
+        ],
+        "deep": 0.277
+       },
+       "bodyAny": 17,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 228,
+       "feetN": 228,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0035,
+        "mode": "solve",
+        "tick": 2770,
+        "id": 14,
+        "alpha": 0.272,
+        "at": [
+         32.58,
+         12.39,
+         51.23
+        ]
+       },
+       "sink": {
+        "v": 0.0148,
+        "mode": "solve",
+        "tick": 3406,
+        "id": 23,
+        "alpha": 0.392,
+        "at": [
+         32.87,
+         12.39,
+         50.86
+        ]
+       },
+       "bodyN": 228,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:WALK": {
+       "n": 6,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 6,
+       "body": {
+        "v": 0.125,
+        "mode": "solve",
+        "tick": 3318,
+        "id": 23,
+        "alpha": 0.696,
+        "at": [
+         31.61,
+         16.73,
+         50.44
+        ],
+        "deep": 0.059
+       },
+       "bodyAny": 6,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:FALL": {
+       "n": 69,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 69,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@lift": {
+       "n": 943,
+       "feetN": 943,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 943,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LIFT": {
+       "n": 11645,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 11645,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 8148,
+     "saved": 29,
+     "frames": 2046,
+     "secs": 34.086
+    },
+    "idle": {
+     "stats": {
+      "GUIDE": {
+       "n": 1,
+       "feetN": 1,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK": {
+       "n": 8091,
+       "feetN": 8091,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 8091,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@dig": {
+       "n": 753,
+       "feetN": 753,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0244,
+        "mode": "idle",
+        "tick": 1600,
+        "id": 1,
+        "alpha": 0.032,
+        "at": [
+         31.87,
+         17,
+         50.82
+        ]
+       },
+       "sink": null,
+       "bodyN": 753,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2404,
+     "saved": 0,
+     "frames": 2645,
+     "secs": 10.022
+    }
+   },
+   "shots": [
+    {
+     "file": "shots/lantern-terraces-worst-0-WALK_dig-body.jpg",
+     "cat": "WALK@dig",
+     "kind": "body",
+     "v": 0.1875,
+     "deep": 0.336,
+     "mode": "solve",
+     "tick": 2930,
+     "id": 18,
+     "alpha": 0.712,
+     "at": [
+      31.36,
+      16.46,
+      51.08
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/lantern-terraces-worst-1-WALK-body.jpg",
+     "cat": "WALK",
+     "kind": "body",
+     "v": 0.25,
+     "deep": 2.652,
+     "mode": "solve",
+     "tick": 3666,
+     "id": 23,
+     "alpha": 0.48,
+     "at": [
+      37.69,
+      12.41,
+      53.21
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/lantern-terraces-worst-2-FALL_DIG-body.jpg",
+     "cat": "FALL:DIG",
+     "kind": "body",
+     "v": 0.1875,
+     "deep": 0.759,
+     "mode": "solve",
+     "tick": 1570,
+     "id": 0,
+     "alpha": 0.296,
+     "at": [
+      32.08,
+      15.36,
+      51.01
+     ],
+     "tag": "worst"
+    }
+   ],
+   "again": [
+    {
+     "file": "shots/lantern-terraces-again-3-DIG-body.jpg",
+     "beforeFile": "shots/lantern-terraces-worst-0-DIG-body.jpg",
+     "cat": "DIG",
+     "kind": "body",
+     "v": 0.1875,
+     "deep": 1.023,
+     "mode": "solve",
+     "tick": 1565,
+     "id": 0,
+     "alpha": 0.688,
+     "at": [
+      32.08,
+      15.44,
+      51.01
+     ],
+     "tag": "again"
+    },
+    {
+     "file": "shots/lantern-terraces-again-4-WALK_dig-body.jpg",
+     "beforeFile": "shots/lantern-terraces-worst-1-WALK_dig-body.jpg",
+     "cat": "WALK@dig",
+     "kind": "body",
+     "v": 0.1875,
+     "deep": 0.305,
+     "mode": "solve",
+     "tick": 3709,
+     "id": 28,
+     "alpha": 0.92,
+     "at": [
+      31.35,
+      16.49,
+      51.06
+     ],
+     "tag": "again"
+    },
+    {
+     "file": "shots/lantern-terraces-again-5-DIG-float.jpg",
+     "beforeFile": "shots/lantern-terraces-worst-2-DIG-float.jpg",
+     "cat": "DIG",
+     "kind": "float",
+     "v": 0.9798,
+     "mode": "solve",
+     "tick": 1577,
+     "id": 0,
+     "alpha": 0.808,
+     "at": [
+      32.08,
+      13.42,
+      51
+     ],
+     "tag": "again"
+    }
+   ],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "glimmer-mine": {
+   "name": "glimmer-mine",
+   "load": 3.888,
+   "terrain": {
+    "chunks": 106,
+    "tris": 152525
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 6480,
+       "feetN": 6480,
+       "over3": 158,
+       "over10": 0,
+       "float": {
+        "v": 0.0547,
+        "mode": "solve",
+        "tick": 2592,
+        "id": 8,
+        "alpha": 0,
+        "at": [
+         39.38,
+         15.56,
+         23.36
+        ]
+       },
+       "sink": {
+        "v": 0.0542,
+        "mode": "solve",
+        "tick": 3151,
+        "id": 11,
+        "alpha": 0.968,
+        "at": [
+         43.38,
+         13.98,
+         25.16
+        ]
+       },
+       "bodyN": 6480,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 877,
+       "feetN": 877,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 877,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@tunnel": {
+       "n": 1064,
+       "feetN": 1064,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0196,
+        "mode": "solve",
+        "tick": 1387,
+        "id": 2,
+        "alpha": 0.992,
+        "at": [
+         27.86,
+         17.13,
+         22.89
+        ]
+       },
+       "sink": {
+        "v": 0.0216,
+        "mode": "solve",
+        "tick": 2935,
+        "id": 13,
+        "alpha": 0.968,
+        "at": [
+         37.12,
+         16.23,
+         22.89
+        ]
+       },
+       "bodyN": 1064,
+       "body": {
+        "v": 0.1875,
+        "mode": "solve",
+        "tick": 2775,
+        "id": 11,
+        "alpha": 0.984,
+        "at": [
+         36.87,
+         16.34,
+         22.71
+        ],
+        "deep": 2.09
+       },
+       "bodyAny": 1,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "BASH": {
+       "n": 95,
+       "feetN": 95,
+       "over3": 1,
+       "over10": 0,
+       "float": {
+        "v": 0.0083,
+        "mode": "solve",
+        "tick": 1547,
+        "id": 1,
+        "alpha": 0.976,
+        "at": [
+         34.63,
+         17.01,
+         22.5
+        ]
+       },
+       "sink": {
+        "v": 0.0302,
+        "mode": "solve",
+        "tick": 1208,
+        "id": 1,
+        "alpha": 0.088,
+        "at": [
+         28.25,
+         17.08,
+         22.48
+        ]
+       },
+       "bodyN": 95,
+       "body": {
+        "v": 0.1875,
+        "mode": "solve",
+        "tick": 1208,
+        "id": 1,
+        "alpha": 0.088,
+        "at": [
+         28.25,
+         17.08,
+         22.48
+        ],
+        "deep": 2.403
+       },
+       "bodyAny": 1,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:tunnel": {
+       "n": 1062,
+       "feetN": 1062,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.007,
+        "mode": "solve",
+        "tick": 2539,
+        "id": 3,
+        "alpha": 0.968,
+        "at": [
+         31.14,
+         16.97,
+         22.5
+        ]
+       },
+       "sink": {
+        "v": 0.0223,
+        "mode": "solve",
+        "tick": 2392,
+        "id": 12,
+        "alpha": 0.032,
+        "at": [
+         28.34,
+         17.01,
+         22.12
+        ]
+       },
+       "bodyN": 1062,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 3998,
+     "saved": 13,
+     "frames": 1023,
+     "secs": 17.039
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 3228,
+       "feetN": 3228,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 3228,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 425,
+       "feetN": 425,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 425,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 425,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 425,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2408,
+     "saved": 0,
+     "frames": 1625,
+     "secs": 10.021
+    }
+   },
+   "shots": [
+    {
+     "file": "shots/glimmer-mine-worst-0-WALK_tunnel-body.jpg",
+     "cat": "WALK@tunnel",
+     "kind": "body",
+     "v": 0.1875,
+     "deep": 2.09,
+     "mode": "solve",
+     "tick": 2775,
+     "id": 11,
+     "alpha": 0.984,
+     "at": [
+      36.87,
+      16.34,
+      22.71
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/glimmer-mine-worst-1-BASH-body.jpg",
+     "cat": "BASH",
+     "kind": "body",
+     "v": 0.1875,
+     "deep": 2.403,
+     "mode": "solve",
+     "tick": 1208,
+     "id": 1,
+     "alpha": 0.088,
+     "at": [
+      28.25,
+      17.08,
+      22.48
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/glimmer-mine-worst-2-WALK-sink.jpg",
+     "cat": "WALK",
+     "kind": "sink",
+     "v": 0.0542,
+     "mode": "solve",
+     "tick": 3151,
+     "id": 11,
+     "alpha": 0.968,
+     "at": [
+      43.38,
+      13.98,
+      25.16
+     ],
+     "tag": "worst"
+    }
+   ],
+   "again": [
+    {
+     "file": "shots/glimmer-mine-again-3-FALL_drop-body.jpg",
+     "beforeFile": "shots/glimmer-mine-worst-0-FALL_drop-body.jpg",
+     "cat": "FALL:drop",
+     "kind": "body",
+     "v": 0.5625,
+     "deep": 4.346,
+     "mode": "idle",
+     "tick": 1207,
+     "id": 0,
+     "alpha": 0.968,
+     "at": [
+      27.32,
+      11.95,
+      9.65
+     ],
+     "tag": "again"
+    },
+    {
+     "file": "shots/glimmer-mine-again-4-WALK_tunnel-body.jpg",
+     "beforeFile": "shots/glimmer-mine-worst-1-WALK_tunnel-body.jpg",
+     "cat": "WALK@tunnel",
+     "kind": "body",
+     "v": 0.1875,
+     "deep": 1.99,
+     "mode": "solve",
+     "tick": 2247,
+     "id": 11,
+     "alpha": 0.168,
+     "at": [
+      26.67,
+      17.02,
+      22.57
+     ],
+     "tag": "again"
+    },
+    {
+     "file": "shots/glimmer-mine-again-5-BASH-body.jpg",
+     "beforeFile": "shots/glimmer-mine-worst-2-BASH-body.jpg",
+     "cat": "BASH",
+     "kind": "body",
+     "v": 0.1875,
+     "deep": 2.399,
+     "mode": "solve",
+     "tick": 1207,
+     "id": 1,
+     "alpha": 0.44,
+     "at": [
+      28.25,
+      17.08,
+      22.48
+     ],
+     "tag": "again"
+    }
+   ],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "prism-hall": {
+   "name": "prism-hall",
+   "load": 3.541,
+   "terrain": {
+    "chunks": 76,
+    "tris": 123514
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 4024,
+       "feetN": 4024,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0103,
+        "mode": "solve",
+        "tick": 2151,
+        "id": 4,
+        "alpha": 0.888,
+        "at": [
+         41.63,
+         17.28,
+         24.91
+        ]
+       },
+       "sink": {
+        "v": 0.0105,
+        "mode": "solve",
+        "tick": 2611,
+        "id": 8,
+        "alpha": 0.896,
+        "at": [
+         41.61,
+         17.25,
+         24.63
+        ]
+       },
+       "bodyN": 4024,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@door": {
+       "n": 1824,
+       "feetN": 1824,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0067,
+        "mode": "solve",
+        "tick": 2459,
+        "id": 7,
+        "alpha": 0.88,
+        "at": [
+         38.87,
+         17.11,
+         24.24
+        ]
+       },
+       "sink": {
+        "v": 0.0068,
+        "mode": "solve",
+        "tick": 2391,
+        "id": 7,
+        "alpha": 0.888,
+        "at": [
+         37.62,
+         17.03,
+         24.46
+        ]
+       },
+       "bodyN": 1824,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:door": {
+       "n": 883,
+       "feetN": 883,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 883,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 3240,
+     "saved": 14,
+     "frames": 812,
+     "secs": 13.534
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 3197,
+       "feetN": 3197,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 3197,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@door": {
+       "n": 1693,
+       "feetN": 1693,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1693,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 272,
+       "feetN": 272,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 272,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 249,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 249,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2407,
+     "saved": 0,
+     "frames": 1414,
+     "secs": 10.028
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "rune-hollow": {
+   "name": "rune-hollow",
+   "load": 3.585,
+   "terrain": {
+    "chunks": 82,
+    "tris": 179304
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 5002,
+       "feetN": 5002,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0108,
+        "mode": "solve",
+        "tick": 3147,
+        "id": 3,
+        "alpha": 0.888,
+        "at": [
+         47.4,
+         23.46,
+         27.88
+        ]
+       },
+       "sink": {
+        "v": 0.0106,
+        "mode": "solve",
+        "tick": 2892,
+        "id": 1,
+        "alpha": 0.168,
+        "at": [
+         46.88,
+         23.34,
+         26.39
+        ]
+       },
+       "bodyN": 5002,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 359,
+       "feetN": 359,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 359,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@rune": {
+       "n": 1045,
+       "feetN": 1045,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0031,
+        "mode": "solve",
+        "tick": 2360,
+        "id": 15,
+        "alpha": 0.184,
+        "at": [
+         38.9,
+         23.05,
+         33.36
+        ]
+       },
+       "sink": {
+        "v": 0.0043,
+        "mode": "solve",
+        "tick": 1860,
+        "id": 10,
+        "alpha": 0.192,
+        "at": [
+         38.66,
+         23.04,
+         33.59
+        ]
+       },
+       "bodyN": 1045,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WARP": {
+       "n": 191,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 38,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@lift": {
+       "n": 263,
+       "feetN": 263,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 263,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LIFT": {
+       "n": 2129,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 2129,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 34,
+       "feetN": 34,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0039,
+        "mode": "solve",
+        "tick": 2603,
+        "id": 1,
+        "alpha": 0.736,
+        "at": [
+         42.87,
+         23.02,
+         22.07
+        ]
+       },
+       "sink": {
+        "v": 0.0059,
+        "mode": "solve",
+        "tick": 3272,
+        "id": 7,
+        "alpha": 0.16,
+        "at": [
+         42.61,
+         23,
+         22.11
+        ]
+       },
+       "bodyN": 34,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 3760,
+     "saved": 16,
+     "frames": 963,
+     "secs": 16.042
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 2745,
+       "feetN": 2745,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 2745,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 522,
+       "feetN": 522,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 522,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 607,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 607,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2407,
+     "saved": 0,
+     "frames": 1565,
+     "secs": 10.027
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "geode-deeps": {
+   "name": "geode-deeps",
+   "load": 4.75,
+   "terrain": {
+    "chunks": 173,
+    "tris": 400178
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 18290,
+       "feetN": 18290,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0029,
+        "mode": "solve",
+        "tick": 2681,
+        "id": 5,
+        "alpha": 0.112,
+        "at": [
+         51.96,
+         15.03,
+         21.97
+        ]
+       },
+       "sink": {
+        "v": 0.0075,
+        "mode": "solve",
+        "tick": 3517,
+        "id": 19,
+        "alpha": 0.08,
+        "at": [
+         52.13,
+         15,
+         21.96
+        ]
+       },
+       "bodyN": 18290,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 1857,
+       "feetN": 1857,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1857,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@blast": {
+       "n": 956,
+       "feetN": 956,
+       "over3": 2,
+       "over10": 0,
+       "float": {
+        "v": 0.0382,
+        "mode": "solve",
+        "tick": 2717,
+        "id": 16,
+        "alpha": 0.088,
+        "at": [
+         28.11,
+         22,
+         26.64
+        ]
+       },
+       "sink": {
+        "v": 0.0247,
+        "mode": "solve",
+        "tick": 3521,
+        "id": 27,
+        "alpha": 0.088,
+        "at": [
+         28.88,
+         21.44,
+         25.12
+        ]
+       },
+       "bodyN": 956,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 2301,
+        "id": 11,
+        "alpha": 0.12,
+        "at": [
+         28.02,
+         21.72,
+         26.13
+        ],
+        "deep": 0.024
+       },
+       "bodyAny": 49,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:blast": {
+       "n": 2060,
+       "feetN": 2060,
+       "over3": 11,
+       "over10": 0,
+       "float": {
+        "v": 0.0517,
+        "mode": "solve",
+        "tick": 3613,
+        "id": 29,
+        "alpha": 0.104,
+        "at": [
+         29.37,
+         21.6,
+         25.16
+        ]
+       },
+       "sink": {
+        "v": 0.0195,
+        "mode": "solve",
+        "tick": 3145,
+        "id": 21,
+        "alpha": 0.104,
+        "at": [
+         31.13,
+         21.74,
+         23.89
+        ]
+       },
+       "bodyN": 2060,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "RIDE": {
+       "n": 2402,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 2402,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 3977,
+        "id": 25,
+        "alpha": 0.088,
+        "at": [
+         44.38,
+         17.75,
+         19
+        ],
+        "deep": 0.023
+       },
+       "bodyAny": 28,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 62,
+       "feetN": 62,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 62,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 68,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 68,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 5506,
+     "saved": 25,
+     "frames": 1383,
+     "secs": 23.049
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 8106,
+       "feetN": 8106,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 8106,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 382,
+       "feetN": 382,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 382,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 328,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 328,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2407,
+     "saved": 0,
+     "frames": 1982,
+     "secs": 10.022
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "updraft-steps": {
+   "name": "updraft-steps",
+   "load": 3.946,
+   "terrain": {
+    "chunks": 113,
+    "tris": 201823
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 11219,
+       "feetN": 11219,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 11219,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@lift": {
+       "n": 594,
+       "feetN": 594,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 594,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LIFT": {
+       "n": 5238,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 5238,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 75,
+       "feetN": 75,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 75,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 795,
+       "feetN": 795,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 795,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 5794,
+     "saved": 17,
+     "frames": 1475,
+     "secs": 24.57
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 3882,
+       "feetN": 3882,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 3882,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@lift": {
+       "n": 480,
+       "feetN": 480,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 480,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LIFT": {
+       "n": 2379,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 2379,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 9,
+       "feetN": 9,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 9,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2407,
+     "saved": 0,
+     "frames": 2077,
+     "secs": 10.039
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "kite-hill": {
+   "name": "kite-hill",
+   "load": 3.478,
+   "terrain": {
+    "chunks": 74,
+    "tris": 139950
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 3207,
+       "feetN": 3207,
+       "over3": 14,
+       "over10": 0,
+       "float": {
+        "v": 0.0609,
+        "mode": "solve",
+        "tick": 4466,
+        "id": 0,
+        "alpha": 0.184,
+        "at": [
+         40.4,
+         21.8,
+         24.87
+        ]
+       },
+       "sink": {
+        "v": 0.0414,
+        "mode": "solve",
+        "tick": 4498,
+        "id": 0,
+        "alpha": 0.176,
+        "at": [
+         40.92,
+         21.46,
+         25.15
+        ]
+       },
+       "bodyN": 3207,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@updraft": {
+       "n": 1466,
+       "feetN": 1466,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0045,
+        "mode": "solve",
+        "tick": 3038,
+        "id": 9,
+        "alpha": 0.088,
+        "at": [
+         32.1,
+         20.07,
+         30.91
+        ]
+       },
+       "sink": {
+        "v": 0.0045,
+        "mode": "solve",
+        "tick": 2494,
+        "id": 3,
+        "alpha": 0.248,
+        "at": [
+         32.09,
+         20.05,
+         30.6
+        ]
+       },
+       "bodyN": 1466,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "SOAR": {
+       "n": 401,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 401,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@lift": {
+       "n": 314,
+       "feetN": 314,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 314,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LIFT": {
+       "n": 2950,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 2950,
+       "body": {
+        "v": 0.1875,
+        "mode": "solve",
+        "tick": 1294,
+        "id": 4,
+        "alpha": 0.296,
+        "at": [
+         19.84,
+         15.14,
+         31.66
+        ],
+        "deep": 2.453
+       },
+       "bodyAny": 151,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 52,
+       "feetN": 52,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0217,
+        "mode": "solve",
+        "tick": 4070,
+        "id": 0,
+        "alpha": 0.016,
+        "at": [
+         33.12,
+         24,
+         25.53
+        ]
+       },
+       "sink": {
+        "v": 0.0074,
+        "mode": "solve",
+        "tick": 4078,
+        "id": 0,
+        "alpha": 0.2,
+        "at": [
+         33.29,
+         23.94,
+         25.51
+        ]
+       },
+       "bodyN": 52,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 335,
+       "feetN": 335,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 335,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 4711,
+     "saved": 12,
+     "frames": 1203,
+     "secs": 20.04
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 997,
+       "feetN": 997,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 997,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@updraft": {
+       "n": 740,
+       "feetN": 740,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 740,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@lift": {
+       "n": 342,
+       "feetN": 342,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 342,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LIFT": {
+       "n": 3063,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 3063,
+       "body": {
+        "v": 0.1875,
+        "mode": "idle",
+        "tick": 1204,
+        "id": 3,
+        "alpha": 0.344,
+        "at": [
+         19.84,
+         15.14,
+         31.66
+        ],
+        "deep": 2.452
+       },
+       "bodyAny": 174,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 32,
+       "feetN": 32,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 32,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 143,
+       "feetN": 143,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 143,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 92,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 92,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2403,
+     "saved": 0,
+     "frames": 1805,
+     "secs": 10.021
+    }
+   },
+   "shots": [
+    {
+     "file": "shots/kite-hill-worst-0-LIFT-body.jpg",
+     "cat": "LIFT",
+     "kind": "body",
+     "v": 0.1875,
+     "deep": 2.453,
+     "mode": "solve",
+     "tick": 1294,
+     "id": 4,
+     "alpha": 0.296,
+     "at": [
+      19.84,
+      15.14,
+      31.66
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/kite-hill-worst-1-WALK-float.jpg",
+     "cat": "WALK",
+     "kind": "float",
+     "v": 0.0609,
+     "mode": "solve",
+     "tick": 4466,
+     "id": 0,
+     "alpha": 0.184,
+     "at": [
+      40.4,
+      21.8,
+      24.87
+     ],
+     "tag": "worst"
+    }
+   ],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "temple-of-winds": {
+   "name": "temple-of-winds",
+   "load": 4.316,
+   "terrain": {
+    "chunks": 204,
+    "tris": 310297
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 20575,
+       "feetN": 20575,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 20575,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 1515,
+       "feetN": 1515,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1515,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@blast": {
+       "n": 957,
+       "feetN": 957,
+       "over3": 2,
+       "over10": 0,
+       "float": {
+        "v": 0.0362,
+        "mode": "solve",
+        "tick": 2053,
+        "id": 9,
+        "alpha": 0.392,
+        "at": [
+         29.1,
+         19.99,
+         28.61
+        ]
+       },
+       "sink": {
+        "v": 0.0246,
+        "mode": "solve",
+        "tick": 2341,
+        "id": 12,
+        "alpha": 0.704,
+        "at": [
+         29.62,
+         19.43,
+         27.13
+        ]
+       },
+       "bodyN": 957,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 2141,
+        "id": 10,
+        "alpha": 0.496,
+        "at": [
+         29.1,
+         19.71,
+         28.19
+        ],
+        "deep": 0.024
+       },
+       "bodyAny": 42,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:blast": {
+       "n": 2060,
+       "feetN": 2060,
+       "over3": 14,
+       "over10": 0,
+       "float": {
+        "v": 0.0509,
+        "mode": "solve",
+        "tick": 3593,
+        "id": 29,
+        "alpha": 0.232,
+        "at": [
+         30.39,
+         19.6,
+         27.16
+        ]
+       },
+       "sink": {
+        "v": 0.0204,
+        "mode": "solve",
+        "tick": 1801,
+        "id": 3,
+        "alpha": 0.296,
+        "at": [
+         31.63,
+         19.48,
+         26.13
+        ]
+       },
+       "bodyN": 2060,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LIFT": {
+       "n": 8148,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 8148,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 112,
+       "feetN": 112,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 112,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 6635,
+     "saved": 28,
+     "frames": 1686,
+     "secs": 28.081
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 8684,
+       "feetN": 8684,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 8684,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@gust": {
+       "n": 852,
+       "feetN": 852,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 852,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2407,
+     "saved": 0,
+     "frames": 2285,
+     "secs": 10.026
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "windward-spire": {
+   "name": "windward-spire",
+   "load": 3.435,
+   "terrain": {
+    "chunks": 75,
+    "tris": 159704
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 5663,
+       "feetN": 5663,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0135,
+        "mode": "solve",
+        "tick": 1364,
+        "id": 10,
+        "alpha": 0.016,
+        "at": [
+         15.6,
+         16,
+         38.64
+        ]
+       },
+       "sink": {
+        "v": 0.0103,
+        "mode": "solve",
+        "tick": 3931,
+        "id": 12,
+        "alpha": 0.92,
+        "at": [
+         39.1,
+         22.21,
+         29.63
+        ]
+       },
+       "bodyN": 5663,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@gust": {
+       "n": 1287,
+       "feetN": 1287,
+       "over3": 9,
+       "over10": 0,
+       "float": {
+        "v": 0.0333,
+        "mode": "solve",
+        "tick": 1927,
+        "id": 17,
+        "alpha": 0.896,
+        "at": [
+         14.29,
+         16,
+         38.64
+        ]
+       },
+       "sink": null,
+       "bodyN": 1287,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GLIDE": {
+       "n": 237,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 237,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@updraft": {
+       "n": 1210,
+       "feetN": 1210,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0024,
+        "mode": "solve",
+        "tick": 815,
+        "id": 2,
+        "alpha": 0.904,
+        "at": [
+         17.12,
+         16,
+         38.64
+        ]
+       },
+       "sink": null,
+       "bodyN": 1210,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "SOAR": {
+       "n": 248,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 248,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 1970,
+       "feetN": 1970,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": {
+        "v": 0.0008,
+        "mode": "solve",
+        "tick": 2679,
+        "id": 2,
+        "alpha": 0.912,
+        "at": [
+         33.52,
+         22,
+         30.77
+        ]
+       },
+       "bodyN": 1970,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@gate": {
+       "n": 719,
+       "feetN": 719,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 719,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 80,
+       "feetN": 80,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0027,
+        "mode": "solve",
+        "tick": 3499,
+        "id": 10,
+        "alpha": 0.92,
+        "at": [
+         33.82,
+         22.02,
+         30.67
+        ]
+       },
+       "sink": {
+        "v": 0.0049,
+        "mode": "solve",
+        "tick": 3659,
+        "id": 12,
+        "alpha": 0.904,
+        "at": [
+         33.63,
+         22,
+         30.3
+        ]
+       },
+       "bodyN": 80,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:gate": {
+       "n": 1053,
+       "feetN": 1053,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1053,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LIFT": {
+       "n": 5310,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 5310,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 5592,
+     "saved": 19,
+     "frames": 1413,
+     "secs": 23.551
+    },
+    "idle": {
+     "stats": {
+      "GUIDE": {
+       "n": 1,
+       "feetN": 1,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK": {
+       "n": 2891,
+       "feetN": 2891,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0135,
+        "mode": "idle",
+        "tick": 1363,
+        "id": 10,
+        "alpha": 0.968,
+        "at": [
+         15.6,
+         16,
+         38.64
+        ]
+       },
+       "sink": null,
+       "bodyN": 2891,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@gust": {
+       "n": 1318,
+       "feetN": 1318,
+       "over3": 9,
+       "over10": 0,
+       "float": {
+        "v": 0.0335,
+        "mode": "idle",
+        "tick": 1931,
+        "id": 17,
+        "alpha": 0.808,
+        "at": [
+         14.36,
+         15.99,
+         38.66
+        ]
+       },
+       "sink": null,
+       "bodyN": 1318,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@updraft": {
+       "n": 1301,
+       "feetN": 1301,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0023,
+        "mode": "idle",
+        "tick": 816,
+        "id": 2,
+        "alpha": 0.12,
+        "at": [
+         17.12,
+         16,
+         38.64
+        ]
+       },
+       "sink": null,
+       "bodyN": 1301,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 446,
+       "feetN": 446,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 446,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 387,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 387,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2403,
+     "saved": 0,
+     "frames": 2015,
+     "secs": 10.024
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "lantern-glade": {
+   "name": "lantern-glade",
+   "load": 3.402,
+   "terrain": {
+    "chunks": 67,
+    "tris": 113904
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 3408,
+       "feetN": 3408,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0149,
+        "mode": "solve",
+        "tick": 2239,
+        "id": 3,
+        "alpha": 0.296,
+        "at": [
+         44.88,
+         14.91,
+         23.62
+        ]
+       },
+       "sink": {
+        "v": 0.0144,
+        "mode": "solve",
+        "tick": 1951,
+        "id": 2,
+        "alpha": 0.296,
+        "at": [
+         38.64,
+         14.31,
+         21.83
+        ]
+       },
+       "bodyN": 3408,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 726,
+       "feetN": 726,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 726,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@spirit": {
+       "n": 720,
+       "feetN": 720,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0117,
+        "mode": "solve",
+        "tick": 2211,
+        "id": 6,
+        "alpha": 0.288,
+        "at": [
+         37.38,
+         14.23,
+         21.17
+        ]
+       },
+       "sink": {
+        "v": 0.0115,
+        "mode": "solve",
+        "tick": 1599,
+        "id": 1,
+        "alpha": 0.288,
+        "at": [
+         37.13,
+         14.18,
+         21.18
+        ]
+       },
+       "bodyN": 720,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:spirit": {
+       "n": 1256,
+       "feetN": 1256,
+       "over3": 2,
+       "over10": 0,
+       "float": {
+        "v": 0.0284,
+        "mode": "solve",
+        "tick": 2723,
+        "id": 11,
+        "alpha": 0.304,
+        "at": [
+         34.31,
+         13.98,
+         20.99
+        ]
+       },
+       "sink": {
+        "v": 0.0301,
+        "mode": "solve",
+        "tick": 1899,
+        "id": 7,
+        "alpha": 0.312,
+        "at": [
+         26.66,
+         13.99,
+         21.01
+        ]
+       },
+       "bodyN": 1256,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 3378,
+     "saved": 11,
+     "frames": 872,
+     "secs": 14.535
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 3758,
+       "feetN": 3758,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 3758,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 260,
+       "feetN": 260,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 260,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 210,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 210,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2408,
+     "saved": 0,
+     "frames": 1474,
+     "secs": 10.023
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "moonlit-spires": {
+   "name": "moonlit-spires",
+   "load": 3.91,
+   "terrain": {
+    "chunks": 155,
+    "tris": 290972
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 17961,
+       "feetN": 17961,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 17961,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 1569,
+       "feetN": 1569,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1569,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@spirit": {
+       "n": 1776,
+       "feetN": 1776,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1776,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:spirit": {
+       "n": 3477,
+       "feetN": 3477,
+       "over3": 16,
+       "over10": 0,
+       "float": {
+        "v": 0.0348,
+        "mode": "solve",
+        "tick": 1715,
+        "id": 2,
+        "alpha": 0.376,
+        "at": [
+         30.65,
+         13.98,
+         51.47
+        ]
+       },
+       "sink": {
+        "v": 0.034,
+        "mode": "solve",
+        "tick": 3507,
+        "id": 25,
+        "alpha": 0.024,
+        "at": [
+         30.65,
+         13.99,
+         51.24
+        ]
+       },
+       "bodyN": 3477,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bounce": {
+       "n": 1755,
+       "feetN": 1755,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1755,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "BOUNCE": {
+       "n": 4927,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 4927,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 221,
+       "feetN": 221,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 221,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 6770,
+     "saved": 27,
+     "frames": 1715,
+     "secs": 28.568
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 6836,
+       "feetN": 6836,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 6836,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bounce": {
+       "n": 620,
+       "feetN": 620,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 620,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "BOUNCE": {
+       "n": 1292,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1292,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 58,
+       "feetN": 58,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 58,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2403,
+     "saved": 0,
+     "frames": 2316,
+     "secs": 10.021
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "glowcap-village": {
+   "name": "glowcap-village",
+   "load": 3.626,
+   "terrain": {
+    "chunks": 97,
+    "tris": 170714
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 4723,
+       "feetN": 4723,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0139,
+        "mode": "solve",
+        "tick": 4359,
+        "id": 0,
+        "alpha": 0.696,
+        "at": [
+         49.62,
+         18.31,
+         28.86
+        ]
+       },
+       "sink": {
+        "v": 0.0143,
+        "mode": "solve",
+        "tick": 3111,
+        "id": 5,
+        "alpha": 0.408,
+        "at": [
+         49.64,
+         18.27,
+         28.63
+        ]
+       },
+       "bodyN": 4723,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 478,
+       "feetN": 478,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 478,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bounce": {
+       "n": 592,
+       "feetN": 592,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 592,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "BOUNCE": {
+       "n": 1288,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1288,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 72,
+       "feetN": 72,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 72,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@spirit": {
+       "n": 1185,
+       "feetN": 1185,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1185,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:spirit": {
+       "n": 1605,
+       "feetN": 1605,
+       "over3": 14,
+       "over10": 0,
+       "float": {
+        "v": 0.0373,
+        "mode": "solve",
+        "tick": 2171,
+        "id": 6,
+        "alpha": 0.928,
+        "at": [
+         33.29,
+         17.95,
+         27.1
+        ]
+       },
+       "sink": {
+        "v": 0.0317,
+        "mode": "solve",
+        "tick": 2755,
+        "id": 15,
+        "alpha": 0.704,
+        "at": [
+         27.66,
+         17.99,
+         27.05
+        ]
+       },
+       "bodyN": 1605,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bridge": {
+       "n": 1193,
+       "feetN": 1193,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0098,
+        "mode": "solve",
+        "tick": 3727,
+        "id": 15,
+        "alpha": 0.464,
+        "at": [
+         46.37,
+         18.04,
+         28.07
+        ]
+       },
+       "sink": {
+        "v": 0.0124,
+        "mode": "solve",
+        "tick": 4111,
+        "id": 17,
+        "alpha": 0.488,
+        "at": [
+         48.13,
+         18.15,
+         28.63
+        ]
+       },
+       "bodyN": 1193,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "BUILD": {
+       "n": 32,
+       "feetN": 27,
+       "over3": 15,
+       "over10": 0,
+       "float": {
+        "v": 0.0581,
+        "mode": "solve",
+        "tick": 2227,
+        "id": 1,
+        "alpha": 0.656,
+        "at": [
+         44,
+         18,
+         28
+        ]
+       },
+       "sink": null,
+       "bodyN": 32,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:bridge": {
+       "n": 866,
+       "feetN": 866,
+       "over3": 21,
+       "over10": 0,
+       "float": {
+        "v": 0.0361,
+        "mode": "solve",
+        "tick": 3187,
+        "id": 12,
+        "alpha": 0.488,
+        "at": [
+         42.79,
+         18,
+         27.63
+        ]
+       },
+       "sink": {
+        "v": 0.0276,
+        "mode": "solve",
+        "tick": 2463,
+        "id": 2,
+        "alpha": 0.912,
+        "at": [
+         42.7,
+         17.95,
+         28.34
+        ]
+       },
+       "bodyN": 866,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 4519,
+     "saved": 18,
+     "frames": 1143,
+     "secs": 19.04
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 4544,
+       "feetN": 4544,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 4544,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@crumble": {
+       "n": 1099,
+       "feetN": 1099,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1099,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:crumble": {
+       "n": 226,
+       "feetN": 226,
+       "over3": 3,
+       "over10": 0,
+       "float": {
+        "v": 0.0697,
+        "mode": "idle",
+        "tick": 1160,
+        "id": 2,
+        "alpha": 0.232,
+        "at": [
+         24.04,
+         14.05,
+         37.82
+        ]
+       },
+       "sink": {
+        "v": 0.0014,
+        "mode": "idle",
+        "tick": 1299,
+        "id": 2,
+        "alpha": 0.768,
+        "at": [
+         26.63,
+         14.08,
+         37.85
+        ]
+       },
+       "bodyN": 226,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bounce": {
+       "n": 345,
+       "feetN": 345,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 345,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "BOUNCE": {
+       "n": 518,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 518,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 26,
+       "feetN": 26,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 26,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bridge": {
+       "n": 177,
+       "feetN": 177,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 177,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@spirit": {
+       "n": 22,
+       "feetN": 22,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 22,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2404,
+     "saved": 0,
+     "frames": 1744,
+     "secs": 10.02
+    }
+   },
+   "shots": [
+    {
+     "file": "shots/glowcap-village-worst-0-WALK_crumble-float.jpg",
+     "cat": "WALK:crumble",
+     "kind": "float",
+     "v": 0.0697,
+     "mode": "idle",
+     "tick": 1160,
+     "id": 2,
+     "alpha": 0.232,
+     "at": [
+      24.04,
+      14.05,
+      37.82
+     ],
+     "tag": "worst"
+    }
+   ],
+   "again": [
+    {
+     "file": "shots/glowcap-village-again-1-WALK_crumble-float.jpg",
+     "beforeFile": "shots/glowcap-village-worst-0-WALK_crumble-float.jpg",
+     "cat": "WALK:crumble",
+     "kind": "float",
+     "v": 0.2356,
+     "mode": "idle",
+     "tick": 1171,
+     "id": 2,
+     "alpha": 0.752,
+     "at": [
+      24.26,
+      14,
+      37.84
+     ],
+     "tag": "again"
+    },
+    {
+     "file": "shots/glowcap-village-again-2-WALK_crumble-float.jpg",
+     "beforeFile": "shots/glowcap-village-worst-1-WALK_crumble-float.jpg",
+     "cat": "WALK@crumble",
+     "kind": "float",
+     "v": 0.1171,
+     "mode": "idle",
+     "tick": 1179,
+     "id": 1,
+     "alpha": 0.816,
+     "at": [
+      28,
+      14.12,
+      37.5
+     ],
+     "tag": "again"
+    }
+   ],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "hollow-lanterns": {
+   "name": "hollow-lanterns",
+   "load": 4.042,
+   "terrain": {
+    "chunks": 145,
+    "tris": 202160
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 11663,
+       "feetN": 11663,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0148,
+        "mode": "solve",
+        "tick": 6082,
+        "id": 28,
+        "alpha": 0.416,
+        "at": [
+         64.88,
+         27.41,
+         32.13
+        ]
+       },
+       "sink": {
+        "v": 0.0135,
+        "mode": "solve",
+        "tick": 4806,
+        "id": 10,
+        "alpha": 0.432,
+        "at": [
+         64.37,
+         27.33,
+         31.85
+        ]
+       },
+       "bodyN": 11663,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 554,
+       "feetN": 554,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 554,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@spirit": {
+       "n": 2562,
+       "feetN": 2562,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 2562,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:spirit": {
+       "n": 3636,
+       "feetN": 3636,
+       "over3": 21,
+       "over10": 0,
+       "float": {
+        "v": 0.0355,
+        "mode": "solve",
+        "tick": 1654,
+        "id": 5,
+        "alpha": 0.392,
+        "at": [
+         29.88,
+         17.98,
+         39.75
+        ]
+       },
+       "sink": {
+        "v": 0.0335,
+        "mode": "solve",
+        "tick": 4438,
+        "id": 15,
+        "alpha": 0.44,
+        "at": [
+         52.34,
+         22.99,
+         22.74
+        ]
+       },
+       "bodyN": 3636,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@crumble": {
+       "n": 1732,
+       "feetN": 1732,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1732,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:crumble": {
+       "n": 1771,
+       "feetN": 1771,
+       "over3": 14,
+       "over10": 2,
+       "float": {
+        "v": 0.1446,
+        "mode": "solve",
+        "tick": 2250,
+        "id": 9,
+        "alpha": 0.336,
+        "at": [
+         38.4,
+         18.05,
+         41.32
+        ]
+       },
+       "sink": {
+        "v": 0.0136,
+        "mode": "solve",
+        "tick": 2270,
+        "id": 12,
+        "alpha": 0.52,
+        "at": [
+         34.39,
+         17.99,
+         40.65
+        ]
+       },
+       "bodyN": 1771,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@blast": {
+       "n": 1158,
+       "feetN": 1158,
+       "over3": 11,
+       "over10": 5,
+       "float": {
+        "v": 0.1579,
+        "mode": "solve",
+        "tick": 1906,
+        "id": 14,
+        "alpha": 0.344,
+        "at": [
+         17.06,
+         17.93,
+         36.54
+        ]
+       },
+       "sink": {
+        "v": 0.0221,
+        "mode": "solve",
+        "tick": 2658,
+        "id": 24,
+        "alpha": 0.384,
+        "at": [
+         16.62,
+         17.51,
+         35.09
+        ]
+       },
+       "bodyN": 1158,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 2162,
+        "id": 18,
+        "alpha": 0.448,
+        "at": [
+         16.87,
+         17.66,
+         36.42
+        ],
+        "deep": 0.024
+       },
+       "bodyAny": 30,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bounce": {
+       "n": 1834,
+       "feetN": 1834,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 1834,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "BOUNCE": {
+       "n": 4574,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 4574,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:blast": {
+       "n": 1282,
+       "feetN": 1282,
+       "over3": 1,
+       "over10": 0,
+       "float": {
+        "v": 0.0316,
+        "mode": "solve",
+        "tick": 3030,
+        "id": 29,
+        "alpha": 0.336,
+        "at": [
+         17.37,
+         17.6,
+         34.89
+        ]
+       },
+       "sink": {
+        "v": 0.019,
+        "mode": "solve",
+        "tick": 2634,
+        "id": 22,
+        "alpha": 0.36,
+        "at": [
+         16.89,
+         17.73,
+         32.64
+        ]
+       },
+       "bodyN": 1282,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "LAND": {
+       "n": 232,
+       "feetN": 232,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0027,
+        "mode": "solve",
+        "tick": 5922,
+        "id": 27,
+        "alpha": 0.408,
+        "at": [
+         60.29,
+         27.02,
+         30.44
+        ]
+       },
+       "sink": {
+        "v": 0.0086,
+        "mode": "solve",
+        "tick": 5050,
+        "id": 15,
+        "alpha": 0.416,
+        "at": [
+         60.12,
+         27,
+         30.53
+        ]
+       },
+       "bodyN": 232,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 6379,
+     "saved": 29,
+     "frames": 1625,
+     "secs": 27.066
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 5364,
+       "feetN": 5364,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 5364,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 702,
+       "feetN": 702,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 702,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 710,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 710,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2419,
+     "saved": 0,
+     "frames": 2228,
+     "secs": 10.08
+    }
+   },
+   "shots": [
+    {
+     "file": "shots/hollow-lanterns-worst-0-WALK_blast-float.jpg",
+     "cat": "WALK@blast",
+     "kind": "float",
+     "v": 0.1579,
+     "mode": "solve",
+     "tick": 1906,
+     "id": 14,
+     "alpha": 0.344,
+     "at": [
+      17.06,
+      17.93,
+      36.54
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/hollow-lanterns-worst-1-WALK_crumble-float.jpg",
+     "cat": "WALK:crumble",
+     "kind": "float",
+     "v": 0.1446,
+     "mode": "solve",
+     "tick": 2250,
+     "id": 9,
+     "alpha": 0.336,
+     "at": [
+      38.4,
+      18.05,
+      41.32
+     ],
+     "tag": "worst"
+    }
+   ],
+   "again": [
+    {
+     "file": "shots/hollow-lanterns-again-2-FALL_drop-body.jpg",
+     "beforeFile": "shots/hollow-lanterns-worst-0-FALL_drop-body.jpg",
+     "cat": "FALL:drop",
+     "kind": "body",
+     "v": 0.25,
+     "deep": 6.667,
+     "mode": "idle",
+     "tick": 2047,
+     "id": 13,
+     "alpha": 0.68,
+     "at": [
+      20.98,
+      9.39,
+      53.91
+     ],
+     "tag": "again"
+    },
+    {
+     "file": "shots/hollow-lanterns-again-3-WALK_crumble-float.jpg",
+     "beforeFile": "shots/hollow-lanterns-worst-1-WALK_crumble-float.jpg",
+     "cat": "WALK:crumble",
+     "kind": "float",
+     "v": 0.4509,
+     "mode": "solve",
+     "tick": 2078,
+     "id": 9,
+     "alpha": 0.04,
+     "at": [
+      34.86,
+      18,
+      41.27
+     ],
+     "tag": "again"
+    },
+    {
+     "file": "shots/hollow-lanterns-again-4-WALK_blast-float.jpg",
+     "beforeFile": "shots/hollow-lanterns-worst-2-WALK_blast-float.jpg",
+     "cat": "WALK@blast",
+     "kind": "float",
+     "v": 0.1596,
+     "mode": "solve",
+     "tick": 1906,
+     "id": 14,
+     "alpha": 0.272,
+     "at": [
+      17.06,
+      17.93,
+      36.54
+     ],
+     "tag": "again"
+    }
+   ],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "cove-low-tide": {
+   "name": "cove-low-tide",
+   "load": 3.307,
+   "terrain": {
+    "chunks": 86,
+    "tris": 173756
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 3055,
+       "feetN": 3055,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0185,
+        "mode": "solve",
+        "tick": 2711,
+        "id": 2,
+        "alpha": 0.928,
+        "at": [
+         44.13,
+         15.59,
+         23.85
+        ]
+       },
+       "sink": {
+        "v": 0.0208,
+        "mode": "solve",
+        "tick": 563,
+        "id": 1,
+        "alpha": 0.904,
+        "at": [
+         15.84,
+         15.57,
+         23.87
+        ]
+       },
+       "bodyN": 3055,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 259,
+       "feetN": 259,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": {
+        "v": 0.0016,
+        "mode": "solve",
+        "tick": 499,
+        "id": 0,
+        "alpha": 0.92,
+        "at": [
+         15.43,
+         15.6,
+         24.24
+        ]
+       },
+       "bodyN": 259,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@tide": {
+       "n": 789,
+       "feetN": 789,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0119,
+        "mode": "solve",
+        "tick": 3899,
+        "id": 8,
+        "alpha": 0.904,
+        "at": [
+         42.64,
+         15.43,
+         24.16
+        ]
+       },
+       "sink": {
+        "v": 0.0155,
+        "mode": "solve",
+        "tick": 3843,
+        "id": 8,
+        "alpha": 0.912,
+        "at": [
+         41.62,
+         15.29,
+         24.41
+        ]
+       },
+       "bodyN": 789,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WAIT": {
+       "n": 836,
+       "feetN": 836,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0215,
+        "mode": "solve",
+        "tick": 3051,
+        "id": 11,
+        "alpha": 0.888,
+        "at": [
+         30.7,
+         15.2,
+         24.37
+        ]
+       },
+       "sink": {
+        "v": 0.0157,
+        "mode": "solve",
+        "tick": 3039,
+        "id": 11,
+        "alpha": 0.912,
+        "at": [
+         30.86,
+         15.2,
+         24.18
+        ]
+       },
+       "bodyN": 836,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:tide": {
+       "n": 3385,
+       "feetN": 3385,
+       "over3": 33,
+       "over10": 0,
+       "float": {
+        "v": 0.0454,
+        "mode": "solve",
+        "tick": 2087,
+        "id": 9,
+        "alpha": 0.928,
+        "at": [
+         31.12,
+         15.25,
+         24.27
+        ]
+       },
+       "sink": {
+        "v": 0.0329,
+        "mode": "solve",
+        "tick": 2095,
+        "id": 5,
+        "alpha": 0.896,
+        "at": [
+         31.88,
+         14.98,
+         23.78
+        ]
+       },
+       "bodyN": 3385,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WASH": {
+       "n": 552,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 552,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": {
+        "v": 0.434,
+        "mode": "solve",
+        "tick": 2583,
+        "id": 8,
+        "alpha": 0.912,
+        "at": [
+         40.45,
+         15.2,
+         24.74
+        ]
+       },
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 4443,
+     "saved": 12,
+     "frames": 1112,
+     "secs": 18.538
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 3003,
+       "feetN": 3003,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0127,
+        "mode": "idle",
+        "tick": 1296,
+        "id": 7,
+        "alpha": 0.072,
+        "at": [
+         16.62,
+         15.86,
+         20.38
+        ]
+       },
+       "sink": {
+        "v": 0.0126,
+        "mode": "idle",
+        "tick": 688,
+        "id": 2,
+        "alpha": 0.056,
+        "at": [
+         15.83,
+         15.58,
+         23.83
+        ]
+       },
+       "bodyN": 3003,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 388,
+       "feetN": 388,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0,
+        "mode": "idle",
+        "tick": 2140,
+        "id": 11,
+        "alpha": 0.08,
+        "at": [
+         17.91,
+         16.2,
+         10
+        ]
+       },
+       "sink": null,
+       "bodyN": 388,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 415,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 415,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2302,
+     "saved": 0,
+     "frames": 1714,
+     "secs": 10.017
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "cove-switch-islet": {
+   "name": "cove-switch-islet",
+   "load": 3.354,
+   "terrain": {
+    "chunks": 74,
+    "tris": 192556
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 5884,
+       "feetN": 5884,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.021,
+        "mode": "solve",
+        "tick": 3983,
+        "id": 8,
+        "alpha": 0.424,
+        "at": [
+         50.88,
+         16.05,
+         29.87
+        ]
+       },
+       "sink": {
+        "v": 0.0207,
+        "mode": "solve",
+        "tick": 4003,
+        "id": 5,
+        "alpha": 0.608,
+        "at": [
+         47.88,
+         15.64,
+         29.84
+        ]
+       },
+       "bodyN": 5884,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@lagoon": {
+       "n": 920,
+       "feetN": 920,
+       "over3": 4,
+       "over10": 0,
+       "float": {
+        "v": 0.0426,
+        "mode": "solve",
+        "tick": 659,
+        "id": 2,
+        "alpha": 0.568,
+        "at": [
+         15.32,
+         14.85,
+         26.6
+        ]
+       },
+       "sink": {
+        "v": 0.0224,
+        "mode": "solve",
+        "tick": 648,
+        "id": 2,
+        "alpha": 0.024,
+        "at": [
+         15.23,
+         14.74,
+         26.86
+        ]
+       },
+       "bodyN": 920,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "PADDLE": {
+       "n": 205,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 205,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": {
+        "v": 0.5099,
+        "mode": "solve",
+        "tick": 1299,
+        "id": 0,
+        "alpha": 0.96,
+        "at": [
+         24.88,
+         14.87,
+         25.51
+        ]
+       },
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@gate": {
+       "n": 852,
+       "feetN": 852,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0,
+        "mode": "solve",
+        "tick": 2239,
+        "id": 5,
+        "alpha": 0.536,
+        "at": [
+         34.26,
+         15.9,
+         12.62
+        ]
+       },
+       "sink": {
+        "v": 0,
+        "mode": "solve",
+        "tick": 2239,
+        "id": 7,
+        "alpha": 0.536,
+        "at": [
+         33.81,
+         15.9,
+         12.64
+        ]
+       },
+       "bodyN": 852,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 700,
+       "feetN": 700,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0012,
+        "mode": "solve",
+        "tick": 1575,
+        "id": 0,
+        "alpha": 0.6,
+        "at": [
+         28.36,
+         15,
+         22.39
+        ]
+       },
+       "sink": null,
+       "bodyN": 700,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:gate": {
+       "n": 900,
+       "feetN": 900,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0,
+        "mode": "solve",
+        "tick": 2091,
+        "id": 5,
+        "alpha": 0.888,
+        "at": [
+         31.53,
+         15.9,
+         12.32
+        ]
+       },
+       "sink": {
+        "v": 0,
+        "mode": "solve",
+        "tick": 2075,
+        "id": 7,
+        "alpha": 0.76,
+        "at": [
+         30.78,
+         15.9,
+         12.38
+        ]
+       },
+       "bodyN": 900,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@tide": {
+       "n": 856,
+       "feetN": 856,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0266,
+        "mode": "solve",
+        "tick": 3647,
+        "id": 8,
+        "alpha": 0.568,
+        "at": [
+         44.86,
+         15.26,
+         28.37
+        ]
+       },
+       "sink": {
+        "v": 0.0207,
+        "mode": "solve",
+        "tick": 2815,
+        "id": 7,
+        "alpha": 0.848,
+        "at": [
+         40.89,
+         15.38,
+         19.88
+        ]
+       },
+       "bodyN": 856,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:tide": {
+       "n": 1464,
+       "feetN": 1464,
+       "over3": 10,
+       "over10": 0,
+       "float": {
+        "v": 0.0333,
+        "mode": "solve",
+        "tick": 3471,
+        "id": 6,
+        "alpha": 0.864,
+        "at": [
+         41.88,
+         15.1,
+         22.14
+        ]
+       },
+       "sink": {
+        "v": 0.0378,
+        "mode": "solve",
+        "tick": 3647,
+        "id": 11,
+        "alpha": 0.568,
+        "at": [
+         44.11,
+         14.92,
+         27.61
+        ]
+       },
+       "bodyN": 1464,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WASH": {
+       "n": 263,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 263,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": {
+        "v": 0.4001,
+        "mode": "solve",
+        "tick": 2795,
+        "id": 13,
+        "alpha": 0.832,
+        "at": [
+         41.55,
+         15.23,
+         21.59
+        ]
+       },
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WAIT": {
+       "n": 1594,
+       "feetN": 1594,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0189,
+        "mode": "solve",
+        "tick": 3263,
+        "id": 9,
+        "alpha": 0.88,
+        "at": [
+         41.34,
+         15.32,
+         20.62
+        ]
+       },
+       "sink": {
+        "v": 0.0194,
+        "mode": "solve",
+        "tick": 2867,
+        "id": 2,
+        "alpha": 0.496,
+        "at": [
+         41.13,
+         15.27,
+         20.89
+        ]
+       },
+       "bodyN": 1594,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 4262,
+     "saved": 13,
+     "frames": 1084,
+     "secs": 18.05
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 4491,
+       "feetN": 4491,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0172,
+        "mode": "idle",
+        "tick": 1207,
+        "id": 4,
+        "alpha": 0.608,
+        "at": [
+         16.12,
+         15.57,
+         19.86
+        ]
+       },
+       "sink": {
+        "v": 0.0173,
+        "mode": "idle",
+        "tick": 1207,
+        "id": 2,
+        "alpha": 0.608,
+        "at": [
+         16.84,
+         15.72,
+         18.12
+        ]
+       },
+       "bodyN": 4491,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@lagoon": {
+       "n": 919,
+       "feetN": 919,
+       "over3": 3,
+       "over10": 0,
+       "float": {
+        "v": 0.0403,
+        "mode": "idle",
+        "tick": 735,
+        "id": 2,
+        "alpha": 0.864,
+        "at": [
+         15.31,
+         14.84,
+         26.64
+        ]
+       },
+       "sink": {
+        "v": 0.0157,
+        "mode": "idle",
+        "tick": 727,
+        "id": 2,
+        "alpha": 0.944,
+        "at": [
+         15.25,
+         14.76,
+         26.81
+        ]
+       },
+       "bodyN": 919,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@gate": {
+       "n": 645,
+       "feetN": 645,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0,
+        "mode": "idle",
+        "tick": 2375,
+        "id": 8,
+        "alpha": 0.856,
+        "at": [
+         25.56,
+         15.9,
+         12.96
+        ]
+       },
+       "sink": {
+        "v": 0,
+        "mode": "idle",
+        "tick": 2343,
+        "id": 9,
+        "alpha": 0.864,
+        "at": [
+         26.49,
+         15.9,
+         12.7
+        ]
+       },
+       "bodyN": 645,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2407,
+     "saved": 0,
+     "frames": 1686,
+     "secs": 10.031
+    }
+   },
+   "shots": [],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "cove-low-water-blast": {
+   "name": "cove-low-water-blast",
+   "load": 3.296,
+   "terrain": {
+    "chunks": 68,
+    "tris": 179731
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 3700,
+       "feetN": 3700,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0225,
+        "mode": "solve",
+        "tick": 535,
+        "id": 3,
+        "alpha": 0.488,
+        "at": [
+         12.63,
+         15.6,
+         22.1
+        ]
+       },
+       "sink": {
+        "v": 0.0217,
+        "mode": "solve",
+        "tick": 563,
+        "id": 8,
+        "alpha": 0.496,
+        "at": [
+         11.86,
+         15.67,
+         21.42
+        ]
+       },
+       "bodyN": 3700,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@tide": {
+       "n": 576,
+       "feetN": 576,
+       "over3": 6,
+       "over10": 0,
+       "float": {
+        "v": 0.0386,
+        "mode": "solve",
+        "tick": 1315,
+        "id": 10,
+        "alpha": 0.464,
+        "at": [
+         19.17,
+         15.19,
+         22.61
+        ]
+       },
+       "sink": {
+        "v": 0.0182,
+        "mode": "solve",
+        "tick": 635,
+        "id": 3,
+        "alpha": 0.448,
+        "at": [
+         14.66,
+         15.28,
+         22.38
+        ]
+       },
+       "bodyN": 576,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 1379,
+        "id": 12,
+        "alpha": 0.088,
+        "at": [
+         19.39,
+         14.98,
+         21.96
+        ],
+        "deep": 0.012
+       },
+       "bodyAny": 3,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WAIT": {
+       "n": 1403,
+       "feetN": 1403,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0207,
+        "mode": "solve",
+        "tick": 1127,
+        "id": 12,
+        "alpha": 0.136,
+        "at": [
+         15.14,
+         15.28,
+         22.11
+        ]
+       },
+       "sink": {
+        "v": 0.0222,
+        "mode": "solve",
+        "tick": 799,
+        "id": 13,
+        "alpha": 0.44,
+        "at": [
+         15.13,
+         15.22,
+         22.39
+        ]
+       },
+       "bodyN": 1403,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "PADDLE": {
+       "n": 436,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 436,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": {
+        "v": 0.3591,
+        "mode": "solve",
+        "tick": 947,
+        "id": 1,
+        "alpha": 0.472,
+        "at": [
+         19.01,
+         15.18,
+         22.53
+        ]
+       },
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:tide": {
+       "n": 652,
+       "feetN": 652,
+       "over3": 64,
+       "over10": 0,
+       "float": {
+        "v": 0.0668,
+        "mode": "solve",
+        "tick": 1119,
+        "id": 0,
+        "alpha": 0.456,
+        "at": [
+         18.59,
+         15.09,
+         22.62
+        ]
+       },
+       "sink": {
+        "v": 0.0634,
+        "mode": "solve",
+        "tick": 1219,
+        "id": 2,
+        "alpha": 0.248,
+        "at": [
+         18.66,
+         14.92,
+         22.89
+        ]
+       },
+       "bodyN": 652,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 1071,
+        "id": 2,
+        "alpha": 0.456,
+        "at": [
+         15.87,
+         14.98,
+         22.91
+        ],
+        "deep": 0.017
+       },
+       "bodyAny": 7,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@blast": {
+       "n": 506,
+       "feetN": 506,
+       "over3": 6,
+       "over10": 5,
+       "float": {
+        "v": 0.1979,
+        "mode": "solve",
+        "tick": 1219,
+        "id": 4,
+        "alpha": 0.248,
+        "at": [
+         19.68,
+         15.04,
+         22.21
+        ]
+       },
+       "sink": {
+        "v": 0.023,
+        "mode": "solve",
+        "tick": 1299,
+        "id": 9,
+        "alpha": 0.456,
+        "at": [
+         20.12,
+         14.75,
+         22.38
+        ]
+       },
+       "bodyN": 506,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:WALK": {
+       "n": 3,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 3,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:blast": {
+       "n": 664,
+       "feetN": 664,
+       "over3": 1,
+       "over10": 0,
+       "float": {
+        "v": 0.0822,
+        "mode": "solve",
+        "tick": 1231,
+        "id": 3,
+        "alpha": 0.464,
+        "at": [
+         20.35,
+         14.8,
+         22.13
+        ]
+       },
+       "sink": {
+        "v": 0.0194,
+        "mode": "solve",
+        "tick": 1379,
+        "id": 8,
+        "alpha": 0.088,
+        "at": [
+         20.37,
+         14.74,
+         21.64
+        ]
+       },
+       "bodyN": 664,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 1543,
+        "id": 12,
+        "alpha": 0.44,
+        "at": [
+         22.64,
+         15.2,
+         21.06
+        ],
+        "deep": 0.017
+       },
+       "bodyAny": 15,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WASH": {
+       "n": 59,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 59,
+       "body": {
+        "v": 0.0625,
+        "mode": "solve",
+        "tick": 1427,
+        "id": 11,
+        "alpha": 0.304,
+        "at": [
+         18.36,
+         14.85,
+         22.57
+        ],
+        "deep": 0.02
+       },
+       "bodyAny": 3,
+       "bodyHalf": 0,
+       "water": {
+        "v": 0.3499,
+        "mode": "solve",
+        "tick": 1383,
+        "id": 11,
+        "alpha": 0,
+        "at": [
+         18.97,
+         15.14,
+         22.37
+        ]
+       },
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@lagoon": {
+       "n": 32,
+       "feetN": 32,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0116,
+        "mode": "solve",
+        "tick": 2511,
+        "id": 1,
+        "alpha": 0.408,
+        "at": [
+         32.97,
+         15.41,
+         22.37
+        ]
+       },
+       "sink": {
+        "v": 0.0127,
+        "mode": "solve",
+        "tick": 2455,
+        "id": 1,
+        "alpha": 0.392,
+        "at": [
+         32.39,
+         15.29,
+         23.36
+        ]
+       },
+       "bodyN": 32,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 3362,
+     "saved": 13,
+     "frames": 842,
+     "secs": 14.029
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 1434,
+       "feetN": 1434,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0228,
+        "mode": "idle",
+        "tick": 2351,
+        "id": 1,
+        "alpha": 0.928,
+        "at": [
+         12.63,
+         15.6,
+         22.11
+        ]
+       },
+       "sink": {
+        "v": 0.0238,
+        "mode": "idle",
+        "tick": 2391,
+        "id": 2,
+        "alpha": 0.936,
+        "at": [
+         11.89,
+         15.66,
+         21.39
+        ]
+       },
+       "bodyN": 1434,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@tide": {
+       "n": 940,
+       "feetN": 940,
+       "over3": 8,
+       "over10": 0,
+       "float": {
+        "v": 0.0358,
+        "mode": "idle",
+        "tick": 1391,
+        "id": 5,
+        "alpha": 0.496,
+        "at": [
+         19.5,
+         15.23,
+         22.62
+        ]
+       },
+       "sink": {
+        "v": 0.0303,
+        "mode": "idle",
+        "tick": 2123,
+        "id": 9,
+        "alpha": 0.52,
+        "at": [
+         19.05,
+         15.01,
+         22.85
+        ]
+       },
+       "bodyN": 940,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WAIT": {
+       "n": 2110,
+       "feetN": 2110,
+       "over3": 110,
+       "over10": 0,
+       "float": {
+        "v": 0.042,
+        "mode": "idle",
+        "tick": 1927,
+        "id": 5,
+        "alpha": 0.608,
+        "at": [
+         19.39,
+         15.23,
+         22.62
+        ]
+       },
+       "sink": {
+        "v": 0.0674,
+        "mode": "idle",
+        "tick": 1923,
+        "id": 1,
+        "alpha": 0.84,
+        "at": [
+         19.9,
+         15.11,
+         22.89
+        ]
+       },
+       "bodyN": 2110,
+       "body": {
+        "v": 0.0625,
+        "mode": "idle",
+        "tick": 1583,
+        "id": 1,
+        "alpha": 0.952,
+        "at": [
+         19.91,
+         15.03,
+         22.99
+        ],
+        "deep": 0.018
+       },
+       "bodyAny": 94,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:tide": {
+       "n": 1199,
+       "feetN": 1199,
+       "over3": 108,
+       "over10": 0,
+       "float": {
+        "v": 0.0677,
+        "mode": "idle",
+        "tick": 1119,
+        "id": 0,
+        "alpha": 0.576,
+        "at": [
+         18.6,
+         15.09,
+         22.62
+        ]
+       },
+       "sink": {
+        "v": 0.0622,
+        "mode": "idle",
+        "tick": 1179,
+        "id": 2,
+        "alpha": 0.6,
+        "at": [
+         18.68,
+         14.92,
+         22.88
+        ]
+       },
+       "bodyN": 1199,
+       "body": {
+        "v": 0.0625,
+        "mode": "idle",
+        "tick": 1087,
+        "id": 5,
+        "alpha": 0.992,
+        "at": [
+         15.87,
+         14.98,
+         22.33
+        ],
+        "deep": 0.017
+       },
+       "bodyAny": 14,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@blast": {
+       "n": 249,
+       "feetN": 249,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0174,
+        "mode": "idle",
+        "tick": 1243,
+        "id": 2,
+        "alpha": 0.824,
+        "at": [
+         19.86,
+         15.27,
+         22.54
+        ]
+       },
+       "sink": {
+        "v": 0.0133,
+        "mode": "idle",
+        "tick": 2263,
+        "id": 13,
+        "alpha": 0.56,
+        "at": [
+         19.64,
+         15.24,
+         22.13
+        ]
+       },
+       "bodyN": 249,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WASH": {
+       "n": 249,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 249,
+       "body": {
+        "v": 0.0625,
+        "mode": "idle",
+        "tick": 1427,
+        "id": 9,
+        "alpha": 0.76,
+        "at": [
+         15.87,
+         14.97,
+         22.55
+        ],
+        "deep": 0.032
+       },
+       "bodyAny": 7,
+       "bodyHalf": 0,
+       "water": {
+        "v": 0.3852,
+        "mode": "idle",
+        "tick": 1411,
+        "id": 2,
+        "alpha": 0.968,
+        "at": [
+         18.95,
+         15.23,
+         22.48
+        ]
+       },
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2403,
+     "saved": 0,
+     "frames": 1442,
+     "secs": 10.018
+    }
+   },
+   "shots": [
+    {
+     "file": "shots/cove-low-water-blast-worst-0-WALK_blast-float.jpg",
+     "cat": "WALK@blast",
+     "kind": "float",
+     "v": 0.1979,
+     "mode": "solve",
+     "tick": 1219,
+     "id": 4,
+     "alpha": 0.248,
+     "at": [
+      19.68,
+      15.04,
+      22.21
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/cove-low-water-blast-worst-1-WALK_tide-sink.jpg",
+     "cat": "WALK:tide",
+     "kind": "sink",
+     "v": 0.0634,
+     "mode": "solve",
+     "tick": 1219,
+     "id": 2,
+     "alpha": 0.248,
+     "at": [
+      18.66,
+      14.92,
+      22.89
+     ],
+     "tag": "worst"
+    }
+   ],
+   "again": [
+    {
+     "file": "shots/cove-low-water-blast-again-2-WALK_blast-float.jpg",
+     "beforeFile": "shots/cove-low-water-blast-worst-0-WALK_blast-float.jpg",
+     "cat": "WALK@blast",
+     "kind": "float",
+     "v": 0.3459,
+     "mode": "solve",
+     "tick": 1216,
+     "id": 3,
+     "alpha": 0.632,
+     "at": [
+      20.08,
+      15.09,
+      22.25
+     ],
+     "tag": "again"
+    },
+    {
+     "file": "shots/cove-low-water-blast-again-3-WALK_tide-sink.jpg",
+     "beforeFile": "shots/cove-low-water-blast-worst-1-WALK_tide-sink.jpg",
+     "cat": "WALK:tide",
+     "kind": "sink",
+     "v": 0.0646,
+     "mode": "idle",
+     "tick": 1176,
+     "id": 2,
+     "alpha": 0,
+     "at": [
+      18.63,
+      14.91,
+      22.89
+     ],
+     "tag": "again"
+    }
+   ],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  },
+  "cove-coral-crown": {
+   "name": "cove-coral-crown",
+   "load": 3.293,
+   "terrain": {
+    "chunks": 65,
+    "tris": 125636
+   },
+   "runs": {
+    "solve": {
+     "stats": {
+      "WALK": {
+       "n": 4297,
+       "feetN": 4297,
+       "over3": 150,
+       "over10": 0,
+       "float": {
+        "v": 0.0468,
+        "mode": "solve",
+        "tick": 1387,
+        "id": 11,
+        "alpha": 0.416,
+        "at": [
+         13.86,
+         17.31,
+         12.13
+        ]
+       },
+       "sink": {
+        "v": 0.0547,
+        "mode": "solve",
+        "tick": 1751,
+        "id": 3,
+        "alpha": 0.4,
+        "at": [
+         12.88,
+         16.44,
+         14.37
+        ]
+       },
+       "bodyN": 4297,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "GUIDE": {
+       "n": 1209,
+       "feetN": 1209,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.029,
+        "mode": "solve",
+        "tick": 447,
+        "id": 0,
+        "alpha": 0.432,
+        "at": [
+         13.84,
+         18,
+         9.61
+        ]
+       },
+       "sink": null,
+       "bodyN": 1209,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@bridge": {
+       "n": 1381,
+       "feetN": 1381,
+       "over3": 95,
+       "over10": 0,
+       "float": {
+        "v": 0.0525,
+        "mode": "solve",
+        "tick": 1031,
+        "id": 3,
+        "alpha": 0.4,
+        "at": [
+         11.62,
+         15.84,
+         16.36
+        ]
+       },
+       "sink": {
+        "v": 0.0507,
+        "mode": "solve",
+        "tick": 1491,
+        "id": 10,
+        "alpha": 0,
+        "at": [
+         12.1,
+         15.98,
+         15.64
+        ]
+       },
+       "bodyN": 1381,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "BUILD": {
+       "n": 56,
+       "feetN": 45,
+       "over3": 33,
+       "over10": 0,
+       "float": {
+        "v": 0.0585,
+        "mode": "solve",
+        "tick": 1127,
+        "id": 1,
+        "alpha": 0.424,
+        "at": [
+         12.43,
+         15.24,
+         22.68
+        ]
+       },
+       "sink": {
+        "v": 0.0053,
+        "mode": "solve",
+        "tick": 931,
+        "id": 1,
+        "alpha": 0.32,
+        "at": [
+         11.58,
+         15.51,
+         17.3
+        ]
+       },
+       "bodyN": 56,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:bridge": {
+       "n": 1414,
+       "feetN": 1414,
+       "over3": 36,
+       "over10": 0,
+       "float": {
+        "v": 0.0418,
+        "mode": "solve",
+        "tick": 1783,
+        "id": 12,
+        "alpha": 0.416,
+        "at": [
+         11.98,
+         15.44,
+         18.35
+        ]
+       },
+       "sink": {
+        "v": 0.0372,
+        "mode": "solve",
+        "tick": 2135,
+        "id": 16,
+        "alpha": 0.376,
+        "at": [
+         11.4,
+         15.42,
+         18.03
+        ]
+       },
+       "bodyN": 1414,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@tide": {
+       "n": 1128,
+       "feetN": 1128,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0251,
+        "mode": "solve",
+        "tick": 3359,
+        "id": 9,
+        "alpha": 0.064,
+        "at": [
+         23.18,
+         15.34,
+         29.19
+        ]
+       },
+       "sink": {
+        "v": 0.0222,
+        "mode": "solve",
+        "tick": 2267,
+        "id": 12,
+        "alpha": 0.304,
+        "at": [
+         16.53,
+         15.13,
+         21.26
+        ]
+       },
+       "bodyN": 1128,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK:tide": {
+       "n": 1644,
+       "feetN": 1644,
+       "over3": 77,
+       "over10": 0,
+       "float": {
+        "v": 0.0761,
+        "mode": "solve",
+        "tick": 2451,
+        "id": 12,
+        "alpha": 0.336,
+        "at": [
+         17.16,
+         15.04,
+         21.13
+        ]
+       },
+       "sink": {
+        "v": 0.0501,
+        "mode": "solve",
+        "tick": 3342,
+        "id": 9,
+        "alpha": 0.936,
+        "at": [
+         22.88,
+         15.14,
+         29.17
+        ]
+       },
+       "bodyN": 1644,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WASH": {
+       "n": 415,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 415,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": {
+        "v": 0.4327,
+        "mode": "solve",
+        "tick": 2819,
+        "id": 17,
+        "alpha": 0.352,
+        "at": [
+         16.61,
+         15.25,
+         21.43
+        ]
+       },
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WAIT": {
+       "n": 3212,
+       "feetN": 3212,
+       "over3": 1,
+       "over10": 0,
+       "float": {
+        "v": 0.0378,
+        "mode": "solve",
+        "tick": 3011,
+        "id": 2,
+        "alpha": 0.352,
+        "at": [
+         16.36,
+         15.2,
+         21.12
+        ]
+       },
+       "sink": {
+        "v": 0.0235,
+        "mode": "solve",
+        "tick": 2271,
+        "id": 12,
+        "alpha": 0.384,
+        "at": [
+         16.53,
+         15.14,
+         21.27
+        ]
+       },
+       "bodyN": 3212,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "PADDLE": {
+       "n": 170,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 170,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": {
+        "v": 0.689,
+        "mode": "solve",
+        "tick": 2483,
+        "id": 14,
+        "alpha": 0.352,
+        "at": [
+         16.63,
+         15.21,
+         21.4
+        ]
+       },
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@lagoon": {
+       "n": 34,
+       "feetN": 34,
+       "over3": 0,
+       "over10": 0,
+       "float": {
+        "v": 0.0085,
+        "mode": "solve",
+        "tick": 3171,
+        "id": 14,
+        "alpha": 0.288,
+        "at": [
+         22.91,
+         15.31,
+         18.93
+        ]
+       },
+       "sink": {
+        "v": 0.0039,
+        "mode": "solve",
+        "tick": 3211,
+        "id": 14,
+        "alpha": 0.368,
+        "at": [
+         23.56,
+         15.34,
+         19.38
+        ]
+       },
+       "bodyN": 34,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 5424,
+     "saved": 18,
+     "frames": 1383,
+     "secs": 23.048
+    },
+    "idle": {
+     "stats": {
+      "WALK": {
+       "n": 2826,
+       "feetN": 2826,
+       "over3": 9,
+       "over10": 0,
+       "float": {
+        "v": 0.0323,
+        "mode": "idle",
+        "tick": 1152,
+        "id": 10,
+        "alpha": 0.072,
+        "at": [
+         13.85,
+         18,
+         9.63
+        ]
+       },
+       "sink": {
+        "v": 0.0109,
+        "mode": "idle",
+        "tick": 420,
+        "id": 0,
+        "alpha": 0.096,
+        "at": [
+         13.6,
+         17.94,
+         9.76
+        ]
+       },
+       "bodyN": 2826,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "WALK@drop": {
+       "n": 583,
+       "feetN": 583,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 583,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      },
+      "FALL:drop": {
+       "n": 685,
+       "feetN": 0,
+       "over3": 0,
+       "over10": 0,
+       "float": null,
+       "sink": null,
+       "bodyN": 685,
+       "body": null,
+       "bodyAny": 0,
+       "bodyHalf": 0,
+       "water": null,
+       "wall": null,
+       "wallN": 0,
+       "wallOff": 0
+      }
+     },
+     "tick": 2276,
+     "saved": 0,
+     "frames": 1955,
+     "secs": 9.524
+    }
+   },
+   "shots": [
+    {
+     "file": "shots/cove-coral-crown-worst-0-WALK_tide-float.jpg",
+     "cat": "WALK:tide",
+     "kind": "float",
+     "v": 0.0761,
+     "mode": "solve",
+     "tick": 2451,
+     "id": 12,
+     "alpha": 0.336,
+     "at": [
+      17.16,
+      15.04,
+      21.13
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/cove-coral-crown-worst-1-WALK-sink.jpg",
+     "cat": "WALK",
+     "kind": "sink",
+     "v": 0.0547,
+     "mode": "solve",
+     "tick": 1751,
+     "id": 3,
+     "alpha": 0.4,
+     "at": [
+      12.88,
+      16.44,
+      14.37
+     ],
+     "tag": "worst"
+    },
+    {
+     "file": "shots/cove-coral-crown-worst-2-WALK_bridge-sink.jpg",
+     "cat": "WALK@bridge",
+     "kind": "sink",
+     "v": 0.0507,
+     "mode": "solve",
+     "tick": 1491,
+     "id": 10,
+     "alpha": 0,
+     "at": [
+      12.1,
+      15.98,
+      15.64
+     ],
+     "tag": "worst"
+    }
+   ],
+   "again": [
+    {
+     "file": "shots/cove-coral-crown-again-3-FALL_drop-body.jpg",
+     "beforeFile": "shots/cove-coral-crown-worst-0-FALL_drop-body.jpg",
+     "cat": "FALL:drop",
+     "kind": "body",
+     "v": 0.4375,
+     "deep": 2.578,
+     "mode": "idle",
+     "tick": 1556,
+     "id": 9,
+     "alpha": 0.28,
+     "at": [
+      22.11,
+      13.02,
+      3.04
+     ],
+     "tag": "again"
+    },
+    {
+     "file": "shots/cove-coral-crown-again-4-WALK_tide-float.jpg",
+     "beforeFile": "shots/cove-coral-crown-worst-1-WALK_tide-float.jpg",
+     "cat": "WALK@tide",
+     "kind": "float",
+     "v": 0.4017,
+     "mode": "solve",
+     "tick": 2163,
+     "id": 12,
+     "alpha": 0.768,
+     "at": [
+      14.84,
+      15.2,
+      22.45
+     ],
+     "tag": "again"
+    },
+    {
+     "file": "shots/cove-coral-crown-again-5-WALK_tide-float.jpg",
+     "beforeFile": "shots/cove-coral-crown-worst-2-WALK_tide-float.jpg",
+     "cat": "WALK:tide",
+     "kind": "float",
+     "v": 0.0734,
+     "mode": "solve",
+     "tick": 2451,
+     "id": 12,
+     "alpha": 0.6,
+     "at": [
+      17.17,
+      15.03,
+      21.12
+     ],
+     "tag": "again"
+    }
+   ],
+   "logs": [
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)",
+    "[error] Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+   ]
+  }
+ }
+}

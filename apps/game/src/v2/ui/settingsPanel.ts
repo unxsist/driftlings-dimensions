@@ -3,6 +3,7 @@ import type { Skill } from "@driftlings/pathsim";
 import { ICONS, disc, hungLantern, kitIcon, loadFonts, plain, rig, skillFeltFor, type FeltColor, type KitIcon } from "./kit";
 import { DEFAULTS, DEFAULT_KEYS, PRESETS, saveSettings, settings, type Action, type Preset, type Settings } from "./settings";
 import { LOCALES, LOCALE_NAMES, locale, num, onLocale, pct as percent, t } from "../i18n";
+import { browserSaysNo } from "../net/telemetry";
 
 type Tab = "graphics" | "audio" | "controls" | "gameplay" | "access" | "account";
 /** The tabs, each in its own felt (the logo's colours): its tab and the plaques on its board. */
@@ -247,6 +248,11 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
           <div class="col">
             ${head(ICONS.driftling, t("settings.acc.you"))}
             <div class="hb-account inline acct-slot"><p class="muted">${t("settings.acc.finding")}</p></div>
+            ${head(ICONS.lock, t("settings.priv.title"))}
+            ${browserSaysNo()
+              ? `<div class="row wide"><span class="ic">${plain(ICONS.eye)}</span>${lbl(t("settings.priv.share"), t("settings.priv.dnt"))}<button class="tg sp-pill stone" role="switch" aria-checked="false" disabled><span class="st">${t("settings.off")}</span><img class="knob" src="/ui/kit/knob.webp" alt=""></button></div>`
+              : trow(ICONS.eye, t("settings.priv.share"), "privacy.shareStats", draft.privacy.shareStats, t("settings.priv.shareSub"))}
+            <p class="note">${t("settings.priv.note")}</p>
           </div>
           <div class="col">
             ${head(ICONS.planet, t("settings.acc.community"))}

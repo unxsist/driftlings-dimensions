@@ -4,6 +4,7 @@ import { audio } from "../audio";
 import { applyUiPrefs } from "./kit";
 import { actionOf, onSettings, settings, updateSettings, type Settings } from "./settings";
 import { PerfStats } from "../gfx/stats";
+import { countFrame } from "../net/telemetry";
 
 /**
  * The game's own grade (the Sunset Portal look), under the player's colour settings. Haze scales
@@ -107,6 +108,7 @@ export function bindSettings(o: {
       if (cap && now - lastFrame < 1000 / cap - 2) return false;
       lastFrame = now;
       stats.begin(now);
+      countFrame();
       return true;
     },
     /** The frame has been rendered (call after world.render() / pipeline.render()). */

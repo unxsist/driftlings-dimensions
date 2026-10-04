@@ -6,11 +6,15 @@ import { secureRandom } from "./crypto";
 import { session } from "./guards";
 import { ApiError } from "./http";
 import { dbRateLimiter } from "./limits";
+import { metricsCollector, requestMetrics, routeOf } from "./metrics";
+import { events } from "./routes/events";
+import { insights } from "./routes/insights";
 import { auth } from "./routes/auth";
 import { levels } from "./routes/levels";
 import { mod } from "./routes/mod";
 import { runs } from "./routes/runs";
 import { share } from "./routes/share";
+import { standingsRoutes } from "./routes/standings";
 
 export type { Deps } from "./context";
 
@@ -24,6 +28,9 @@ export function contextOf(deps: Deps): Ctx {
     fetch: deps.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a)),
     limiter: deps.limiter ?? dbRateLimiter(deps.db, now),
     log: deps.log ?? ((line: string) => console.log(line)),
+    metrics: deps.metrics ?? metricsCollector(),
+    startedAt: deps.startedAt ?? now(),
+    runtime: deps.runtime ?? "",
   };
 }
 
@@ -41,6 +48,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     await next();
     c.header("X-Content-Type-Options", "nosniff");
   });
+  app.use("*", requestMetrics);
   app.use(
     "/api/*",
     cors({
@@ -60,17 +68,31 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   });
   app.route("/", auth);
   app.route("/", runs);
+  app.route("/", standingsRoutes);
   app.route("/", levels);
   app.route("/", mod);
   app.route("/", share);
+  app.route("/", events);
+  app.route("/", insights);
 
-  app.notFound((c) => c.json({ error: "not_found", message: "Nothing lives at that path." }, 404));
+  app.notFound((c) => {
+    ctx.metrics.count("err", "not_found", ctx.now());
+    return c.json({ error: "not_found", message: "Nothing lives at that path." }, 404);
+  });
   app.onError((err, c) => {
+    /** Note a server error for the insights page: its first lines, never anything about who asked. */
+    const keep = (status: number, code: string, message: string) =>
+      ctx.db
+        .run("INSERT INTO api_errors (at, route, status, code, message) VALUES (?, ?, ?, ?, ?)", ctx.now(), routeOf(c), status, code, message.split("\n").slice(0, 4).join("\n").slice(0, 600))
+        .catch(() => undefined);
     if (err instanceof ApiError) {
       if (err.extra.retryAfter) c.header("Retry-After", String(err.extra.retryAfter));
+      if (err.status < 500) ctx.metrics.count("err", err.code, ctx.now());
+      else void keep(err.status, err.code, err.message);
       return c.json(err.body(), err.status as 400);
     }
     ctx.log(`error ${c.req.method} ${c.req.path}: ${(err as Error)?.stack ?? err}`);
+    void keep(500, "server_error", String((err as Error)?.stack ?? err));
     return c.json({ error: "server_error", message: "Something went wrong on our side." }, 500);
   });
   return app;

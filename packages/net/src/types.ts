@@ -38,6 +38,9 @@ export const LIMITS = {
   leaderboardDefault: 10,
   /** Rows either side of the player in `around=me`. */
   aroundSpan: 2,
+  /** Campaign boards (overall, per world): rows per request (`limit`), and the default. */
+  standingsMax: 100,
+  standingsDefault: 20,
   /** Level cards per page. */
   pageSize: 24,
   /** Outer caps on a spec's shape (levels3's `validate` and its CAPS hold the real rules). */
@@ -49,6 +52,9 @@ export const LIMITS = {
   /** Magic links and one-time auth codes. */
   magicLinkMinutes: 15,
   authCodeMinutes: 5,
+  /** Play statistics: the largest `POST /api/events` body in bytes, and events per batch. */
+  eventBody: 32 * 1024,
+  eventsPerBatch: 100,
 } as const;
 
 /* ------------------------------------------------------------------ errors */
@@ -451,4 +457,236 @@ export interface ModActionsResponse {
 /** `POST /api/mod/recompute`: refresh every live level's hot score. */
 export interface RecomputeResponse {
   updated: number;
+}
+
+/* ------------------------------------------------------------------ campaign boards */
+
+/**
+ * A campaign board over many levels: every campaign level (`overall`) or one world's. Players
+ * rank by stars first (each level counts up to 3, from their best verified run), then by their
+ * total best score, then by who got there first. Stars make every level count the same; score
+ * alone would favour the big levels, and grinding one level over playing them all.
+ */
+export type StandingScope = "overall" | `world:${World}`;
+
+export interface StandingEntry {
+  rank: number;
+  playerId: string;
+  name: string;
+  /** Stars from the player's best verified runs on the board's levels. */
+  stars: number;
+  /** The sum of those runs' scores (breaks ties on stars). */
+  score: number;
+  /** Levels the player has a verified clear on. */
+  levels: number;
+}
+
+/** `GET /api/standings/overall` and `GET /api/standings/world/:world` (`?limit=&around=me`). */
+export interface StandingsResponse {
+  scope: StandingScope;
+  /** The campaign levels the board counts, and the most stars they hold. */
+  levels: number;
+  maxStars: number;
+  /** Players on the board. */
+  total: number;
+  top: StandingEntry[];
+  /** The signed-in player's row (when they're on the board). */
+  me?: StandingEntry;
+  /** With `around=me`: a few rows either side of the player. */
+  around?: StandingEntry[];
+}
+
+/** A campaign level as the boards list it: its world, its English name (the game says it in the player's language), who's on it. */
+export interface StandingLevel {
+  key: LevelKey;
+  world: World;
+  name: string;
+  /** Players on the level's board. */
+  players: number;
+  /** The signed-in player's place on it. */
+  me?: { rank: number; score: number };
+}
+
+/** `GET /api/standings`: every campaign board at a glance, with the signed-in player's places. */
+export interface StandingsIndexResponse {
+  /** In campaign order. */
+  levels: StandingLevel[];
+  worlds: { world: World; levels: number; players: number; me?: { rank: number; stars: number } }[];
+  overall: { levels: number; players: number; me?: { rank: number; stars: number; score: number } };
+}
+
+/* ------------------------------------------------------------------ play statistics */
+
+/**
+ * Anonymous play statistics, sent by the game unless the player switched them off (Settings) or
+ * their browser asks not to be tracked. No account, no address, no cookies: an install is a
+ * random id kept in the game's localStorage, forgotten when statistics are switched off.
+ */
+export type StatPage = "menu" | "galaxy" | "play" | "create" | "hub";
+export const STAT_PAGES: readonly StatPage[] = ["menu", "galaxy", "play", "create", "hub"];
+/** desktop: a mouse or trackpad; tablet: a touch screen at least 600 px on its short side; touch: a smaller touch screen. */
+export type StatDevice = "desktop" | "tablet" | "touch";
+export const STAT_DEVICES: readonly StatDevice[] = ["desktop", "tablet", "touch"];
+/** The browser's family (never its version). */
+export type StatBrowser = "chrome" | "edge" | "firefox" | "safari" | "samsung" | "opera" | "other";
+export const STAT_BROWSERS: readonly StatBrowser[] = ["chrome", "edge", "firefox", "safari", "samsung", "opera", "other"];
+export type StatRenderer = "webgpu" | "webgl" | "none";
+export const STAT_RENDERERS: readonly StatRenderer[] = ["webgpu", "webgl", "none"];
+export type StatPreset = "low" | "medium" | "high" | "ultra" | "custom";
+export const STAT_PRESETS: readonly StatPreset[] = ["low", "medium", "high", "ultra", "custom"];
+/** The window's width in CSS px, bucketed (each id is its bucket's lower edge). */
+export type StatScreen = "0" | "768" | "1024" | "1366" | "1920" | "2560";
+export const STAT_SCREENS: readonly StatScreen[] = ["0", "768", "1024", "1366", "1920", "2560"];
+
+/** `t` is the client's clock (ms) when it happened; the server corrects it by the batch's `at`. */
+export type StatEvent =
+  /** A new session began (nothing for 30 minutes before). */
+  | { k: "session"; t: number }
+  /** Once per session, once the game knows its renderer (or on a page without one). */
+  | { k: "env"; t: number; device: StatDevice; browser: StatBrowser; renderer: StatRenderer; preset: StatPreset; lang: string; screen: StatScreen }
+  | { k: "page"; t: number; page: StatPage }
+  /** The page was hidden or closed, after `secs` on it. */
+  | { k: "leave"; t: number; page: StatPage; secs: number }
+  /** A level started (`c:<file>` or `u:<code>`). */
+  | { k: "start"; t: number; level: string }
+  /** A run ended, after `secs` of game time. */
+  | { k: "finish"; t: number; level: string; passed: boolean; stars: number; secs: number }
+  /** Left a level mid-run. */
+  | { k: "quit"; t: number; level: string; secs: number }
+  /** Started the level again (mid-run, or after the end). */
+  | { k: "restart"; t: number; level: string; secs: number }
+  /** Frames per second over the last half minute or so of a page with a 3D view. */
+  | { k: "fps"; t: number; fps: number; preset: StatPreset; page: StatPage };
+
+export type StatKind = StatEvent["k"];
+
+/** `POST /api/events` (any content type: beacons send text/plain). Answers 204. */
+export interface EventBatch {
+  v: 1;
+  /** Random ids: 16 to 40 of A–Z a–z 0–9 _ -. */
+  install: string;
+  session: string;
+  /** The client's clock when it sent the batch. */
+  at: number;
+  events: StatEvent[];
+}
+
+/* ------------------------------------------------------------------ owner insights (admins) */
+
+export type InsightRange = "24h" | "7d" | "30d" | "90d";
+export const INSIGHT_RANGES: readonly InsightRange[] = ["24h", "7d", "30d", "90d"];
+
+/** A range's time bins: `t` holds each bin's start (ms); every series has one value per bin. */
+export interface InsightBins {
+  range: InsightRange;
+  from: number;
+  to: number;
+  /** A bin's length in ms (an hour, a day…). */
+  bin: number;
+  t: number[];
+}
+
+/** `GET /api/insights/players?range=`. */
+export interface PlayersInsight extends InsightBins {
+  kpi: {
+    /** Installs active in the range; the new ones (first seen in it); the rest came back. */
+    active: number;
+    new: number;
+    returning: number;
+    sessions: number;
+    sessionsPerDay: number;
+    /** Seconds, or null without sessions. */
+    medianSession: number | null;
+    /** Installs active in the last 24 hours, 7 days and 30 days (as of now). */
+    dau: number;
+    wau: number;
+    mau: number;
+  };
+  series: { active: number[]; new: number[]; returning: number[]; sessions: number[] };
+  /** Weekly and monthly actives by day (from the daily roll-ups), when the range is in days. */
+  trend: { t: number[]; wau: number[]; mau: number[] } | null;
+  /**
+   * Day-1 and day-7 return: of the installs first seen on a day, the share seen again exactly one
+   * (seven) days later, over the cohorts of the last `days` days (at least 14).
+   */
+  retention: {
+    days: number;
+    d1: number | null;
+    d7: number | null;
+    cohorts: { day: number; size: number; d1: number | null; d7: number | null }[];
+  };
+}
+
+/** One campaign level in the funnel. */
+export interface FunnelLevel {
+  key: string;
+  world: World;
+  name: string;
+  /** Installs that first started the level in the range; how many of them cleared it, and with 3 stars. */
+  started: number;
+  finished: number;
+  three: number;
+  /** Events in the range. */
+  starts: number;
+  finishes: number;
+  passes: number;
+  quits: number;
+  restarts: number;
+  /** The median game time of a cleared run, in seconds. */
+  medianSecs: number | null;
+}
+
+/** `GET /api/insights/funnel?range=`. */
+export interface FunnelInsight extends InsightBins {
+  levels: FunnelLevel[];
+  /** Community islands, all together. */
+  community: { starts: number; finishes: number; passes: number; quits: number; restarts: number };
+}
+
+export type MixDimension = "device" | "browser" | "renderer" | "preset" | "lang" | "screen";
+export const MIX_DIMENSIONS: readonly MixDimension[] = ["device", "browser", "renderer", "preset", "lang", "screen"];
+/** Frames per second, bucketed: each id is its bucket's lower edge ("lt20" is under 20). */
+export type FpsBucket = "lt20" | "20" | "30" | "45" | "55";
+export const FPS_BUCKETS: readonly FpsBucket[] = ["lt20", "20", "30", "45", "55"];
+
+/** `GET /api/insights/mix?range=`: who plays on what (sessions), and how smoothly (fps samples). */
+export interface MixInsight extends InsightBins {
+  sessions: number;
+  dims: Record<MixDimension, { k: string; n: number }[]>;
+  fps: { preset: string; samples: number; buckets: Record<FpsBucket, number> }[];
+}
+
+export type CommunityMetric =
+  | "player" | "run" | "verified" | "cleared" | "best" | "mismatch" | "publish" | "play" | "like" | "report" | "hide" | "remove";
+export const COMMUNITY_METRICS: readonly CommunityMetric[] = ["player", "run", "verified", "cleared", "best", "mismatch", "publish", "play", "like", "report", "hide", "remove"];
+
+/** `GET /api/insights/community?range=`. */
+export interface CommunityInsight extends InsightBins {
+  series: Record<CommunityMetric, number[]>;
+  totals: Record<CommunityMetric, number>;
+  /** As things stand now. */
+  now: { players: number; linked: number; islandsLive: number; islandsHidden: number; openReports: number; boardRuns: number };
+}
+
+export interface RouteStat {
+  route: string;
+  n: number;
+  n4: number;
+  n5: number;
+  /** Milliseconds (estimated from latency buckets), or null without requests. */
+  p50: number | null;
+  p95: number | null;
+}
+
+/** `GET /api/insights/health?range=`. */
+export interface HealthInsight extends InsightBins {
+  series: { n: number[]; n4: number[]; n5: number[]; p50: (number | null)[]; p95: (number | null)[] };
+  totals: Omit<RouteStat, "route">;
+  routes: RouteStat[];
+  db: { bytes: number; freeBytes: number; tables: { name: string; rows: number }[] };
+  server: { startedAt: number; uptimeSec: number; simVersion: string; rules: string; version: string; runtime: string };
+  /** The latest server errors (5xx), newest first. */
+  errors: { at: number; route: string; status: number; code: string; message: string }[];
+  /** Refusals (4xx) in the range, by error code. */
+  codes: { code: string; n: number }[];
 }

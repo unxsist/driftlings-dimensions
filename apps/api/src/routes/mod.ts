@@ -5,6 +5,7 @@ import { sql, type Stmt } from "../db";
 import { needAdmin } from "../guards";
 import { badRequest, notFound, readJson, str } from "../http";
 import { LEVEL_SELECT, cardOf, codeParam, levelByCode, recomputeHot, type LevelWithAuthor } from "../levelStore";
+import { forgetStandings } from "../standings";
 
 /** Moderation, for admins: the queue, level and player actions, the log. */
 export const mod = new Hono<AppEnv>();
@@ -68,6 +69,7 @@ mod.post("/api/mod/levels/:code", async (c) => {
     review: [sql("UPDATE levels SET reviewed = 1, updated_at = ? WHERE code = ?", now, code)],
   };
   await ctx.db.batch([...steps[action], logAction(admin.id, action, "level", code, note, now)]);
+  if (action === "remove" && row.status !== "removed") ctx.metrics.count("remove", "", now);
   const out: ModResponse = { ok: true };
   return c.json(out);
 });
@@ -85,6 +87,7 @@ mod.post("/api/mod/players/:id", async (c) => {
   if (!target) notFound("That player");
   const now = ctx.now();
   await ctx.db.batch([sql("UPDATE players SET banned = ? WHERE id = ?", action === "ban" ? 1 : 0, id), logAction(admin.id, action, "player", id, note, now)]);
+  forgetStandings(ctx);
   const out: ModResponse = { ok: true };
   return c.json(out);
 });

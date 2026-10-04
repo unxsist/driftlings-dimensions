@@ -6,6 +6,7 @@ import type { PreparedLevel, Replay, Verdict } from "../game";
 import { needActive, rate } from "../guards";
 import { fail, int, notFound, obj, readJson, str, version } from "../http";
 import { recordPlay, resolveKey } from "../levelStore";
+import { forgetStandings } from "../standings";
 
 /** Verified runs, per-level leaderboards, and replays to watch. */
 export const runs = new Hono<AppEnv>();
@@ -49,6 +50,7 @@ export async function verifyRun(ctx: Ctx, o: { levelKey: string; prepared: Prepa
   const c = o.claimed;
   if (c.saved !== verdict.saved || c.score !== verdict.score || c.ticks !== verdict.ticks) {
     const actual = { saved: verdict.saved, score: verdict.score, ticks: verdict.ticks, hash: verdict.hash };
+    ctx.metrics.count("mismatch", "", ctx.now());
     await ctx.db.run(
       "INSERT INTO run_mismatches (player_id, level_key, claimed, actual, sim_version, fingerprint, replay, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
       o.playerId, o.levelKey, JSON.stringify(c), JSON.stringify(actual), ctx.game.simVersion, o.prepared.fingerprint, o.replay, ctx.now(),
@@ -132,12 +134,17 @@ runs.post("/api/runs", async (c) => {
   sameSim(ctx, simVersion);
   const level = await resolveKey(ctx, levelKey, player);
   if (fingerprint !== level.prepared.fingerprint) fail(409, "level_mismatch", "Your copy of this level differs from the server's: reload to get the latest.");
+  ctx.metrics.count("run", "", ctx.now());
   const { verdict } = await verifyRun(ctx, { levelKey: level.key, prepared: level.prepared, replay: replayText, claimed, playerId: player.id });
+  ctx.metrics.count("verified", "", ctx.now());
+  if (verdict.passed) ctx.metrics.count("cleared", "", ctx.now());
 
   let improved = false;
   if (verdict.passed) {
     const [res] = await ctx.db.batch([saveBest(ctx, level.key, player.id, level.prepared.fingerprint, replayText, verdict)]);
     improved = (res?.changes ?? 0) > 0;
+    if (improved) ctx.metrics.count("best", "", ctx.now());
+    if (improved && !level.row) forgetStandings(ctx);
   }
   if (level.row) await recordPlay(ctx, player.id, level.row.code, verdict.passed);
   const best = await myBest(ctx, level.key, level.prepared.fingerprint, player.id);

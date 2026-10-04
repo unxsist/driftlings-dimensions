@@ -25,6 +25,8 @@ export interface Config {
   trustProxy: boolean | string;
   google: OAuthClient | null;
   discord: OAuthClient | null;
+  /** This server's build, as the deploy names it (`APP_VERSION`, e.g. a commit hash), for the insights page. */
+  version: string;
 }
 
 export type Env = Record<string, string | undefined>;
@@ -55,6 +57,7 @@ export function loadConfig(env: Env): Config {
     trustProxy: trustProxyOf(env.TRUST_PROXY),
     google: client(env, "GOOGLE"),
     discord: client(env, "DISCORD"),
+    version: env.APP_VERSION?.trim() || "dev",
   };
 }
 

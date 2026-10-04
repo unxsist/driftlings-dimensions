@@ -103,12 +103,17 @@ export interface Access {
   /** Skill colours chosen to stay distinct for colour-blind players. */
   colorSafe: boolean;
 }
+export interface Privacy {
+  /** Send anonymous play statistics (net/telemetry.ts); never while the browser asks not to be tracked. */
+  shareStats: boolean;
+}
 export interface Settings {
   graphics: Graphics;
   audio: Audio;
   controls: Controls;
   gameplay: Gameplay;
   access: Access;
+  privacy: Privacy;
 }
 
 export const PRESETS: Record<Exclude<Preset, "custom">, Look> = {
@@ -132,6 +137,7 @@ export const DEFAULTS: Settings = {
   controls: { camera: { ...DEFAULT_PREFS }, keys: { ...DEFAULT_KEYS } },
   gameplay: { aimSlowmo: true, showDefaults: true, hints: true, autoPause: true, fastStart: false, pathHints: "subtle", language: detectLocale() },
   access: { uiScale: 1, reduceMotion: false, screenShake: true, highContrast: false, colorSafe: false },
+  privacy: { shareStats: true },
 };
 
 const KEY = SAVE_PREFIX + "settings";

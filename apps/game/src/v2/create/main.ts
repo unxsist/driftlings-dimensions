@@ -11,7 +11,7 @@ import { themeOf } from "../world/theme";
 import { PlayControls } from "../play/controls";
 import { loadFonts } from "../ui/kit";
 import type { WorldDef } from "../world/worldDefs";
-import { initNet } from "../net";
+import { initNet, startTelemetry } from "../net";
 import { landmarksOf } from "../world/village";
 import { warmUp } from "../gfx/warmUp";
 import { t } from "../i18n";
@@ -42,6 +42,7 @@ import { edgePoints, pointAlong } from "./geometry";
  */
 loadFonts();
 void initNet();
+startTelemetry("create");
 const q = new URLSearchParams(location.search);
 const load = loading({ gpu: 1, models: 3, level: 2, world: 3, shaders: 2 });
 

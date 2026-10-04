@@ -51,6 +51,8 @@ export interface AttachOptions {
   driftlings?: Promise<SimDriftlings> | SimDriftlings;
   /** A run has finished (before the results card shows). */
   onFinish?(result: RunResult): void;
+  /** The level started: the first time (`was` null), or again, with how the run before it stood. */
+  onStart?(was: { ticks: number; finished: boolean } | null): void;
   /** The player leaves: the galaxy (campaign, community) or back to editing (test). */
   onExit(): void;
   /** The results card is up: `slot` is an empty place on it for the run's ranking. */

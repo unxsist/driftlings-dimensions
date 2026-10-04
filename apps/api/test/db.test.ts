@@ -13,10 +13,11 @@ import { normaliseCode } from "../src/crypto";
 describe("database", () => {
   it("applies migrations once", async () => {
     const db = sqliteDb(":memory:");
-    expect(await migrate(db, readMigrations())).toEqual(["0001_init.sql"]);
+    expect(await migrate(db, readMigrations())).toEqual(["0001_init.sql", "0002_insights.sql"]);
     expect(await migrate(db, readMigrations())).toEqual([]);
     const tables = (await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")).map((r) => r.name);
-    for (const t of ["players", "sessions", "identities", "magic_links", "oauth_states", "auth_codes", "levels", "levels_fts", "likes", "plays", "best_scores", "reports", "mod_actions", "run_mismatches", "quotas"]) expect(tables).toContain(t);
+    for (const t of ["players", "sessions", "identities", "magic_links", "oauth_states", "auth_codes", "levels", "levels_fts", "likes", "plays", "best_scores", "reports", "mod_actions", "run_mismatches", "quotas",
+      "tm_installs", "tm_sessions", "tm_events", "tm_progress", "stat_hourly", "stat_daily", "api_minutes", "api_hours", "api_errors"]) expect(tables).toContain(t);
   });
 
   it("rolls back a failed migration", async () => {

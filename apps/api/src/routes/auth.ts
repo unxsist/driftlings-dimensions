@@ -21,6 +21,7 @@ auth.post("/api/auth/anon", async (c) => {
   const ctx = c.get("ctx");
   await rate(c, "anon", await ipHash(c));
   const row = await createPlayer(ctx);
+  ctx.metrics.count("player", "", ctx.now());
   const body: AnonResponse = { token: await createSession(ctx, row.id), player: await playerView(ctx, row) };
   return c.json(body, 201);
 });

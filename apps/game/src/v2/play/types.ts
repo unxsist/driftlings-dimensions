@@ -3,14 +3,17 @@ import type { Generated } from "@driftlings/levels3";
 import type { World } from "../world/world";
 import type { SimDriftlings } from "../actors/simDriftlings";
 import type { PlayControls } from "./controls";
+import type { Target } from "./aim";
 
 /**
  * How a level is being played:
  * - `campaign`: progress is recorded, the results offer the next level.
  * - `community`: someone's shared level; no campaign progress, no "next".
  * - `test`: the editor's play-test; the results lead back to editing, and keep the run.
+ * - `prologue`: the first lesson (teach/coach.ts), before the campaign; nothing is recorded, and its
+ *   coach says what comes next instead of a results card.
  */
-export type PlayMode = "campaign" | "community" | "test";
+export type PlayMode = "campaign" | "community" | "test" | "prologue";
 
 /** A finished run, with what's needed to replay (and verify) it. */
 export interface RunResult {
@@ -47,6 +50,14 @@ export interface AttachOptions {
   seed?: number;
   /** Show the intro card and hold the Driftlings until it's closed (default true). */
   intro?: boolean;
+  /**
+   * The calm start (play/readyStart.ts): the Driftlings wait at the portal until they're let out,
+   * if the player's setting says so (default: yes, except in headless scripts); `"always"`
+   * whatever the setting (the first lesson).
+   */
+  calm?: boolean | "always";
+  /** A client playback rate under the speed button (the first lesson walks slower); the sim stays at 60 Hz. */
+  pace?: number;
   /** The Driftlings' models, if they're already loading (else `/assets/driftling.glb`). */
   driftlings?: Promise<SimDriftlings> | SimDriftlings;
   /** A run has finished (before the results card shows). */
@@ -72,4 +83,28 @@ export interface PlayHandle {
   /** Start over and play the level's own solution. */
   solve(): void;
   readonly sim: PathSim;
+}
+
+/**
+ * A layer that teaches over a session (the first lesson's coach, teach/coach.ts). The session asks
+ * it before a click acts or the Driftlings are let out, runs it each frame, and lets it take over
+ * the finish.
+ */
+export interface SessionCoach {
+  /** The coach holds the game still (the lesson's gentle pause): no ticks run. */
+  readonly holding: boolean;
+  /** The junction it holds open (its arrows out, as if the pointer were near; -1: none). */
+  readonly junction: number;
+  /** The arrow it lights up ("node:edge"; "": none). */
+  readonly hotArrow: string;
+  /** May this click go ahead? (false: the coach says why). */
+  allow(t: Target): boolean;
+  /** May the Driftlings be let out now? */
+  mayLetOut(): boolean;
+  /** They've been let out. */
+  letOut(): void;
+  frame(now: number, dt: number): void;
+  /** The level is over: true when the coach shows what comes next (no results card). */
+  finish(r: RunResult): boolean;
+  dispose(): void;
 }

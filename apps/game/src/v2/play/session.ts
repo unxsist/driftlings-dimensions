@@ -33,8 +33,9 @@ import { Teacher } from "../teach/teacher";
 import { SimEvents, type EventStage } from "./simEvents";
 import { markers, syncHud, type HudSource } from "./hudFrame";
 import { mountHud, unmountHud } from "./hud";
+import { ReadyStart, type ReadyHost } from "./readyStart";
 import type { PlayControls } from "./controls";
-import type { AttachOptions, PlayHandle, PlayMode, RunResult } from "./types";
+import type { AttachOptions, PlayHandle, PlayMode, RunResult, SessionCoach } from "./types";
 
 const Q = 1024;
 const DT = 1 / 60;
@@ -47,7 +48,7 @@ const REWINDS = 3, REWIND_TICKS = 5 * 60;
  * away again (the world, its terrain back as baked, and the camera stay), so the editor can play
  * a level in place and go back to editing.
  */
-export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
+export class PlaySession implements AimHost, CardHost, HudSource, EventStage, ReadyHost {
   /** Put a level in play on this world. */
   static async attach(o: AttachOptions): Promise<PlayHandle & { readonly debug: PlaySession }> {
     const s = new PlaySession(o);
@@ -85,6 +86,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   private onStart: AttachOptions["onStart"];
   private onResults: AttachOptions["onResults"];
   private onExit: AttachOptions["onExit"];
+  private calmOpt: boolean | "always";
 
   driftlings!: SimDriftlings;
   /** Where the drawn island is solid, carves and all (terrain/groundProbe.ts). */
@@ -110,6 +112,10 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   aim!: Aim;
   /** The teaching demos: the intro card's live window, "How it works". */
   teacher!: Teacher;
+  /** The calm start's button and tags (the Driftlings wait at the portal until let out). */
+  ready!: ReadyStart;
+  /** A layer that teaches over the session (the first lesson's coach), if any. */
+  coach: SessionCoach | null = null;
   readonly cards: Cards;
   readonly events: SimEvents;
 
@@ -121,7 +127,14 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   autoQueue: Input[] | null = null;
   acc = 0;
   speed = 1;
+  /** A client playback rate under the speed (the first lesson walks slower); the sim stays at 60 Hz. */
+  pace = 1;
   paused = false;
+  /**
+   * The calm start: the Driftlings wait at the portal until the player lets them out. The sim
+   * hasn't run a tick; what's planned meanwhile goes in as inputs at tick 0 (settled at once).
+   */
+  waiting = false;
   nukeArmed = false;
   selected: Skill | null = null;
   selectedAt = 0;
@@ -164,6 +177,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     this.onStart = o.onStart;
     this.onResults = o.onResults;
     this.onExit = o.onExit;
+    this.calmOpt = o.calm ?? !navigator.webdriver;
+    this.pace = o.pace ?? 1;
     this.cards = new Cards(this);
     this.events = new SimEvents(this);
   }
@@ -174,6 +189,22 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
 
   get settingsShown() {
     return !!this.cards.settingsOpen;
+  }
+
+  // ─── What the calm start reads (play/readyStart.ts) ─────────────────────────
+  get portalAt() {
+    return this.entrance.core;
+  }
+  get homeAt() {
+    return this.homes[0]?.tree.hub ?? null;
+  }
+  get driftlingCount() {
+    return this.level.driftlings;
+  }
+
+  /** Nothing's running: paused, waiting to be let out, or held by the lesson. */
+  get still() {
+    return this.paused || this.waiting || !!this.coach?.holding;
   }
 
   private async build(o: AttachOptions) {
@@ -233,6 +264,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
       onMap: () => this.exit(),
       onSkillInfo: (s) => this.watchHow(s),
     });
+    this.ready = new ReadyStart(this);
     const signal = this.listening.signal;
     this.aim = new Aim(this, signal);
     this.listenToKeys(signal);
@@ -286,7 +318,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
       if (this.spaceDown && this.aim.drag && this.aim.drag.moved > 6) this.spaceDragged = true;
     }, { signal });
     addEventListener("blur", () => {
-      if (settings().gameplay.autoPause && !this.sim.finished && !this.paused && !this.cards.holding) this.cards.showPause();
+      if (settings().gameplay.autoPause && !this.sim.finished && !this.paused && !this.waiting && !this.cards.holding) this.cards.showPause();
     }, { signal });
   }
 
@@ -336,6 +368,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     // baked: meshing it all again would only cost a hitch.)
     if (!world.terrain.shows(this.fieldBytes)) void world.terrain.reload(this.fieldBytes.slice());
     hud.setup({ world: worldName(spec.world), name: this.levelName(), driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !this.introShown && this.wantIntro ? undefined : this.levelHint() });
+    this.waiting = this.calmOpt === "always" || (this.calmOpt && settings().gameplay.startLevels === "ready");
+    this.ready.show(this.waiting);
     this.offerHow(retry > 600);
     this.selected = hud.skills[0] ?? null;
     this.selectedAt = performance.now();
@@ -343,20 +377,39 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     if (!this.introShown && this.wantIntro) {
       this.introShown = true;
       this.cards.showIntro();
+      this.ready.dressIntro(this.waiting);
     }
+  }
+
+  /**
+   * "Let them out": the calm start ends and the level's first tick runs (the button, the play or
+   * speed control, or Space). Signposts planted while they waited are already standing.
+   */
+  letOut() {
+    if (!this.waiting || this.sim.finished || this.coach?.mayLetOut() === false) return;
+    this.waiting = false;
+    this.acc = 0;
+    this.entrance.spawn();
+    audio.sfx("unpause");
+    // The level's hint again, if nothing was planned yet (it faded while they waited).
+    const hint = this.levelHint();
+    if (!this.inputs.length && hint && settings().gameplay.hints && !this.coach) this.hud.hint(hint, 11000);
+    this.ready.done(!this.coach);
+    this.coach?.letOut();
   }
 
   /** The level's name: a campaign level's in the player's language, a community island's as its maker wrote it. */
   private levelName(): string {
-    return this.mode === "campaign" ? levelTitle(this.key) : this.level.name;
+    return this.mode === "campaign" ? levelTitle(this.key) : this.mode === "prologue" ? t("prologue.name") : this.level.name;
   }
   private levelHint(): string | undefined {
-    return this.mode === "campaign" ? levelHintOf(this.key, this.level.hint) : this.level.hint;
+    return this.mode === "campaign" ? levelHintOf(this.key, this.level.hint) : this.mode === "prologue" ? undefined : this.level.hint;
   }
 
   /** Start over and let the level's own solution play. */
   solve() {
     this.start();
+    this.letOut();
     this.autoQueue = runPlan(this.gen.compiled, this.spec.solution ?? [], this.seed).inputs;
   }
 
@@ -396,11 +449,13 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   }
 
   togglePause() {
+    if (this.waiting) return this.letOut();
     this.paused = !this.paused;
     audio.sfx(this.paused ? "pause" : "unpause");
   }
 
   cycleSpeed() {
+    if (this.waiting) return this.letOut();
     this.speed = this.speed === 1 ? 2 : this.speed === 2 ? 4 : 1;
     audio.sfx("uiClick", { pitch: this.speed / 2 + 0.5 });
   }
@@ -408,10 +463,15 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   send(inp: Input) {
     this.sim.push(inp);
     this.inputs.push(inp);
+    // Planned while nothing runs (waiting to be let out, paused, held by the lesson): it takes
+    // effect now, as the next tick would have it first thing, so a signpost stands at once and a
+    // skill given shows on its Driftling. (Pause and plan.)
+    if (this.still) this.events.handle(this.sim.settle());
   }
 
   nuke() {
     if (this.sim.nuked) return;
+    if (this.waiting) return this.hud.hint(t("ready.notYet"), 1600);
     if (!this.nukeArmed) {
       this.nukeArmed = true;
       this.hud.hint(t("play.nukeAgain"), 1800);
@@ -429,7 +489,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
 
   /** Do what a click on this target does. */
   act(t: Target) {
-    if (!t) return;
+    if (!t || this.coach?.allow(t) === false) return;
     const { sim, selected } = this;
     if (t.kind === "marker") {
       const m = this.markers.marks[t.i];
@@ -477,6 +537,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
    * line saying so). Never more than that: it's there, not in the way.
    */
   offerHow(retried: boolean) {
+    // (The first lesson's coach does the teaching there.)
+    if (this.mode === "prologue") return this.hud.setHow(null);
     const items = (this.freshLessons.length ? this.freshLessons : retried ? this.lessons.slice(-2).reverse() : []).slice(0, 3);
     const badge = (l: Lesson) => l.skill
       ? `<span class="hb sp-disc" style="--disc:${disc(skillFelt(l.skill))}" title="${l.name}">${skillIcon(l.skill)}</span>`
@@ -538,6 +600,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     };
     const result = this.result;
     this.onFinish?.(this.result);
+    if (this.coach?.finish(result)) return;
     const names = levelNames(), at = names.indexOf(this.key);
     const next = campaign && sc.passed && at >= 0 && names[at + 1] ? () => this.goToLevel(at + 1) : undefined;
     this.later(() => {
@@ -567,14 +630,14 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     if (!this.attached) return;
     const { world, driftlings, aim } = this;
     const t = now / 1000;
-    if (!this.paused && !this.cards.holding && !this.sim.finished) {
+    if (!this.paused && !this.waiting && !this.coach?.holding && !this.cards.holding && !this.sim.finished) {
       if (aim.hovered !== this.hoverWho) {
         this.hoverWho = aim.hovered;
         this.hoverSince = now;
       }
       const aiming = settings().gameplay.aimSlowmo && !!this.selected && aim.hovered >= 0 && now - this.hoverSince > 250 && this.sim.canAssign(aim.hovered, this.selected);
       this.focus += ((aiming ? 0.7 : 1) - this.focus) * Math.min(1, dt * 5);
-      this.acc += dt * this.speed * this.focus;
+      this.acc += dt * this.speed * this.focus * this.pace;
       let steps = 0;
       while (this.acc >= DT && steps < 16) {
         this.acc -= DT;
@@ -604,7 +667,9 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     const { sim, arrows, selected } = this;
     const armedForJunctions = selected === "guide" && (sim.left("guide") > 0 || arrows.junctions.some((n) => sim.posts[n]! >= 0 || sim.guideAt(n) >= 0));
     const target = aim.target;
-    arrows.update(sim, dt, aim.nearJunction, armedForJunctions && !sim.finished, target?.kind === "arrow" ? `${target.node}:${target.edge}` : "");
+    // (The first lesson's coach can hold a junction's arrows open, and light the one to pick.)
+    const near = aim.nearJunction >= 0 ? aim.nearJunction : (this.coach?.junction ?? -1);
+    arrows.update(sim, dt, near, armedForJunctions && !sim.finished, target?.kind === "arrow" ? `${target.node}:${target.edge}` : (this.coach?.hotArrow ?? ""));
     this.paths(dt, t, target);
     world.update(t, dt, driftlings.positions(), aim.mouse);
     this.entrance.update(t, dt, world.rig.camera.position);
@@ -614,6 +679,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     // Lantern-bearers light their surroundings (and any spirit glass they near).
     world.setLanterns(driftlings.lanternSpots(this.view));
     syncHud(this, dragging);
+    this.ready.frame();
+    this.coach?.frame(now, dt);
     // The first frame also draws the warm-up set (shown just for this render).
     const unwarm = this.warmSet.length ? warmUp(world.scene, this.warmSet.splice(0)) : null;
     // A demo window open in a card: its picture is drawn first, then set into the game's.
@@ -633,6 +700,9 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     for (const id of this.timers) clearTimeout(id);
     this.timers.clear();
     this.cards.closeAll();
+    this.coach?.dispose();
+    this.coach = null;
+    this.ready.dispose();
     controls.onGesture = null;
     controls.cam.follow = null;
     controls.cam.cancelDrag();

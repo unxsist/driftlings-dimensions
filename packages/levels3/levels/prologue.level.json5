@@ -1,0 +1,45 @@
+// Hello, Driftling: the first lesson (apps/game/src/v2/teach/coach.ts), played before the campaign
+// and not part of it. Two Driftlings walk a short path from the portal; at the fork the default way
+// leads to a cliff, and the coach holds the game before the first gets there to ask for a signpost
+// pointing home. The first to reach the signpost stands there as its guide and sends the other
+// home; once that one is past the fork, the coach asks to let the guide go, and it follows.
+// (A level ends when only guides are left standing, so the guide must go before the other is home.)
+{
+  format: 2,
+  id: 'v3-prologue',
+  name: 'Hello, Driftling',
+  world: 'meadow',
+  driftlings: 2,
+  quota: 2,
+  release: 2.5,
+  time: 600,
+  par: 60,
+  stars: [4000, 5000],
+  skills: { guide: 1 },
+  nodes: {
+    start: { at: [8, 17], h: 0, entrance: true },
+    fork: { at: [17, 17], h: 0 },
+    lip: { at: [21.5, 10.5], h: 0 },
+    sky: { at: [23, 8], h: -9, void: true },
+    home: { at: [26.5, 20.5], h: 0.4, exit: true },
+  },
+  edges: [
+    { from: 'start', to: 'fork', via: [[12.5, 16.4]] },
+    { from: 'fork', to: 'lip', via: [[19.6, 13.6]] },
+    { from: 'lip', to: 'sky', kind: 'drop' },
+    { from: 'fork', to: 'home', via: [[21.8, 20.4]] },
+  ],
+  defaults: [
+    { node: 'fork', from: 'start', to: 'lip' },
+    { node: 'fork', from: 'home', to: 'lip' },
+  ],
+  lands: [{ at: [12, 22], r: 3.5, h: 0.2 }, { at: [21, 24.5], r: 3, h: 0.3 }],
+  decor: { bigTrees: [[11, 11, 6]], tod: 0.5 },
+  weather: { tod: 0.5, haze: 0.5 },
+  // The whole islet in view: the portal on the left, the fork, the cliff edge and home.
+  view: { yaw: 0.35, pitch: 0.06, zoom: 0.3, focus: [17, 16.5] },
+  solution: [
+    { driftling: 0, post: 'fork', point: 'home' },
+    { driftling: 0, release: true, after: { tick: 900 } },
+  ],
+}

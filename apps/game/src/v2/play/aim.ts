@@ -51,6 +51,8 @@ export class Aim {
   touchMode = false;
   /** On a touch screen, the junction a tap opened stays open for the next tap (-1: none). */
   touchJunction = -1;
+  /** A junction held open whatever the pointer does (the first lesson's coach; -1: none). */
+  holdJunction = -1;
   /** A pointer held down (a drag, once it has moved). */
   drag: { x: number; y: number; moved: number; button: number } | null = null;
   private pressed: Target = null;
@@ -132,7 +134,7 @@ export class Aim {
     const dragging = !!this.drag && this.drag.moved > 6;
     // A finger only aims while it's down; a mouse aims wherever it hovers.
     if (this.touchMode && !this.drag) {
-      this.nearJunction = this.h.selected === "guide" ? this.touchJunction : -1;
+      this.nearJunction = this.h.selected === "guide" ? (this.holdJunction >= 0 ? this.holdJunction : this.touchJunction) : -1;
       this.hoverJunction = this.nearJunction;
       this.target = null;
     } else this.aim(dragging);
@@ -160,7 +162,7 @@ export class Aim {
   /** What would a click do? Junction arrows first (with the guide in hand), then a driftling. */
   private aim(dragging: boolean) {
     const selected = this.h.selected;
-    this.nearJunction = selected === "guide" && !dragging ? (this.touchMode ? this.touchJunction : this.junctionNearMouse()) : -1;
+    this.nearJunction = selected === "guide" && !dragging ? (this.holdJunction >= 0 ? this.holdJunction : this.touchMode ? this.touchJunction : this.junctionNearMouse()) : -1;
     this.hoverJunction = this.nearJunction >= 0 ? this.nearJunction : !dragging && !this.touchMode ? this.junctionNearMouse(0.6) : -1;
     this.target = null;
     if (dragging || this.h.settingsShown) return;

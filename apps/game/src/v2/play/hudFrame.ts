@@ -21,6 +21,8 @@ export interface HudSource {
   /** When the skill in hand was picked (ms): its how-to shows for a moment. */
   readonly selectedAt: number;
   readonly paused: boolean;
+  /** Nothing's running (paused, waiting to be let out, or held by the lesson): the play button shows. */
+  readonly still: boolean;
   readonly speed: number;
   readonly nukeArmed: boolean;
   readonly rewindsLeft: number;
@@ -104,6 +106,6 @@ export function syncHud(s: HudSource, dragging: boolean) {
   for (const k of hud.skills) left[k] = sim.left(k);
   hud.update({
     saved: sim.stats.saved, lost: sim.stats.dead, out: sim.stats.spawned, total: level.driftlings, quota: level.saveQuota,
-    timeLeft: level.timeLimit - sim.tick, par: level.parTime, elapsed: sim.tick, skills: left, selected, paused: s.paused, speed: s.speed, nukeArmed: s.nukeArmed, rewinds: s.rewindsLeft, rate: sim.rate,
+    timeLeft: level.timeLimit - sim.tick, par: level.parTime, elapsed: sim.tick, skills: left, selected, paused: s.still, speed: s.speed, nukeArmed: s.nukeArmed, rewinds: s.rewindsLeft, rate: sim.rate,
   });
 }

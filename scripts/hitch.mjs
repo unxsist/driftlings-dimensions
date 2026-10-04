@@ -36,6 +36,11 @@ const page = await ctx.newPage();
 await page.goto(`${process.env.BASE ?? "http://localhost:5173"}/play.html?level=${level}${extra ? `&${extra}` : ""}`);
 await page.waitForFunction(() => window.__v2 && window.__v2.sim && window.__perf && window.__perf().load.total > 0, null, { timeout: 180000 });
 await page.waitForTimeout(3000);
+// A level that waits at the portal (the calm start: ?calm, or the first lesson's ?prologue) is let out first.
+await page.evaluate(() => {
+  window.__coach?.jump("letout");
+  window.__v2.letOut?.();
+});
 
 /** Run `js` in the page, then report the longest frame in the following `ms`. */
 async function around(label, js, ms = 1200) {

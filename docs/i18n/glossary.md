@@ -147,6 +147,11 @@ same way. English is the source (`apps/game/src/v2/i18n/en.ts`); the translation
 | Privacy (settings plaque) | Privacy | Confidentialité | Datenschutz |
 | anonymous play statistics | anonieme speelstatistieken | statistiques de jeu anonymes | anonyme Spielstatistiken |
 | pinch (to zoom) | knijpen | pincer | mit zwei Fingern |
+| Let them out (the calm start's button) | Laat ze gaan | Laisse-les sortir | Lass sie raus |
+| Start levels: when I'm ready · straight away | Levels beginnen: als ik zover ben · meteen | Début des niveaux : à mon signal · tout de suite | Levels starten: wenn ich so weit bin · sofort |
+| first lesson (the islet before the campaign) | eerste les | première leçon | Erste Lektion |
+| Hello, Driftling (the first lesson's islet) | Hallo, Driftling | Bonjour, Driftling | Hallo, Driftling |
+| Skip the lesson | Les overslaan | Passer la leçon | Lektion überspringen |
 
 The languages are always listed by their own names, whatever the game speaks: English,
 Nederlands, Français, Deutsch (no flags).

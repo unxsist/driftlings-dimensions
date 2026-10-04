@@ -3,6 +3,7 @@ import type { Skill } from "@driftlings/pathsim";
 import { ICONS, disc, hungLantern, kitIcon, loadFonts, plain, rig, skillFeltFor, type FeltColor, type KitIcon } from "./kit";
 import { DEFAULTS, DEFAULT_KEYS, PRESETS, saveSettings, settings, type Action, type Preset, type Settings } from "./settings";
 import { LOCALES, LOCALE_NAMES, locale, num, onLocale, pct as percent, t } from "../i18n";
+import { PROLOGUE_URL } from "../teach/prologue";
 import { browserSaysNo } from "../net/telemetry";
 
 type Tab = "graphics" | "audio" | "controls" | "gameplay" | "access" | "account";
@@ -229,12 +230,14 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
         return `<div class="cols">
           <div class="col">
             ${head(ICONS.leaf, t("settings.p.play"))}
+            ${grow(ICONS.driftling, t("settings.p.start"), seg("gameplay.startLevels", [["ready", t("settings.p.start.ready")], ["now", t("settings.p.start.now")]], p.startLevels), t("settings.p.startSub"))}
             ${trow(ICONS.eye, t("settings.p.slowmo"), "gameplay.aimSlowmo", p.aimSlowmo, t("settings.p.slowmoSub"))}
             ${grow(ICONS.map, t("settings.p.pathHints"), seg("gameplay.pathHints", (["full", "subtle", "off"] as const).map((k) => [k, t(`settings.p.pathHints.${k}`)] as [string, string]), p.pathHints), t("settings.p.pathHintsSub"))}
             ${trow(ICONS.map, t("settings.p.defaults"), "gameplay.showDefaults", p.showDefaults, t("settings.p.defaultsSub"))}
             ${trow(ICONS.book, t("settings.p.tips"), "gameplay.hints", p.hints, t("settings.p.tipsSub"))}
             ${trow(ICONS.pause, t("settings.p.away"), "gameplay.autoPause", p.autoPause, t("settings.p.awaySub"))}
             ${trow(ICONS.ff, t("settings.p.fast"), "gameplay.fastStart", p.fastStart)}
+            ${grow(ICONS.book, t("settings.p.lesson"), `<div class="sg"><button class="sp-pill sky" data-lesson>${t("settings.p.lessonGo")}</button></div>`, t("settings.p.lessonSub"))}
           </div>
           <div class="col">
             ${head(ICONS.voice, t("settings.p.language"))}
@@ -428,6 +431,12 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       listening = b.dataset.key as Action;
       render();
     }));
+    // The first lesson again (it plays on its own page; the settings as they are now are kept).
+    const lesson = root.querySelector<HTMLButtonElement>("[data-lesson]");
+    if (lesson) lesson.onclick = () => {
+      close(true);
+      location.href = PROLOGUE_URL;
+    };
     const rk = root.querySelector<HTMLButtonElement>("[data-resetkeys]");
     if (rk) rk.onclick = () => {
       draft.controls.keys = { ...DEFAULT_KEYS };

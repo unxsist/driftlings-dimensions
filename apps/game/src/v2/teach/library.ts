@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { allLessons, seen, type Lesson } from "./demos";
 import { DemoWindow, entryOf } from "./demoWindow";
 import type { Teacher } from "./teacher";
+import { PROLOGUE_URL } from "./prologue";
 
 /**
  * "How it works": a felt card listing every skill and mechanic, those met so far with their live
@@ -41,7 +42,7 @@ export function openLibrary(o: {
         <p class="lib-text"></p>
       </div>
     </div>
-    <div class="actions"><button class="sp-pill gold glow c-back">${kitIcon("back", "bi")} ${t("lib.back")}</button></div>`;
+    <div class="actions"><button class="sp-pill sky c-lesson">${kitIcon("book", "bi")} ${t("lib.lesson")}</button><button class="sp-pill gold glow c-back">${kitIcon("back", "bi")} ${t("lib.back")}</button></div>`;
   const wrap = hudCard("library", t("lib.title"), body);
   const slot = wrap.querySelector(".demo-slot") as HTMLElement;
   const name = wrap.querySelector(".lib-name") as HTMLElement, text = wrap.querySelector(".lib-text") as HTMLElement;
@@ -109,6 +110,8 @@ export function openLibrary(o: {
   };
   addEventListener("keydown", onKey, true);
   (wrap.querySelector(".c-back") as HTMLButtonElement).onclick = close;
+  // The first lesson again (its own page: the level in play is left).
+  (wrap.querySelector(".c-lesson") as HTMLButtonElement).onclick = () => (location.href = PROLOGUE_URL);
   wrap.addEventListener("pointerdown", (e) => e.target === wrap && close());
 
   const start = Math.max(0, lessons.findIndex((l) => l.thing === o.at && unlocked(l)));

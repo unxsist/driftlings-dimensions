@@ -6,6 +6,7 @@ import { GlowParticles } from "../world/particles";
 import { settings } from "../ui/settings";
 import type { Glimmer } from "./glimmer";
 import { besidePath, wv, type Ground } from "./spots";
+import type { AirPaths } from "./airPaths";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -29,11 +30,13 @@ export class Updrafts {
   private life: Float32Array;
   private perDraft: number;
 
-  constructor(level: PathLevel, private glimmer: Glimmer, ground: Ground) {
+  constructor(level: PathLevel, private glimmer: Glimmer, ground: Ground, air: AirPaths | null = null) {
     const mat = this.windMat();
     for (const E of level.edges) {
       if (E.kind !== "updraft") continue;
-      const all = E.pts.map((p) => wv(p)), a = all[0]!;
+      // Along the line the riders are drawn on (path/airPaths.ts: up the column, then over).
+      const line = air?.line(level.edges.indexOf(E));
+      const all = line ? line.filter((_, k) => k % 3 === 0 || k === line.length - 1) : E.pts.map((p) => wv(p)), a = all[0]!;
       // The vent sits where the wind leaves the path (a step out from the node, which may hold
       // a lift's pedestal too), and the wind rises from there.
       let k0 = all.findIndex((p) => Math.hypot(p.x - a.x, p.z - a.z) >= 0.9);

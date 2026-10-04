@@ -12,6 +12,8 @@ import { audio } from "../audio";
 import { PathView } from "../path/pathView";
 import { BranchArrows } from "../path/branchArrows";
 import { LinkProps } from "../path/linkProps";
+import { AirPaths } from "../path/airPaths";
+import { GroundProbe, type Carve } from "../terrain/groundProbe";
 import { levelHintOf, levelNames, levelTitle } from "../path/levelWorld";
 import { clock, num, onLocale, t } from "../i18n";
 import { worldName } from "./texts";
@@ -77,6 +79,10 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   private onExit: AttachOptions["onExit"];
 
   driftlings!: SimDriftlings;
+  /** Where the drawn island is solid, carves and all (terrain/groundProbe.ts). */
+  ground!: GroundProbe;
+  /** The drawn lines of the links that leave the ground (path/airPaths.ts). */
+  air!: AirPaths;
   entrance!: EventStage["entrance"];
   homes!: EventStage["homes"];
   planks!: Planks;
@@ -174,7 +180,13 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     this.stops.push(onSettings((st) => (this.driftlings.still = st.access.reduceMotion)));
     // Another language: the sign says the world and the level's name in it.
     this.stops.push(onLocale(() => this.hud.setName(worldName(this.spec.world), this.levelName())));
-    this.links = new LinkProps(level, (x, z) => this.gen.terrain.heightAt(x, z));
+    // Where the drawn island is solid (read from its baked bytes), and the drawn lines of the links
+    // that leave the ground, shaped clear of the rock from it: the Driftlings stand on what's drawn.
+    this.ground = new GroundProbe(this.fieldBytes);
+    this.air = new AirPaths(level, this.ground);
+    this.driftlings.footing.probe = this.ground;
+    this.links = new LinkProps(level, (x, z) => this.gen.terrain.heightAt(x, z), this.air);
+    this.driftlings.footing.deck = (x, y, z) => this.links.deckTop(x, y, z);
     scene.add(this.links.group);
     await this.links.loadKits();
 
@@ -271,8 +283,9 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     this.seed = this.seedOpt;
     this.autoQueue = null;
     this.sim = this.newSim();
-    this.view = new PathView(this.sim);
+    this.view = new PathView(this.sim, this.air, this.ground);
     this.view.arriveFrom = this.arriveFrom();
+    this.ground.reset();
     this.inputs = [];
     this.acc = 0;
     this.speed = settings().gameplay.fastStart ? 2 : 1;
@@ -327,7 +340,9 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     const brushes: unknown[] = [];
     while (this.sim.tick < target) for (const e of this.sim.step()) this.events.terrainFor(e, brushes, true);
     void world.terrain.reload(this.fieldBytes.slice(), brushes);
-    this.view = new PathView(this.sim);
+    this.ground.reset();
+    this.ground.add(brushes as Carve[], 0);
+    this.view = new PathView(this.sim, this.air, this.ground);
     this.view.arriveFrom = this.arriveFrom();
     this.driftlings.reset();
     this.acc = 0;
@@ -488,6 +503,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
 
     const dragging = aim.frame();
     const alpha = this.paused ? 1 : Math.min(1, this.acc / DT);
+    // Carves count for footing once the terrain has drawn them.
+    this.ground.shown = world.terrain.editsShown;
     driftlings.update(this.view, alpha, t, this.paused ? 0 : dt, this.speed);
     for (const p of world.buds.update(driftlings.positions(), dt)) world.dirt.burst(p.clone().setY(p.y + 0.3), 6, 0.25, [1.0, 0.85, 0.9]);
     this.controls.cam.update(dt);

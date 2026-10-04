@@ -89,12 +89,23 @@ export function install() {
   }
   // Props walked on: builders' planks, crumbling bridges' boards.
   const ray = new v.rig.ray.constructor();
-  const props = () => [...S.planks.group.children, ...S.links.crumbles.flatMap((c) => c.planks.map((p) => p.m))];
-  function propGap(p) {
-    ray.set(new V3(p.x, p.y + 0.7, p.z), new V3(0, -1, 0));
-    ray.far = 1.8;
-    const hit = ray.intersectObjects(props(), true)[0];
-    return hit ? p.y - hit.point.y : null;
+  // (Whatever the game marks as walked on: planks, crumbling boards, spirit glass.)
+  const props = () => {
+    const out = [...S.planks.group.children, ...S.links.crumbles.flatMap((c) => c.planks.map((p) => p.m))];
+    S.links.group.traverse((o) => o.userData?.deck && !out.includes(o) && out.push(o));
+    return out;
+  };
+  /** Feet against a deck: under the sole's heel, middle and toe (boards have gaps), the highest. */
+  function propGap(p, yaw) {
+    let top = -Infinity;
+    const list = props();
+    for (const f of [-0.12, 0, 0.12]) {
+      ray.set(new V3(p.x + Math.sin(yaw) * f, p.y + 0.7, p.z + Math.cos(yaw) * f), new V3(0, -1, 0));
+      ray.far = 1.8;
+      const hit = ray.intersectObjects(list, true)[0];
+      if (hit) top = Math.max(top, hit.point.y);
+    }
+    return top > -Infinity ? p.y - top : null;
   }
   // Nodes where a link starts: walkers near one are tagged (WALK@tunnel …).
   const lv = S.level, Q = 1024;
@@ -152,8 +163,8 @@ export function install() {
       const col0 = column(p.x, p.z);
       if (GROUNDED.has(st)) {
         let gap = feetGap(col0, p.y);
-        if (kind === "bridge" || kind === "crumble" || st === 3) {
-          const pg = propGap(p);
+        if (kind === "bridge" || kind === "crumble" || kind === "spirit" || st === 3) {
+          const pg = propGap(p, a.yaw);
           if (pg !== null && (gap === null || Math.abs(pg) < Math.abs(gap))) gap = pg;
         }
         if (gap !== null) {

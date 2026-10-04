@@ -1,6 +1,22 @@
 import { ACTOR_BUBBLE as FLAG_BUBBLE, ACTOR_CLIMBER as C2, ACTOR_FLOATER as F2, ACTOR_KITE as K2, ACTOR_LANTERN as LN2, ACTOR_PRISM as P2, ACTOR_RAFT as R2, ActorState as S2, SIGNPOST, type ActorArrays, type ActorView } from "../actors/actorView";
 import { WARP_TICKS, FLAG_CLIMBER, FLAG_FLOATER, FLAG_KITE, FLAG_LANTERN, FLAG_RAFT, Kit, LState, SPLAT_HEIGHT, edgePoint, h32, type PathLevel, type PathSim } from "@driftlings/pathsim";
 import { bodyOfEdge, waterBodies, waterLevel, type WaterBody } from "./tideWater";
+import { Footing } from "../actors/footing";
+import type { AirPaths } from "./airPaths";
+import type { GroundProbe } from "../terrain/groundProbe";
+import type { EdgeKind } from "@driftlings/pathsim";
+
+/** How a Driftling in sim state `st` on an edge of `kind` meets the world (actors/footing.ts). */
+function footingOf(st: LState, kind: EdgeKind): Footing {
+  switch (st) {
+    case LState.DIG: return Footing.DIG;
+    case LState.WALK: case LState.GUIDE: case LState.WAIT: case LState.BUILD: case LState.BASH: case LState.WARP:
+      return kind === "bridge" || kind === "crumble" || kind === "spirit" ? Footing.DECK : Footing.GROUND;
+    case LState.FALL: return kind === "dig" ? Footing.SHAFT : Footing.AIR;
+    case LState.WASH: case LState.PADDLE: return Footing.WATER;
+    default: return Footing.AIR;
+  }
+}
 
 const Q = 1024;
 /** How far above its node the portal hangs (driftlings drift down from it). */
@@ -26,14 +42,18 @@ export class PathView implements ActorView {
   /** Where arriving driftlings come out of (the portal's core, Q); they drift down to the path. */
   arriveFrom: [number, number, number] | null = null;
 
-  constructor(public sim: PathSim) {
+  /** Where a flight's shaped line puts a Driftling (scratch). */
+  private flight = [0, 0, 0];
+
+  /** `air`: the drawn lines of the links that leave the ground (shaped clear of the rock). */
+  constructor(public sim: PathSim, private air: AirPaths | null = null, private ground: GroundProbe | null = null) {
     const n = sim.level.driftlings;
     this.lem = {
       n,
       x: new Int32Array(n), y: new Int32Array(n), z: new Int32Array(n),
       heading: new Int16Array(n), face: new Int16Array(n),
       state: new Uint8Array(n), flags: new Uint8Array(n), fuse: new Int16Array(n).fill(-1), count: new Int16Array(n), timer: new Int32Array(n),
-      speed: new Uint8Array(n), pause: new Int16Array(n), fallStart: new Int32Array(n), fear: new Uint8Array(n),
+      speed: new Uint8Array(n), pause: new Int16Array(n), fallStart: new Int32Array(n), fear: new Uint8Array(n), ground: new Uint8Array(n),
     };
     this.sway = new Float32Array(n);
     // Nodes where a deadly drop begins (as far as an umbrella-less walker is concerned).
@@ -55,6 +75,9 @@ export class PathView implements ActorView {
       const E = lv.edges[L.edge[i]!]!;
       const st = L.state[i]! as LState;
       let p = edgePoint(E, L.s[i]!);
+      // Off the ground (a fall, a lift, a climb…): along the link's line as drawn, clear of the rock.
+      const flying = st === LState.FALL || st === LState.FLOAT || st === LState.LIFT || st === LState.CLIMB || st === LState.BOUNCE || st === LState.GLIDE || st === LState.SOAR;
+      if (flying && this.air?.at(L.edge[i]!, L.s[i]!, this.flight)) p = [this.flight[0]!, this.flight[1]!, this.flight[2]!];
       // Heading: along the path the way it's going (kept when climbing straight up).
       const ahead = edgePoint(E, L.s[i]! + L.dir[i]! * 200), behind = edgePoint(E, L.s[i]! - L.dir[i]! * 200);
       const dx = ahead[0] - behind[0], dz = ahead[2] - behind[2];
@@ -133,7 +156,18 @@ export class PathView implements ActorView {
             if (L.timer[j]! < L.timer[i]! || (L.timer[j] === L.timer[i] && j < i)) rank++;
           }
           const jit = (k: number) => ((h32(P.seed, i, k) % 1000) / 1000 - 0.5) * 0.22;
-          const back = 0.35 + Math.floor(rank / 3) * 0.5 + jit(21), side = ((rank % 3) - 1) * 0.55 + jit(22);
+          let back = 0.35 + Math.floor(rank / 3) * 0.5 + jit(21), side = ((rank % 3) - 1) * 0.55 + jit(22);
+          // On the dry shore, not out in the sea: a place whose ground runs down under the path (a
+          // beach sloping into the water) closes in toward the path, then steps further back.
+          const g = this.ground, py = p[1] / Q;
+          const low = () => {
+            const f = g!.floor((x - (fx * back - fz * side) * Q) / Q, py, (z - (fz * back + fx * side) * Q) / Q, 0.5, 0.9);
+            return f === null || f < py - 0.2;
+          };
+          for (let k = 0; g && k < 5 && low(); k++) {
+            if (Math.abs(side) > 0.12) side *= 0.4;
+            else back += 0.45;
+          }
           wantX = (-fx * back + fz * side) * Q;
           wantZ = (-fz * back - fx * side) * Q;
           break;
@@ -171,6 +205,7 @@ export class PathView implements ActorView {
         fear = this.cliff[end] && left < 1.6 * Q ? 1 : 0;
       }
       V.fear[i] = fear;
+      V.ground![i] = footingOf(st, E.kind);
     }
   }
 

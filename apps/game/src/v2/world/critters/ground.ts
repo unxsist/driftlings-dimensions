@@ -10,6 +10,8 @@ export interface Life {
    * into the opening view if they aren't in it (`seen` says what the camera sees).
    */
   settle?(seen: Seen): void;
+  /** Bring this one's moment on now (the trailer's cinematic mode): true if there was one to bring. */
+  cue?(): boolean;
 }
 
 /** Whether the opening view shows a spot. */
@@ -80,6 +82,13 @@ export class Rabbits implements Life {
       b.hop = -1;
       this.write(i, 0);
     });
+  }
+
+  cue(): boolean {
+    const b = this.bunnies.find((x) => !x.out);
+    if (!b) return false;
+    b.away = 0;
+    return true;
   }
 
   private plan(b: Rabbits["bunnies"][number], tx: number, tz: number, fast: boolean) {

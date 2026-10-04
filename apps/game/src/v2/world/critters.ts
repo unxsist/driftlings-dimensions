@@ -65,6 +65,8 @@ export interface Critters {
   where(kind?: string): [number, number, number][] | string[];
   /** Every instance of every kind, where it is (null while hidden): for measuring the life on screen. */
   snapshot(): Record<string, ([number, number, number] | null)[]>;
+  /** Bring a kind's moment on now (the sky whale, a rabbit, a flock): the trailer's cinematic mode. */
+  cue(kind: string): boolean;
 }
 
 /** One kind's share of a world: how many, and how to bring them to life once their herd exists. */
@@ -250,10 +252,14 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
     group.add(h.mesh);
   }
   const used = new Map<string, number>();
+  /** Each kind's lives (to cue their moments). */
+  const byKind = new Map<string, Life[]>();
   for (const p of plans) {
     const at = used.get(p.kind) ?? 0;
     used.set(p.kind, at + p.n);
-    lifes.push(p.make(herds.get(p.kind)!, at));
+    const life = p.make(herds.get(p.kind)!, at);
+    lifes.push(life);
+    byKind.set(p.kind, [...(byKind.get(p.kind) ?? []), life]);
   }
 
   /** Places that want room (`userData.keepClear` on a top-level scene object: a campfire's circle). */
@@ -300,6 +306,9 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
         if (p) out.push(p);
       }
       return out;
+    },
+    cue(kind: string) {
+      return (byKind.get(kind) ?? []).some((l) => l.cue?.() ?? false);
     },
     snapshot() {
       const out: Record<string, ([number, number, number] | null)[]> = {};

@@ -39,6 +39,7 @@ import { FAR_ISLES } from "../world/backdrop";
 import { addNeighbours } from "./neighbours";
 import { GalaxyTags, TAG_LIFT, type Isle, type TagTie } from "./tags";
 import { frameShot, orbitTo, type Rect, type Sight, type Sky } from "./frame";
+import { cinemaShot, installCinema, shotLook } from "../cinema/cinema";
 
 /**
  * The galaxy: five worlds as clusters of floating islands above a pastel cloud sea, each
@@ -681,6 +682,20 @@ function flyTo(w: World | null) {
   Object.assign(goal, { pitch: shot.pitch, dist: shot.dist, focus: shot.focus });
 }
 function updateCamera(dt: number) {
+  // The trailer's scripted camera (?cinema only) flies the orbit itself.
+  const cine = cinemaShot();
+  if (cine) {
+    Object.assign(goal, { yaw: cine.yaw, pitch: cine.pitch, dist: cine.dist });
+    Object.assign(view, { yaw: cine.yaw, pitch: cine.pitch, dist: cine.dist });
+    goal.focus.copy(cine.target);
+    view.focus.copy(cine.target);
+    camera.fov = cine.fov;
+    camera.updateProjectionMatrix();
+    shotLook(cine);
+    orbitTo(camera, view);
+    camera.updateMatrixWorld();
+    return;
+  }
   const k = 1 - Math.exp(-dt * 3.2);
   view.yaw += (goal.yaw - view.yaw) * k;
   view.pitch += (goal.pitch - view.pitch) * k;
@@ -973,6 +988,8 @@ function isleBoxes(): Isle[] {
     return project(w);
   },
 };
+// The trailer's cinematic mode (?cinema only): no UI, a scripted camera, title cards.
+installCinema({});
 let last = performance.now();
 load.end("world");
 stopModels();

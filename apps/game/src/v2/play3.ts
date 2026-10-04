@@ -23,6 +23,7 @@ import { cutaway } from "./gfx/cutaway";
 import { t } from "./i18n";
 import { Coach } from "./teach/coach";
 import { PROLOGUE_FILE } from "./teach/prologue";
+import { installCinema } from "./cinema/cinema";
 
 /**
  * The play page: which level the URL asks for (`?level=` a campaign number or name, `?file=` any
@@ -188,6 +189,9 @@ w.__v2 = {
     session = await attach({ ...o, ...(o.mode === "test" ? { onExit: () => session.detach() } : {}) });
   },
 };
+
+// The trailer's cinematic mode (?cinema only): no HUD, a scripted camera, title cards.
+installCinema({ rig, setTimeOfDay: world.setTimeOfDay, cue: (k) => world.dressing.critters?.cue(k) ?? false });
 
 load.end("actors");
 stopModels();

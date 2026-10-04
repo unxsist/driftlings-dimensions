@@ -42,6 +42,12 @@ export class SkyWhale implements Life {
     herd.hide(at);
   }
 
+  cue(): boolean {
+    if (this.pass >= 0) return false;
+    this.rhythm.later(0);
+    return true;
+  }
+
   /** Whether the camera would see the whale at (x, y, z): in the frame (clear of the HUD's shelf below), the island not in the way. */
   private sees(x: number, y: number, z: number): boolean {
     const p = tmp.set(x, y, z).project(this.camera);
@@ -138,6 +144,12 @@ export class Flock implements Life {
       herd.tint(at + k, colours[k % colours.length]!);
       herd.hide(at + k);
     }
+  }
+
+  cue(): boolean {
+    if (this.t0 >= 0) return false;
+    this.rhythm.later(0);
+    return true;
   }
 
   update(t: number, dt: number) {

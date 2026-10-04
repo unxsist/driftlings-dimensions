@@ -31,6 +31,9 @@ prefs();
 onSettings(prefs);
 const load = loading({ boot: 1, probe: 2, page: 2 });
 load.begin("boot");
+// The trailer's cinematic mode (?cinema=ui: the boards stay, title cards go over them), loaded
+// only when asked for (it brings the 3D pages' camera code with it).
+if (new URLSearchParams(location.search).has("cinema")) void import("../cinema/cinema").then((m) => m.installCinema({}));
 
 /** The hub's tabs: the level lists, and the campaign's leaderboards. */
 type HubTab = LevelTab | "boards";

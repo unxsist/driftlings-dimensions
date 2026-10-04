@@ -22,6 +22,16 @@ export class CameraRig {
   private ray = new Raycaster();
   private pull = 1;
   private shakeAmt = 0;
+  /**
+   * A scripted camera (cinema/cinema.ts, only under `?cinema`): called first thing in every
+   * update, it may set the focus, yaw and zoom, and `shot`. Null in play.
+   */
+  director: ((rig: CameraRig, dt: number) => void) | null = null;
+  /**
+   * The director's framing, in place of what the zoom gives: distance, pitch (radians, the
+   * pitch bias left out), field of view (degrees), and how far above the focus to look.
+   */
+  shot: { dist: number; pitch: number; fov: number; lift: number } | null = null;
 
   shake(a: number) {
     this.shakeAmt = Math.max(this.shakeAmt, a);
@@ -38,6 +48,7 @@ export class CameraRig {
   }
 
   update(dt: number) {
+    this.director?.(this, dt);
     // Direct: the focus and zoom settle in a few frames (~60 ms), no floaty easing.
     const k = 1 - Math.exp(-dt * 28);
     this.zoom += (this.zoomGoal - this.zoom) * (1 - Math.exp(-dt * 22));
@@ -47,9 +58,10 @@ export class CameraRig {
     }
     this.target.lerp(this.goal, k);
     const z = this.zoom;
-    const dist = MathUtils.lerp(78, 4.2, Math.pow(z, 0.7));
-    const pitch = MathUtils.lerp(0.62, 0.16, z) + this.pitchBias;
-    this.camera.fov = MathUtils.lerp(30, 42, z);
+    const shot = this.shot;
+    const dist = shot ? shot.dist : MathUtils.lerp(78, 4.2, Math.pow(z, 0.7));
+    const pitch = shot ? shot.pitch : MathUtils.lerp(0.62, 0.16, z) + this.pitchBias;
+    this.camera.fov = shot ? shot.fov : MathUtils.lerp(30, 42, z);
     this.camera.updateProjectionMatrix();
     const c = this.camera;
     c.position.set(
@@ -73,6 +85,6 @@ export class CameraRig {
       c.position.y += (Math.random() - 0.5) * this.shakeAmt;
       this.shakeAmt *= Math.exp(-dt * 9);
     }
-    c.lookAt(this.target.x, this.target.y + MathUtils.lerp(0, 0.5, z), this.target.z);
+    c.lookAt(this.target.x, this.target.y + (shot ? shot.lift : MathUtils.lerp(0, 0.5, z)), this.target.z);
   }
 }

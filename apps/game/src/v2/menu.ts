@@ -25,6 +25,7 @@ import { initNet, startTelemetry } from "./net";
 import { MenuView, type ViewAngle } from "./menuView";
 import { onLocale, t } from "./i18n";
 import { PROLOGUE_URL, wantsPrologue } from "./teach/prologue";
+import { installCinema } from "./cinema/cinema";
 
 // A sign-in link may come back here (#auth=…): finish it, and send any queued runs.
 void initNet();
@@ -300,6 +301,8 @@ const still = () => settings().access.reduceMotion;
   get drift() { return drift; },
   set drift(v: number) { drift = v; },
 };
+// The trailer's cinematic mode (?cinema only): no menu, a scripted camera, title cards.
+installCinema({ rig, setTimeOfDay: world.setTimeOfDay, cue: (k, at) => world.dressing.critters?.cue(k, at) ?? false, extra: { friends } });
 // Every Driftling the island sends out, made now, and drawn once in the first frame.
 driftlings.prepare(level.driftlings);
 const warmSet = [world.scene, ...driftlings.specimens()];

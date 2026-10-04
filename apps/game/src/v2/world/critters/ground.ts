@@ -10,6 +10,8 @@ export interface Life {
    * into the opening view if they aren't in it (`seen` says what the camera sees).
    */
   settle?(seen: Seen): void;
+  /** Bring this one's moment on now (the trailer's cinematic mode): true if there was one to bring. */
+  cue?(at?: [number, number]): boolean;
 }
 
 /** Whether the opening view shows a spot. */
@@ -53,6 +55,8 @@ export class Rabbits implements Life {
     wait: number; alert: number; look: number; lookGoal: number; glance: number; flick: number; groom: number; s: number; seed: number;
     /** Visiting: out of the burrow, how far up out of it (0 … 1), going back down, time left out, time till next out, peeking round. */
     out: boolean; rise: number; sink: boolean; stay: number; away: number; peek: number;
+    /** Where the trailer asked it to come out (x, z), if it did. */
+    cueAt?: [number, number];
   }[] = [];
 
   constructor(private herd: Herd, private f: Field, homes: { x: number; z: number }[], colours: Color[], private visit?: () => Seen) {
@@ -80,6 +84,14 @@ export class Rabbits implements Life {
       b.hop = -1;
       this.write(i, 0);
     });
+  }
+
+  cue(at?: [number, number]): boolean {
+    const b = this.bunnies.find((x) => !x.out);
+    if (!b) return false;
+    b.away = 0;
+    b.cueAt = at;
+    return true;
   }
 
   private plan(b: Rabbits["bunnies"][number], tx: number, tz: number, fast: boolean) {
@@ -112,7 +124,8 @@ export class Rabbits implements Life {
 
   /** A visitor's turn to come out: up out of the ground somewhere in view, off the paths. False if there's nowhere. */
   private emerge(b: Rabbits["bunnies"][number]): boolean {
-    const p = this.f.inView(this.visit!(), 2.5, 200);
+    const p = b.cueAt ? { x: b.cueAt[0], z: b.cueAt[1] } : this.f.inView(this.visit!(), 2.5, 200);
+    b.cueAt = undefined;
     if (!p) return false;
     b.x = b.hx = p.x;
     b.z = b.hz = p.z;

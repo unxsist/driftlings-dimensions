@@ -9,11 +9,12 @@ import type { WorldDef } from "./worldDefs";
 /**
  * The Mushroom forest's villages: a cluster of mushroom houses with glowing windows round the
  * Driftlings' home, a house or two further along the way, strings of lanterns across the paths
- * near home (the Driftlings walk under them) and glowing fences along a path's edge. And the
+ * near home (the Driftlings walk under them) and a glowing fence along a path's edge. And the
  * village's life round about: a market stall by the street, a well, a tea table laid under the
- * caps, a lily pond (a frog sits on its big pad: `userData.frogSpots`), wind bells, jars of
+ * caps, a lily pond (a frog sits on its big pad: `userData.frogSpots`), wind bells, a jar of
  * fireflies and, on a bigger island, a treehouse. Everything keeps off the paths, the junctions
- * and the cliffs, and is merged into a few meshes; at most six small lights for the whole village.
+ * and the cliffs, and is merged into a few meshes; at most five small warm lights for the whole
+ * village (the lanterns are the night's light; the well and pond don't glow on their own).
  */
 
 /** Where a level's homes and path nodes are (world units). */
@@ -39,8 +40,8 @@ export function landmarksOf(level: PathLevel): Landmarks {
 }
 
 const HOUSES = ["mushroom_house_a", "mushroom_house_b", "mushroom_house_c"];
-/** Lights for the whole village: window glow and lanterns, the stall, the well, the pond. */
-const MAX_LIGHTS = 6;
+/** Lights for the whole village, all warm: the lantern strings, the stall, the windows. */
+const MAX_LIGHTS = 5;
 const WARM = "#ffae5c";
 
 export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: (x: number, z: number) => number, marks?: Landmarks): Promise<Group | null> {
@@ -72,7 +73,7 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
     const l = Math.hypot(gx, gz) || 1;
     return [-gx / l, -gz / l] as const;
   };
-  /** Light spots, by rank: 0 the lantern strings, 1 the stall, well and pond, 2 the windows. */
+  /** Light spots, by rank: 0 the lantern strings, 1 the stall, 2 the windows. */
   const lit: { at: Vector3; color: string; rank: number }[] = [];
   const frogSpots: { at: Vector3; yaw: number }[] = [];
 
@@ -130,7 +131,7 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
   })();
   if (stringPart) {
     for (const { p, t } of samples) {
-      if (strings.length >= 3) break;
+      if (strings.length >= 2) break;
       const d = p.distanceTo(anchor);
       if (d < 3 || d > 22) continue;
       // Posts either side of the path, the string across it.
@@ -156,7 +157,7 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
   if (fence) {
     let runs = 0;
     for (const { p, t } of samples) {
-      if (runs >= 2) break;
+      if (runs >= 1) break;
       const d = p.distanceTo(anchor);
       if (d < 5 || d > 18) continue;
       const side = runs % 2 ? -1 : 1;
@@ -216,19 +217,18 @@ export async function buildVillage(def: WorldDef, paths: Vector3[][], pathDist: 
   };
   const stall = site("market_stall", { d: [4, 14], pd: [2.2, 4.5], r: 1.5, tol: 0.4, face: true, bare: 1.1 });
   if (stall) lit.push({ at: stall.localToWorld(new Vector3(0, 2.0, 1.2)), color: "#ffb45a", rank: 1 });
-  const well = site("well", { d: [4, 16], pd: [2.2, 7], r: 1.3, tol: 0.4, face: true, bare: 0.85 });
-  if (well) lit.push({ at: well.position.clone().add(new Vector3(0, 1.2, 0)), color: "#5fe8f0", rank: 1 });
+  site("well", { d: [4, 16], pd: [2.2, 7], r: 1.3, tol: 0.4, face: true, bare: 0.85 });
   site("tea_table", { d: [4, 16], pd: [2.4, 8], r: 1.2, tol: 0.35, bare: 1.0 });
   const pond = site("lily_pond", { d: [6, 22], pd: [2.8, 12], r: 1.9, tol: 0.3, scale: [0.95, 1.15], bare: 1.45 });
   if (pond) {
-    lit.push({ at: pond.position.clone().add(new Vector3(0, 0.9, 0)), color: "#4fd8f0", rank: 1 });
     const pad = parts.get("lily_pond_pad_hub");
     if (pad) frogSpots.push({ at: pond.localToWorld(pad.position.clone()), yaw: pond.rotation.y + 2.4 });
   }
   site("wind_bells", { d: [3.5, 14], pd: [1.6, 5], r: 0.8, tol: 0.5, face: true });
-  for (let k = 0; k < 2; k++) site("firefly_jar", { d: [3, 14], pd: [1.3, 4], r: 0.6, tol: 0.5, scale: [1, 1.3] });
+  site("firefly_jar", { d: [3, 14], pd: [1.3, 4], r: 0.6, tol: 0.5, scale: [1, 1.3] });
   if (area > 700) site("treehouse", { d: [9, 26], pd: [3.6, 14], r: 2.3, tol: 0.5, face: true });
 
+  g.userData.parts = g.children.length;
   // The lights: the lantern strings first, then the nearest windows, then the village's own.
   const strung = lit.filter((l) => l.rank === 0).slice(0, 2);
   const ranked = [...strung, ...lit.filter((l) => l.rank === 1), ...lit.filter((l) => l.rank === 2)];

@@ -24,7 +24,7 @@ import { mergeStatic } from "../gfx/mergeStatic";
 import { cutaway } from "../gfx/cutaway";
 import { nearestOn } from "./nearest";
 import { isLiving } from "./kitLife";
-import { kitShared } from "./kits";
+import { kitShared, setKitLook } from "./kits";
 import { placeProps } from "./placedProps";
 import { disposeObject } from "./dispose";
 import { buildCritters, noFeatures, surveyProp, surveyTree } from "./critters";
@@ -74,6 +74,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   terrainLook.stoneMoss.value = def.stoneMoss ?? theme.stoneMoss;
   terrainLook.pathDirt.value = def.pathMap ? theme.pathDirt ?? 0 : 0;
   terrainLook.cliffStone.value = theme.cliffStone ?? 0;
+  // The kits' glow and moonlight, as the world wants them (a teaching demo keeps the game's: teach/demoStage.ts).
+  setKitLook(theme);
   setPathMap(def.pathMap);
   // The low haze kept under the root's tip (a teaching demo's stand-in shell has none).
   if (shell.hazeFloor) shell.hazeFloor.value = def.root ? def.root.bottom + 1 : 3;
@@ -145,7 +147,10 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const statics = new Group();
   statics.name = "statics";
   root.add(statics);
-  for (const [x, z, h, rot, seed] of def.trees) {
+  // A world with heroes: its tallest few trees stand full height, the rest smaller round them.
+  const heroes = new Set(theme.heroes ? def.trees.map((t, i) => [t[2], i] as const).sort((a, b) => b[0] - a[0]).slice(0, theme.heroes).map(([, i]) => i) : def.trees.keys());
+  for (const [i, [x, z, h0, rot, seed]] of def.trees.entries()) {
+    const h = heroes.has(i) ? h0 : h0 * (theme.understory ?? 1);
     const big = bigs?.(seed, h);
     if (big) {
       big.position.set(x, groundHeight(x, z) - 0.1, z);
@@ -175,6 +180,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
     statics.add(r);
     features.obstacles.push({ x, z, r: 0.25 + sc * 0.5 });
   }
+  const rockCount = standing.length;
   // (The Crystal Caverns' giant crystals keep their glow live: they shimmer.)
   if (theme.id === "crystal") livenMerge(statics);
   else mergeStatic(statics);
@@ -306,13 +312,16 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   const stopLight = shell.onLight((k, d) => {
     fireflies.shown = Math.min(fireflies.fx.count, Math.round(theme.fireflies[0] * shell.fireflyShare));
     fireflies.fx.intensity.value = (0.3 + (1 - k) * 2.5) * theme.fireflies[1];
-    mushrooms.setGlow(Math.max((1 - k) * 1.6, theme.mushroomGlow));
+    // (A night world's clusters glow as the world says: they'd all be at dusk's 1.6 otherwise.)
+    mushrooms.setGlow(theme.night ? theme.mushroomGlow : Math.max((1 - k) * 1.6, theme.mushroomGlow));
     grass.sunDir.value.copy(d);
   });
 
   let fireflyTick = 0;
   const dressing = {
     def, root, theme, terrain, spiritTerrain, spiritBytes, grass, buds, flowers, mushrooms, fireflies, butterflies, critters, walkables, setLanterns,
+    /** What dresses the island, counted (for the art reviews, e.g. scripts/mushcalm-capture.mjs). */
+    census: { bigs: def.trees.length, rocks: rockCount, scatter: scatter.placed.length, village: (village?.userData.parts as number | undefined) ?? 0, props: def.props?.length ?? 0, mushrooms: mushSpots.length, flowers: flowerSpots.length },
     /** Called when a lantern first wakes a spirit structure (with a point on it). */
     onSpiritWake: undefined as ((at: Vector3) => void) | undefined,
     /** Grass density as a share of the default (0.2 … 1.5). */

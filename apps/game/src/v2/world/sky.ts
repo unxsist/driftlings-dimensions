@@ -12,6 +12,8 @@ export function makeSky(sunDir: Vector3) {
   const mid = uniform(color("#f2b98f"));
   const horizon = uniform(color("#ffd9a8"));
   const below = uniform(color("#b9a7d6"));
+  /** How much of the sun's halo shows (0 at night: the moon is drawn on its own). */
+  const sunGlow = uniform(1);
   const mat = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
   const d = normalize(positionLocal);
   const y = d.y;
@@ -26,9 +28,9 @@ export function makeSky(sunDir: Vector3) {
   const band = smoothstep(0.02, 0.1, y).mul(fade(0.5, 0.2, y));
   const clouds = smoothstep(0.05, 0.4, cl).mul(band).mul(0.55);
   const cloudCol = mix(vec3(1.0, 0.86, 0.75), vec3(1.0, 0.95, 0.9), s);
-  mat.colorNode = mix(base, cloudCol, clouds).add(sunCol.mul(halo));
+  mat.colorNode = mix(base, cloudCol, clouds).add(sunCol.mul(halo).mul(sunGlow));
   const mesh = new Mesh(new SphereGeometry(900, 48, 24), mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
-  return { mesh, sun, zenith, mid, horizon, below };
+  return { mesh, sun, zenith, mid, horizon, below, sunGlow };
 }

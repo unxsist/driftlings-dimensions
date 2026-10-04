@@ -20,6 +20,7 @@ import { stageLevel } from "../path/stage";
 import { BranchArrows } from "../path/branchArrows";
 import { LinkProps } from "../path/linkProps";
 import { disposeObject } from "../world/dispose";
+import { keepKitLook, setKitLook } from "../world/kits";
 import { settings } from "../ui/settings";
 import { demoLevel, demoText } from "./demos";
 
@@ -164,11 +165,13 @@ export class DemoStage {
       pickGround: () => null,
     };
     const trails = gen.compiled.edges.filter((e) => (e.kind === "walk" || e.kind === "tunnel" || e.kind === "blast") && !e.cave).map((e) => e.pts.map((p) => new Vector3(p[0], p[1], p[2])));
-    // The dressing sets the terrain's moss for its world: the game's stays as it is.
+    // The dressing sets the terrain's moss and the kits' look for its world: the game's stay as they are.
     const moss = terrainLook.stoneMoss.value;
+    const keepLook = keepKitLook();
     const dressingP = dressIsland(shell as unknown as Shell, def, { paths: trails, lanterns: (level.skills.lantern ?? 0) > 0, grassDensity: 70, noVillage: true });
     const stoneMoss = terrainLook.stoneMoss.value;
     terrainLook.stoneMoss.value = moss;
+    keepLook();
     const [dressing, fieldBytes, staged] = await Promise.all([dressingP, field, stageLevel(group as unknown as Scene, level)]);
     // No butterflies: forty-odd draw calls for something too small to see in the window.
     dressing.butterflies.group.visible = false;
@@ -214,8 +217,10 @@ export class DemoStage {
     // The Driftlings wear their world's outfit (actors/outfits.ts reads it off the scene).
     this.scene.userData.world = theme.id;
     // The island's light, as the shell works it out for a level (world/shell.ts setTimeOfDay).
-    const t = isl.tod, el = -0.06 + t * 0.9;
+    // (A night world is lit by its moon, high up where the moon hangs.)
+    const t = isl.tod, el = theme.night ? theme.moonEl ?? 0.8 : -0.06 + t * 0.9;
     const d = this.sunDir.set(Math.sin(isl.sunAz) * Math.cos(el), Math.sin(el), Math.cos(isl.sunAz) * Math.cos(el)).normalize();
+    this.sky.sunGlow.value = theme.night ? 0 : 1;
     const size = isl.gen.terrain.size;
     const center = new Vector3(size[0] / 2, isl.focus.y, size[2] / 2);
     this.sky.sun.value.copy(d);
@@ -232,9 +237,9 @@ export class DemoStage {
     this.sun.color.setHSL(0.07 + 0.03 * k, 0.9 - 0.3 * Math.max(0, t - 0.5), 0.6 + 0.15 * k);
     if (theme.sunColor) this.sun.color.set(theme.sunColor);
     this.hemi.intensity = (0.35 + 0.45 * k) * theme.hemiK;
-    this.hemi.color.lerpColors(new Color("#8a7ab8"), new Color(theme.hemi[0]), k);
+    this.hemi.color.lerpColors(new Color(theme.night ? theme.hemi[0] : "#8a7ab8"), new Color(theme.hemi[0]), k);
     this.hemi.groundColor.set(theme.hemi[1]);
-    if (theme.night && !this.night) this.scene.add((this.night = nightSky(d)));
+    if (theme.night && !this.night) this.scene.add((this.night = nightSky(new Vector3(Math.sin(isl.sunAz), 0.45, Math.cos(isl.sunAz)))));
     if (this.night) this.night.visible = !!theme.night;
     this.haze.value = 0.5 * theme.haze * share(isl.spec.weather?.haze);
     for (const l of isl.lights) l(k, d);
@@ -367,6 +372,7 @@ export class DemoStage {
     if (!isl) return;
     const keep = shared();
     applyPalette(isl.theme);
+    setKitLook(isl.theme);
     terrainLook.stoneMoss.value = isl.stoneMoss;
     // No cutaway window: the camera keeps the home behind the paths, and the window would
     // dissolve the very rock a demo is about.
@@ -407,7 +413,9 @@ function shared(): () => void {
   const cutF = cutaway.focus.value.clone(), cutC = cutaway.camera.value.clone();
   const spots = (lanternUniforms.spots.array as Vector4[]).map((v) => v.clone());
   const reach = lanternUniforms.radius.value;
+  const look = keepKitLook();
   return () => {
+    look();
     for (const [k, c] of pal) (palette as Record<string, { value: Color }>)[k]!.value.copy(c);
     grassGlow.value = glow;
     terrainLook.stoneMoss.value = moss;

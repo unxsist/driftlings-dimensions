@@ -79,7 +79,7 @@ export class HangingLife {
     // Shelf fungi on the Mushroom forest's rock faces.
     if (mushroom) {
       const caps: number[][] = [];
-      pick(face, Math.round(R * 5), 0.7, 37).forEach((s, k) => {
+      pick(face, Math.round(R * 2.5), 0.9, 37).forEach((s, k) => {
         const out = s.n.clone().setY(0).normalize();
         const h = hash(s.p.x, k, s.p.z, 41);
         // In little tiers of two or three, smaller up the stack.
@@ -176,11 +176,11 @@ export class HangingLife {
       const ridges: N = sin(ring.x.mul(22)).mul(0.5).add(0.5);
       m.colorNode = mix(color("#fff2e2"), color("#ffc0a0"), phase.mul(0.43).fract()).mul(float(0.82).add(ridges.mul(0.18)));
     } else if (kind === "shelf") {
-      // Shelf fungi: a teal or magenta glow under their caps.
+      // Shelf fungi: a soft teal or magenta glow under their caps (an accent on the rock, not a light).
       const hue: N = phase.mul(0.29).fract();
       const col: N = mix(palette.bladeGlow, color("#d44fc6"), smoothstep(0.45, 0.55, hue));
       m.colorNode = mix(color("#e8dcc8"), col, 0.3);
-      m.emissiveNode = col.mul(0.75);
+      m.emissiveNode = col.mul(0.35);
     } else {
       // Thin falling water: streaks running down, fading in under the rock and out below.
       const flow: N = t.mul(len).sub(clk.mul(4.5)).add(phase);

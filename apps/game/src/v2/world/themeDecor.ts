@@ -1,11 +1,12 @@
 import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshBasicNodeMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsNodeMaterial, Vector3, type Object3D, type Scene } from "three/webgpu";
 import { LocalLight } from "../gfx/localLights";
-import { color, float, length, positionWorld, sin, smoothstep, time, uv } from "three/tsl";
+import { color, float, length, positionWorld, sin, time, uv } from "three/tsl";
 import { loadKit, partNow, sizeOf, type KitName } from "./kits";
 import { assemblePart } from "./kitCatalog";
 import { floatsIsles } from "./backdrop";
 import { tickLife } from "./kitLife";
 import { mergeStatic } from "../gfx/mergeStatic";
+import { fade } from "../gfx/tslUtil";
 import type { Theme } from "./theme";
 import type { WorldDef } from "./worldDefs";
 
@@ -19,9 +20,10 @@ const BIGS: Record<Theme["trees"], { kit: "crystal" | "cloud" | "mushroom" | "co
   oak: null,
   crystal: { kit: "crystal", parts: ["crystal_giant", "caverns:crystal_spire", "crystal_giant", "stalagmite_b", "caverns:crystal_spire", "crystal_cluster_b"] },
   ruin: { kit: "cloud", parts: ["blossom_tree", "arch", "topiary_cypress", "pillar", "blossom_tree", "sail", "pillar_broken_a"] },
-  // The Mushroom forest's giants in every colour: magenta, teal, indigo-and-gold, orange, the bell trio, a
-  // leaf-green parasol, an old hollow tree; now and then a cottage.
-  mushroom: { kit: "mushroom", parts: ["giant_mushroom_a", "toadstool_indigo", "giant_mushroom_b", "toadstool_trio", "mushroom_house", "toadstool_amber", "parasol_mushroom", "giant_mushroom_a", "hollow_tree", "toadstool_indigo", "giant_mushroom_b"] },
+  // The Mushroom forest's giants in a moonlit few colours: indigo-and-gold, teal, an old hollow
+  // tree, the lilac bell trio, a rose cap now and then, a cottage. (The orange pair and the green
+  // parasol are left to the level's own dressing: among the moss and the lanterns they shout.)
+  mushroom: { kit: "mushroom", parts: ["toadstool_indigo", "giant_mushroom_b", "hollow_tree", "toadstool_trio", "giant_mushroom_a", "toadstool_indigo", "mushroom_house", "giant_mushroom_b"] },
   palm: { kit: "cove", parts: ["palm_a", "palm_b", "palm_a", "palm_short", "palm_b"] },
 };
 
@@ -84,9 +86,12 @@ export function tintRock(o: Object3D, hex: string) {
 /**
  * Props scattered off the paths, per world: which parts, how many per 100 m² of land, how far from
  * any path. With `reach`, the ground must be land and level (within `flat`) that far round, for
- * wide props (a fairy ring, a log) that mustn't hang over a cliff's lip.
+ * wide props (a fairy ring, a log) that mustn't hang over a cliff's lip. With `clump`, each one
+ * gathers a few smaller parts round it (a mossy rock and its toadstools): little groups with open
+ * ground between, rather than an even sprinkle.
  */
-const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mushroom" | "cove"; parts: string[]; per100: number; clear: number; scale: [number, number]; light?: string; reach?: number; flat?: number }[]> = {
+interface ScatterRule { kit: "meadow" | "crystal" | "cloud" | "mushroom" | "cove"; parts: string[]; per100: number; clear: number; scale: [number, number]; light?: string; reach?: number; flat?: number; clump?: { parts: string[]; n: [number, number]; scale: [number, number] } }
+const SCATTER: Record<Theme["id"], ScatterRule[]> = {
   meadow: [
     { kit: "meadow", parts: ["boulder_a", "boulder_b"], per100: 0.9, clear: 2.2, scale: [0.8, 1.3] },
     { kit: "meadow", parts: ["beehive_skep", "beehive_box", "sheep", "sheep"], per100: 0.35, clear: 2.6, scale: [0.9, 1.1] },
@@ -102,15 +107,16 @@ const SCATTER: Record<Theme["id"], { kit: "meadow" | "crystal" | "cloud" | "mush
     { kit: "cloud", parts: ["banner", "bird_nest", "kite_post", "sundial"], per100: 0.25, clear: 2.2, scale: [0.9, 1.1] },
     { kit: "cloud", parts: ["steps", "marble_stairs", "rune_pedestal", "mosaic_floor"], per100: 0.15, clear: 2.6, scale: [1, 1] },
   ],
+  // A calm night forest: a few fallen logs and old trunks, and the undergrowth in little clumps
+  // (a mossy rock or a shelf fungus with toadstools and puffballs round it), open moss between and
+  // clear ground along the paths. The light is the lanterns' (the village's, and a few strings).
   mushroom: [
-    // The wide ones first, while there's room: fairy rings, fallen logs, moss curtains, old trunks.
-    { kit: "mushroom", parts: ["fairy_ring"], per100: 0.14, clear: 2.6, scale: [0.9, 1.15], light: "#ffc860", reach: 1.6, flat: 0.35 },
-    { kit: "mushroom", parts: ["mossy_log", "shelf_trunk", "moss_curtain", "mossy_log", "shelf_trunk"], per100: 0.5, clear: 2.4, scale: [0.85, 1.1], reach: 1.4, flat: 0.5 },
-    { kit: "mushroom", parts: ["shelf_fungi", "glow_plants", "moss_rock", "glow_plants", "glow_vines"], per100: 1.3, clear: 1.8, scale: [0.8, 1.3], light: "#5fe8d8" },
-    // The undergrowth: glowing flowers, coral fungi, puffballs, toadstools in every colour.
-    { kit: "mushroom", parts: ["glow_flowers", "coral_fungi", "cap_cluster", "puffballs", "glow_flowers", "cap_cluster"], per100: 2.2, clear: 1.3, scale: [0.9, 1.4] },
-    { kit: "mushroom", parts: ["lantern_string"], per100: 0.2, clear: 3.4, scale: [1, 1], light: "#ffb45a" },
-    { kit: "mushroom", parts: ["spirit_post", "firefly_jar"], per100: 0.25, clear: 1.8, scale: [1, 1.2] },
+    { kit: "mushroom", parts: ["fairy_ring"], per100: 0.04, clear: 3, scale: [0.9, 1.1], reach: 1.6, flat: 0.35 },
+    { kit: "mushroom", parts: ["mossy_log", "shelf_trunk", "moss_curtain", "mossy_log"], per100: 0.25, clear: 2.6, scale: [0.85, 1.1], reach: 1.4, flat: 0.5 },
+    { kit: "mushroom", parts: ["moss_rock", "shelf_fungi", "moss_rock", "glow_plants"], per100: 0.35, clear: 2.3, scale: [0.85, 1.15],
+      clump: { parts: ["cap_cluster", "puffballs", "cap_cluster", "glow_flowers", "puffballs", "coral_fungi"], n: [2, 3], scale: [0.85, 1.2] } },
+    { kit: "mushroom", parts: ["lantern_string"], per100: 0.1, clear: 3.4, scale: [1, 1], light: "#ffb45a" },
+    { kit: "mushroom", parts: ["spirit_post", "firefly_jar"], per100: 0.08, clear: 2.4, scale: [1, 1.15] },
   ],
   cove: [
     { kit: "cove", parts: ["dune_grass", "dune_grass", "shells", "driftwood", "dune_grass"], per100: 1.5, clear: 1.6, scale: [0.85, 1.25] },
@@ -152,23 +158,29 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
   for (const e of marks?.entrances ?? []) placed.push({ name: "portal", x: e.x, z: e.z, r: 2.6 });
   const g = new Group();
   let lights = 0;
+  /** The ground's height if a prop fits here (land, clear of the paths by `clear` and of what's placed by `room`, level), else null. */
+  const fits = (s: ScatterRule, x: number, z: number, clear: number, room: number): number | null => {
+    if (def.onLand && !def.onLand(x, z)) return null;
+    if (pathDist(x, z) < clear) return null;
+    if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + room)) return null;
+    const h = def.heightAt(x, z);
+    if ([[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(([dx, dz]) => Math.abs(def.heightAt(x + dx!, z + dz!) - h) > 0.8)) return null;
+    if (s.reach) {
+      const r = s.reach, rd = r * 0.7;
+      // Clear of the giants' roots too.
+      if (def.trees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < r + 1.6)) return null;
+      if ([[r, 0], [-r, 0], [0, r], [0, -r], [rd, rd], [-rd, rd], [rd, -rd], [-rd, -rd]].some(([dx, dz]) => (def.onLand && !def.onLand(x + dx!, z + dz!)) || Math.abs(def.heightAt(x + dx!, z + dz!) - h) > (s.flat ?? 0.8))) return null;
+    }
+    return h;
+  };
   for (const s of list) {
     const parts = kits.get(s.kit)!;
     if (!parts.size) continue;
     const want = Math.max(s.parts.length > 3 ? 2 : 0, Math.round((area / 100) * s.per100));
     for (let k = 0, tries = 0; k < want && tries < want * 60; tries++) {
       const x = cx + (rnd() * 2 - 1) * rx, z = cz + (rnd() * 2 - 1) * rz;
-      if (def.onLand && !def.onLand(x, z)) continue;
-      if (pathDist(x, z) < s.clear) continue;
-      if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + s.clear * 0.6)) continue;
-      const h = def.heightAt(x, z);
-      if ([[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(([dx, dz]) => Math.abs(def.heightAt(x + dx!, z + dz!) - h) > 0.8)) continue;
-      if (s.reach) {
-        const r = s.reach, rd = r * 0.7;
-        // Clear of the giants' roots too.
-        if (def.trees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < r + 1.6)) continue;
-        if ([[r, 0], [-r, 0], [0, r], [0, -r], [rd, rd], [-rd, rd], [rd, -rd], [-rd, -rd]].some(([dx, dz]) => (def.onLand && !def.onLand(x + dx!, z + dz!)) || Math.abs(def.heightAt(x + dx!, z + dz!) - h) > (s.flat ?? 0.8))) continue;
-      }
+      const h = fits(s, x, z, s.clear, s.clear * 0.6);
+      if (h === null) continue;
       const name = s.parts[Math.floor(rnd() * s.parts.length)]!;
       const o = partNow(parts, name);
       if (!o) continue;
@@ -189,7 +201,7 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
       o.rotation.y = rnd() * Math.PI * 2;
       g.add(o);
       onPlace?.(name, o);
-      placed.push({ name, x, z, r: s.clear * 0.6 });
+      placed.push({ name, x, z, r: s.clump ? 0.45 : s.clear * 0.6 });
       if (s.light && lights < 6 && rnd() < 0.35) {
         const l = new LocalLight(s.light, 3, 7, 1.8);
         l.position.set(x, h + 1.2, z);
@@ -197,6 +209,30 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
         lights++;
       }
       k++;
+      if (s.clump) {
+        // Its little ones round it, close in (but still clear of the paths), then room kept round
+        // the whole clump.
+        const c = s.clump, n = c.n[0] + Math.floor(rnd() * (c.n[1] - c.n[0] + 1));
+        for (let j = 0; j < n; j++) {
+          for (let t = 0; t < 10; t++) {
+            const a = rnd() * Math.PI * 2, d = 0.75 + rnd() * 0.9;
+            const mx = x + Math.cos(a) * d, mz = z + Math.sin(a) * d;
+            const mh = fits(s, mx, mz, s.clear * 0.85, 0.3);
+            if (mh === null) continue;
+            const mn = c.parts[Math.floor(rnd() * c.parts.length)]!;
+            const m = partNow(parts, mn);
+            if (!m) break;
+            m.scale.setScalar(c.scale[0] + rnd() * (c.scale[1] - c.scale[0]));
+            m.position.set(mx, mh - 0.05, mz);
+            m.rotation.y = rnd() * Math.PI * 2;
+            g.add(m);
+            onPlace?.(mn, m);
+            placed.push({ name: mn, x: mx, z: mz, r: 0.4 });
+            break;
+          }
+        }
+        placed.push({ name: "clump", x, z, r: 1.6 + s.clear * 0.3 });
+      }
     }
   }
   // Everything but the turning sails is still: merge it into a few meshes.
@@ -207,12 +243,12 @@ export async function scatterTheme(scene: Scene, theme: Theme, def: WorldDef, pa
       for (const b of spinners) b.rotation.z += dt * 0.6;
       tickLife(dt);
     },
-    placed: placed.filter((p) => p.name !== "home" && p.name !== "portal" && p.name !== "avoid"),
+    placed: placed.filter((p) => p.name !== "home" && p.name !== "portal" && p.name !== "avoid" && p.name !== "clump"),
   };
 }
 
-/** Night: a dome of twinkling stars and a big soft moon opposite the (low) sun. */
-export function nightSky(sunDir: Vector3): Group {
+/** Night: a dome of twinkling stars and a big soft moon (toward `moonDir`). */
+export function nightSky(moonDir: Vector3): Group {
   const g = new Group();
   const n = 1400, pos: number[] = [];
   for (let i = 0; i < n; i++) {
@@ -228,13 +264,14 @@ export function nightSky(sunDir: Vector3): Group {
   const stars = new Points(geo, sm);
   stars.renderOrder = -9;
   g.add(stars);
-  // The moon: a pale disc with a soft halo, high over the far side.
-  const dir = new Vector3(-sunDir.x, 0.45, -sunDir.z).normalize();
+  // The moon: a pale disc with a soft halo, where the moonlight comes from (world/shell.ts).
+  // (`fade`, not a reversed smoothstep: WGSL leaves that undefined, and on Metal it hid the moon.)
+  const dir = moonDir.clone().normalize();
   const mm = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
   const d = length(uv().sub(0.5)).mul(2);
-  const disc = smoothstep(0.42, 0.38, d);
-  const halo = smoothstep(1.0, 0.3, d).pow(2).mul(0.35);
-  mm.colorNode = color("#e8eeff").mul(float(1.6));
+  const disc = fade(0.42, 0.38, d);
+  const halo = fade(1.0, 0.3, d).pow(2).mul(0.3);
+  mm.colorNode = color("#eef0ff").mul(float(1.15));
   mm.opacityNode = disc.add(halo);
   const plane = new Mesh(new PlaneGeometry(90, 90), mm);
   plane.position.copy(dir.multiplyScalar(700));

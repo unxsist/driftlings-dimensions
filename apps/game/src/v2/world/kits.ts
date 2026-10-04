@@ -1,6 +1,6 @@
 import { Box3, Color, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three/webgpu";
 import { loadModel } from "../gfx/assets";
-import { livenKitMaterial } from "./kitLife";
+import { MOON_TINT, glowLevel, livenKitMaterial, moonlit, softLevel } from "./kitLife";
 import { bakeCavernMesh } from "./cavernGlow";
 
 /**
@@ -21,6 +21,51 @@ const cache = new Map<KitName, Promise<Map<string, Object3D>>>();
  */
 export const kitShared = new WeakSet<object>();
 
+/**
+ * The painted caps, gills, bulbs and glowing ferns of the older Mushroom parts (giant caps,
+ * cottages, shelf fungi), with the glow and colour each was prepared with. A night world turns
+ * their glow down and moonlights their colour, as world/kitLife.ts does the living felt's; the
+ * lanterns', windows' and runes' glow stays as it is.
+ */
+const CAPS = /^(cap_|gills_|bulb_|fern_glow)/;
+const caps = new Map<MeshStandardMaterial, { glow: number; color: Color }>();
+/** The caps' look now: a share of their glow, and how moonlit their colour is (kits loaded later take it too). */
+const capLook = { glow: 1, moon: 0 };
+const grey = new Color();
+
+function lookCap(mat: MeshStandardMaterial, base: { glow: number; color: Color }) {
+  mat.emissiveIntensity = base.glow * capLook.glow;
+  const l = 0.2126 * base.color.r + 0.7152 * base.color.g + 0.0722 * base.color.b;
+  mat.color.copy(base.color).lerp(grey.setRGB(l * MOON_TINT[0], l * MOON_TINT[1], l * MOON_TINT[2]), capLook.moon);
+}
+
+/** What a world says of its kits' look (world/theme.ts: `kitGlow`, `moonlit`). */
+export interface KitLook {
+  kitGlow?: { glow: number; soft: number; caps: number };
+  moonlit?: number;
+}
+
+/**
+ * Give the kits a world's look: the living felt's glow and moonlight (world/kitLife.ts), the
+ * painted caps' glow and colour. Shared by every island on show, so whoever dresses one in a
+ * world of its own (a teaching demo) puts the game's back with `keepKitLook`. Uniforms and
+ * material values only: nothing recompiles.
+ */
+export function setKitLook(t: KitLook) {
+  glowLevel.value = t.kitGlow?.glow ?? 2.4;
+  softLevel.value = t.kitGlow?.soft ?? 0.5;
+  moonlit.value = t.moonlit ?? 0;
+  capLook.glow = t.kitGlow?.caps ?? 1;
+  capLook.moon = t.moonlit ?? 0;
+  for (const [mat, base] of caps) lookCap(mat, base);
+}
+
+/** The kits' look as it is now: call the result to put it back. */
+export function keepKitLook(): () => void {
+  const was: KitLook = { kitGlow: { glow: glowLevel.value, soft: softLevel.value, caps: capLook.glow }, moonlit: moonlit.value };
+  return () => setKitLook(was);
+}
+
 function prepare(root: Object3D, kit: KitName) {
   root.traverse((o) => {
     const m = o as Mesh;
@@ -35,7 +80,14 @@ function prepare(root: Object3D, kit: KitName) {
       // The kits bake ambient occlusion into COLOR_0: multiply it in.
       if (m.geometry.getAttribute("color")) mat.vertexColors = true;
       // Glowing bits: let them bloom a little.
-      if (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.05) mat.emissiveIntensity = Math.max(mat.emissiveIntensity ?? 1, 2.2);
+      if (mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.05) {
+        mat.emissiveIntensity = Math.max(mat.emissiveIntensity ?? 1, 2.2);
+        if (CAPS.test(mat.name) && !caps.has(mat)) {
+          const base = { glow: mat.emissiveIntensity, color: mat.color.clone() };
+          caps.set(mat, base);
+          lookCap(mat, base);
+        }
+      }
     }
     // Vertex-coloured felt and glow (they breathe and sway): world/kitLife.ts.
     const live = (mt: MeshStandardMaterial) => {

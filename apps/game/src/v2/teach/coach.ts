@@ -213,6 +213,8 @@ export class Coach implements SessionCoach {
     this.hotArrow = plant ? `${this.fork}:${this.homeEdge}` : "";
     s.aim.holdJunction = plant ? this.fork : -1;
     if (plant && s.selected !== "guide") s.selectSkill("guide");
+    // The guide's job is done: nothing in hand, so nothing at the fork asks for anything.
+    if (step === "homeward") s.selected = null;
     if (step === "look" || step === "zoom") this.cam0 = { yaw: rig.yaw, pitch: rig.pitchBias, x: rig.target.x, z: rig.target.z, zoom: rig.zoomGoal };
     s.ready.hold(step !== "letout");
     if (step === "plant" || step === "guide") audio.sfx("pause");

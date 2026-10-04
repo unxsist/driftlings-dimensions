@@ -39,9 +39,10 @@ is found.
 2. **A clock and a "par" read as a countdown.** The sign shows `0:01  par 0:45` the moment
    play begins. Someone new reads that as 45 seconds to do it, though time never fails a level.
    Nothing on screen says so (the reassurance is only in Settings › Gameplay's footnote).
-3. **Home is hidden.** In the opening view the lantern-tree home is behind the big tree at the
-   front right ([03](before/03-go+1s.jpg)). The portal and the cliff's red badge are in view;
-   where the Driftlings should go is not.
+3. **Home doesn't read as home.** In the opening view the lantern-tree home is the big tree at
+   the front right ([03](before/03-go+1s.jpg)), seen from behind: its door and lanterns face away,
+   and nothing marks it. The portal and the cliff's red badge are in view; where the Driftlings
+   should go looks like scenery.
 4. **The hint says what, not how.** "Plant a guide at the fork": the guide is already in hand,
    but nothing says to bring the pointer to the fork and click an arrow, or that the first
    Driftling to get there will stop and stand as the guide.

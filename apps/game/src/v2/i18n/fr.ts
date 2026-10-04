@@ -1287,7 +1287,7 @@ const fr: Pack = {
     "ready.home": "Maison",
     "ready.tipPause": "Astuce : mets en pause quand tu veux avec {tap:le bouton pause|Espace}. Tu peux toujours distribuer des compétences pendant la pause.",
     "ready.notYet": "Ils ne sont pas encore partis",
-    "intro.calm": "Prends ton temps : les Driftlings attendent au portail que tu les laisses sortir, et l'horloge ne compte que pour les étoiles.",
+    "intro.calm": "Prends ton temps : ils attendent au portail que tu les laisses sortir, et l'horloge ne compte que pour les étoiles.",
     "intro.calmNow": "Prends ton temps : le temps ne presse jamais. L'horloge ne compte que pour les étoiles.",
     "settings.p.start": "Début des niveaux",
     "settings.p.startSub": "À ton signal : les Driftlings attendent au portail que tu les laisses sortir.",

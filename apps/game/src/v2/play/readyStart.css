@@ -29,5 +29,5 @@
 .lh-world:has(~ .lh > .card-wrap:not(.closing)) .ready-tag { opacity: 0; }
 
 /* The intro card's calm line, under the goal. */
-.lh .card .calm-line { margin: 6px auto 2px; max-width: 440px; font-family: var(--lf-body); font-size: 15px; font-weight: 800; line-height: 1.35;
+.lh .card .calm-line { margin: 4px auto 2px; max-width: 440px; font-family: var(--lf-body); font-size: 14px; font-weight: 800; line-height: 1.35;
   color: color-mix(in srgb, var(--lf-moss) 70%, var(--lf-ink-strong)); }

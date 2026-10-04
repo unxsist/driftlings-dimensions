@@ -1287,7 +1287,7 @@ const de: Pack = {
     "ready.home": "Zuhause",
     "ready.tipPause": "Tipp: Pausiere, wann immer du willst, mit {tap:dem Pause-Knopf|der Leertaste}. Auch in der Pause kannst du Fähigkeiten verteilen.",
     "ready.notYet": "Sie sind noch nicht losgegangen",
-    "intro.calm": "Lass dir Zeit: Die Driftlings warten am Portal, bis du sie rauslässt, und die Uhr zählt nur für die Sterne.",
+    "intro.calm": "Lass dir Zeit: Sie warten am Portal, bis du sie rauslässt, und die Uhr zählt nur für die Sterne.",
     "intro.calmNow": "Lass dir Zeit: Die Uhr läuft nie ab. Sie zählt nur für die Sterne.",
     "settings.p.start": "Levels starten",
     "settings.p.startSub": "Wenn du so weit bist: Die Driftlings warten am Portal, bis du sie rauslässt.",

@@ -28,8 +28,20 @@ await ctx.addInitScript(() => {
   Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false });
   // The graphics preset stays as a first launch on a fast machine picks it, so shots compare.
   if (!localStorage.getItem("driftlings.settings")) localStorage.setItem("driftlings.settings", JSON.stringify({ graphics: { preset: "high" } }));
+  // New GPU pipelines (shader compiles), counted per page: none should come after the first frame.
+  window.__pipelines = 0;
+  for (const name of ["createRenderPipeline", "createRenderPipelineAsync", "createComputePipeline", "createComputePipelineAsync"]) {
+    const orig = GPUDevice.prototype[name];
+    GPUDevice.prototype[name] = function (...a) {
+      window.__pipelines++;
+      return orig.apply(this, a);
+    };
+  }
 });
 const page = await ctx.newPage();
+// A tablet: only a coarse pointer, no hover (the host's own mouse would otherwise count as a fine one).
+const touchCdp = touch ? await ctx.newCDPSession(page) : null;
+if (touchCdp) await touchCdp.send("Emulation.setEmulatedMedia", { features: [{ name: "pointer", value: "coarse" }, { name: "any-pointer", value: "coarse" }, { name: "hover", value: "none" }, { name: "any-hover", value: "none" }] });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => { if (m.type() === "error" && !/rtt\(\)|status of|favicon/.test(m.text())) errors.push(m.text().slice(0, 200)); });
@@ -52,12 +64,23 @@ async function snap(name, note = "") {
       hint: txt(".lh .hint:not(.gone)")[0] ?? null,
       coach: txt(".coach .cm-text")[0] ?? null,
       ready: txt(".ready-go")[0] ?? null,
+      step: window.__coach?.step ?? null,
+      pipelines: window.__pipelines ?? null,
     };
   }).catch(() => ({}));
   log.push({ t: Number(secs()), shot: file, note, ...state });
   console.log(`${secs().padStart(6)} s  ${file.padEnd(30)} ${note}  ${JSON.stringify(state)}`);
 }
 const waitPlay = () => page.waitForFunction(() => window.__v2?.sim && !document.getElementById("loading"), null, { timeout: 180000 });
+/** A click on the page, or with TOUCH=1 a tap. */
+const press = async (x, y) => {
+  if (touch) await page.touchscreen.tap(x, y);
+  else {
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(300);
+    await page.mouse.click(x, y);
+  }
+};
 const click = async (sel) => {
   const el = await page.waitForSelector(sel, { timeout: 20000 });
   // (Hung signs sway: they're never "stable", so the click doesn't wait for that.)
@@ -80,11 +103,36 @@ if (prologue) {
   // ─── The first lesson ─────────────────────────────────────────────────────
   await snap("prologue-open", "the first lesson opens");
   const step = () => page.evaluate(() => window.__coach?.step ?? null);
+  // A finger (TOUCH=1, real touch events) or the mouse: never both, so the page keeps seeing one kind of pointer.
+  const cdp = touchCdp;
+  const fingers = async (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
   const drag = async (dx, dy) => {
-    await page.mouse.move(W * 0.5, H * 0.55);
+    const x0 = W * 0.5, y0 = H * 0.55;
+    if (touch) {
+      await fingers("touchStart", [[x0, y0]]);
+      for (let k = 1; k <= 12; k++) await fingers("touchMove", [[x0 + (dx * k) / 12, y0 + (dy * k) / 12]]);
+      await fingers("touchEnd", []);
+      return;
+    }
+    await page.mouse.move(x0, y0);
     await page.mouse.down();
-    for (let k = 1; k <= 12; k++) await page.mouse.move(W * 0.5 + (dx * k) / 12, H * 0.55 + (dy * k) / 12);
+    for (let k = 1; k <= 12; k++) await page.mouse.move(x0 + (dx * k) / 12, y0 + (dy * k) / 12);
     await page.mouse.up();
+  };
+  const zoomIn = async () => {
+    if (touch) {
+      // Two fingers spreading apart: a pinch out.
+      const cx = W * 0.5, cy = H * 0.5;
+      await fingers("touchStart", [[cx - 40, cy], [cx + 40, cy]]);
+      for (let k = 1; k <= 10; k++) await fingers("touchMove", [[cx - 40 - k * 9, cy], [cx + 40 + k * 9, cy]]);
+      await fingers("touchEnd", []);
+      return;
+    }
+    for (let k = 0; k < 2; k++) {
+      await page.mouse.move(W * 0.5, H * 0.5);
+      await page.mouse.wheel(0, -120);
+      await page.waitForTimeout(90);
+    }
   };
   const until = async (want, ms = 30000) => {
     const end = Date.now() + ms;
@@ -99,11 +147,7 @@ if (prologue) {
   await page.waitForTimeout(800);
   await snap("prologue-looked", "dragged to look around");
   await until(["zoom"]);
-  for (let k = 0; k < 2; k++) {
-    await page.mouse.move(W * 0.5, H * 0.5);
-    await page.mouse.wheel(0, -120);
-    await page.waitForTimeout(90);
-  }
+  await zoomIn();
   await page.waitForTimeout(900);
   await snap("prologue-zoomed", "scrolled to zoom");
   for (const s of ["portal", "home"]) {
@@ -123,22 +167,14 @@ if (prologue) {
   await snap("prologue-fork", "paused at the fork: plant a signpost");
   // Click the glowing arrow (its spot on screen, as the coach shows it).
   const at = await page.evaluate(() => window.__coach?.spot ?? null);
-  if (at) {
-    await page.mouse.move(at.x, at.y);
-    await page.waitForTimeout(300);
-    await page.mouse.click(at.x, at.y);
-  }
+  if (at) await press(at.x, at.y);
   await page.waitForTimeout(1500);
   await snap("prologue-planted", "the signpost is planted");
   await until(["guide"], 60000);
   await page.waitForTimeout(1200);
   await snap("prologue-guide", "held again: let the guide go");
   const g = await page.evaluate(() => window.__coach?.spot ?? null);
-  if (g) {
-    await page.mouse.move(g.x, g.y);
-    await page.waitForTimeout(300);
-    await page.mouse.click(g.x, g.y);
-  }
+  if (g) await press(g.x, g.y);
   await until(["homeward", "end"], 30000);
   await page.waitForTimeout(1500);
   await snap("prologue-homeward", "the guide follows the others home");
@@ -188,6 +224,16 @@ const firstLoss = await page.evaluate(async () => {
   return null;
 });
 log.push({ firstLoss });
+// Shader compiles after each page's first shot (there should be none: everything is warmed up).
+const pages = new Map();
+for (const e of log) if (e.url && e.pipelines != null) {
+  const k = e.url.split("&")[0];
+  if (!pages.has(k)) pages.set(k, { first: e.pipelines, last: e.pipelines });
+  else pages.get(k).last = e.pipelines;
+}
+const compiles = Object.fromEntries([...pages].map(([k, v]) => [k, v.last - v.first]));
+log.push({ compilesAfterFirstShot: compiles });
+console.log("new shaders after each page's first shot:", JSON.stringify(compiles));
 console.log("first Driftling lost at", JSON.stringify(firstLoss));
 writeFileSync(OUT + "timeline.json", JSON.stringify({ label, size, errors, log }, null, 2));
 console.log(errors.length ? `errors:\n${errors.slice(0, 12).join("\n")}` : "no errors");

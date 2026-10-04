@@ -1292,7 +1292,7 @@ export const en = {
   "ready.home": "Home",
   "ready.tipPause": "Tip: pause any time with {tap:the pause button|Space}. You can still hand out skills while paused.",
   "ready.notYet": "They haven't set out yet",
-  "intro.calm": "Take your time: the Driftlings wait at the portal until you let them out, and the clock only counts toward stars.",
+  "intro.calm": "Take your time: they wait at the portal until you let them out, and the clock only counts toward stars.",
   "intro.calmNow": "Take your time: the clock never runs out. It only counts toward stars.",
   "settings.p.start": "Start levels",
   "settings.p.startSub": "When you're ready: the Driftlings wait at the portal until you let them out.",

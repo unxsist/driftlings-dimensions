@@ -21,6 +21,8 @@
 @keyframes coach-hop { from { transform: translateY(8px) scale(0.97); opacity: 0.4; } to { transform: none; opacity: 1; } }
 :root.lf-still .lh .coach.hop .cm-card { animation: none; }
 .lh:has(> .card-wrap:not(.closing)) > .coach { visibility: hidden; }
+/* While the coach speaks, the shelf's guidance line keeps quiet (it would say the same, or argue). */
+.lh:has(> .coach:not([hidden])) .shelf .over .plaque { visibility: hidden; }
 
 /* The ring on what to press: stitched butter felt, breathing softly. */
 .lh-world .coach-ring { position: absolute; left: 0; top: 0; width: calc(var(--r, 44px) * 2); height: calc(var(--r, 44px) * 2); margin: calc(var(--r, 44px) * -1) 0 0 calc(var(--r, 44px) * -1);

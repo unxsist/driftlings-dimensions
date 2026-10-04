@@ -1287,7 +1287,7 @@ const nl: Pack = {
     "ready.home": "Thuis",
     "ready.tipPause": "Tip: zet het spel stil wanneer je wilt, met {tap:de pauzeknop|spatie}. Ook dan kun je vaardigheden uitdelen.",
     "ready.notYet": "Ze zijn nog niet vertrokken",
-    "intro.calm": "Neem je tijd: de Driftlings wachten bij het portaal tot jij ze laat gaan, en de klok telt alleen mee voor de sterren.",
+    "intro.calm": "Neem je tijd: ze wachten bij het portaal tot jij ze laat gaan, en de klok telt alleen voor de sterren.",
     "intro.calmNow": "Neem je tijd: de klok loopt nooit af. Hij telt alleen mee voor de sterren.",
     "settings.p.start": "Levels beginnen",
     "settings.p.startSub": "Als je er klaar voor bent: de Driftlings wachten bij het portaal tot jij ze laat gaan.",

@@ -68,6 +68,18 @@ export async function addNeighbours(worlds: { id: string; group: Object3D }[], s
     const at = new Vector3(-3 + Math.cos(a) * d, -10 + r() * 30, -16 + Math.sin(a) * d * 0.8);
     g.add(farIsle(kind, shardMats, at, 0.25 + r() * 0.35, facing, (phase = (phase + 0.618) % 1), r));
   }
+  // Far beyond the worlds, small islands drifting low over the cloud sea, hazy with distance
+  // (the galaxy goes on past the map).
+  const FAR = ["fi_pines", "fi_hut", "fi_watch", "fi_windmill", "fi_rock_tree", "fi_forest", "fi_spire", "fi_palms", "fi_lighthouse", "fi_temple", "fi_pines", "fi_hut"];
+  FAR.forEach((name, k) => {
+    const kind = kinds.get(name);
+    if (!kind) return;
+    // Round the far side and the flanks (the near side is under the camera).
+    const a = Math.PI * (1.02 + (k / FAR.length) * 0.96) + (r() - 0.5) * 0.12;
+    const d = 115 + r() * 55;
+    const at = new Vector3(-3 + Math.cos(a) * d, -12 + r() * 9, -16 + Math.sin(a) * d * 0.85);
+    g.add(farIsle(kind, shardMats, at, 0.3 + r() * 0.16, facing, (phase = (phase + 0.618) % 1), r));
+  });
   mergeStatic(g, { perVertex: { phase: (m) => m.userData.phase ?? 0 } });
   scene.add(g);
   return {

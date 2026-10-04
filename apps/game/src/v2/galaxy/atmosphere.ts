@@ -1,8 +1,8 @@
 import {
-  AdditiveBlending, BackSide, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, NormalBlending, PlaneGeometry, SphereGeometry, Sprite, SpriteNodeMaterial, Vector3, RenderTarget, HalfFloatType, QuadMesh, type Texture, type WebGPURenderer,
+  AdditiveBlending, BackSide, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, NormalBlending, PlaneGeometry, SphereGeometry, Sprite, SpriteNodeMaterial, Vector3,
 } from "three/webgpu";
 import {
-  abs, atan, attribute, cameraProjectionMatrix, color, cos, dot, float, floor, fract, length, log, max, mix, modelViewMatrix, mx_fractal_noise_float, mx_noise_float, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, uniform, uv, vec2, vec3, vec4, texture,
+  abs, atan, attribute, cameraProjectionMatrix, color, cos, dot, float, floor, fract, length, log, max, mix, modelViewMatrix, mx_fractal_noise_float, mx_noise_float, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, uniform, uv, vec2, vec3, vec4,
 } from "three/tsl";
 import { fade } from "../gfx/tslUtil";
 
@@ -15,15 +15,42 @@ export interface GalaxyLook {
   nebulaK: number;
   stars: number;
   sea: [string, string, string];
-  /** Drifting cloud puffs: lit and shaded side. */
-  puff: [string, string];
+  /** Cumulus: sunlit top, lit side, the rose middle, lilac shade; and the glow on thin sunlit edges. */
+  cloud: [string, string, string, string];
+  cloudRim: string;
   hemi: [string, string, number];
   sun: [string, number];
 }
 export const LOOK: GalaxyLook = {
   sky: ["#ffb88a", "#f48cba", "#9a78f0", "#2e2080"], nebula: ["#b070ff", "#ff6ad8", "#5ae0ff"], nebulaK: 0.9, stars: 0.9,
-  sea: ["#ff96b0", "#ffc298", "#8a68dc"], puff: ["#fff0e0", "#e89ad0"], hemi: ["#ffd8c8", "#7a5aa8", 1.15], sun: ["#ffc890", 2.9],
+  sea: ["#f48ab4", "#ffb68e", "#7c5cd8"], cloud: ["#fff2dc", "#ffc29a", "#f088bc", "#7f62dc"], cloudRim: "#ffd08a", hemi: ["#ffd8c8", "#7a5aa8", 1.15], sun: ["#ffc890", 2.9],
 };
+/**
+ * The other end of the galaxy's slow day: the sun a touch lower, the sky deeper rose and violet
+ * (never past golden hour). The sky drifts between LOOK and this (driftSky).
+ */
+export const DUSK: Pick<GalaxyLook, "sky" | "sea" | "cloud" | "cloudRim" | "hemi" | "sun"> = {
+  sky: ["#ffa27c", "#ec7cb8", "#8c6aec", "#24186e"], sea: ["#ea7cb0", "#ffa47e", "#6e4ed2"],
+  cloud: ["#ffeadc", "#ffbca4", "#ee8cbc", "#8a6ae0"], cloudRim: "#ffc488", hemi: ["#ffc8c0", "#6c4aa4", 1.05], sun: ["#ffb47c", 2.6],
+};
+
+const cu = (h: string) => uniform(new Color(h));
+/** The colours that drift with the day, as uniforms (the sky, sea and clouds read these). */
+export const tone = {
+  sky: LOOK.sky.map(cu),
+  sea: LOOK.sea.map(cu),
+  cloud: LOOK.cloud.map(cu),
+  cloudRim: cu(LOOK.cloudRim),
+};
+const ca = new Color(), cb = new Color();
+const lerp = (u: { value: Color }, a: string, b: string, w: number) => u.value.copy(ca.set(a).lerp(cb.set(b), w));
+/** How far into the dusk the sky is (0 … 1): the sky, sea and clouds (the lights follow in galaxy.ts). */
+export function driftSky(w: number) {
+  tone.sky.forEach((u, i) => lerp(u, LOOK.sky[i]!, DUSK.sky[i]!, w));
+  tone.sea.forEach((u, i) => lerp(u, LOOK.sea[i]!, DUSK.sea[i]!, w));
+  tone.cloud.forEach((u, i) => lerp(u, LOOK.cloud[i]!, DUSK.cloud[i]!, w));
+  lerp(tone.cloudRim, LOOK.cloudRim, DUSK.cloudRim, w);
+}
 
 /**
  * The galaxy's atmosphere: a sky with a spiral galaxy and nebulae (the logo's swirl), twinkling
@@ -46,9 +73,10 @@ export function skyDome(L: GalaxyLook, radius = 1500): Mesh {
   const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
   const d = normalize(positionLocal);
   const h = d.y;
-  let sky: N = mix(col(L.sky[0]), col(L.sky[1]), smoothstep(-0.08, 0.14, h));
-  sky = mix(sky, col(L.sky[2]), smoothstep(0.1, 0.4, h));
-  sky = mix(sky, col(L.sky[3]), smoothstep(0.35, 0.9, h));
+  const S = tone.sky as N[];
+  let sky: N = mix(S[0], S[1], smoothstep(-0.08, 0.14, h));
+  sky = mix(sky, S[2], smoothstep(0.1, 0.4, h));
+  sky = mix(sky, S[3], smoothstep(0.35, 0.9, h));
   // The spiral galaxy: gnomonic projection round its axis, seen at a slant.
   const G = new Vector3(0.18, 0.3, -1).normalize();
   const T = new Vector3(0, 1, 0).cross(G).normalize();
@@ -92,9 +120,10 @@ export function cloudSea(L: GalaxyLook, centre = new Vector3(-3, 0, -16)): Mesh 
   const n1: N = mx_fractal_noise_float(vec3(p.x, p.y, clock.mul(0.01)), 4, 2, 0.5);
   const n2: N = mx_fractal_noise_float(vec3(p.x.mul(2.5), p.y.mul(2.5), 3), 3, 2, 0.5);
   const dist: N = length(w).div(700);
-  const base: N = mix(mix(col(L.sea[0]), col(L.sea[1]), smoothstep(-0.3, 0.4, n1)), col(L.sea[2]), smoothstep(0.1, 0.9, n2.add(dist)));
+  const seaTone = tone.sea as N[], sky = tone.sky as N[];
+  const base: N = mix(mix(seaTone[0], seaTone[1], smoothstep(-0.3, 0.4, n1)), seaTone[2], smoothstep(0.1, 0.9, n2.add(dist)));
   const tops: N = smoothstep(0.05, 0.55, n1);
-  const clouds: N = base.mul(float(0.8).add(tops.mul(0.32)));
+  const clouds: N = base.mul(float(0.74).add(tops.mul(0.3)));
   // The galaxy below: log-spiral arms, a bright core, star specks; it shows where clouds thin.
   const rot = clock.mul(0.01);
   const g0: N = w.sub(vec2(centre.x, centre.z)).div(78);
@@ -110,9 +139,9 @@ export function cloudSea(L: GalaxyLook, centre = new Vector3(-3, 0, -16)): Mesh 
   // Clouds thin in general, and part over the galaxy.
   const gap: N = max(fade(0.15, -0.45, n1), fade(0.95, 0.25, r).mul(fade(0.35, -0.2, n1.sub(0.15))));
   const K = L.nebulaK;
-  const seaCol: N = mix(clouds, clouds.mul(0.35).add(col(L.sky[3]).mul(0.3)), gap.mul(Math.min(1, K) * 0.75)).add(galaxy.mul(gap.mul(0.85).add(0.12)).mul(K));
+  const seaCol: N = mix(clouds, clouds.mul(0.35).add(sky[3].mul(0.3)), gap.mul(Math.min(1, K) * 0.75)).add(galaxy.mul(gap.mul(0.85).add(0.12)).mul(K));
   // Far off, the sea melts into the horizon.
-  m.colorNode = mix(seaCol, col(L.sky[0]), smoothstep(0.5, 1.6, dist));
+  m.colorNode = mix(seaCol, sky[0], smoothstep(0.5, 1.6, dist));
   const sea = new Mesh(new PlaneGeometry(3000, 3000, 1, 1), m);
   sea.rotation.x = -Math.PI / 2;
   sea.position.y = -14;
@@ -121,7 +150,7 @@ export function cloudSea(L: GalaxyLook, centre = new Vector3(-3, 0, -16)): Mesh 
 }
 
 // ─── Instanced glowing quads, animated on the GPU ───────────────────────────
-type Motion = "wander" | "rise" | "fall" | "sparkle" | "drift" | "orbit" | "meteor";
+type Motion = "wander" | "rise" | "fall" | "sparkle" | "drift" | "orbit" | "meteor" | "smoke";
 interface MoteSet {
   count: number;
   /** Position (or, for orbit, angle/radius/height; for meteor, place along the trail). */
@@ -190,6 +219,14 @@ export function motes(o: MoteSet): Mesh {
       pos = p.xyz.add(v3(sin(t.mul(0.12)).mul(amp), sin(t.mul(0.2)).mul(amp.mul(0.15)), cos(t.mul(0.09)).mul(amp.mul(0.4))));
       life = sin(t.mul(0.5)).mul(0.25).add(0.75);
       break;
+    case "smoke": {
+      // Puffs in turn up from one spot (a chimney): rising, swelling, leaning on the breeze, thinning away.
+      const k = fract(clock.mul(sp.mul(0.085)).add(mm.w));
+      pos = p.xyz.add(v3(k.mul(amp.mul(0.45)).add(sin(k.mul(5).add(mm.x)).mul(k).mul(0.25)), k.mul(amp), k.mul(amp.mul(0.12)).add(cos(k.mul(4).add(mm.x)).mul(k).mul(0.2))));
+      size = p.w.mul(k.mul(2.4).add(0.5));
+      life = sin(pow(k.min(0.999), 0.6).mul(Math.PI)).mul(float(1).sub(k.mul(0.3)));
+      break;
+    }
     case "orbit": {
       // p = (angle, radius, height): round a tilted ellipse; a bright comet head sweeps round.
       const ang: N = p.x.add(clock.mul(sp.mul(0.03)));
@@ -224,7 +261,8 @@ export function motes(o: MoteSet): Mesh {
     const cross = fade(0.09, 0.0, abs(q.x)).mul(fade(1, 0, abs(q.y))).add(fade(0.09, 0.0, abs(q.y)).mul(fade(1, 0, abs(q.x))));
     shape = shape.add(cross.mul(0.7).mul(life));
   }
-  m.colorNode = vec4(c.rgb.mul(1.6), c.a.mul(shape).mul(life));
+  // Glows are pushed bright (they bloom); soft blended puffs (smoke, spray) keep their colour.
+  m.colorNode = vec4(c.rgb.mul(o.additive === false ? 1 : 1.6), c.a.mul(shape).mul(life));
   const mesh = new Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 5;
@@ -243,69 +281,6 @@ export function stars(L: GalaxyLook, n = 700): Mesh[] {
     motes({ count: n, at: onSky(1150, 0.06), size: [2.2, 4.5], colors: tint, motion: "sparkle", speed: 1.2, amp: 0, alpha: L.stars, seed: 3 }),
     motes({ count: Math.round(n / 12), at: onSky(1100, 0.12), size: [9, 16], colors: tint, motion: "sparkle", speed: 0.7, amp: 0, alpha: L.stars, flare: true, seed: 5 }),
   ];
-}
-
-/** Big soft cloud puffs round the worlds, swaying slowly (normal blending: real clouds). */
-const AROUND = [[-16, 10], [-30, -22], [4, -40], [28, -8]];
-/** Puff shapes: a 4×4 atlas of the clouds' fractal noise, one seed per tile, baked once. */
-const PUFF_TILES = 4;
-function bakePuffNoise(renderer: WebGPURenderer): Texture {
-  const rt = new RenderTarget(1024, 1024, { type: HalfFloatType });
-  const m = new MeshBasicNodeMaterial();
-  const cell: N = uv().mul(PUFF_TILES);
-  const tile: N = cell.floor();
-  const q: N = cell.fract().mul(2).sub(1);
-  const s: N = tile.x.add(tile.y.mul(PUFF_TILES)).mul(10 / (PUFF_TILES * PUFF_TILES));
-  m.colorNode = v4(mx_fractal_noise_float(vec3(q.mul(1.6).add(s), s), 4, 2, 0.5), 0, 0, 1);
-  const quad = new QuadMesh(m);
-  const was = renderer.getRenderTarget();
-  renderer.setRenderTarget(rt);
-  quad.render(renderer);
-  renderer.setRenderTarget(was);
-  m.dispose();
-  return rt.texture;
-}
-
-export function puffs(L: GalaxyLook, renderer: WebGPURenderer, n = 70, seed = 9): Mesh {
-  const r = rand(seed);
-  const g = new InstancedBufferGeometry();
-  const quad = new PlaneGeometry(1, 1);
-  g.index = quad.index;
-  g.setAttribute("position", quad.getAttribute("position"));
-  g.setAttribute("uv", quad.getAttribute("uv"));
-  const P = new Float32Array(n * 4), M = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) {
-    // Most in a wide ring below and among the worlds; some far out, big, on the horizon.
-    // Some far out, big, on the horizon; the rest low round the worlds (never between them and the camera).
-    const far = i % 3 === 0;
-    const a = r() * Math.PI * 2, d = far ? 200 + r() * 260 : 8 + r() * 22;
-    const c = far ? [0, -15] : AROUND[i % AROUND.length]!;
-    P.set([c[0]! + Math.cos(a) * d, far ? -14 + r() * 26 : -15 + r() * 5, c[1]! + Math.sin(a) * d * 0.7 - (far ? 0 : 6), far ? 70 + r() * 90 : 10 + r() * 16], i * 4);
-    M.set([r() * 100, 0.5 + r(), r() * 10, far ? 0.5 + r() * 0.3 : 0.35 + r() * 0.35], i * 4);
-  }
-  g.setAttribute("aP", new InstancedBufferAttribute(P, 4));
-  g.setAttribute("aM", new InstancedBufferAttribute(M, 4));
-  g.instanceCount = n;
-  const p = attribute("aP", "vec4") as N, mm = attribute("aM", "vec4") as N;
-  const t: N = clock.mul(mm.y).add(mm.x);
-  const pos = p.xyz.add(vec3(sin(t.mul(0.03)).mul(10), sin(t.mul(0.07)).mul(0.8), cos(t.mul(0.025)).mul(6)));
-  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: DoubleSide });
-  const view = modelViewMatrix.mul(vec4(pos, 1));
-  m.vertexNode = cameraProjectionMatrix.mul(view.add(vec4(positionGeometry.xy.mul(vec2(p.w.mul(1.6), p.w)), 0, 0)));
-  const q: N = uv().sub(0.5).mul(2);
-  // The puff's shape: its tile of the baked noise (mirrored for half of them), one texture read
-  // where it used to be four octaves of 3D noise per pixel, over big overlapping quads.
-  const k: N = mm.z.mul((PUFF_TILES * PUFF_TILES) / 10).floor().clamp(0, PUFF_TILES * PUFF_TILES - 1);
-  const flip: N = fract(mm.x).greaterThan(0.5).select(float(-1), float(1));
-  const tileUV: N = vec2(k.mod(PUFF_TILES), k.div(PUFF_TILES).floor()).add(vec2(q.x.mul(flip), q.y).mul(0.5).add(0.5)).div(PUFF_TILES);
-  const n1: N = texture(bakePuffNoise(renderer), tileUV).r;
-  const body = fade(1.0, 0.35, length(q.mul(vec2(1, 1.25))).add(n1.mul(0.45))).mul(fade(1.0, 0.75, length(q)));
-  const lit: N = smoothstep(-0.7, 0.8, q.y.add(n1.mul(0.6)));
-  m.colorNode = v4(mix(col(L.puff[1]), col(L.puff[0]), lit), body.mul(mm.w));
-  const mesh = new Mesh(g, m);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 3;
-  return mesh;
 }
 
 /** A soft coloured glow under a world (its light spilling onto the clouds). */

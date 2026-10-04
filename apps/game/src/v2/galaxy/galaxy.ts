@@ -4,7 +4,7 @@ import {
   MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, Points, PointsNodeMaterial, Raycaster, Scene, SphereGeometry, Sprite, SpriteNodeMaterial, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material, type Object3D,
 } from "three/webgpu";
 import {
-  atan, attribute, color, uniform, float, floor, fract, length, mix, mx_fractal_noise_float, mx_noise_float, normalize, normalLocal, normalView, positionLocal, positionWorld, sin, smoothstep, time, uv, vec2, vec3,
+  atan, attribute, color, uniform, float, floor, fract, length, mix, mx_fractal_noise_float, mx_noise_float, normalize, normalLocal, normalView, positionLocal, positionWorld, sin, smoothstep, uv, vec2, vec3,
 } from "three/tsl";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { createRenderer } from "../gfx/renderer";
@@ -24,7 +24,13 @@ import { DriftlingParade } from "../actors/driftlings";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { loading } from "../ui/loading";
 import { loadModel, preload } from "../gfx/assets";
-import { LOOK as L, aura, clock, cloudSea, motes, puffs, skyDome, stars, waterfall } from "./atmosphere";
+import { LOOK as L, aura, clock, cloudSea, motes, skyDome, stars, waterfall } from "./atmosphere";
+import { CloudBanks, FlightWisps, layClouds, type CloudIsle } from "./clouds";
+import { galaxyLife, type LifeSpots } from "./life";
+import { driftDay, shaftTops, sunShafts } from "./light";
+import { CRITTER_KIT } from "../world/critters/kit";
+import { tickLife } from "../world/kitLife";
+import { tickCaverns } from "../world/cavernGlow";
 import { audio, initAudio } from "../audio";
 import { TwoFinger } from "../gfx/twoFinger";
 import { FAR_ISLES } from "../world/backdrop";
@@ -40,7 +46,7 @@ import { frameShot, orbitTo, type Rect, type Sight, type Sky } from "./frame";
  */
 loadFonts();
 const load = loading({ gpu: 1, models: 4, world: 2, shaders: 2 });
-preload(["/assets/galaxy.glb", "/assets/meadow.glb", "/assets/crystal.glb", "/assets/cloud.glb", "/assets/mushroom.glb", "/assets/cove.glb", "/assets/driftling.glb", "/assets/outfits.glb", "/assets/outfits_cove.glb", FAR_ISLES]);
+preload(["/assets/galaxy.glb", "/assets/meadow.glb", "/assets/crystal.glb", "/assets/cloud.glb", "/assets/mushroom.glb", "/assets/cove.glb", "/assets/driftling.glb", "/assets/outfits.glb", "/assets/outfits_cove.glb", FAR_ISLES, CRITTER_KIT]);
 const stopModels = load.models("models");
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 load.begin("gpu");
@@ -51,10 +57,12 @@ const camera = new PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 3000);
 
 // ─── Sky, light, cloud sea (colours: LOOK in ./atmosphere) ──────────────────
 const lowFx = settings().graphics.preset === "low";
+/** Whether a part of the scene is on (?clouds=0, ?shafts=0 and ?life=0 leave them out, to compare). */
+const shown = (part: "clouds" | "shafts" | "life") => new URLSearchParams(location.search).get(part) !== "0";
 scene.add(skyDome(L));
 for (const s of stars(L, lowFx ? 350 : 700)) scene.add(s);
-scene.add(puffs(L, renderer, lowFx ? 36 : 70));
-scene.add(new HemisphereLight(L.hemi[0], L.hemi[1], L.hemi[2]));
+const hemi = new HemisphereLight(L.hemi[0], L.hemi[1], L.hemi[2]);
+scene.add(hemi);
 const sun = new DirectionalLight(L.sun[0], L.sun[1]);
 sun.position.set(-40, 60, 30);
 scene.add(sun);
@@ -125,6 +133,8 @@ interface World {
   id: string; centre: Vector3; group: Group; shrines: Shrine[]; open: boolean; isles: { g: Group; y: number; ph: number }[]; home?: { at: Vector3; size: number; isle: Object3D };
   /** Each island's outline in the galaxy (its box's corners: rock, roots and everything on it), for framing the camera and keeping tags off it. */
   outline: Vector3[][];
+  /** Each island as the clouds see it (where its rock is: they gather round its foot). */
+  rocks: CloudIsle[];
 }
 const worlds: World[] = [];
 const shrines: Shrine[] = [];
@@ -139,7 +149,7 @@ const rng = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147
 
 /** Which kit parts dress each world's islands, and how big (the galaxy is small-scale). */
 const DRESS: Record<string, { names: string[]; scale: number }> = {
-  meadow: { names: ["windmill_body", "boulder_b", "beehive_skep", "sheep", "lantern_post"], scale: 0.75 },
+  meadow: { names: ["windmill_body", "boulder_b", "beehive_skep", "sheep", "lantern_post", "cottage"], scale: 0.75 },
   crystal: { names: ["crystal_giant", "crystal_cluster_b", "crystal_cluster_a", "stalagmite_b", "geode"], scale: 0.8 },
   cloud: { names: ["arch", "pillar", "sail", "pillar_broken_a", "banner"], scale: 0.62 },
   mushroom: { names: ["giant_mushroom_a", "mushroom_house_a", "giant_mushroom_b", "mushroom_house_c", "lantern_string", "mushroom_house_b"], scale: 0.6 },
@@ -148,6 +158,11 @@ const DRESS: Record<string, { names: string[]; scale: number }> = {
 const worldKits = new Map<string, Map<string, Object3D>>();
 const spinners: Object3D[] = [];
 const waterfalls: Mesh[] = [];
+/** Where the chimneys smoke and the crystals glint (galaxy/life.ts). */
+const lifeSpots: LifeSpots = { chimneys: [], glints: [] };
+const UP = new Vector3(0, 1, 0);
+/** Where each waterfall thins out into spray. */
+const sprays: { x: number; y: number; z: number; w: number }[] = [];
 load.begin("world", t("load.galaxy"));
 const kitList = ["meadow", "crystal", "cloud", "mushroom", "cove"] as const;
 (await Promise.all(kitList.map((id) => loadKit(id)))).forEach((k, i) => worldKits.set(kitList[i]!, k));
@@ -201,7 +216,7 @@ function buildWorld(id: string, centre: Vector3, seed: number): World {
     }
   }
   const dust: { s: Vector3; size: number }[] = [];
-  const w: World = { id, centre, group, shrines: [], open: own.length > 0, isles: [], outline: [] };
+  const w: World = { id, centre, group, shrines: [], open: own.length > 0, isles: [], outline: [], rocks: [] };
   spots.forEach((s, k) => {
     // Each island on its own group, so it can bob on its own swell.
     const isle = new Group();
@@ -224,6 +239,9 @@ function buildWorld(id: string, centre: Vector3, seed: number): World {
       fall.userData.dynamic = true; // turns to face the camera
       isle.add(fall);
       waterfalls.push(fall);
+      // Where it thins out, spray (galaxy/clouds.ts).
+      const h = (fall.geometry as PlaneGeometry).parameters.height;
+      sprays.push({ x: centre.x + lip.x, y: centre.y + lip.y - h * 0.55, z: centre.z + lip.z, w: 0.4 * size + 0.25 });
     }
     const kitParts = DRESS[id]!;
     for (let j = 0; j < (k === 0 ? 5 : 2); j++) {
@@ -248,8 +266,16 @@ function buildWorld(id: string, centre: Vector3, seed: number): World {
         }
         isle.add(fromKit);
         // A house's windows glow (a part of their own, placed with the house): mushroom cottages,
-        // beach huts, the lighthouse's lamp.
-        const win = kitName.startsWith("mushroom_house_") || kitName.startsWith("beach_hut") || kitName === "lighthouse" ? partNow(worldKits.get(id), kitName + "_window") : null;
+        // beach huts, the lighthouse's lamp, the Meadow's cottages.
+        const win = kitName.startsWith("mushroom_house_") || kitName.startsWith("beach_hut") || kitName === "lighthouse" || kitName === "cottage" ? partNow(worldKits.get(id), kitName + "_window") : null;
+        // Smoke from a cottage's chimney; glints on the crystals (galaxy/life.ts).
+        const hub = kitName === "cottage" ? worldKits.get(id)?.get("cottage_hub") : null;
+        if (hub) lifeSpots.chimneys.push({ world: id, at: hub.position.clone().multiplyScalar(fromKit.scale.x).applyAxisAngle(UP, fromKit.rotation.y).add(fromKit.position) });
+        if (kitName.startsWith("crystal_")) {
+          fromKit.updateMatrixWorld(true);
+          const b = new Box3().setFromObject(fromKit);
+          lifeSpots.glints.push({ world: id, at: b.getCenter(new Vector3()).setY(b.min.y + (b.max.y - b.min.y) * 0.7), r: Math.max(0.4, (b.max.y - b.min.y) * 0.45) });
+        }
         if (win) {
           win.position.copy(fromKit.position);
           win.rotation.copy(fromKit.rotation);
@@ -294,25 +320,33 @@ function buildWorld(id: string, centre: Vector3, seed: number): World {
     const shrineMesh = place(part("shrine"), flat(lit ? "#d8cdb9" : "#a39d92"), sh, 1.2, 0, { roof: flat(lit ? "#8a5a3c" : "#6d6470") });
     isle.add(shrineMesh);
     const lm = new MeshBasicNodeMaterial();
-    lm.colorNode = lit ? tint(p.glow).mul(sin(time.mul(2).add(uniform(k))).mul(0.15).add(1.6)) : tint("#5b5566");
+    // A lit lantern breathes (slowly, each on its own beat; still for reduced motion).
+    const breath = sin(clock.mul(1.15).add(uniform(k * 1.7)));
+    lm.colorNode = lit ? tint(p.glow).mul(breath.mul(0.25).add(1.6)) : tint("#5b5566");
     const light = place(part("shrine_light"), lm, sh, 1.2) as Mesh;
     isle.add(light);
     if (lit) {
-      // A warm glow round a lit lantern, and a golden ring round the one to play next.
+      // A warm glow round a lit lantern, breathing with it, and now and then a soft ring of light
+      // swelling out from it; a golden ring round the one to play next. (After the clouds: they
+      // glow through mist.)
       const gm = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
       const d = length(uv().sub(0.5)).mul(2);
-      gm.colorNode = fade(1, 0, d).pow(2.2).mul(tint(p.glow)).mul(sin(time.mul(2).add(uniform(k))).mul(0.15).add(1.1));
+      const rr = fract(clock.mul(0.19).add(uniform(k * 0.37)));
+      const ripple = fade(0.07, 0.0, d.sub(rr.mul(0.8).add(0.18)).abs()).mul(float(1).sub(rr).pow(1.5)).mul(0.4);
+      gm.colorNode = fade(0.8, 0, d).pow(2.2).mul(breath.mul(0.15).add(1.05)).add(ripple).mul(tint(p.glow));
       const glow = new Sprite(gm);
       glow.position.copy(sh).setY(sh.y + 1.65);
-      glow.scale.setScalar(3.2);
+      glow.scale.setScalar(4);
+      glow.renderOrder = 5;
       isle.add(glow);
       const best = levelName ? bestOf(levelName) : null;
       if (!best?.stars) {
         const rm = new MeshBasicNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false });
-        rm.colorNode = color("#ffd27a").mul(sin(time.mul(3)).mul(0.3).add(1.2));
+        rm.colorNode = color("#ffd27a").mul(sin(clock.mul(3)).mul(0.3).add(1.2));
         const ring = new Mesh(new TorusGeometry(1.5, 0.07, 6, 48), rm);
         ring.rotation.x = Math.PI / 2;
         ring.position.copy(sh).setY(sh.y + 0.1);
+        ring.renderOrder = 5;
         isle.add(ring);
       }
     }
@@ -328,6 +362,8 @@ function buildWorld(id: string, centre: Vector3, seed: number): World {
     const box = new Box3();
     for (const c of isle.children) if (!waterfalls.includes(c as Mesh)) box.expandByObject(c);
     w.outline.push(corners(box));
+    const rock = new Box3().setFromObject(isleMesh);
+    w.rocks.push({ x: (rock.min.x + rock.max.x) / 2, z: (rock.min.z + rock.max.z) / 2, half: Math.max(rock.max.x - rock.min.x, rock.max.z - rock.min.z) / 2, top: top.y + centre.y, bottom: box.min.y });
   });
   // Golden threads from each shrine to the next.
   for (let k = 0; k + 1 < w.shrines.length; k++) {
@@ -381,6 +417,7 @@ function ambience(id: string, group: Group, p: Palette) {
   }
   const glow = aura(p.glow, 40, id === "mushroom" || id === "crystal" ? 0.35 : 0.2);
   glow.position.set(0, -5, 0);
+  glow.renderOrder = 6;
   group.add(glow);
 }
 
@@ -398,7 +435,8 @@ function bobbing(src: Material): Material {
   if (m) return m;
   const lib = (renderer as unknown as { library: { fromMaterial(x: Material): Material } }).library;
   const node = ((src as unknown as { isNodeMaterial?: boolean }).isNodeMaterial ? src.clone() : lib.fromMaterial(src)) as MeshStandardNodeMaterial;
-  node.positionNode = positionLocal.add(vec3(0, sin(clock.mul(ISLE_BOB.speed).add(attribute("islePhase", "float"))).mul(ISLE_BOB.height), 0));
+  // On top of the kit's own sway, if it has one (lanterns, moss, silk: world/kitLife.ts).
+  node.positionNode = ((node.positionNode ?? positionLocal) as typeof positionLocal).add(vec3(0, sin(clock.mul(ISLE_BOB.speed).add(attribute("islePhase", "float"))).mul(ISLE_BOB.height), 0));
   bobbed.set(src, node);
   return node;
 }
@@ -408,9 +446,17 @@ let lagoonMat: MeshStandardNodeMaterial | null = null;
 function lagoon(at: Vector3, r: number): Mesh {
   if (!lagoonMat) {
     lagoonMat = new MeshStandardNodeMaterial({ roughness: 0.15 });
-    const d = length(uv().sub(0.5)).mul(2);
+    const q = uv().sub(0.5);
+    const d = length(q).mul(2);
+    // Surf: a ring of foam lapping round the shore, and slow rings of light glinting across the
+    // water (on the galaxy's clock: still for reduced motion).
+    const ang = atan(q.y, q.x);
+    const lap = sin(ang.mul(7).add(clock.mul(0.9))).mul(0.025).add(sin(ang.mul(12).sub(clock.mul(1.3))).mul(0.015));
+    const foam = smoothstep(0.8, 0.9, d.add(lap)).mul(sin(clock.mul(1.4).add(ang.mul(3))).mul(0.25).add(0.75));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const glint: any = sin(d.mul(22).sub(clock.mul(1.7))).mul(0.5).add(0.5).pow(6).mul(fade(0.8, 0.3, d)).mul(0.25);
     lagoonMat.colorNode = mix(tint("#1fa6c4"), tint("#7ff0e4"), smoothstep(0.35, 0.95, d));
-    lagoonMat.emissiveNode = mix(tint("#1fa6c4"), tint("#fffaf0"), smoothstep(0.82, 0.97, d)).mul(0.45);
+    lagoonMat.emissiveNode = mix(tint("#1fa6c4").mul(0.45), tint("#fffaf0").mul(0.7), foam).add(tint("#bffff6").mul(glint));
   }
   const m = new Mesh(new CircleGeometry(r, 28), lagoonMat);
   m.rotation.x = -Math.PI / 2;
@@ -422,10 +468,21 @@ function thread(a: Vector3, b: Vector3, hex: string, strength: number, lift = 2.
   const mid = a.clone().lerp(b, 0.5).add(new Vector3(0, lift + a.distanceTo(b) * 0.08, 0));
   const curve = new CatmullRomCurve3([a, mid, b]);
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
-  const flow = sin(uv().x.mul(uniform(a.distanceTo(b) * 2.2)).sub(time.mul(3))).mul(0.5).add(0.5);
-  m.colorNode = tint(hex).mul(flow.mul(0.9).add(0.5)).mul(uniform(strength * 1.4));
+  const len = a.distanceTo(b);
+  const flow = sin(uv().x.mul(uniform(len * 2.2)).sub(clock.mul(3))).mul(0.5).add(0.5);
+  // Little glows travelling along it toward the next shrine (one every ten units or so; brighter
+  // on a lit thread).
+  const beads = Math.max(1, Math.round(len / 10));
+  // (About three units a second along it.)
+  const f = fract(uv().x.mul(uniform(beads)).sub(clock.mul(uniform((3 * beads) / (len * 1.15)))).add(uniform(len * 0.13)));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const bead: any = fade(0.06, 0.0, f.sub(0.5).abs()).pow(1.5).mul(uniform(strength > 1 ? 3.2 : 0.8));
+  m.colorNode = tint(hex).mul(flow.mul(0.9).add(0.5).add(bead)).mul(uniform(strength * 1.4));
   m.opacityNode = uniform(0.75 * strength);
-  return new Mesh(new TubeGeometry(curve, 48, radius, 6, false), m);
+  const mesh = new Mesh(new TubeGeometry(curve, 48, radius, 6, false), m);
+  // After the clouds (they glow through mist).
+  mesh.renderOrder = 5;
+  return mesh;
 }
 
 const meadow = buildWorld("meadow", new Vector3(-16, 0, 10), 7);
@@ -435,6 +492,34 @@ const mushroom = buildWorld("mushroom", new Vector3(28, 3, -8), 23);
 const cove = buildWorld("cove", new Vector3(30, -4, 28), 29);
 // Scenery by the worlds: a castle village, a windmill hamlet, a temple… and rock shards everywhere.
 const neighbours = await addNeighbours(worlds, scene, Math.atan2(Math.cos(SLANT.yaw), Math.sin(SLANT.yaw)));
+/**
+ * Where the mystery floats: far off past the galaxy's edge, in open sky clear of the worlds: past the
+ * left edge on a wide window (where there's room to the side), past the far right corner on a tall
+ * one (where there's room above). At this scale it stands about 24 units tall (crag at -10, spire at +14).
+ */
+const MYSTERY = {
+  wide: new Vector3(-98, -38, -50), tall: new Vector3(36, -8, -104), scale: 2.4,
+  /** About where the overview's camera stands, on a wide window and on a tall one. */
+  eye: { wide: new Vector3(38, 46, 110), tall: new Vector3(26, 51, 75) },
+};
+// The clouds: round the islands' feet, under each world, a cloud sea (galaxy/clouds.ts). The
+// mystery floats below the cloud sea's level: the overview sees it through a gap left in it.
+const clouds = new CloudBanks(renderer, layClouds({
+  clear: [{ from: MYSTERY.eye.wide, to: MYSTERY.wide, r: 34 }, { from: MYSTERY.eye.tall, to: MYSTERY.tall, r: 34 }],
+  worlds: [
+    // (The Cloud Sea's ruins lie on a deep bed of it.)
+    ...worlds.map((w) => ({ centre: w.centre, isles: w.rocks, bed: w.id === "cloud" ? 2 : 1 })),
+    // The neighbours' far isles rise out of the clouds too.
+    { centre: new Vector3(), isles: neighbours.boxes.map((b) => ({ x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, half: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, top: b.min.y + (b.max.y - b.min.y) * 0.45, bottom: b.min.y })) },
+  ].filter((w) => w.isles.length),
+  falls: sprays,
+  middle: new Vector3(-3, 0, -16),
+  low: lowFx,
+}));
+const wisps = new FlightWisps(renderer, lowFx ? 6 : 12);
+if (shown("clouds")) scene.add(clouds.mesh, wisps.mesh);
+// Sun shafts slanting down through the gaps in the clouds (galaxy/light.ts).
+if (shown("shafts")) scene.add(sunShafts(sun.position, shaftTops(new Vector3(-3, 0, -6), worlds.map((w) => w.centre), lowFx ? 4 : 7, sun.position)));
 // A few Driftlings strolling round each open world's home island.
 const parades: DriftlingParade[] = [];
 try {
@@ -461,6 +546,12 @@ try {
   console.warn("[galaxy] no driftlings", e);
 }
 
+// Life: birds, bats and moths, the sky whale, balloons and an airship, fireflies, smoke (galaxy/life.ts).
+const life = await galaxyLife(shown("life") ? scene : new Group(), worlds.map((w) => ({
+  id: w.id, centre: w.centre, group: shown("life") ? w.group : new Group(), glow: PALETTE[w.id]!.glow, accent: PALETTE[w.id]!.accent,
+  shrines: w.shrines.map((s) => ({ pos: s.pos, lit: s.lit })),
+})), worldKits, lifeSpots, lowFx);
+
 // Threads between the worlds (dim until they open).
 for (const [a, b] of [[meadow, crystal], [crystal, cloud], [cloud, mushroom], [mushroom, cove]] as const) {
   scene.add(thread(a.shrines.at(-1)!.pos, b.shrines[0]!.pos, "#c9b6ff", 0.35, 5, 0.04));
@@ -478,11 +569,7 @@ for (const [a, b] of [[meadow, crystal], [crystal, cloud], [cloud, mushroom], [m
   for (const sd of [0.13, 0.61]) scene.add(motes({ count: 40, seed: 3 + sd * 10, at: () => [0, 0, 0], size: [2.4, 4.5], colors: ["#fff8e8", L.nebula[2]], motion: "meteor", alpha: 1 }));
 }
 
-// The mystery: a castle on a crag at dusk, turning slowly inside a violet vortex, far off past the
-// galaxy's edge, in open sky clear of the worlds: past the left edge on a wide window (where there's
-// room to the side), past the far right corner on a tall one (where there's room above). At this scale it
-// stands about 24 units tall (crag at -10, spire at +14).
-const MYSTERY = { wide: new Vector3(-98, -38, -50), tall: new Vector3(36, -8, -104), scale: 2.4 };
+// The mystery (placed with MYSTERY, above): a castle on a crag at dusk, turning slowly inside a violet vortex.
 const mystery = new Group();
 mystery.position.copy(MYSTERY.wide);
 scene.add(mystery);
@@ -502,7 +589,7 @@ scene.add(mystery);
   const vm = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false });
   const q = uv().sub(0.5).mul(2);
   const rr = length(q), ang = atan(q.y, q.x);
-  const arms = sin(ang.mul(3).add(rr.mul(9)).sub(time.mul(0.6))).mul(0.5).add(0.5);
+  const arms = sin(ang.mul(3).add(rr.mul(9)).sub(clock.mul(0.6))).mul(0.5).add(0.5);
   const fall = fade(1.0, 0.15, rr).mul(smoothstep(0.02, 0.25, rr));
   vm.colorNode = mix(mix(color("#241446"), color(L.nebula[0]), arms.pow(2)), color(L.nebula[2]), arms.pow(6)).mul(float(1).add(fade(0.3, 0.0, rr).mul(1.5)));
   vm.opacityNode = fall.mul(arms.mul(0.45).add(0.4));
@@ -866,7 +953,13 @@ function isleBoxes(): Isle[] {
   return out;
 }
 (window as unknown as Record<string, unknown>).__galaxy = {
-  flyTo: (id: string | null) => flyTo(worlds.find((w) => w.id === id) ?? null), worlds, camera, goal, view, scene,
+  flyTo: (id: string | null) => flyTo(worlds.find((w) => w.id === id) ?? null), worlds, camera, goal, view, scene, life, clock, lifeSpots,
+  /** Looks at a point from `dist` away (for captures of the life and the clouds). */
+  lookAt: (x: number, y: number, z: number, dist = 30, pitch = 0.35) => {
+    focused = null;
+    moved = true;
+    Object.assign(goal, { focus: new Vector3(x, y, z), dist, pitch });
+  },
   /** Where a level's shrine is on screen (for scripted walkthroughs). */
   shrineAt: (level: string) => {
     const s = shrines.find((x) => x.level === level);
@@ -912,6 +1005,10 @@ renderer.setAnimationLoop(() => {
     clock.value = t;
     neighbours.update(t);
   }
+  // The slow day: the sky, clouds and light drift between golden and rose (galaxy/light.ts).
+  driftDay(clock.value, sun, hemi);
+  clouds.update(camera, sun.position, clock.value);
+  wisps.update(camera, dt, still);
   worlds.forEach((w, k) => {
     w.group.position.y = w.centre.y + Math.sin(t * 0.4 + k * 1.7) * 0.35;
     // (The merged islands bob in their shader with the same formula: see bobbing().)
@@ -919,12 +1016,16 @@ renderer.setAnimationLoop(() => {
   });
   if (!still) for (const b of spinners) b.rotation.z += dt * 0.5;
   for (const p of parades) p.update(t, still ? 0 : dt);
+  life.update(clock.value, dt, still);
+  // The kits' own life: glows breathing, silk fluttering, crystals pulsing (each stops for reduced motion).
+  tickLife(dt);
+  tickCaverns(t);
   for (const f of waterfalls) {
     // Waterfalls turn to face the camera (round their own upright).
     const wp = f.getWorldPosition(new Vector3());
     f.rotation.y = Math.atan2(camera.position.x - wp.x, camera.position.z - wp.z);
   }
-  mystery.rotation.y = Math.sin(t * 0.05) * 0.2;
+  mystery.rotation.y = Math.sin(clock.value * 0.05) * 0.2;
   (mystery.userData.vortex as Mesh).lookAt(camera.position);
   // The tags over the worlds; the card over the hovered shrine (kept whole on screen).
   for (const { w, el } of worldLabels) el.classList.toggle("on", focused === w);

@@ -99,7 +99,7 @@ if (prologue) {
   await page.waitForTimeout(800);
   await snap("prologue-looked", "dragged to look around");
   await until(["zoom"]);
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < 2; k++) {
     await page.mouse.move(W * 0.5, H * 0.5);
     await page.mouse.wheel(0, -120);
     await page.waitForTimeout(90);
@@ -130,22 +130,23 @@ if (prologue) {
   }
   await page.waitForTimeout(1500);
   await snap("prologue-planted", "the signpost is planted");
-  await until(["release"], 60000);
+  await until(["guide"], 60000);
   await page.waitForTimeout(1200);
-  await snap("prologue-guide", "it stands guide: tap it to send it home");
+  await snap("prologue-guide", "held again: let the guide go");
   const g = await page.evaluate(() => window.__coach?.spot ?? null);
   if (g) {
     await page.mouse.move(g.x, g.y);
     await page.waitForTimeout(300);
     await page.mouse.click(g.x, g.y);
   }
-  await until(["home", "done"], 60000);
+  await until(["homeward", "end"], 30000);
   await page.waitForTimeout(1500);
-  await snap("prologue-home", "it walks home");
-  await until(["done"], 60000);
-  await page.waitForTimeout(1600);
-  await snap("prologue-done", "the celebration");
-  await click(".coach .cm-next");
+  await snap("prologue-homeward", "the guide follows the others home");
+  await until(["end"], 60000);
+  await page.waitForSelector(".card-wrap.lesson .c-onward", { timeout: 30000 });
+  await page.waitForTimeout(800);
+  await snap("prologue-done", "home: the celebration");
+  await click(".card-wrap.lesson .c-onward");
   await page.waitForURL(/level=1/, { timeout: 30000 });
   await waitPlay();
   await page.waitForTimeout(1500);

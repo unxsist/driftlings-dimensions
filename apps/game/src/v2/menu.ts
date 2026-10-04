@@ -24,6 +24,7 @@ import { themeOf } from "./world/theme";
 import { initNet } from "./net";
 import { MenuView, type ViewAngle } from "./menuView";
 import { onLocale, t } from "./i18n";
+import { PROLOGUE_URL, wantsPrologue } from "./teach/prologue";
 
 // A sign-in link may come back here (#auth=…): finish it, and send any queued runs.
 void initNet();
@@ -132,7 +133,8 @@ export interface MenuItem {
  * module this page imports), which enables them live.
  */
 export const MENU_ITEMS: MenuItem[] = [
-  { id: "play", icon: "play", color: "moss", go: () => playLevel(firstUnstarred) },
+  // Someone new meets their first Driftling on the first lesson's islet, then First Steps.
+  { id: "play", icon: "play", color: "moss", go: () => (wantsPrologue() ? (location.href = PROLOGUE_URL) : playLevel(firstUnstarred)) },
   // Before the first level there's nothing to go back to (and Play starts it), so no plank yet.
   { id: "continue", icon: "head", color: "sky", hidden: !last || !campaign.includes(last), go: () => last && playLevel(last) },
   { id: "galaxy", icon: "planet", color: "lilac", go: () => (location.href = "/galaxy.html") },

@@ -3,6 +3,7 @@ import type { Skill } from "@driftlings/pathsim";
 import { ICONS, disc, hungLantern, kitIcon, loadFonts, plain, rig, skillFeltFor, type FeltColor, type KitIcon } from "./kit";
 import { DEFAULTS, DEFAULT_KEYS, PRESETS, saveSettings, settings, type Action, type Preset, type Settings } from "./settings";
 import { LOCALES, LOCALE_NAMES, locale, num, onLocale, pct as percent, t } from "../i18n";
+import { PROLOGUE_URL } from "../teach/prologue";
 
 type Tab = "graphics" | "audio" | "controls" | "gameplay" | "access" | "account";
 /** The tabs, each in its own felt (the logo's colours): its tab and the plaques on its board. */
@@ -234,6 +235,8 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
             ${trow(ICONS.book, t("settings.p.tips"), "gameplay.hints", p.hints, t("settings.p.tipsSub"))}
             ${trow(ICONS.pause, t("settings.p.away"), "gameplay.autoPause", p.autoPause, t("settings.p.awaySub"))}
             ${trow(ICONS.ff, t("settings.p.fast"), "gameplay.fastStart", p.fastStart)}
+            ${grow(ICONS.driftling, t("settings.p.start"), seg("gameplay.startLevels", [["ready", t("settings.p.start.ready")], ["now", t("settings.p.start.now")]], p.startLevels), t("settings.p.startSub"))}
+            ${grow(ICONS.book, t("settings.p.lesson"), `<div class="sg"><button class="sp-pill sky" data-lesson>${t("settings.p.lessonGo")}</button></div>`, t("settings.p.lessonSub"))}
           </div>
           <div class="col">
             ${head(ICONS.voice, t("settings.p.language"))}
@@ -422,6 +425,12 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
       listening = b.dataset.key as Action;
       render();
     }));
+    // The first lesson again (it plays on its own page; the settings as they are now are kept).
+    const lesson = root.querySelector<HTMLButtonElement>("[data-lesson]");
+    if (lesson) lesson.onclick = () => {
+      close(true);
+      location.href = PROLOGUE_URL;
+    };
     const rk = root.querySelector<HTMLButtonElement>("[data-resetkeys]");
     if (rk) rk.onclick = () => {
       draft.controls.keys = { ...DEFAULT_KEYS };

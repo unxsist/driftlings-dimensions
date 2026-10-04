@@ -1,0 +1,33 @@
+/* The calm start (play/readyStart.ts): "Let them out" over the skill shelf, the line under it, the
+   felt tags on the portal and home, and the intro card's calm line. */
+.lh .shelf .over .ready { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 6px; }
+.lh .shelf .over .ready[hidden] { display: none; }
+.lh .ready .ready-go { pointer-events: auto; display: inline-flex; align-items: center; gap: 12px; min-height: 64px; padding: 2px 30px 2px 20px; border-width: 12px 26px;
+  font-family: var(--lf-title); font-weight: 600; font-size: 28px; line-height: 1; cursor: pointer; background: none;
+  transition: transform 0.22s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; animation: ready-breathe 3.6s ease-in-out infinite; }
+.lh .ready .ready-go .rg-ic { width: 34px; height: 34px; margin: -8px 0; filter: drop-shadow(0 1px 1px rgba(40, 25, 10, 0.35)); }
+.lh .ready .ready-go:hover, .lh .ready .ready-go:focus-visible { outline: none; transform: translateY(-3px); filter: drop-shadow(0 0 6px #fff1c0) drop-shadow(0 0 14px rgba(190, 240, 140, 0.8)); }
+.lh .ready .ready-go:active { transform: translateY(1px) scale(0.98); }
+.lh .ready .ready-sub { font-family: var(--lf-body); font-weight: 800; font-size: 15px; color: var(--lf-ink-3); padding: 2px 12px; border-width: 8px 16px; white-space: nowrap; }
+.lh .ready .ready-sub .rs-key { color: var(--lf-ink-soft); font-weight: 700; }
+/* A slow, soft breath of light: there when you look for it, never a flash. */
+@keyframes ready-breathe {
+  0%, 100% { filter: drop-shadow(0 4px 5px rgba(50, 30, 15, 0.3)); }
+  50% { filter: drop-shadow(0 4px 5px rgba(50, 30, 15, 0.3)) drop-shadow(0 0 12px rgba(200, 245, 150, 0.55)); }
+}
+:root.lf-still .lh .ready .ready-go { animation: none; }
+/* Over a card (the intro, the pause menu) the button keeps out of the way with the rest of the shelf. */
+.lh:has(> .card-wrap:not(.closing)) .shelf .over .ready { visibility: hidden; }
+
+/* The felt tags in the world: centred over the point, a little Driftling head or a house. */
+.lh-world .ready-tag { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 4px; border-width: 8px 16px;
+  font-weight: 600; font-size: 17px; color: var(--lf-ink-strong); white-space: nowrap; transform: translate(-50%, -100%); transition: opacity 0.4s; }
+.lh-world .ready-tag[hidden] { display: inline-flex !important; opacity: 0; }
+.lh-world .ready-tag .rt-head { width: 28px; margin: -6px 0; }
+.lh-world .ready-tag .rt-ic { width: 26px; height: 26px; margin: -6px 0; }
+.lh-world .ready-tag.under { transform: translate(-50%, 0); }
+.lh-world:has(~ .lh > .card-wrap:not(.closing)) .ready-tag { opacity: 0; }
+
+/* The intro card's calm line, under the goal. */
+.lh .card .calm-line { margin: 6px auto 2px; max-width: 440px; font-family: var(--lf-body); font-size: 15px; font-weight: 800; line-height: 1.35;
+  color: color-mix(in srgb, var(--lf-moss) 70%, var(--lf-ink-strong)); }

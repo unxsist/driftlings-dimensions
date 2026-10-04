@@ -1,0 +1,36 @@
+/* The first lesson's coach (teach/coach.ts): a felt speech bubble by what it's about, a glowing
+   stitched ring on what to press, and the lesson's end card. */
+.lh .coach { position: absolute; left: 0; top: 0; z-index: 30; width: min(400px, calc(100vw / var(--lf-ui-scale) - 24px)); pointer-events: none; }
+.lh .coach[hidden] { display: none; }
+.lh .coach .cm-card { position: relative; pointer-events: auto; border-width: 22px; border-image-width: 22px; padding: 0 2px 0 46px; }
+.lh .coach .cm-face { position: absolute; left: -8px; top: -6px; width: 44px; }
+.lh .coach .cm-text { margin: 0; font-family: var(--lf-body); font-size: 17px; font-weight: 800; line-height: 1.38; color: var(--lf-ink-strong); text-wrap: pretty; }
+.lh .coach .cm-acts { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.lh .coach .cm-skip { min-height: 44px; padding: 0 4px; font-family: var(--lf-body); font-size: 14px; font-weight: 800; color: var(--lf-ink-soft); background: none; border: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.lh .coach .cm-skip:hover, .lh .coach .cm-skip:focus-visible { color: var(--lf-ink-strong); outline: none; }
+.lh .coach .cm-next { display: none; align-items: center; gap: 6px; min-height: 48px; padding: 2px 16px; font-family: var(--lf-title); font-weight: 600; font-size: 19px; cursor: pointer; background: none; transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.lh .coach.has-next .cm-next { display: inline-flex; }
+.lh .coach .cm-next:hover, .lh .coach .cm-next:focus-visible { transform: translateY(-2px); outline: none; filter: drop-shadow(0 0 8px rgba(190, 240, 140, 0.8)); }
+.lh .coach .cm-ic { width: 24px; height: 24px; margin: -6px 0; }
+/* The tail: a little felt point toward what the bubble is about (none when it floats free). */
+.lh .coach .cm-tail { position: absolute; left: var(--tail, 50%); bottom: -11px; width: 24px; height: 24px; margin-left: -12px; rotate: 45deg; background: #f6e2c1;
+  border-right: 2px dashed rgba(160, 120, 80, 0.45); border-bottom: 2px dashed rgba(160, 120, 80, 0.45); box-shadow: 4px 4px 6px rgba(50, 30, 15, 0.18); pointer-events: none; }
+.lh .coach.below .cm-tail { bottom: auto; top: -11px; rotate: 225deg; }
+.lh .coach.free .cm-tail { display: none; }
+.lh .coach.hop .cm-card { animation: coach-hop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes coach-hop { from { transform: translateY(8px) scale(0.97); opacity: 0.4; } to { transform: none; opacity: 1; } }
+:root.lf-still .lh .coach.hop .cm-card { animation: none; }
+.lh:has(> .card-wrap:not(.closing)) > .coach { visibility: hidden; }
+
+/* The ring on what to press: stitched butter felt, breathing softly. */
+.lh-world .coach-ring { position: absolute; left: 0; top: 0; width: calc(var(--r, 44px) * 2); height: calc(var(--r, 44px) * 2); margin: calc(var(--r, 44px) * -1) 0 0 calc(var(--r, 44px) * -1);
+  border-radius: 50%; border: 4px dashed var(--lf-butter); box-shadow: 0 0 0 3px rgba(255, 250, 235, 0.55), 0 0 22px rgba(255, 204, 34, 0.55), inset 0 0 14px rgba(255, 204, 34, 0.35);
+  animation: coach-ring 2.6s ease-in-out infinite; }
+.lh-world .coach-ring[hidden] { display: none; }
+@keyframes coach-ring { 0%, 100% { scale: 1; opacity: 0.9; } 50% { scale: 1.1; opacity: 1; } }
+:root.lf-still .lh-world .coach-ring { animation: none; }
+
+/* The lesson's end card (home, or try again). */
+.lh .card-wrap.lesson .card { width: min(500px, 100%); }
+.lh .card-wrap.lesson .board { position: relative; }
+.lh .card-wrap.lesson .sub { font-family: var(--lf-body); font-size: 17px; font-weight: 800; line-height: 1.4; color: var(--lf-ink-3); max-width: 420px; margin: 4px auto 0; }

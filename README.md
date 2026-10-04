@@ -47,7 +47,7 @@ pnpm typecheck   # packages; the app: cd apps/game && npx tsc --noEmit -p tsconf
 | Drag · scroll · pinch | Orbit · zoom · zoom (sideways scroll turns) |
 | Right-drag, Shift-drag, Space-drag | Pan |
 | Double-click | Follow a Driftling / look at the spot |
-| `Space` / `P` | Pause (you can still assign skills) |
+| `Space` / `P` | Let them out (levels wait at the portal until you're ready), then pause: skills and signposts given while paused take effect at once |
 | `F` | Fast-forward 1× / 2× / 4× |
 | `Z` | Rewind 5 s (3 charges) |
 | `−` / `+` | Release rate |

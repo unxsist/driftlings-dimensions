@@ -406,7 +406,7 @@ export class Coach implements SessionCoach {
 
   // ─── The end ──────────────────────────────────────────────────────────────
   private celebrate() {
-    markPrologueDone();
+    markPrologueDone(true);
     // The campaign's first level, by name and how many Driftlings it has.
     const first = levelNames()[0]!;
     const name = levelTitle(first), total = parseSpec(levelText(first)).driftlings;

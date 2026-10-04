@@ -168,8 +168,12 @@ export class LanternHud {
     if (!oneLine()) n.style.fontSize = "";
   }
 
-  /** `par`: how the clock speaks of par (HTML: "par 0:45", or a soft "★ by 0:45"); none, it doesn't. */
-  setup(o: { world: string; name: string; driftlings: number; quota: number; skills: Partial<Record<Skill, number>>; hint?: string; par?: (time: string) => string }) {
+  /**
+   * `hint`: said in the hint pill now; `about`: the level's hint, said again when the sign's name is
+   * clicked (and its tooltip). `par`: how the clock speaks of par (HTML: "par 0:45", or a soft
+   * "★ by 0:45"); none, it doesn't.
+   */
+  setup(o: { world: string; name: string; driftlings: number; quota: number; skills: Partial<Record<Skill, number>>; hint?: string; about?: string; par?: (time: string) => string }) {
     this.skills = ORDER.filter((s) => (o.skills[s] ?? 0) > 0);
     this.parWords = o.par ?? null;
     this.shown = { world: o.world, name: o.name };
@@ -222,6 +226,11 @@ export class LanternHud {
       </div>`;
     const hint = this.q<HTMLDivElement>(".hint");
     if (!o.hint || !settings().gameplay.hints) hint.hidden = true;
+    // The level's hint, whenever it's wanted: a click on the sign's name says it again.
+    const about = o.about, tt = this.q<HTMLDivElement>(".sign .tt");
+    tt.classList.toggle("asks", !!about);
+    tt.title = about ?? "";
+    tt.onclick = about ? () => this.hint(about, 9000) : null;
     const on = (sel: string, f: () => void) => (this.q<HTMLButtonElement>(sel).onclick = f);
     on(".b-pause", () => this.cb.onPause());
     on(".b-speed", () => this.cb.onSpeed());
@@ -485,7 +494,9 @@ export class LanternHud {
     }
   }
 
+  /** A word of cheer in the middle of the screen, for a moment: a new one takes the place of the last. */
   banner(text: string, _colorHex = "") {
+    this.el.querySelectorAll(":scope > .banner").forEach((old) => old.remove());
     const b = document.createElement("div");
     b.className = "banner sp-pill butter";
     b.textContent = text;
@@ -581,11 +592,11 @@ export class LanternHud {
       return `<div class="rw" style="--tint:var(--lf-${c})"><i class="dot sp-disc" style="--disc:${disc(c)}"></i><span class="k">${k}</span><span class="v">${v}</span></div>`;
     }).join("");
     const body = `
-      <div class="sub">${t("results.sub", { n: r.saved, total: r.total, quota: r.quota, time: r.timeText })}</div>
+      <div class="sub">${t("results.sub", { n: r.saved, total: r.total, time: r.timeText })}</div>
       <div class="stars${r.passed ? " won" : ""}">${[0, 1, 2].map((i) => star(r.passed && i < r.stars, i)).join("")}${r.passed ? confetti() : ""}</div>
       <div class="rows">${rows}</div>
       <div class="total">${num(r.score)}${r.best ? ` <small class="best">${t("results.best")}</small>` : ""}</div>
-      <div class="note">${r.note}</div>
+      ${r.note ? `<div class="note">${r.note}</div>` : ""}
       <div class="rank-slot" aria-live="polite"></div>
       <div class="actions">
         <button class="sp-pill sage r-map">${kitIcon(actions.mapLabel ? "back" : "map", "bi")} ${actions.mapLabel ?? t("results.galaxy")}</button>

@@ -7,7 +7,8 @@ import { num, t } from "../i18n";
 /**
  * A shrine's leaderboard on the galaxy's shrine card, beside its stars and best: the top three
  * and the player's own place. Asked for once the pointer rests on a shrine a moment, and kept a
- * minute, so sweeping across the map sends nothing. Out of reach, it says so in a small line.
+ * minute, so sweeping across the map sends nothing. It shows once it has something to show: out
+ * of reach, the card says nothing of it.
  */
 
 const FRESH_MS = 60_000;
@@ -25,7 +26,6 @@ export function shrineBoard(card: HTMLElement, level: string): void {
   card.querySelector(".go")?.before(box);
   const hit = cache.get(level);
   if (hit && Date.now() - hit.at < (hit.board ? FRESH_MS : AWAY_MS)) return paint(box, hit.board);
-  box.append(line(t("sheet.fetchingBoard")));
   timer = window.setTimeout(() => {
     void (async () => {
       let board: LeaderboardResponse | null = null;
@@ -41,7 +41,7 @@ export function shrineBoard(card: HTMLElement, level: string): void {
 }
 
 function paint(box: HTMLElement, b: LeaderboardResponse | null) {
-  if (!b) return box.replaceChildren(line(t("sheet.boardAway")));
+  if (!b) return box.remove();
   if (!b.top.length) return box.replaceChildren(line(t("board.emptyShort")));
   box.replaceChildren(
     boardList(b.top, { me: b.me, around: [], size: "small" }),

@@ -10,7 +10,6 @@
 .gx .beam { position: absolute; top: -16px; left: -24px; right: -24px; pointer-events: none; z-index: 1; }
 .gx .sign { position: absolute; top: 40px; left: 64px; padding: 20px 26px 12px 24px; pointer-events: none; z-index: 3; }
 .gx .sign h1 { margin: 0; font-family: var(--lf-title); font-weight: 600; font-size: 32px; line-height: 1.05; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 244, 220, 0.8); }
-.gx .sign p { margin: 2px 0 0; font-family: var(--lf-body); font-size: 14px; font-weight: 800; color: var(--lf-ink-2); letter-spacing: 0.04em; }
 .gx .sign .sb { left: -58px; bottom: -52px; width: 96px; }
 .gx .sign .sr { right: -42px; top: 4px; width: 56px; rotate: -16deg; }
 /* The log runs on 44 px past the discs at each end, and the ropes are tied round those bare ends
@@ -49,6 +48,9 @@
 /* The hint wraps on a narrow screen, between its phrases, never inside one (or cut off). */
 .gx .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; font-size: 16px; font-weight: 600; color: var(--lf-ink-strong); pointer-events: none; padding: 6px 16px; }
 .gx .hint span { white-space: nowrap; }
+.gx .hint { transition: opacity 0.8s; }
+.gx .hint.gone { opacity: 0; }
+.gx .hint[hidden] { display: none; }
 
 @media (max-width: 960px) { .gx .perch { --kd: 64px; right: 68px; } .gx .sign { left: 40px; } .gx .sign .sb { left: -36px; } .gx .top > .hang-lantern.l1 { left: 4px !important; width: 32px !important; } }
 /* World labels in vivid felt: cream letters outlined in brown (the .gx rule sets ink, so match it). */

@@ -45,7 +45,8 @@ export class DemoWindow {
     private teacher: Teacher,
     readonly slot: HTMLElement,
     private entries: DemoEntry[],
-    private o: { onChange?(i: number): void; label?: string } = {},
+    /** `caption: false`: no caption under the demo (the intro card's lit "New here" line says it). */
+    private o: { onChange?(i: number): void; label?: string; caption?: boolean } = {},
   ) {
     slot.classList.add("demo-live");
     slot.setAttribute("role", "img");
@@ -95,9 +96,11 @@ export class DemoWindow {
     const n = this.entries.length, still = settings().access.reduceMotion;
     const e = this.entry;
     this.slot.setAttribute("aria-label", `${this.o.label ?? t("demo.label")}: ${e.caption}`);
+    const cap = this.o.caption !== false;
+    if (!cap) this.slot.title = e.caption;
     const arrow = (cls: string, title: string) => `<button class="dw-btn sp-disc ${cls}" style="--disc:url(/ui/kit/disc_cream.webp)" title="${title}" aria-label="${title}">${kitIcon("back", "dw-ic")}</button>`;
     this.under.innerHTML = `
-      <p class="demo-cap">${e.caption}</p>
+      ${cap ? `<p class="demo-cap">${e.caption}</p>` : ""}
       ${n > 1 || still ? `<div class="demo-nav">
         ${n > 1 ? `${arrow("dw-prev", t("demo.prev"))}<span class="dw-dots">${this.entries.map((_, k) => `<button class="dw-dot${k === this.index ? " on" : ""}" aria-label="${t("demo.dot", { k: k + 1, n })}"></button>`).join("")}</span>${arrow("dw-next", t("demo.next"))}` : ""}
         ${still ? `<span class="dw-steps">${arrow("dw-back", t("demo.earlier"))}<span class="dw-at"></span>${arrow("dw-on", t("demo.later"))}</span>` : ""}

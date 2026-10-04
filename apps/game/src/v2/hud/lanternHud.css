@@ -19,6 +19,8 @@
 
 /* The level sign. */
 .lh .sign { position: absolute; top: 40px; left: 64px; min-width: 280px; max-width: 520px; padding: 20px 20px 12px 24px; pointer-events: none; z-index: 3; }
+/* (The name says the level's hint again when clicked.) */
+.lh .sign .tt.asks { pointer-events: auto; cursor: help; }
 .lh .sign .hd { display: flex; align-items: flex-start; gap: 14px; justify-content: space-between; }
 .lh .sign .world { font-family: var(--lf-body); font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--lf-ink-2); }
 .lh .sign .name { font-weight: 600; font-size: 30px; line-height: 1.02; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85), 0 -1px 0 rgba(80, 50, 25, 0.2); }

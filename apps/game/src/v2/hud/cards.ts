@@ -1,5 +1,5 @@
 import type { Skill } from "@driftlings/pathsim";
-import { disc, fitText, kitIcon, touchScreen, type FeltColor } from "../ui/kit";
+import { disc, fitText, kitIcon, type FeltColor } from "../ui/kit";
 import { hudCard, skillFelt, skillIcon } from "./lanternHud";
 import { list, t } from "../i18n";
 
@@ -82,8 +82,7 @@ export function introCard(o: {
     ${o.hint ? `<p class="lhint">${t("intro.quote", { hint: o.hint })}</p>` : ""}
     <div class="demo-slot"></div>
     ${fresh || o.onHow ? `<div class="new"><div class="nh">${fresh ? t("intro.new") : t("lib.title")}${o.onHow ? `<button class="c-how sp-disc" style="--disc:${disc("butter")}" title="${t("lib.title")}" aria-label="${t("lib.title")}">?</button>` : ""}</div>${fresh}</div>` : ""}
-    <div class="actions"><button class="sp-pill gold glow c-go">${t("intro.go")} ${kitIcon("play", "bi")}</button></div>
-    ${touchScreen() ? "" : `<div class="tiny">${t("intro.tiny")}</div>`}`;
+    <div class="actions"><button class="sp-pill gold glow c-go">${t("intro.go")} ${kitIcon("play", "bi")}</button></div>`;
   const wrap = hudCard("intro", o.name, body);
   // Where the goal is too long for the par to follow it on its line, the par goes under it.
   const goal = wrap.querySelector<HTMLElement>(".goal"), par = goal?.querySelector<HTMLElement>(".par");

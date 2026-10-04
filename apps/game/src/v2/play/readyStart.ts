@@ -28,17 +28,17 @@ const PAUSE_TIP = "tip:pause-plan";
  * The calm start. Until the player lets them out, the Driftlings wait in the portal and the clock
  * stays at 0:00: the session doesn't run the sim (Settings › Gameplay › Start levels, "When I'm
  * ready" by default). This is what shows meanwhile:
- * - a big felt "Let them out" button over the skill shelf, and a line saying they'll wait;
- * - felt tags in the world on the portal ("8 waiting") and on home, so a newcomer sees where they
- *   come from and where they go;
- * - the calm line on the level's intro card (`dressIntro`), set into the card from outside so the
- *   card's own code stays as it is.
+ * - a big felt "Let them out" button over the skill shelf (with its key, Space, on a keyboard);
+ * - in the campaign's first levels (`labels`), felt tags in the world on the portal ("8 waiting")
+ *   and on home, so a newcomer sees where they come from and where they go;
+ * - in those levels too, the calm line on the level's intro card (`dressIntro`), set into the card
+ *   from outside so the card's own code stays as it is.
  * The shelf is rebuilt on every (re)start, so `show()` puts the button back each time.
  */
 export class ReadyStart {
   /** Keep the button out of sight for now (the first lesson brings it in when it's time). */
   held = false;
-  /** Tag the portal and home while they wait. */
+  /** Tag the portal and home while they wait (the first levels only; the first lesson points instead). */
   labels = true;
   private waiting = false;
   private panel: HTMLDivElement | null = null;
@@ -79,8 +79,7 @@ export class ReadyStart {
     const p = document.createElement("div");
     p.className = "ready";
     p.innerHTML = `
-      <button class="ready-go sp-pill moss" type="button">${kitIcon("play", "rg-ic")}<span class="rg-t">${t("ready.go")}</span></button>
-      <div class="ready-sub sp-pill cream">${t("ready.sub")}${touchScreen() ? "" : ` <span class="rs-key">${t("ready.space")}</span>`}</div>`;
+      <button class="ready-go sp-pill moss" type="button">${kitIcon("play", "rg-ic")}<span class="rg-t">${t("ready.go")}</span>${touchScreen() ? "" : `<kbd class="rg-key">${t("ready.space")}</kbd>`}</button>`;
     p.querySelector<HTMLButtonElement>(".ready-go")!.onclick = () => this.h.letOut();
     // Nearest the shelf, under the hint: low on the screen, clear of the island's middle.
     over.append(p);

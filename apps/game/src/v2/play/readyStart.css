@@ -1,4 +1,4 @@
-/* The calm start (play/readyStart.ts): "Let them out" over the skill shelf, the line under it, the
+/* The calm start (play/readyStart.ts): "Let them out" over the skill shelf, with its key, the
    felt tags on the portal and home, and the intro card's calm line. */
 .lh .shelf .over .ready { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 6px; }
 .lh .shelf .over .ready[hidden] { display: none; }
@@ -8,8 +8,9 @@
 .lh .ready .ready-go .rg-ic { width: 34px; height: 34px; margin: -8px 0; filter: drop-shadow(0 1px 1px rgba(40, 25, 10, 0.35)); }
 .lh .ready .ready-go:hover, .lh .ready .ready-go:focus-visible { outline: none; transform: translateY(-3px); filter: drop-shadow(0 0 6px #fff1c0) drop-shadow(0 0 14px rgba(190, 240, 140, 0.8)); }
 .lh .ready .ready-go:active { transform: translateY(1px) scale(0.98); }
-.lh .ready .ready-sub { font-family: var(--lf-body); font-weight: 800; font-size: 15px; color: var(--lf-ink-3); padding: 2px 12px; border-width: 8px 16px; white-space: nowrap; }
-.lh .ready .ready-sub .rs-key { color: var(--lf-ink-soft); font-weight: 700; }
+/* The key that does it too, small on the button: a word fewer on screen than a line saying so. */
+.lh .ready .ready-go .rg-key { margin-left: 2px; padding: 3px 7px 2px; border-radius: 7px; font-family: var(--lf-body); font-size: 12.5px; font-weight: 800; line-height: 1;
+  color: var(--lf-ink-3); background: rgba(255, 248, 230, 0.78); box-shadow: inset 0 -2px 0 rgba(120, 85, 50, 0.25); }
 /* A slow, soft breath of light: there when you look for it, never a flash. */
 @keyframes ready-breathe {
   0%, 100% { filter: drop-shadow(0 4px 5px rgba(50, 30, 15, 0.3)); }

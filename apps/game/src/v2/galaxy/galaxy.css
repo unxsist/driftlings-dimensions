@@ -41,6 +41,11 @@
 .gx .card .best { font-size: 14px; font-weight: 700; color: var(--lf-ink-3); }
 .gx .card .go { margin-top: 4px; font-size: 15px; font-weight: 800; color: var(--lf-ok); }
 .gx .card .go.no { color: #a0674a; }
+/* The shrine's leaderboard (galaxy/shrineBoard.ts): the top three and your place. */
+.gx .card:has(.gx-board) { width: 290px; }
+.gx .card .gx-board { margin: 6px -14px 2px; padding: 6px 0 2px; border-top: 1.5px dashed rgba(160, 120, 80, 0.4); }
+.gx .card .gx-board .lf-board { width: 100%; }
+.gx .card .gx-board-line { margin: 3px 0 0; font-size: 12.5px; font-weight: 800; color: var(--lf-ink-2); }
 /* The hint wraps on a narrow screen, between its phrases, never inside one (or cut off). */
 .gx .hint { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; font-size: 16px; font-weight: 600; color: var(--lf-ink-strong); pointer-events: none; padding: 6px 16px; }
 .gx .hint span { white-space: nowrap; }

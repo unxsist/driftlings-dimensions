@@ -5,8 +5,9 @@
 //
 // It makes a few anonymous players with cozy names, publishes campaign levels under new titles
 // (each with its verified clear: the level's reference solution, as scripts/api-smoke.mjs does),
-// renders a thumbnail per island in headless Chrome, and adds plays, likes, ranked runs, two
-// featured islands and one reported (hidden) island for the moderation page.
+// renders a thumbnail per island in headless Chrome, and adds plays, likes, ranked runs (on the
+// islands and across the campaign, for the leaderboards), two featured islands and one reported
+// (hidden) island for the moderation page. `pnpm seed:insights` adds play statistics on top.
 //
 // Re-running is safe: players are remembered in seed-community.json beside the database, and
 // islands whose title is already live are reused rather than published again.
@@ -288,17 +289,24 @@ for (const isle of ISLANDS) {
   }
 }
 
-// A campaign board too (the results card's leaderboard).
+// The campaign boards (each level's, and the overall and world boards made from them): the players
+// got different distances into the campaign, and each level's runs differ in score.
 {
-  const file = rules.campaignKeys[0];
-  const spec = specOf(file);
-  const camp = rules.campaignLevel(file);
-  const runs = runsOf(spec, 5);
-  for (const [k, who] of ["bramble", "juniper", "pip", "clover", "wren"].entries()) {
-    const r = runs[k % Math.max(1, runs.length)];
-    if (r) await must("POST", "/api/runs", { token: P[who].token, body: { levelKey: `c:${file}`, replay: r.replay, claimed: r.claimed, simVersion: health.simVersion, fingerprint: camp.fingerprint } });
+  const reach = { bramble: 26, juniper: 22, pip: 18, clover: 14, wren: 10, sorrel: 6, hazel: 3 };
+  let sent = 0;
+  for (const [at, file] of rules.campaignKeys.entries()) {
+    const spec = specOf(file);
+    const camp = rules.campaignLevel(file);
+    const players = Object.entries(reach).filter(([, n]) => at < n).map(([who]) => who);
+    const runs = players.length ? runsOf(spec, players.length) : [];
+    for (const [k, who] of players.entries()) {
+      const r = runs[(k + at) % Math.max(1, runs.length)];
+      if (!r) continue;
+      const [status] = await call("POST", "/api/runs", { token: P[who].token, body: { levelKey: `c:${file}`, replay: r.replay, claimed: r.claimed, simVersion: health.simVersion, fingerprint: camp.fingerprint } });
+      if (status === 200) sent++;
+    }
   }
-  console.log(`campaign board c:${file}: ${runs.length} different runs`);
+  console.log(`campaign boards: ${sent} ranked runs over ${rules.campaignKeys.length} levels`);
 }
 
 if (isAdmin) {

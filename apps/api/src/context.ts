@@ -6,6 +6,7 @@ import type { Db } from "./db";
 import type { GameRules } from "./game";
 import type { RateLimiter } from "./limits";
 import type { Mailer } from "./mail";
+import type { Metrics } from "./metrics";
 
 /** What the app is built from. Everything platform-specific comes in through here. */
 export interface Deps {
@@ -24,6 +25,12 @@ export interface Deps {
   /** The client's address, when the platform knows it (Node's socket, Workers' cf-connecting-ip). */
   clientIp?: (c: Context) => string | undefined;
   log?: (line: string) => void;
+  /** Requests and counters in memory until the next flush (share one between the app and housekeeping). */
+  metrics?: Metrics;
+  /** When this server started (for the insights page's uptime). */
+  startedAt?: number;
+  /** What it runs on ("node v24.1.0"), for the insights page. */
+  runtime?: string;
 }
 
 /** Deps with every default filled in, as the routes see them. */

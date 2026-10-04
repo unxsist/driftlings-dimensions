@@ -91,6 +91,7 @@ levels.post("/api/levels", async (c) => {
         saveBest(ctx, `u:${code}`, player.id, prepared.fingerprint, replay, verdict),
       ]);
       for (const [key, max] of quotas) await ctx.limiter.take(key, max, DAY);
+      ctx.metrics.count("publish", "", now);
       const out: PublishResponse = { code, url: `/l/${code}`, fingerprint: prepared.fingerprint };
       return c.json(out, 201);
     } catch (e) {
@@ -215,6 +216,7 @@ levels.post("/api/levels/:code/like", async (c) => {
     ...(liked ? [sql("INSERT OR IGNORE INTO likes (player_id, level_code, created_at) VALUES (?, ?, ?)", player.id, row.code, ctx.now())] : []),
     recount(row.code),
   ]);
+  if (liked) ctx.metrics.count("like", "", ctx.now());
   const n = await ctx.db.get<{ likes: number }>("SELECT likes FROM levels WHERE code = ?", row.code);
   const out: LikeResponse = { liked, likes: n?.likes ?? 0 };
   return c.json(out);
@@ -264,6 +266,7 @@ levels.post("/api/levels/:code/report", async (c) => {
     if (/UNIQUE constraint failed/i.test(String((e as Error).message))) fail(409, "already_reported", "You've reported this island already. Thank you!");
     throw e;
   }
+  ctx.metrics.count("report", "", ctx.now());
   const open = (await ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM reports WHERE level_code = ? AND status = 'open'", row.code))?.n ?? 0;
   const trusted = !row.reviewed && (await established(ctx, player));
   let hidden = false;
@@ -274,6 +277,7 @@ levels.post("/api/levels/:code/report", async (c) => {
       sql("INSERT INTO mod_actions (actor_id, action, target_kind, target, note, created_at) SELECT NULL, 'auto_hide', 'level', ?, ?, ? WHERE changes() > 0", row.code, why, ctx.now()),
     ]);
     hidden = (res?.changes ?? 0) > 0;
+    if (hidden) ctx.metrics.count("hide", "", ctx.now());
   }
   const out: ReportResponse = { reported: true, hidden };
   return c.json(out, 201);
@@ -295,6 +299,7 @@ levels.delete("/api/levels/:code", async (c) => {
       player.id, row.author_id === player.id ? "delete" : "remove", row.code, now,
     ),
   ]);
+  ctx.metrics.count("remove", "", now);
   const out: DeleteLevelResponse = { status: "removed" };
   return c.json(out);
 });

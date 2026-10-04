@@ -1,4 +1,4 @@
-import type { Problem } from "@driftlings/net";
+import type { Problem, World } from "@driftlings/net";
 import type { GameRules, PreparedLevel, Replay, Verdict } from "./game";
 
 /**
@@ -55,10 +55,11 @@ function compileFake(spec: unknown): PreparedLevel {
   return { level, fingerprint: fnv(JSON.stringify(level)) };
 }
 
-/** Two tiny campaign levels, keyed like the real files. */
+/** Three tiny campaign levels, keyed like the real files (two in the Meadow, one in the Crystal Caverns). */
 export const FAKE_CAMPAIGN: Record<string, unknown> = {
   "first-steps": fakeSpec({ id: "v3-first-steps", name: "First Steps" }),
   "mind-the-gap": fakeSpec({ id: "v3-mind-the-gap", name: "Mind the Gap", quota: 6 }),
+  "glimmer-mine": fakeSpec({ id: "v3-glimmer-mine", name: "Glimmer Mine", world: "crystal" }),
 };
 
 /** A small valid level spec (the shape of levels3's `LevelSpec`). */
@@ -100,6 +101,12 @@ export function fakeGame(o: { simVersion?: string } = {}): GameRules {
       if (!spec) return null;
       if (!campaign.has(file)) campaign.set(file, compileFake(spec));
       return campaign.get(file)!;
+    },
+    campaignInfo(file) {
+      const spec = obj(FAKE_CAMPAIGN[file]);
+      if (!FAKE_CAMPAIGN[file]) return null;
+      const stars = Array.isArray(spec.stars) ? spec.stars.map(Number) : [5500, 7000];
+      return { world: String(spec.world ?? "meadow") as World, name: String(spec.name ?? file), stars: [stars[0] ?? 5500, stars[1] ?? 7000] };
     },
     decodeReplay(text, level): Replay {
       const m = REPLAY.exec(text);

@@ -1,0 +1,12 @@
+/* The leaderboard on the level's intro card (play/introBoard.ts): a stitched felt patch under the
+   card's words, with the top three and the player's own place. */
+.intro-board { margin: 10px 0 2px; padding: 6px 12px 8px; border-radius: 18px; text-align: left;
+  background: rgba(255, 250, 238, 0.5); outline: 1.6px dashed rgba(160, 120, 80, 0.38); outline-offset: -5px; }
+.intro-board .ib-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 2px 4px; }
+.intro-board h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-family: var(--lf-title); font-weight: 600; font-size: 16px; color: var(--lf-ink-strong); }
+.intro-board h4::before { content: ""; width: 18px; height: 18px; background: url(/ui/star_on.png) center / contain no-repeat; }
+.intro-board .ib-all { display: inline-flex; align-items: center; min-height: 32px; padding: 0 4px; font-size: 14px; font-weight: 800; color: var(--lf-ink-3); text-decoration: underline dotted; text-underline-offset: 3px; white-space: nowrap; }
+.intro-board .ib-all::after { content: "›"; margin-left: 4px; font-size: 17px; text-decoration: none; }
+.intro-board .ib-all:hover, .intro-board .ib-all:focus-visible { color: var(--lf-ink-strong); outline: none; text-shadow: 0 0 8px rgba(255, 200, 100, 0.9); }
+.intro-board .ib-line { margin: 4px 2px 0; font-size: 13.5px; font-weight: 700; color: var(--lf-ink-2); }
+.intro-board .ib-body > .ib-line:first-child { margin-top: 0; }

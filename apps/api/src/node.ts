@@ -7,6 +7,7 @@ import { blobsDir, dbPath, loadGameRules, openDb, readEnv, readMigrations } from
 import { fsBlobs } from "./adapters/fsBlobs";
 import { consoleMailer, resendMailer, type Mailer } from "./mail";
 import { maintain } from "./maintenance";
+import { flushMetrics, metricsCollector } from "./metrics";
 
 /**
  * The local server: `pnpm dev:api`. SQLite in apps/api/data/driftlings.sqlite, thumbnails in
@@ -30,6 +31,10 @@ const deps = {
   mailer,
   config,
   clientIp: (c: { env: unknown }) => (c.env as HttpBindings | undefined)?.incoming?.socket?.remoteAddress,
+  // One collector for the app and the housekeeping below, so what the app counts gets written.
+  metrics: metricsCollector(),
+  startedAt: Date.now(),
+  runtime: `node ${process.version}`,
 };
 const app = createApp(deps);
 const port = Number(env.PORT || 8787);
@@ -48,9 +53,17 @@ serve({ fetch: app.fetch, port, hostname }, () => {
   );
 });
 
-// Hot scores and expired rows, now and every few minutes.
+// Hot scores, expired rows and the insights' roll-ups, now and every few minutes.
 const ctx = contextOf(deps);
 const every = Math.max(1, Number(env.HOT_INTERVAL_MIN || 10)) * 60_000;
 const tidy = () => maintain(ctx).catch((e) => console.error("maintenance:", e));
 void tidy();
 setInterval(tidy, every).unref();
+
+// Request metrics and counters go to the database once a minute, and once more on the way out.
+setInterval(() => void flushMetrics(ctx), 60_000).unref();
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.once(signal, () => {
+    void flushMetrics(ctx).finally(() => process.exit(0));
+  });
+}

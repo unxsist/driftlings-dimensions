@@ -310,6 +310,17 @@ export class LanternHud {
     if (fits) l2.style.left = `${Math.round(from + (room - w) / 2)}px`;
   }
 
+  /**
+   * The HUD's pieces on screen that the island's view keeps clear of: the level sign, the button
+   * log, the shelf's planks and whatever stands over them (the calm start's button).
+   */
+  keepOut(): DOMRect[] {
+    return [...this.el.querySelectorAll<HTMLElement>(":scope > .sign, :scope > .perch, .shelf .deck, .shelf .side, .shelf .ready")]
+      .filter((e) => e.offsetParent !== null && !e.hidden)
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0);
+  }
+
   /** Skill discs as big as the screen allows (resize only, never per frame). */
   private fitShelf() {
     const sk = this.el.querySelector<HTMLElement>(".shelf");

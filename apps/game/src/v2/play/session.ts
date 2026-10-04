@@ -34,6 +34,7 @@ import { SimEvents, type EventStage } from "./simEvents";
 import { markers, syncHud, type HudSource } from "./hudFrame";
 import { mountHud, unmountHud } from "./hud";
 import { ReadyStart, type ReadyHost } from "./readyStart";
+import { frameOpening, type Sight, type ViewPose } from "./openingView";
 import type { PlayControls } from "./controls";
 import type { AttachOptions, PlayHandle, PlayMode, RunResult, SessionCoach } from "./types";
 
@@ -66,6 +67,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
       get sim() {
         return s.sim;
       },
+      frameOpening: (base) => s.frameOpening(base),
       debug: s,
     };
   }
@@ -200,6 +202,18 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
   }
   get driftlingCount() {
     return this.level.driftlings;
+  }
+
+  /**
+   * An opening view moved to show the portal (on screen whatever it takes) and home (where a small
+   * change brings it in), neither under the HUD's sign, buttons or shelf (play/openingView.ts).
+   */
+  frameOpening(base: ViewPose): ViewPose {
+    const up = (p: Vector3, h: number) => p.clone().setY(p.y + h);
+    // (Their tops leave room for the calm start's tags over them.)
+    const sights: Sight[] = [{ at: up(this.portalAt, 0), must: true, low: true }, { at: up(this.portalAt, 2.4), must: true }];
+    for (const h of this.homes) sights.push({ at: up(h.tree.hub, 0), must: false }, { at: up(h.tree.hub, 3), must: false });
+    return frameOpening(base, sights, this.hud.keepOut());
   }
 
   /** Nothing's running: paused, waiting to be let out, or held by the lesson. */

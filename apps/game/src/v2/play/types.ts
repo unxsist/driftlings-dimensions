@@ -4,6 +4,7 @@ import type { World } from "../world/world";
 import type { SimDriftlings } from "../actors/simDriftlings";
 import type { PlayControls } from "./controls";
 import type { Target } from "./aim";
+import type { ViewPose } from "./openingView";
 
 /**
  * How a level is being played:
@@ -83,6 +84,8 @@ export interface PlayHandle {
   /** Start over and play the level's own solution. */
   solve(): void;
   readonly sim: PathSim;
+  /** An opening view moved (as little as it takes) to show the portal and home clear of this HUD. */
+  frameOpening(base: ViewPose): ViewPose;
 }
 
 /**

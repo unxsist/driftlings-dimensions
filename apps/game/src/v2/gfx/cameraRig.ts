@@ -47,16 +47,8 @@ export class CameraRig {
     }
     this.target.lerp(this.goal, k);
     const z = this.zoom;
-    const dist = MathUtils.lerp(78, 4.2, Math.pow(z, 0.7));
-    const pitch = MathUtils.lerp(0.62, 0.16, z) + this.pitchBias;
-    this.camera.fov = MathUtils.lerp(30, 42, z);
-    this.camera.updateProjectionMatrix();
     const c = this.camera;
-    c.position.set(
-      this.target.x + Math.sin(this.yaw) * Math.cos(pitch) * dist,
-      this.target.y + Math.sin(pitch) * dist,
-      this.target.z + Math.cos(this.yaw) * Math.cos(pitch) * dist,
-    );
+    CameraRig.place(c, this.target, this.yaw, this.pitchBias, z, false);
     // Occlusion: if terrain sits between the focus and the camera, slide the camera in front of it.
     if (this.pushOnOcclude && this.occluders.length && z > 0.35) {
       const dir = c.position.clone().sub(this.target);
@@ -74,5 +66,23 @@ export class CameraRig {
       this.shakeAmt *= Math.exp(-dt * 9);
     }
     c.lookAt(this.target.x, this.target.y + MathUtils.lerp(0, 0.5, z), this.target.z);
+  }
+
+  /**
+   * Where the rig puts a camera looking at `target` from `yaw`, tilted by `pitchBias`, at `zoom`
+   * (its lens too). `aim`: turn it to look (update() aims after its occlusion and shake). For
+   * working out a view without moving the camera in use (play/openingView.ts).
+   */
+  static place(c: PerspectiveCamera, target: Vector3, yaw: number, pitchBias: number, zoom: number, aim = true) {
+    const dist = MathUtils.lerp(78, 4.2, Math.pow(zoom, 0.7));
+    const pitch = MathUtils.lerp(0.62, 0.16, zoom) + pitchBias;
+    c.fov = MathUtils.lerp(30, 42, zoom);
+    c.updateProjectionMatrix();
+    c.position.set(
+      target.x + Math.sin(yaw) * Math.cos(pitch) * dist,
+      target.y + Math.sin(pitch) * dist,
+      target.z + Math.cos(yaw) * Math.cos(pitch) * dist,
+    );
+    if (aim) c.lookAt(target.x, target.y + MathUtils.lerp(0, 0.5, zoom), target.z);
   }
 }

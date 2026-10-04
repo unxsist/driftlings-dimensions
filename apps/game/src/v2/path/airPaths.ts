@@ -9,6 +9,8 @@ const AIR: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["drop", "lift", "updraft",
 const RISING: ReadonlySet<EdgeKind> = new Set<EdgeKind>(["lift", "updraft", "climb", "bounce"]);
 /** A body's half-depth: how far its middle keeps from a rock face. */
 const R = 0.3;
+/** A body's half-width: how far its sides keep from a face beside it. */
+const SIDE = 0.22;
 /** Heights up the body (from the feet) that must stay out of the rock. */
 const BODY = [0.12, 0.5, 0.9];
 
@@ -80,11 +82,11 @@ function shape(E: PathEdge, probe: GroundProbe): Float32Array {
     side[k] = -px * dz + pz * dx;
     y[k] = p[1] / Q;
   }
-  const point = (k: number, hh = h[k]!, yy = y[k]!) => [ax + dx * hh - dz * side[k]!, yy, az + dz * hh + dx * side[k]!] as const;
-  /** Whether a body standing at (hh, yy) on the line is in rock (with `margin` to spare). */
-  const blocked = (k: number, hh: number, yy: number, margin = 0) => {
-    for (const off of [0, R, -R]) {
-      const [x, , z] = point(k, hh + off, yy);
+  const point = (k: number, hh = h[k]!, yy = y[k]!, ss = side[k]!) => [ax + dx * hh - dz * ss, yy, az + dz * hh + dx * ss] as const;
+  /** Whether a body standing at (hh, yy), `ss` to the side of the line, is in rock (with `margin` to spare). */
+  const blocked = (k: number, hh: number, yy: number, margin = 0, ss = side[k]!) => {
+    for (const [oh, os] of [[0, 0], [R, 0], [-R, 0], [0, SIDE], [0, -SIDE]] as const) {
+      const [x, , z] = point(k, hh + oh, yy, ss + os);
       for (const up of BODY) if (probe.density(x, yy + up, z) > -margin) return true;
     }
     return false;
@@ -121,11 +123,19 @@ function shape(E: PathEdge, probe: GroundProbe): Float32Array {
     if (y[k]! <= bottom + 0.02 && rising) continue;
     const climbing = E.kind === "climb" && y[k]! > ay + 0.04 && y[k]! < by - 0.04;
     if (blocked(k, h[k]!, y[k]!, 8)) {
-      // Step by step along the way out until the body's clear (as far as three units).
-      for (let d = 0.04; d <= 3; d += 0.04) {
-        if (blocked(k, h[k]! + way * d, y[k]!, 8)) continue;
-        h[k] = h[k]! + way * d;
-        break;
+      // Step by step along the way out until the body's clear, or off to one side (a lift beside
+      // a cliff that runs along it): as far as three units, six for a fall past an island's root.
+      for (let d = 0.04; d <= (falling ? 6 : 3); d += 0.04) {
+        if (!blocked(k, h[k]! + way * d, y[k]!, 8)) {
+          h[k] = h[k]! + way * d;
+          break;
+        }
+        if (climbing || d > 1.2) continue;
+        const s = [1, -1].find((sg) => !blocked(k, h[k]!, y[k]!, 8, side[k]! + sg * d));
+        if (s !== undefined) {
+          side[k] = side[k]! + s * d;
+          break;
+        }
       }
     } else if (climbing) {
       // A climber out in the open pulls in to the face ahead, hands on the rock (if it's in reach).
@@ -141,9 +151,11 @@ function shape(E: PathEdge, probe: GroundProbe): Float32Array {
   for (let pass = 0; pass < 6; pass++) {
     for (let k = 1; k < n - 1; k++) {
       const want = (h[k - 1]! + h[k]! * 2 + h[k + 1]!) / 4, wy = (y[k - 1]! + y[k]! * 2 + y[k + 1]!) / 4;
-      if (!blocked(k, want, wy, 8) || blocked(k, h[k]!, y[k]!, 8)) {
+      const ws = (side[k - 1]! + side[k]! * 2 + side[k + 1]!) / 4;
+      if (!blocked(k, want, wy, 8, ws) || blocked(k, h[k]!, y[k]!, 8)) {
         h[k] = want;
         y[k] = wy;
+        side[k] = ws;
       }
     }
   }

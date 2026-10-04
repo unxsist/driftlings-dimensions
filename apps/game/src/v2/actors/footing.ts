@@ -51,6 +51,9 @@ export class Footings {
   private lean = new Float32Array(0);
   private squash = new Float32Array(0);
   private known = new Uint8Array(0);
+  /** Where each one was drawn last frame (before fitting), to tell a warp from a walk. */
+  private lastX = new Float32Array(0);
+  private lastZ = new Float32Array(0);
 
   private grow(n: number) {
     if (this.y.length >= n) return;
@@ -67,6 +70,8 @@ export class Footings {
     this.lean = grow(this.lean, (k) => new Float32Array(k));
     this.squash = grow(this.squash, (k) => new Float32Array(k).fill(1));
     this.known = grow(this.known, (k) => new Uint8Array(k));
+    this.lastX = grow(this.lastX, (k) => new Float32Array(k));
+    this.lastZ = grow(this.lastZ, (k) => new Float32Array(k));
   }
 
   /** Forget everyone (a restart, a rewind): the next fit starts afresh. */
@@ -102,6 +107,10 @@ export class Footings {
       return;
     }
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    // Somewhere else at once (warped between rune stones): it starts afresh there, no easing over.
+    if (this.known[i] && Math.hypot(p.x - this.lastX[i]!, p.z - this.lastZ[i]!) > 1) this.known[i] = 0;
+    this.lastX[i] = p.x;
+    this.lastZ[i] = p.z;
     if (mode === Footing.SHAFT) {
       // Down a dug shaft from where it stood at its rim: off the rim into the middle, and only
       // ever down (the sim's line starts higher, at the path), onto the floor at the bottom.
@@ -172,8 +181,9 @@ export class Footings {
     if (!this.known[i] || still || Math.abs(want - was) <= STEP) this.y[i] = want;
     else if (want < was - 0.3) {
       // The ground fell away under it (a digger breaking into the cave below): it drops.
+      // (Never slower than the usual ease: a short drop is over in a few frames.)
       this.drop[i] = this.drop[i]! + 30 * dt;
-      this.y[i] = Math.max(want, was - this.drop[i]! * dt);
+      this.y[i] = Math.max(want, Math.min(was - this.drop[i]! * dt, was + (want - was) * (1 - Math.exp(-dt * 22))));
     } else this.y[i] = was + (want - was) * (1 - Math.exp(-dt * (want > was ? 30 : 22)));
     if (want >= was - 0.3) this.drop[i] = 0;
     this.known[i] = 1;

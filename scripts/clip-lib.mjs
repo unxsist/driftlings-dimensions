@@ -183,8 +183,10 @@ export function install() {
           if (!s.water || Math.abs(d) > Math.abs(s.water.v)) s.water = rec(d, i, p, alpha);
         }
       }
-      // A climber's chest against the face: how far ahead of it the rock is (about 0.3 is hands on it).
-      if (st === 9) {
+      // A climber's chest against the face: how far ahead of it the rock is (about 0.3 is hands on
+      // it), while it's on the face (not walking over the ground to its foot or on from its top).
+      const onFace = st === 9 && !(Math.abs(feetGap(col0, p.y) ?? 9) < 0.06);
+      if (onFace) {
         fwd.set(Math.sin(a.yaw), 0, Math.cos(a.yaw));
         let gap = null;
         for (let d = -0.4; d <= 2.0; d += 0.04) {

@@ -110,7 +110,7 @@ const isleAt = (): { c: N; s: N } => ({
 const hazed = (rgb: N, k: N = float(1), rim: N = float(0)): N => {
   const rec: N = recession();
   const far: N = smoothstep(70, 720, length(positionWorld.sub(cameraPosition)));
-  const amount: N = far.mul(far.oneMinus().mul(0.6).add(1)).mul(hazeMax).max(rec.mul(hazeMax).mul(0.75)).add(rim.mul(rec.mul(0.6).add(0.12)));
+  const amount: N = far.mul(far.oneMinus().mul(0.6).add(1)).mul(hazeMax).max(rec.mul(hazeMax).mul(0.75)).add(rim.mul(rec.mul(0.6).add(farRecede.mul(0.12))));
   const c: N = mix(rgb, air(), amount.mul(k).min(0.94));
   const { c: at, s } = isleAt();
   // Its underside, a little below the rim downward; the line wavers a little (two cheap ripples).
@@ -118,7 +118,8 @@ const hazed = (rgb: N, k: N = float(1), rim: N = float(0)): N => {
   const wisp: N = sin(p.x.mul(0.21).add(p.z.mul(0.13)).add(farClock.mul(0.15))).add(sin(p.z.mul(0.27).sub(p.x.mul(0.07)))).mul(s.mul(0.7));
   const under: N = smoothstep(at.y.sub(s.mul(0.8)), at.y.sub(s.mul(6.5)), positionWorld.y.add(wisp));
   const low: N = fade(-24, -44, positionWorld.y);
-  return mix(c, mistTone(), under.mul(0.82).max(low.mul(0.7)).mul(farRecede.mul(0.3).add(0.7)));
+  // (As much as the isles recede: the galaxy's neighbours, and ?recede=0, keep their undersides.)
+  return mix(c, mistTone(), under.mul(farRecede.mul(0.82)).max(low.mul(0.7)));
 };
 
 /** Rock, grass, walls, roofs: the kit's colours, recoloured per world, lit, then receding. */
@@ -156,7 +157,7 @@ export function farSolid(tint: FarTints = tints): MeshStandardNodeMaterial {
   // rim, a bowl under it), more so the farther it is, so the low-poly facets melt into one form.
   const blobW: N = positionWorld.sub(at.sub(vec3(0, s.mul(5), 0))).normalize();
   const blobV: N = cameraViewMatrix.mul(vec4(blobW, 0)).xyz.normalize();
-  m.normalNode = mix(normalView, blobV, rec.mul(0.55).add(0.35)).normalize();
+  m.normalNode = mix(normalView, blobV, rec.mul(0.55).add(farRecede.mul(0.35))).normalize();
   // Its edges against the sky (where the rounded shape turns away from the eye) take the air first.
   const rim: N = float(1).sub(dot(blobV, positionView.negate().normalize()).abs()).pow(2.2);
   // Far off, the light flattens too: the island becomes a tinted shape, lit as the air is.

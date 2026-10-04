@@ -218,7 +218,10 @@ export async function makeBackdrop(renderer: WebGPURenderer, center: Vector3, th
       const wide = 0.86 + rv() * 0.32, tall = 0.88 + rv() * 0.28;
       isle.scale.set(s * wide, s * tall, s * (0.86 + rv() * 0.32));
       g.add(isle);
-      isles.push({ x: at.x, y: at.y, z: at.z, half: kind.half * s * wide, depth: kind.depth * s * tall, layer });
+      // Where its waterfalls thin out (about where they end), for spray.
+      isle.updateMatrixWorld(true);
+      const falls = kind.falls.map((f) => new Vector3(f.at.x, f.at.y - kind.depth * 1.3, f.at.z).applyMatrix4(isle.matrixWorld));
+      isles.push({ x: at.x, y: at.y, z: at.z, half: kind.half * s * wide, depth: kind.depth * s * tall, layer, falls, fallWidth: (kind.falls[0]?.width ?? 1) * s * 0.75 });
     };
     // The set pieces: big islands where the menu and the opening view look past the island.
     for (const f of FEATURED) {

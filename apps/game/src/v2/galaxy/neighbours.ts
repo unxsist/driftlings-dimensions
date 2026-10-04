@@ -2,7 +2,7 @@ import { Box3, Group, Vector3, type Mesh, type Object3D } from "three/webgpu";
 import { loadModel } from "../gfx/assets";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { FAR_ISLES, farIsle, islePerVertex, kindsOf } from "../world/backdrop";
-import { farClock, farFalls, farSolid, farTints, farWindows, windowGlow } from "../world/farIsleLook";
+import { farClock, farFalls, farRecede, farSolid, farTints, farWindows, windowGlow } from "../world/farIsleLook";
 import type { ThemeId } from "../world/theme";
 
 /**
@@ -34,8 +34,10 @@ export async function addNeighbours(worlds: { id: string; group: Object3D }[], s
   const boxes: Box3[] = [];
   const kinds = kindsOf(await loadModel(FAR_ISLES));
   const windows = farWindows(), falls = farFalls();
-  // The galaxy is a sunset: windows a little lit.
+  // The galaxy is a sunset: windows a little lit. Its own clouds and haze set the depth here, so the
+  // neighbours keep their colour (none of the levels' receding into the air).
   windowGlow.value = 0.45;
+  farRecede.value = 0;
   let seed = 5;
   const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   let phase = 0;

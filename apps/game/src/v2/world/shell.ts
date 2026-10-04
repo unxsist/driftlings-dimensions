@@ -119,7 +119,7 @@ export async function buildShell(o: ShellOptions) {
   scene.add(backdrop.root);
   // (?farmist=0 leaves the mist out, ?recede=0 the far isles' receding: to compare.)
   if (q.get("farmist") !== "0") scene.add(backdrop.air);
-  if (q.get("recede") === "0") farRecede.value = 0;
+  const recedeOff = q.get("recede") === "0";
   /** The island and its root, kept clear of that mist: its middle and reach (from the low haze's floor, which the dressing sets under the root). */
   const isleMid = new Vector3();
   const isleReach = Math.hypot(SIZE[0], SIZE[2]) / 2;
@@ -154,6 +154,7 @@ export async function buildShell(o: ShellOptions) {
   let duskCols = { zen: new Color(theme.sky.dusk.zen), mid: new Color(theme.sky.dusk.mid), hor: new Color(theme.sky.dusk.hor) };
   function setTimeOfDay(t: number) {
     tod = t;
+    farRecede.value = recedeOff ? 0 : 1;
     const el = -0.06 + t * 0.9;
     let d = new Vector3(Math.sin(sunAz) * Math.cos(el), Math.sin(el), Math.cos(sunAz) * Math.cos(el)).normalize();
     // A night world is lit by its moon, high up from where the moon hangs (not by a sun under the
@@ -195,6 +196,8 @@ export async function buildShell(o: ShellOptions) {
       sky.below.value.copy(dusk(theme.sky.below, theme.sky.dusk.mid, 0.65, 0.62));
       // Past mid-day, toward the world's clear noon sky (the main menu): blue sky, crisp clouds.
       const noon = theme.sky.noon, n = noon ? MathUtils.smoothstep(t, 0.55, 0.75) : 0;
+      // Clear noon air (the main menu) keeps the far isles crisper.
+      farRecede.value = recedeOff ? 0 : 1 - 0.5 * n;
       // A bright noon picture is all above the dusk bloom threshold: raise it, or it veils everything.
       look.bloomThreshold.value = (theme.bloom?.threshold ?? 0.85) + 0.6 * n;
       if (noon && n > 0) {

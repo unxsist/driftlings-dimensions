@@ -23,15 +23,23 @@ export interface MistIsle {
   half: number;
   depth: number;
   layer: number;
+  /** Where its waterfalls thin out, and how wide they are. */
+  falls: Vector3[];
+  fallWidth: number;
 }
 
-/** Per world: how thick (an alpha share), how many banks in the band and at what height, how cloudy (0 mist … 1 cumulus), out to which layer isles get a billow at their foot, and whether near ones get two. */
-interface Air { k: number; banks: number; y: [number, number]; cumulus: number; feet: number; pairs: boolean }
+/**
+ * Per world: how thick (an alpha share), how many banks in the band and at what height, how cloudy
+ * (0 mist … 1 cumulus), out to which layer isles get a billow at their foot, whether near ones get
+ * two, and (the cave) a band of its own: from and to how far out, as shares of the island's reach.
+ */
+interface Air { k: number; banks: number; y: [number, number]; cumulus: number; feet: number; pairs: boolean; band?: [number, number] }
 const AIR: Record<ThemeId, Air> = {
   // Soft daylight cumulus.
   meadow: { k: 0.9, banks: 14, y: [-18, -7], cumulus: 0.45, feet: 2, pairs: false },
   // Violet cave haze (no far isles: only the banks, nearer and higher).
-  crystal: { k: 0.7, banks: 18, y: [-16, -4], cumulus: 0.08, feet: -1, pairs: false },
+  // (Inside the grotto, pooled round and under the island: the dome is about 1.25 of its reach.)
+  crystal: { k: 0.55, banks: 16, y: [-18, -6], cumulus: 0.05, feet: -1, pairs: false, band: [0.55, 0.95] },
   // The cloud sea itself: the isles rise out of it.
   cloud: { k: 1.05, banks: 20, y: [-20, -9], cumulus: 0.85, feet: 2, pairs: true },
   // Moonlit blue mist, calm and thin.
@@ -75,6 +83,14 @@ export class FarMist {
     const out: Billow[] = [];
     /** Not standing in the island itself (what would come between it and the camera thins away as it's drawn). */
     const clearOf = (x: number, z: number, wide: number) => Math.hypot(x - centre.x, z - centre.z) - wide * 0.5 > reach * 0.85;
+    // Spray where the near isles' waterfalls thin out (the far ones' are lost in the haze).
+    for (const i of isles) {
+      if (i.layer > 1) continue;
+      for (const f of i.falls) {
+        if (!clearOf(f.x, f.z, i.fallWidth * 3)) continue;
+        out.push({ x: f.x, y: f.y, z: f.z, r: Math.max(1.5, i.fallWidth * 1.4), aspect: 1.5 + rnd() * 0.4, alpha: 0.6 * air.k, mist: 0.75, ph: rnd() * 6, amp: 0.3, swell: 0.3 });
+      }
+    }
     for (const i of isles) {
       if (i.layer > air.feet) continue;
       const n = air.pairs && i.layer <= 0 ? 2 : 1;
@@ -88,10 +104,11 @@ export class FarMist {
     }
     const banks = Math.round(air.banks * (low ? 0.5 : 1));
     for (let b = 0, tries = 0; b < banks && tries < banks * 20; tries++) {
-      const a = (b / banks) * Math.PI * 2 + rnd() * 0.4, d = reach + 34 + rnd() * 220;
-      const r = 8 + rnd() * 9, aspect = 3 + rnd() * 1.6;
+      const [b0, b1] = air.band ? [reach * air.band[0], reach * air.band[1]] : [reach + 34, reach + 254];
+      const a = (b / banks) * Math.PI * 2 + rnd() * 0.4, d = b0 + rnd() * (b1 - b0);
+      const r = (air.band ? 5 : 8) + rnd() * (air.band ? 5 : 9), aspect = 3 + rnd() * 1.6;
       const x = centre.x + Math.cos(a) * d, z = centre.z + Math.sin(a) * d;
-      if (!clearOf(x, z, r * aspect * 0.5)) continue;
+      if (!air.band && !clearOf(x, z, r * aspect * 0.5)) continue;
       out.push({ x, y: centre.y + air.y[0] + rnd() * (air.y[1] - air.y[0]), z, r, aspect, alpha: (0.38 + rnd() * 0.18) * air.k, mist: 0.85 - air.cumulus * 0.6, ph: b * 1.3, amp: 4 + rnd() * 4, swell: 1 });
       b++;
     }

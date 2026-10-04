@@ -484,6 +484,11 @@ const nl: Pack = {
     "galaxy.best": "record {score} · {n} thuis",
     "galaxy.toPlay": "{tap:tik|klik} om te spelen",
     "galaxy.earn": "verdien eerst een ster in het level ervoor",
+    "galaxy.lessonTitle": "Nieuw bij de Driftlings?",
+    "galaxy.lessonText": "Een korte eerste les op een piepklein eilandje laat zien hoe je rondkijkt, ze laat gaan en de weg naar huis wijst.",
+    "galaxy.lessonGo": "Speel de eerste les",
+    "galaxy.lessonSkip": "Meteen naar {name}",
+    "galaxy.lessonLater": "Je kunt hem altijd spelen via Instellingen › Spel.",
 
     // ─── De community ────────────────────────────────────────────────────────
     "hub.title": "Community-eilanden",

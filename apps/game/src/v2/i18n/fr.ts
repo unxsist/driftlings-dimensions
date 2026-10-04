@@ -484,6 +484,11 @@ const fr: Pack = {
     "galaxy.best": "record {score} · {n} rentrés",
     "galaxy.toPlay": "{tap:touche|clique} pour jouer",
     "galaxy.earn": "gagne d'abord une étoile au niveau d'avant",
+    "galaxy.lessonTitle": "Nouveau chez les Driftlings ?",
+    "galaxy.lessonText": "Une courte première leçon sur un tout petit îlot te montre comment regarder autour de toi, les laisser sortir et leur montrer le chemin de la maison.",
+    "galaxy.lessonGo": "Jouer la première leçon",
+    "galaxy.lessonSkip": "Aller directement à {name}",
+    "galaxy.lessonLater": "Tu peux la jouer à tout moment depuis Réglages › Jeu.",
 
     // ─── La communauté ───────────────────────────────────────────────────────
     "hub.title": "Îles de la communauté",

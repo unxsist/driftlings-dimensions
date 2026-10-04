@@ -52,7 +52,8 @@ export function mergeStatic(root: Object3D, opts: MergeOptions = {}): { before: 
   let before = 0, after = 0;
   for (const b of buckets.values()) {
     before += b.meshes.length;
-    if (b.meshes.length < 2 && !opts.material) {
+    // A lone mesh stays as it is, unless it needs a per-vertex attribute (its material reads it) or a new material.
+    if (b.meshes.length < 2 && !opts.material && !opts.perVertex) {
       after += b.meshes.length;
       continue;
     }

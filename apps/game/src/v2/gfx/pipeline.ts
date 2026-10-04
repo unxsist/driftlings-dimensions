@@ -1,6 +1,6 @@
 import { HalfFloatType, RenderPipeline, RenderTarget, Vector2, Vector4, type DirectionalLight, type PerspectiveCamera, type Scene, type WebGPURenderer } from "three/webgpu";
 import {
-  abs, clamp, colorToDirection, convertToTexture, directionToColor, dot, float, length, luminance, max, min, mix, mrt, normalView, output, pass, renderOutput, sample, screenUV, smoothstep, texture, uniform, vec2, vec3, vec4, velocity,
+  abs, clamp, convertToTexture, dot, float, length, luminance, max, min, mix, mrt, normalView, output, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from "three/tsl";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { gaussianBlur } from "three/addons/tsl/display/GaussianBlurNode.js";
@@ -142,7 +142,7 @@ export class Post {
     this.scenePass = scenePass;
     scenePass.setResolutionScale(c.renderScale);
     if (needMRT) {
-      scenePass.setMRT(mrt({ output, ...(c.ao ? { normal: directionToColor(normalView) } : {}), ...(c.aa === "taa" ? { velocity } : {}) }));
+      scenePass.setMRT(mrt({ output, ...(c.ao ? { normal: packNormalToRGB(normalView) } : {}), ...(c.aa === "taa" ? { velocity } : {}) }));
     }
     const color = scenePass.getTextureNode("output");
     const depth = scenePass.getTextureNode("depth");
@@ -151,7 +151,7 @@ export class Post {
     let lit: any = color;
     if (c.ao) {
       const normalTex = scenePass.getTextureNode("normal");
-      const normal = sample((uv) => colorToDirection(normalTex.sample(uv)));
+      const normal = sample((uv) => unpackRGBToNormal(normalTex.sample(uv)));
       const aoPass = keep(ao(depth, normal, this.camera));
       aoPass.resolutionScale = 0.5;
       const occ = aoPass.getTextureNode().r;

@@ -131,7 +131,7 @@ export class Leapers implements Life {
 
   constructor(private herd: Herd, private at: number, n: number, private f: Field, private brook: Brook, private splash: Splash) {
     for (let k = 0; k < n; k++) {
-      this.fish.push({ s: HEAD + f.rnd() * Math.max(0.1, brook.length - HEAD - LIP), dirn: f.rnd() < 0.5 ? 1 : -1, lat: (f.rnd() - 0.5) * 0.6, leap: -1, wait: 3 + f.rnd() * 8,
+      this.fish.push({ s: HEAD + f.rnd() * Math.max(0.1, brook.length - HEAD - LIP), dirn: f.rnd() < 0.5 ? 1 : -1, lat: (f.rnd() - 0.5) * 0.6, leap: -1, wait: 8 + f.rnd() * 14,
         fx: 0, fz: 0, tx: 0, tz: 0, y0: 0, y1: 0, yaw: 0, seed: f.rnd() * 100 });
     }
   }
@@ -162,7 +162,7 @@ export class Leapers implements Life {
           o.y1 = tmp.y;
           o.s = s1;
           o.leap = 0;
-          o.wait = 5 + this.f.rnd() * 10;
+          o.wait = 18 + this.f.rnd() * 22;
           this.splash(o.fx, o.y0, o.fz, 7);
         }
         return;
@@ -206,7 +206,7 @@ export class LilyPond implements Life {
     for (let k = 0; k < frogCount && k < padCount; k++) {
       const pad = Math.floor((k + 0.5) * (padCount / frogCount));
       const p = this.pads[pad]!;
-      this.frogs.push({ pad, x: p.x, y: p.y, z: p.z, yaw: f.rnd() * TAU, jump: -1, fx: 0, fy: 0, fz: 0, tx: 0, ty: 0, tz: 0, to: pad, under: 0, croak: 0, wait: 4 + f.rnd() * 8, s: 0.95 + f.rnd() * 0.2, seed: f.rnd() * 100 });
+      this.frogs.push({ pad, x: p.x, y: p.y, z: p.z, yaw: f.rnd() * TAU, jump: -1, fx: 0, fy: 0, fz: 0, tx: 0, ty: 0, tz: 0, to: pad, under: 0, croak: 0, wait: 6 + f.rnd() * 10, s: 0.95 + f.rnd() * 0.2, seed: f.rnd() * 100 });
       frogHerd?.tint(frogAt + k, colours[k % colours.length]!);
     }
     this.update(0, 0);
@@ -307,7 +307,7 @@ export class LilyPond implements Life {
         return;
       }
       if (fr.wait <= 0) {
-        fr.wait = 6 + f.rnd() * 10;
+        fr.wait = 12 + f.rnd() * 16;
         if (f.rnd() < 0.5) {
           const to = this.freePad(fr, 1.8, fr.pad);
           if (to >= 0) {

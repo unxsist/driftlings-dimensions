@@ -1,4 +1,4 @@
-import type { Problem } from "@driftlings/net";
+import type { Problem, World } from "@driftlings/net";
 
 /**
  * Everything the API needs from the game's rules, kept behind an interface so the server can be
@@ -17,6 +17,8 @@ export interface GameRules {
   readonly campaignKeys: readonly string[];
   /** A campaign level by file name, compiled, or null if there's no such level. */
   campaignLevel(file: string): PreparedLevel | null;
+  /** A campaign level's world, English name and star thresholds (for the campaign boards), or null. */
+  campaignInfo(file: string): CampaignInfo | null;
   /** Decode a replay for a level strictly (caps from the level); throws on anything malformed. */
   decodeReplay(text: string, level: unknown): Replay;
   /** Re-run a replay on a level and score it (pure and deterministic). */
@@ -33,6 +35,14 @@ export interface GameRules {
   validate(spec: unknown): Problem[];
   /** Compile a written level; throws if it can't be compiled. */
   compile(spec: unknown): PreparedLevel;
+}
+
+/** What the campaign boards need to know about a campaign level. */
+export interface CampaignInfo {
+  world: World;
+  name: string;
+  /** The scores for 2 and 3 stars (a clear is 1). */
+  stars: [number, number];
 }
 
 /** A compiled level ready to verify against, and its fingerprint. */

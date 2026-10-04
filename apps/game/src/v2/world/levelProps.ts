@@ -102,11 +102,11 @@ export class ExitHouse {
   }
 }
 
-/** Builder planks: wooden steps that drop in and settle with a little spring. */
+/** Builder planks: wooden steps laid in place, springing out to their size. */
 export class Planks {
   readonly group = new Group();
   private src: Object3D;
-  private items: { m: Object3D; y: number; v: number; t: number }[] = [];
+  private items: { m: Object3D; k: number; v: number; t: number }[] = [];
 
   constructor(plankMesh: Object3D) {
     this.src = plankMesh;
@@ -124,10 +124,12 @@ export class Planks {
   /** `settled`: place it already at rest (rebuilding planks after a rewind). */
   add(pos: [number, number, number], heading: number, settled = false) {
     const m = this.src.clone();
-    m.scale.set(2.2, 1.2, 1.05);
     m.rotation.y = (heading / 4096) * Math.PI * 2;
     const y = pos[1] / Q - 0.13;
-    m.position.set(pos[0] / Q, settled ? y : y + 0.35, pos[2] / Q);
+    // In place at once, springing out to its full size (dropped in from above, it fell through
+    // the builder's feet: the builder stands where it's laid).
+    m.position.set(pos[0] / Q, y, pos[2] / Q);
+    m.userData.deck = true;
     m.traverse((o) => {
       if ((o as Mesh).isMesh) {
         o.castShadow = true;
@@ -135,16 +137,25 @@ export class Planks {
       }
     });
     this.group.add(m);
-    this.items.push({ m, y, v: 0, t: settled ? 2 : 0 });
+    const it = { m, k: settled ? 1 : 0.55, v: 0, t: settled ? 2 : 0 };
+    this.items.push(it);
+    this.size(it);
+  }
+
+  /** A plank at `k` of its size (along its length and across; never thicker than it is). */
+  private size(it: { m: Object3D; k: number }) {
+    it.m.scale.set(2.2 * it.k, 1.2 * Math.min(1, it.k), 1.05 * it.k);
   }
 
   update(dt: number) {
     for (const it of this.items) {
       if (it.t > 1.5) continue;
       it.t += dt;
-      const x = it.m.position.y - it.y;
+      const x = it.k - 1;
       it.v += (-x * 220 - it.v * 14) * dt;
-      it.m.position.y += it.v * dt;
+      it.k += it.v * dt;
+      if (it.t > 1.5) it.k = 1;
+      this.size(it);
     }
   }
 

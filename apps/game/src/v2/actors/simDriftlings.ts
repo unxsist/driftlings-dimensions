@@ -10,6 +10,9 @@ import { DriftlingParade } from "./driftlings";
 import { OutfitCrowd, worldOf } from "./outfits";
 import { Gear, type GearSet } from "./gear";
 import { settings } from "../ui/settings";
+import { Footing, Footings, type Fit } from "./footing";
+import { ContactShadows } from "./contactShadows";
+import { Ripples } from "./ripples";
 
 interface Actor {
   root: Group;
@@ -38,6 +41,9 @@ interface Actor {
   pickedUntil: number;
   /** How scared it is right now (eases 0 … 1): the wobble at a cliff edge. */
   fear: number;
+  /** When it last landed off a fall (seconds: the squash), and how squashed it is this frame. */
+  landAt: number;
+  squash: number;
 }
 
 const Q = 1024;
@@ -47,7 +53,10 @@ const Q = 1024;
  */
 export const STRIDE_BY_MODEL: Record<string, number> = { lemming: 0.1, lemming_v1: 0.21, lemming_v2: 0.14, lemming_v3: 0.2, lemming_v4: 0.21, driftling: 0.21 };
 
-const WOBBLE = new Quaternion(), FORWARD = new Vector3(0, 0, 1);
+const WOBBLE = new Quaternion(), FORWARD = new Vector3(0, 0, 1), SIDE = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0);
+const FIT: Fit = { pitch: 0, duck: 1 };
+/** How fast a climber goes (pathsim's CLIMB_SPEED, Q a tick): its steps over flat ground keep pace. */
+const CLIMB_SPEED = 9;
 
 /**
  * Draws the simulation's driftlings as felt plush characters: positions interpolated between
@@ -76,6 +85,14 @@ export class SimDriftlings {
   private gear!: Gear;
   /** Where the camera is (a flown kite turns to face it). */
   eye: Vector3 | null = null;
+  /** Where their feet meet the island (the play session gives it the island's probe). */
+  readonly footing = new Footings();
+  /** A touch bigger when the camera is far out, so they stay easy to spot (set each frame). */
+  zoomScale = 1;
+  /** The soft shade under each one (actors/contactShadows.ts). */
+  readonly shadows = new ContactShadows(160);
+  /** Rings on the water round those in it (actors/ripples.ts). */
+  readonly ripples = new Ripples(64);
 
   static async create(modelUrl: string): Promise<SimDriftlings> {
     const s = new SimDriftlings();
@@ -123,7 +140,7 @@ export class SimDriftlings {
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.visible = false;
     this.ring.renderOrder = 6;
-    this.group.add(this.ring);
+    this.group.add(this.ring, this.shadows.mesh, this.ripples.mesh);
   }
 
   /** Make the actors for this many driftlings now (cloning one mid-game stutters). */
@@ -176,7 +193,7 @@ export class SimDriftlings {
       bubble.renderOrder = 6;
       this.group.add(bubble);
       actions.walk!.play();
-      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, gear, mats, ghosted: false, exitFrom: null, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0, pickedUntil: 0, fear: 0 });
+      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, gear, mats, ghosted: false, exitFrom: null, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0, pickedUntil: 0, fear: 0, landAt: -9, squash: 1 });
     }
     return this.actors[i]!;
   }
@@ -291,6 +308,12 @@ export class SimDriftlings {
     else if (!on && a.root.parent === this.group) this.group.remove(a.root);
   }
 
+  /** Whether feet drawn at `p` are on the ground (a climber on its way to the face, or over its top). */
+  private onFoot(p: Vector3): boolean {
+    const f = this.footing.probe?.floor(p.x, p.y, p.z, 0.12, 0.12);
+    return f !== null && f !== undefined && Math.abs(f - p.y) < 0.08;
+  }
+
   /** Hide everyone (restart / rewind); update() shows whoever the sim has spawned. */
   reset() {
     for (const a of this.actors) {
@@ -299,10 +322,12 @@ export class SimDriftlings {
       a.exitFrom = null;
       a.scale = 1;
       a.landUntil = 0;
+      a.landAt = -9;
     }
     this.prevX = new Int32Array(0);
     this.prevY = new Int32Array(0);
     this.prevZ = new Int32Array(0);
+    this.footing.reset();
   }
 
   /** Call right before each sim.step() so rendering can interpolate from the previous tick. */
@@ -323,6 +348,7 @@ export class SimDriftlings {
     if (height > 600) {
       this.play(a, "land", 0.08);
       a.landUntil = now + 0.45;
+      a.landAt = now;
     }
   }
 
@@ -358,11 +384,14 @@ export class SimDriftlings {
     const L = sim.lem;
     const q = new Quaternion();
     this.outfits?.update(worldOf(this.group), now, this.still);
+    this.shadows.begin();
+    this.ripples.begin(this.still);
     for (let i = 0; i < sim.stats.spawned; i++) {
       const a = this.actor(i);
       const s = L.state[i]! as LState;
       if (s === LState.DEAD || s === LState.SAVED) {
         this.show(a, false);
+        this.footing.lift(i);
         a.bubble.visible = false;
         continue;
       }
@@ -370,7 +399,6 @@ export class SimDriftlings {
       const py = i < this.prevY.length ? this.prevY[i]! : L.y[i]!;
       const pz = i < this.prevZ.length ? this.prevZ[i]! : L.z[i]!;
       a.pos.set((px + (L.x[i]! - px) * alpha) / Q, (py + (L.y[i]! - py) * alpha) / Q, (pz + (L.z[i]! - pz) * alpha) / Q);
-      a.root.position.copy(a.pos);
       if (!a.shown) a.yaw = (L.heading[i]! / 4096) * Math.PI * 2;
       this.show(a, true);
       // Ease the yaw toward the sim heading along the short way round.
@@ -379,8 +407,28 @@ export class SimDriftlings {
       let d = target - a.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       a.yaw += d * (1 - Math.exp(-dt * 10));
-      q.setFromAxisAngle(new Vector3(0, 1, 0), a.yaw);
+      // Feet on the ground drawn under it, body out of the rock (actors/footing.ts).
+      this.footing.fit(i, a.pos, a.yaw, (L.ground?.[i] ?? Footing.AIR) as Footing, dt, this.still, FIT);
+      a.root.position.copy(a.pos);
+      q.setFromAxisAngle(UP, a.yaw);
       a.root.quaternion.copy(q);
+      // A little lean toward the slope's own upright.
+      if (FIT.pitch) a.root.quaternion.multiply(WOBBLE.setFromAxisAngle(SIDE, -FIT.pitch));
+      // Off a fall: a quick squash on landing, and back (none with reduced motion).
+      let squash = FIT.duck;
+      const since = now - a.landAt;
+      if (!this.still && since >= 0 && since < 0.4) {
+        const k = since / 0.4;
+        squash *= 1 - 0.2 * Math.cos(k * Math.PI * 1.5) * (1 - k) * (1 - k);
+      }
+      a.squash = squash;
+      // Under an umbrella or a kite: a gentle swing on the way.
+      if (!this.still && (s === LState.FALL || s === LState.SOAR) && L.ground?.[i] === Footing.AIR && (L.flags[i]! & FLAG_FLOATER || s === LState.SOAR) && L.fallStart[i]! - L.y[i]! > 600) {
+        const sw = Math.sin(now * 1.7 + i * 2.1);
+        a.root.position.x += Math.cos(a.yaw) * sw * 0.07;
+        a.root.position.z -= Math.sin(a.yaw) * sw * 0.07;
+        a.root.quaternion.multiply(WOBBLE.setFromAxisAngle(FORWARD, -sw * 0.09));
+      }
       // At the lip of a deadly drop: a nervous side-to-side wobble (none with reduced motion).
       a.fear += ((L.fear[i] ? 1 : 0) - a.fear) * Math.min(1, dt * 6);
       if (a.fear > 0.01 && !this.still) a.root.quaternion.multiply(WOBBLE.setFromAxisAngle(FORWARD, Math.sin(now * 19 + i) * 0.14 * a.fear));
@@ -394,7 +442,8 @@ export class SimDriftlings {
       let clip = "walk";
       switch (s) {
         case LState.FALL: clip = floater && L.fallStart[i]! - L.y[i]! > 600 ? "float" : "fall"; break;
-        case LState.CLIMB: clip = "climb"; break;
+        // Over the ground to the foot of the face (and on from its top): walking, not climbing.
+        case LState.CLIMB: clip = this.onFoot(a.pos) ? "walk" : "climb"; break;
         case LState.BLOCK: clip = L.count[i] === SIGNPOST ? "wave" : "block"; break;
         case LState.BUILD: clip = "build"; break;
         case LState.BASH: clip = "bash"; break;
@@ -414,7 +463,7 @@ export class SimDriftlings {
       if (clip === "walk" && L.pause[i]! > 0) clip = (i + Math.floor(sim.tick / 200)) % 3 === 0 ? "idle_look" : "idle";
       if (clip === "wave" && a.clip === "wave" && !a.actions.wave!.isRunning()) a.actions.wave!.reset().play();
       this.play(a, clip, clip === "fall" ? 0.12 : 0.25);
-      a.actions.walk!.timeScale = ((L.speed[i]! * 60) / Q / this.stride) * 0.5 * speedMul;
+      a.actions.walk!.timeScale = (((s === LState.CLIMB ? CLIMB_SPEED : L.speed[i]!) * 60) / Q / this.stride) * 0.5 * speedMul;
       for (const k of ["build", "dig", "bash", "climb", "block", "fall", "float"]) if (a.actions[k]) a.actions[k]!.timeScale = speedMul;
 
       a.shovel.visible = s === LState.DIG;
@@ -459,10 +508,23 @@ export class SimDriftlings {
       a.scale += (target2 - a.scale) * Math.min(1, dt * 12);
       // A bomber in its last second swells and trembles.
       const swell = fuse >= 0 && fuse < 60 ? 1 + 0.07 * Math.abs(Math.sin(now * 28)) : 1;
-      a.root.scale.setScalar(Math.max(0.001, a.scale * swell));
+      const size = Math.max(0.001, a.scale * swell * this.zoomScale);
+      // Squashed (landing, ducking under rock): shorter and a little wider, its volume kept.
+      a.root.scale.set(size / Math.sqrt(a.squash), size * a.squash, size / Math.sqrt(a.squash));
       a.mixer.update(dt);
       this.gear.pose(a.gear, a.root, s, now, i, this.still, this.eye);
+      // In the water: rings where it meets the body.
+      const water = L.water?.[i] ?? NaN;
+      if (!Number.isNaN(water)) this.ripples.put(i, a.pos.x, water, a.pos.z);
+      // A pool of shade under it: at its feet on the ground, or on the ground below it in the air.
+      else if (s !== LState.EXITING && a.scale > 0.3) {
+        const onFoot = L.ground?.[i] !== Footing.AIR && L.ground?.[i] !== Footing.SHAFT;
+        const below = onFoot ? a.pos.y : this.footing.probe?.floor(a.pos.x, a.pos.y, a.pos.z, 0.1, 7) ?? null;
+        if (below !== null) this.shadows.put(a.pos.x, below, a.pos.z, a.pos.y - below, size);
+      }
     }
+    this.shadows.end();
+    this.ripples.end();
     const hp = this.hovered >= 0 ? this.positionOf(this.hovered) : null;
     this.ring.visible = !!hp;
     if (hp) {

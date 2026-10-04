@@ -4,8 +4,9 @@ import { loadCritters } from "./critters/kit";
 import { Herd } from "./critters/herd";
 
 /**
- * A little flock of swifts circling high over the island (one instanced draw, the critter kit's
- * swift). Loud things (carving, bombs) scatter them; they drift back. Still under reduced motion.
+ * A few swifts circling high over the island (one instanced draw, the critter kit's swift): the
+ * open-sky day worlds have three (theme.swifts), the cave, the night forest and the cove none.
+ * Loud things (carving, bombs) scatter them; they drift back. Still under reduced motion.
  */
 export class Birds {
   readonly group = new Group();
@@ -13,12 +14,13 @@ export class Birds {
   private birds: { phase: number; r: number; h: number; speed: number; scare: number; px: number; pz: number; py: number }[] = [];
   private center: Vector3;
 
-  constructor(center: Vector3, count = 9) {
+  constructor(center: Vector3, count = 3) {
     this.center = center;
     this.group.name = "birds";
     for (let i = 0; i < count; i++) {
       this.birds.push({ phase: (i / count) * Math.PI * 2 + Math.random() * 0.4, r: 16 + Math.random() * 8, h: 10 + Math.random() * 5, speed: 0.18 + Math.random() * 0.06, scare: 0, px: 0, pz: 0, py: 0 });
     }
+    if (!count) return;
     void loadCritters().then((kit) => {
       const swift = kit.get("swift");
       if (!swift) return;

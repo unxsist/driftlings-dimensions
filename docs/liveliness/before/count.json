@@ -1,0 +1,1012 @@
+{
+ "first-steps": {
+  "kinds": {
+   "rabbit": {
+    "total": 4,
+    "out": 4
+   },
+   "fox": {
+    "total": 1,
+    "out": 1
+   },
+   "chicken": {
+    "total": 3,
+    "out": 3
+   },
+   "cat": {
+    "total": 1,
+    "out": 1
+   },
+   "songbird": {
+    "total": 4,
+    "out": 4
+   },
+   "bee": {
+    "total": 6,
+    "out": 6
+   },
+   "petal": {
+    "total": 27,
+    "out": 27
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   }
+  },
+  "fixed": {
+   "fireflies": 140
+  }
+ },
+ "mind-the-gap": {
+  "kinds": {
+   "rabbit": {
+    "total": 4,
+    "out": 4
+   },
+   "fox": {
+    "total": 1,
+    "out": 1
+   },
+   "chicken": {
+    "total": 3,
+    "out": 3
+   },
+   "cat": {
+    "total": 1,
+    "out": 1
+   },
+   "songbird": {
+    "total": 5,
+    "out": 5
+   },
+   "bee": {
+    "total": 6,
+    "out": 6
+   },
+   "petal": {
+    "total": 28,
+    "out": 28
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   }
+  },
+  "fixed": {
+   "fireflies": 140
+  }
+ },
+ "up-and-over": {
+  "kinds": {
+   "rabbit": {
+    "total": 5,
+    "out": 5
+   },
+   "fox": {
+    "total": 1,
+    "out": 1
+   },
+   "chicken": {
+    "total": 4,
+    "out": 4
+   },
+   "cat": {
+    "total": 1,
+    "out": 1
+   },
+   "songbird": {
+    "total": 7,
+    "out": 7
+   },
+   "bee": {
+    "total": 9,
+    "out": 9
+   },
+   "petal": {
+    "total": 39,
+    "out": 39
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   }
+  },
+  "fixed": {
+   "fireflies": 140
+  }
+ },
+ "brookside-stroll": {
+  "kinds": {
+   "rabbit": {
+    "total": 6,
+    "out": 6
+   },
+   "fox": {
+    "total": 1,
+    "out": 1
+   },
+   "chicken": {
+    "total": 5,
+    "out": 5
+   },
+   "cat": {
+    "total": 1,
+    "out": 1
+   },
+   "songbird": {
+    "total": 7,
+    "out": 7
+   },
+   "bee": {
+    "total": 9,
+    "out": 9
+   },
+   "petal": {
+    "total": 41,
+    "out": 41
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   }
+  },
+  "fixed": {
+   "fireflies": 140
+  }
+ },
+ "three-hollows": {
+  "kinds": {
+   "rabbit": {
+    "total": 8,
+    "out": 8
+   },
+   "fox": {
+    "total": 1,
+    "out": 1
+   },
+   "chicken": {
+    "total": 6,
+    "out": 6
+   },
+   "cat": {
+    "total": 1,
+    "out": 1
+   },
+   "songbird": {
+    "total": 9,
+    "out": 9
+   },
+   "bee": {
+    "total": 12,
+    "out": 12
+   },
+   "petal": {
+    "total": 54,
+    "out": 54
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   }
+  },
+  "fixed": {
+   "fireflies": 140
+  }
+ },
+ "crumbling-crossing": {
+  "kinds": {
+   "rabbit": {
+    "total": 5,
+    "out": 5
+   },
+   "fox": {
+    "total": 1,
+    "out": 1
+   },
+   "chicken": {
+    "total": 4,
+    "out": 4
+   },
+   "cat": {
+    "total": 1,
+    "out": 1
+   },
+   "songbird": {
+    "total": 6,
+    "out": 6
+   },
+   "bee": {
+    "total": 12,
+    "out": 12
+   },
+   "petal": {
+    "total": 35,
+    "out": 35
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   }
+  },
+  "fixed": {
+   "fireflies": 140
+  }
+ },
+ "garden-gate": {
+  "kinds": {
+   "rabbit": {
+    "total": 4,
+    "out": 4
+   },
+   "fox": {
+    "total": 1,
+    "out": 1
+   },
+   "chicken": {
+    "total": 3,
+    "out": 3
+   },
+   "cat": {
+    "total": 1,
+    "out": 1
+   },
+   "songbird": {
+    "total": 5,
+    "out": 5
+   },
+   "bee": {
+    "total": 10,
+    "out": 10
+   },
+   "petal": {
+    "total": 30,
+    "out": 30
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   }
+  },
+  "fixed": {
+   "fireflies": 140
+  }
+ },
+ "wisp-lights": {
+  "kinds": {
+   "rabbit": {
+    "total": 4,
+    "out": 4
+   },
+   "fox": {
+    "total": 1,
+    "out": 1
+   },
+   "chicken": {
+    "total": 3,
+    "out": 3
+   },
+   "cat": {
+    "total": 1,
+    "out": 1
+   },
+   "songbird": {
+    "total": 5,
+    "out": 5
+   },
+   "bee": {
+    "total": 9,
+    "out": 9
+   },
+   "petal": {
+    "total": 28,
+    "out": 28
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   }
+  },
+  "fixed": {
+   "fireflies": 140
+  }
+ },
+ "knock-and-dig": {
+  "kinds": {
+   "rabbit": {
+    "total": 4,
+    "out": 4
+   },
+   "fox": {
+    "total": 1,
+    "out": 1
+   },
+   "chicken": {
+    "total": 4,
+    "out": 4
+   },
+   "cat": {
+    "total": 1,
+    "out": 1
+   },
+   "songbird": {
+    "total": 5,
+    "out": 5
+   },
+   "bee": {
+    "total": 4,
+    "out": 4
+   },
+   "petal": {
+    "total": 32,
+    "out": 32
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   }
+  },
+  "fixed": {
+   "fireflies": 140
+  }
+ },
+ "lantern-terraces": {
+  "kinds": {
+   "rabbit": {
+    "total": 8,
+    "out": 8
+   },
+   "fox": {
+    "total": 1,
+    "out": 1
+   },
+   "chicken": {
+    "total": 6,
+    "out": 6
+   },
+   "cat": {
+    "total": 1,
+    "out": 1
+   },
+   "songbird": {
+    "total": 9,
+    "out": 9
+   },
+   "bee": {
+    "total": 14,
+    "out": 14
+   },
+   "duck": {
+    "total": 1,
+    "out": 1
+   },
+   "duckling": {
+    "total": 4,
+    "out": 4
+   },
+   "frog": {
+    "total": 3,
+    "out": 3
+   },
+   "fish": {
+    "total": 2,
+    "out": 2
+   },
+   "dragonfly": {
+    "total": 5,
+    "out": 5
+   },
+   "petal": {
+    "total": 54,
+    "out": 54
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   }
+  },
+  "fixed": {
+   "fireflies": 140
+  }
+ },
+ "glimmer-mine": {
+  "kinds": {
+   "moth": {
+    "total": 11,
+    "out": 11
+   },
+   "beetle": {
+    "total": 6,
+    "out": 6
+   },
+   "petal": {
+    "total": 21,
+    "out": 21
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 0,
+    "out": 0
+   }
+  },
+  "fixed": {
+   "fireflies": 240
+  }
+ },
+ "prism-hall": {
+  "kinds": {
+   "moth": {
+    "total": 7,
+    "out": 7
+   },
+   "beetle": {
+    "total": 4,
+    "out": 4
+   },
+   "petal": {
+    "total": 14,
+    "out": 14
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 0,
+    "out": 0
+   }
+  },
+  "fixed": {
+   "fireflies": 240
+  }
+ },
+ "rune-hollow": {
+  "kinds": {
+   "moth": {
+    "total": 9,
+    "out": 9
+   },
+   "beetle": {
+    "total": 5,
+    "out": 5
+   },
+   "petal": {
+    "total": 18,
+    "out": 18
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 0,
+    "out": 0
+   }
+  },
+  "fixed": {
+   "fireflies": 240
+  }
+ },
+ "geode-deeps": {
+  "kinds": {
+   "moth": {
+    "total": 15,
+    "out": 15
+   },
+   "beetle": {
+    "total": 9,
+    "out": 9
+   },
+   "petal": {
+    "total": 30,
+    "out": 30
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 0,
+    "out": 0
+   }
+  },
+  "fixed": {
+   "fireflies": 240
+  }
+ },
+ "updraft-steps": {
+  "kinds": {
+   "dove": {
+    "total": 12,
+    "out": 12
+   },
+   "whale": {
+    "total": 1,
+    "out": 1
+   },
+   "rabbit": {
+    "total": 3,
+    "out": 3
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   },
+   "balloon/airship/kite": {
+    "total": 6,
+    "out": 6
+   }
+  },
+  "fixed": {
+   "cloud petals": 260,
+   "fireflies": 40
+  }
+ },
+ "kite-hill": {
+  "kinds": {
+   "dove": {
+    "total": 7,
+    "out": 7
+   },
+   "whale": {
+    "total": 1,
+    "out": 1
+   },
+   "rabbit": {
+    "total": 2,
+    "out": 2
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   },
+   "balloon/airship/kite": {
+    "total": 6,
+    "out": 6
+   }
+  },
+  "fixed": {
+   "cloud petals": 260,
+   "fireflies": 40
+  }
+ },
+ "temple-of-winds": {
+  "kinds": {
+   "dove": {
+    "total": 12,
+    "out": 12
+   },
+   "whale": {
+    "total": 1,
+    "out": 1
+   },
+   "rabbit": {
+    "total": 3,
+    "out": 3
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   },
+   "balloon/airship/kite": {
+    "total": 6,
+    "out": 6
+   }
+  },
+  "fixed": {
+   "cloud petals": 260,
+   "fireflies": 40
+  }
+ },
+ "windward-spire": {
+  "kinds": {
+   "dove": {
+    "total": 9,
+    "out": 9
+   },
+   "whale": {
+    "total": 1,
+    "out": 1
+   },
+   "rabbit": {
+    "total": 2,
+    "out": 2
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 14,
+    "out": 14
+   },
+   "balloon/airship/kite": {
+    "total": 6,
+    "out": 6
+   }
+  },
+  "fixed": {
+   "cloud petals": 260,
+   "fireflies": 40
+  }
+ },
+ "lantern-glade": {
+  "kinds": {
+   "hedgehog": {
+    "total": 2,
+    "out": 2
+   },
+   "bat": {
+    "total": 6,
+    "out": 6
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 0,
+    "out": 0
+   },
+   "snail": {
+    "total": 3,
+    "out": 3
+   },
+   "frog": {
+    "total": 3,
+    "out": 3
+   },
+   "moth": {
+    "total": 4,
+    "out": 4
+   }
+  },
+  "fixed": {
+   "spores": 70,
+   "fireflies": 100
+  }
+ },
+ "moonlit-spires": {
+  "kinds": {
+   "hedgehog": {
+    "total": 3,
+    "out": 3
+   },
+   "bat": {
+    "total": 9,
+    "out": 9
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 0,
+    "out": 0
+   },
+   "snail": {
+    "total": 3,
+    "out": 3
+   },
+   "frog": {
+    "total": 3,
+    "out": 3
+   },
+   "moth": {
+    "total": 4,
+    "out": 4
+   }
+  },
+  "fixed": {
+   "spores": 70,
+   "fireflies": 100
+  }
+ },
+ "glowcap-village": {
+  "kinds": {
+   "hedgehog": {
+    "total": 2,
+    "out": 2
+   },
+   "bat": {
+    "total": 7,
+    "out": 7
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 0,
+    "out": 0
+   },
+   "snail": {
+    "total": 3,
+    "out": 3
+   },
+   "frog": {
+    "total": 3,
+    "out": 3
+   },
+   "moth": {
+    "total": 4,
+    "out": 4
+   }
+  },
+  "fixed": {
+   "spores": 70,
+   "fireflies": 100
+  }
+ },
+ "hollow-lanterns": {
+  "kinds": {
+   "hedgehog": {
+    "total": 3,
+    "out": 3
+   },
+   "bat": {
+    "total": 9,
+    "out": 9
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 0,
+    "out": 0
+   },
+   "snail": {
+    "total": 3,
+    "out": 3
+   },
+   "frog": {
+    "total": 3,
+    "out": 3
+   },
+   "moth": {
+    "total": 4,
+    "out": 4
+   }
+  },
+  "fixed": {
+   "spores": 70,
+   "fireflies": 100
+  }
+ },
+ "cove-low-tide": {
+  "kinds": {
+   "dove": {
+    "total": 8,
+    "out": 8
+   },
+   "crab": {
+    "total": 7,
+    "out": 7
+   },
+   "petal": {
+    "total": 28,
+    "out": 28
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 0,
+    "out": 0
+   }
+  },
+  "fixed": {
+   "fireflies": 70
+  }
+ },
+ "cove-switch-islet": {
+  "kinds": {
+   "dove": {
+    "total": 7,
+    "out": 7
+   },
+   "crab": {
+    "total": 6,
+    "out": 6
+   },
+   "petal": {
+    "total": 27,
+    "out": 27
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 0,
+    "out": 0
+   }
+  },
+  "fixed": {
+   "fireflies": 70
+  }
+ },
+ "cove-low-water-blast": {
+  "kinds": {
+   "dove": {
+    "total": 6,
+    "out": 6
+   },
+   "crab": {
+    "total": 5,
+    "out": 5
+   },
+   "petal": {
+    "total": 21,
+    "out": 21
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 0,
+    "out": 0
+   }
+  },
+  "fixed": {
+   "fireflies": 70
+  }
+ },
+ "cove-coral-crown": {
+  "kinds": {
+   "dove": {
+    "total": 4,
+    "out": 4
+   },
+   "crab": {
+    "total": 4,
+    "out": 4
+   },
+   "petal": {
+    "total": 17,
+    "out": 17
+   },
+   "swift": {
+    "total": 7,
+    "out": 0
+   },
+   "swift (circling)": {
+    "total": 9,
+    "out": 9
+   },
+   "butterfly": {
+    "total": 0,
+    "out": 0
+   }
+  },
+  "fixed": {
+   "fireflies": 70
+  }
+ }
+}

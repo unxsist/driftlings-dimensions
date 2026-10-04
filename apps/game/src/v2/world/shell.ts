@@ -131,7 +131,7 @@ export async function buildShell(o: ShellOptions) {
   scene.add(motes.fx.mesh);
   const dirt = new Dirt();
   scene.add(dirt.fx.mesh);
-  const birds = new Birds(center);
+  const birds = new Birds(center, theme.swifts ?? 0);
   scene.add(birds.group);
 
   rig.update(0.016);

@@ -118,6 +118,26 @@
 @keyframes lh-pop { 0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; } 25% { transform: translate(-50%, -90%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -190%) scale(0.8); opacity: 0; } }
 :root.lf-still .lh-world .target, :root.lf-still .lh .skill.sel .spark { animation: none; }
 
+/* How it works, where you need it: a skill disc's "?", the shelf's chip, a path marker's name. */
+.lh .skill .how { position: absolute; top: calc(var(--sd) * -0.04); right: calc(var(--sd) * -0.06); z-index: 4; width: max(24px, calc(var(--sd) * 0.3)); height: max(24px, calc(var(--sd) * 0.3)); border: 0; padding: 0; cursor: pointer; font: 700 max(13px, calc(var(--sd) * 0.16)) / 1 var(--lf-title); color: var(--lf-ink-strong); opacity: 0.72; transition: opacity 0.18s, transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.lh .skill:hover .how, .lh .skill .how:focus-visible { opacity: 1; }
+.lh .skill .how:hover { transform: scale(1.12) rotate(6deg); }
+@media (pointer: coarse) and (not (any-pointer: fine)) { .lh .skill .how { width: 30px; height: 30px; opacity: 0.85; } }
+.lh .shelf .over .howchip { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; padding: 0 2px 0 0; font-weight: 600; font-size: 15px; color: var(--lf-ink-strong); cursor: pointer; transition: transform 0.2s; }
+.lh .shelf .over .howchip[hidden] { display: none; }
+.lh .shelf .over .howchip:hover { transform: translateY(-2px); }
+.lh .howchip .hk { display: inline-flex; gap: 3px; }
+.lh .howchip .hb { width: 28px; height: 28px; display: grid; place-items: center; }
+.lh .howchip .hb .sp-ic { inset: 12%; width: 76%; height: 76%; }
+.lh .howchip .hb svg { width: 56%; height: 56%; }
+.lh .howchip.nudge { animation: lh-nudge 1.2s cubic-bezier(0.3, 1.6, 0.5, 1) 2; }
+@keyframes lh-nudge { 0%, 100% { transform: none; } 30% { transform: translateY(-6px) rotate(-2deg); } 60% { transform: translateY(0) rotate(1.5deg); } }
+:root.lf-still .lh .howchip.nudge { animation: none; outline: 3px solid var(--lf-butter); outline-offset: 2px; }
+.lh-world .mtip { position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% - 22px)); pointer-events: none; display: flex; flex-direction: column; align-items: center; padding: 4px 14px 5px; white-space: nowrap; color: var(--lf-ink-strong); }
+.lh-world .mtip b { font-weight: 700; font-size: 16px; }
+.lh-world .mtip small { font-size: 13px; opacity: 0.85; }
+.lh-world .mtip.danger b { color: var(--lf-coral); }
+
 /* Cards (results, intro, pause): a felt board under a title sign, hung from the beam. While one's
    up the beam and its lanterns come forward over the dimmed level, so the ropes meet the wood. */
 .lh .card-wrap { position: absolute; inset: 0; z-index: 5; display: grid; place-items: safe center; overflow-y: auto; overscroll-behavior: contain; padding: 96px 16px 16px; background: radial-gradient(ellipse at center, rgba(60, 35, 60, 0.12), var(--lf-overlay)); animation: lh-fade 0.5s; overflow-y: auto; }

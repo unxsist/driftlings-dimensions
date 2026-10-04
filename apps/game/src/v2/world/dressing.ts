@@ -199,7 +199,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
     for (const b of bare) k = Math.min(k, Math.max(b.k ?? 0, Math.min(1, (Math.hypot(x - b.x, z - b.z) - b.r) / 0.4)));
     return k;
   };
-  const scattered = scatterGrass(terrain.latest, Math.round((o.grassDensity ?? Number(q.get("grass") ?? 150)) * GRASS_MAX), def.grassExclude, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.45) / 1.1)) * unbare(x, z), def.steepGrass);
+  const scattered = scatterGrass(terrain.latest, Math.round((o.grassDensity ?? Number(q.get("grass") ?? 150)) * GRASS_MAX), def.grassExclude, (x, z) => Math.min(1, Math.max(0, (pathDist(x, z) - 0.6) / 1.3)) * unbare(x, z), def.steepGrass);
   const grass = new Grass(scattered.blades, scattered.shapes, shell.webgpu);
   grass.setDensity(theme.grassK / GRASS_MAX);
   grass.sunDir.value.copy(shell.sunDir);
@@ -215,7 +215,8 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
     const x = scattered.blades[i]!, y = scattered.blades[i + 1]!, z = scattered.blades[i + 2]!;
     const drift = fbm(x * 0.13, 0, z * 0.13, 3);
     const nearPath = pathDist(x, z);
-    const chance = ((drift > 0.56 ? (drift - 0.56) * 5 : 0) + (nearPath > 0.7 && nearPath < 1.8 ? 0.35 : 0)) * (theme.flowerK ?? 1);
+    // Flowers line the paths, but stand back from where the Driftlings walk (they hid them).
+    const chance = nearPath < 1.0 ? 0 : ((drift > 0.56 ? (drift - 0.56) * 5 : 0) + (nearPath < 2.1 ? 0.35 : 0)) * (theme.flowerK ?? 1);
     if (((x * 928.37 + z * 311.9) % 1 + 1) % 1 < chance) flowerSpots.push({ p: new Vector3(x, y, z), s: (1.1 + ((x * 17.3) % 1 + 1) % 1 * 0.9) * (theme.flowerSize ?? 1), kind: flowerKind(drift) });
   }
   // Along the driftlings' way some flowers wait as buds and open as driftlings pass.
@@ -223,7 +224,7 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   for (let i = 0; i < scattered.blades.length && budSpots.length < 140; i += 4 * 3) {
     const x = scattered.blades[i]!, y = scattered.blades[i + 1]!, z = scattered.blades[i + 2]!;
     const d = pathDist(x, z);
-    if (d > 0.55 && d < 1.5 && ((x * 517.3 + z * 91.7) % 1 + 1) % 1 < 0.22) budSpots.push({ p: new Vector3(x, y, z), s: 1.2 + ((x * 7.7) % 1 + 1) % 1 * 0.7, kind: flowerKind(((x * 3.1 + z * 5.3) % 1 + 1) % 1 / 97 + 0.5 / 97) });
+    if (d > 0.85 && d < 1.8 && ((x * 517.3 + z * 91.7) % 1 + 1) % 1 < 0.22) budSpots.push({ p: new Vector3(x, y, z), s: 1.2 + ((x * 7.7) % 1 + 1) % 1 * 0.7, kind: flowerKind(((x * 3.1 + z * 5.3) % 1 + 1) % 1 / 97 + 0.5 / 97) });
   }
   for (const k of Object.keys(flowerTint)) delete flowerTint[k];
   Object.assign(flowerTint, theme.flowerTint ?? {});
@@ -272,8 +273,11 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   // cliffs too, where no homestead hangs its own curtains there.
   const hanging = new HangingLife(terrain.latest, def, theme, { rimIvy: !homestead });
   root.add(hanging.group);
-  const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
-    const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
+  // A few butterflies, round flowers away from the paths (the edges, not over the Driftlings' way).
+  const quiet = flowerSpots.filter((s) => pathDist(s.p.x, s.p.z) > 3);
+  const blooms = quiet.length >= 5 ? quiet : flowerSpots;
+  const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 4 : 0 }, (_, i) => {
+    const sp = blooms[(i * 97) % Math.max(1, blooms.length)]?.p ?? center;
     return sp.clone().setY(sp.y + 1.1);
   }));
   root.add(butterflies.group);

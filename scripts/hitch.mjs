@@ -1,6 +1,6 @@
 // Mid-game hitches: the longest frames around things that happen during play (the first
 // Driftlings walking out, planting a guide's signpost, pulling it up again).
-//   node scripts/hitch.mjs [level] [extra query, e.g. classiclights]   (BASE=https://… to test a deploy)
+//   node scripts/hitch.mjs [level] [extra query, e.g. classiclights]   (BASE=https://… to test a deploy; MOMENTS=<s> to idle that long at the end)
 // Needs the dev server on :5173. Prints the worst frame (ms) in the second after each event.
 import { chromium } from "playwright-core";
 
@@ -84,4 +84,7 @@ for (const skill of skills) {
   }
   await around(`assign ${skill}`, `window.__v2.send({ tick: window.__v2.sim.tick, kind: "assign", driftling: ${ok}, skill: "${skill}" })`, 2500);
 }
+// MOMENTS=<seconds>: then just let the island live that long (the critters' moments come and go:
+// a rabbit out of its burrow, the flock, the sky whale), slowed so the level doesn't end.
+if (process.env.MOMENTS) await around(`ambient moments (${process.env.MOMENTS} s)`, "window.__v2.setSpeed(0.3)", Number(process.env.MOMENTS) * 1000);
 await browser.close();

@@ -40,6 +40,11 @@ same way. English is the source (`apps/game/src/v2/i18n/en.ts`); the translation
 | nuke | grote knal | grand boum | großer Knall |
 | rewind | terugspoelen | rembobiner | zurückspulen |
 | How it works | Zo werkt het | Comment ça marche | So geht's |
+| Watch how (a demo, offered) | Laat zien hoe | Voir comment | Zeig mir, wie |
+| path hints (the setting) | hulp op de paden | aide sur les chemins | Weghinweise |
+| path hints: full · subtle · off | alles · rustig · uit | complète · discrète · aucune | alle · dezent · aus |
+| stitches (the chevrons on the paths) | steekjes | points de couture | Stiche |
+| badge (a link's felt marker) | badge | badge | Abzeichen |
 
 ### The worlds
 
@@ -123,6 +128,9 @@ same way. English is the source (`apps/game/src/v2/i18n/en.ts`); the translation
 | Like · Liked (the button) | Hartje · Hartje gegeven | J'aime · Aimée | Herz geben · Herz gegeben |
 | plays | keer gespeeld | parties | Spiele |
 | leaderboard | ranglijst | classement | Bestenliste |
+| Leaderboards (the hub's tab) | Ranglijsten | Classements | Bestenlisten |
+| Overall (the board over every level) | Alles samen | Général | Gesamt |
+| See all (the whole board) | Alles zien | Tout voir | Alle ansehen |
 | Featured | Uitgelicht | À la une | Empfohlen |
 | island code | eilandcode | code de l'île | Inselcode |
 | report | melden | signaler | melden |
@@ -136,6 +144,8 @@ same way. English is the source (`apps/game/src/v2/i18n/en.ts`); the translation
 | Play · Continue · Galaxy · Settings · Credits | Spelen · Verder · Sterrenstelsel · Instellingen · Makers | Jouer · Continuer · Galaxie · Réglages · Crédits | Spielen · Weiter · Galaxie · Einstellungen · Mitwirkende |
 | settings tabs | Beeld · Geluid · Besturing · Spel · Toegankelijkheid · Account | Graphismes · Son · Commandes · Jeu · Accessibilité · Compte | Grafik · Audio · Steuerung · Spiel · Barrierefreiheit · Konto |
 | Language (setting) | Taal | Langue | Sprache |
+| Privacy (settings plaque) | Privacy | Confidentialité | Datenschutz |
+| anonymous play statistics | anonieme speelstatistieken | statistiques de jeu anonymes | anonyme Spielstatistiken |
 | pinch (to zoom) | knijpen | pincer | mit zwei Fingern |
 
 The languages are always listed by their own names, whatever the game speaks: English,

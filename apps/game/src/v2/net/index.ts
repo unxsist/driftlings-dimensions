@@ -14,6 +14,9 @@ export * from "./queue";
 export * from "./runs";
 export * from "./levels";
 export * from "./mod";
+export * from "./standings";
+export * from "./insights";
+export * from "./telemetry";
 
 let started: Promise<AccountNotice | null> | null = null;
 

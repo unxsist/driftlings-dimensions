@@ -13,6 +13,8 @@ import { buildPipeline, look } from "../gfx/pipeline";
 import { bindSettings } from "../ui/applySettings";
 import { discButton, hungLantern, loadFonts, rig } from "../ui/kit";
 import { num, onLocale, t } from "../i18n";
+import { startTelemetry } from "../net/telemetry";
+import { shrineBoard } from "./shrineBoard";
 import { worldName } from "../play/texts";
 import { openSettings } from "../ui/settingsPanel";
 import { onSettings, settings } from "../ui/settings";
@@ -45,6 +47,7 @@ import { frameShot, orbitTo, type Rect, type Sight, type Sky } from "./frame";
  * there, click a lit shrine to play.
  */
 loadFonts();
+startTelemetry("galaxy");
 const load = loading({ gpu: 1, models: 4, world: 2, shaders: 2 });
 preload(["/assets/galaxy.glb", "/assets/meadow.glb", "/assets/crystal.glb", "/assets/cloud.glb", "/assets/mushroom.glb", "/assets/cove.glb", "/assets/driftling.glb", "/assets/outfits.glb", "/assets/outfits_cove.glb", FAR_ISLES, CRITTER_KIT]);
 const stopModels = load.models("models");
@@ -738,8 +741,8 @@ const mysteryLabel = document.createElement("div");
 mysteryLabel.className = "wl sp-pill lilac mystery";
 tags.add(mysteryLabel, mysteryTie);
 
-/** The HUD's sign and button perch on screen (the shrine card keeps off them). */
-const hudBoxes = () => [...ui.querySelectorAll(".top .sign, .top .perch")].map((e) => e.getBoundingClientRect());
+/** The HUD's beam, sign and button perch on screen (the shrine card keeps off them). */
+const hudBoxes = () => [...ui.querySelectorAll(".top .beam, .top .sign, .top .perch")].map((e) => e.getBoundingClientRect());
 /** The shrine the card was last made for (it says its words again for another shrine, or language). */
 let carded: Shrine | null = null;
 /** Every word on the map, in the player's language (said again when it changes). */
@@ -832,6 +835,7 @@ function showCard(s: Shrine | null) {
     <div class="stars">${[0, 1, 2].map((i) => `<img src="/ui/${i < (best?.stars ?? 0) ? "star_on" : "star_off"}.png" alt="">`).join("")}</div>
     ${best ? `<div class="best">${t("galaxy.best", { score: num(best.score), n: best.saved })}</div>` : ""}
     <div class="go ${s.lit ? "" : "no"}">${!s.level ? t("galaxy.soon") : s.lit ? t("galaxy.toPlay") : t("galaxy.earn")}</div>`;
+  if (s.level) shrineBoard(card, s.level);
 }
 
 // ─── Input ──────────────────────────────────────────────────────────────────

@@ -12,6 +12,15 @@ import { audio } from "../audio";
 import { PathView } from "../path/pathView";
 import { BranchArrows } from "../path/branchArrows";
 import { LinkProps } from "../path/linkProps";
+import { AirPaths } from "../path/airPaths";
+import { GroundProbe, type Carve } from "../terrain/groundProbe";
+import { PathHints, type PathHintMode } from "../path/pathHints";
+import { LinkMarkers } from "../path/linkMarkers";
+import { lessonOf, lessonsOf, type Lesson } from "../teach/demos";
+import { skillFelt, skillIcon } from "../hud/lanternHud";
+import { disc } from "../ui/kit";
+import type { Skill as SkillName } from "@driftlings/pathsim";
+import type { Thing } from "@driftlings/levels3";
 import { levelHintOf, levelNames, levelTitle } from "../path/levelWorld";
 import { clock, num, onLocale, t } from "../i18n";
 import { worldName } from "./texts";
@@ -73,10 +82,25 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   private seedOpt: number;
   private wantIntro: boolean;
   private onFinish: AttachOptions["onFinish"];
+  private onStart: AttachOptions["onStart"];
   private onResults: AttachOptions["onResults"];
   private onExit: AttachOptions["onExit"];
 
   driftlings!: SimDriftlings;
+  /** Where the drawn island is solid, carves and all (terrain/groundProbe.ts). */
+  ground!: GroundProbe;
+  /** The drawn lines of the links that leave the ground (path/airPaths.ts). */
+  air!: AirPaths;
+  /** The paths' hints (the crowd's way, where a junction's ways lead) and the links' markers. */
+  hints!: PathHints;
+  markers!: LinkMarkers;
+  /** What this level asks the player to understand, and what of it was new this visit. */
+  lessons: Lesson[] = [];
+  freshLessons: Lesson[] = [];
+  /** Whether the shelf has said "Stuck? Here's how it works" yet this visit (it says it once). */
+  private toldStuck = false;
+  /** How far the last run got before a restart (ticks): a restart after a real try offers the demos. */
+  private lastRun = 0;
   entrance!: EventStage["entrance"];
   homes!: EventStage["homes"];
   planks!: Planks;
@@ -137,6 +161,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     this.seedOpt = o.seed ?? 1;
     this.wantIntro = o.intro ?? true;
     this.onFinish = o.onFinish;
+    this.onStart = o.onStart;
     this.onResults = o.onResults;
     this.onExit = o.onExit;
     this.cards = new Cards(this);
@@ -166,7 +191,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     this.arrows = new BranchArrows(level);
     scene.add(this.arrows.group);
     await this.arrows.loadKits();
-    const showDefaults = () => (this.arrows.group.children[0]!.visible = settings().gameplay.showDefaults);
+    // (The path hints' chevrons show the same as the junctions' default cues, and more: one or the other.)
+    const showDefaults = () => (this.arrows.group.children[0]!.visible = settings().gameplay.showDefaults && settings().gameplay.pathHints === "off");
     showDefaults();
     this.stops.push(onSettings(showDefaults));
     this.driftlings.eye = world.rig.camera.position;
@@ -174,9 +200,26 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     this.stops.push(onSettings((st) => (this.driftlings.still = st.access.reduceMotion)));
     // Another language: the sign says the world and the level's name in it.
     this.stops.push(onLocale(() => this.hud.setName(worldName(this.spec.world), this.levelName())));
-    this.links = new LinkProps(level, (x, z) => this.gen.terrain.heightAt(x, z));
+    // Where the drawn island is solid (read from its baked bytes), and the drawn lines of the links
+    // that leave the ground, shaped clear of the rock from it: the Driftlings stand on what's drawn.
+    this.ground = new GroundProbe(this.fieldBytes);
+    this.air = new AirPaths(level, this.ground);
+    this.driftlings.footing.probe = this.ground;
+    this.links = new LinkProps(level, (x, z) => this.gen.terrain.heightAt(x, z), this.air);
+    this.driftlings.footing.deck = (x, y, z) => this.links.deckTop(x, y, z);
     scene.add(this.links.group);
     await this.links.loadKits();
+    // Reading the paths: the crowd's way stitched on the ground, where a junction's ways lead, and a
+    // felt marker at every link that asks for a skill (Settings › Gameplay › Path hints).
+    const onGround = (x: number, y: number, z: number) => this.ground.floor(x, y, z, 0.6, 1.2) ?? y;
+    this.hints = new PathHints(level, onGround);
+    scene.add(this.hints.group);
+    this.markers = new LinkMarkers(level, this.ground);
+    await this.markers.load();
+    scene.add(this.markers.group);
+    // What this level is about, as first shown this visit (the intro card marks it seen).
+    this.lessons = lessonsOf(this.spec);
+    this.freshLessons = this.cards.freshLessons();
 
     this.hud = mountHud({
       onSkill: (s) => this.selectSkill(s),
@@ -188,7 +231,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
       onRate: (d) => this.setRate(Math.max(1, Math.min(99, this.sim.rate + d))),
       onSettings: () => this.cards.showSettings(),
       onMap: () => this.exit(),
-      onSkillInfo: (s) => this.cards.showLibrary(s),
+      onSkillInfo: (s) => this.watchHow(s),
     });
     const signal = this.listening.signal;
     this.aim = new Aim(this, signal);
@@ -268,11 +311,16 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   /** (Re)start the level from the top. */
   start() {
     const { world, level, spec, hud } = this;
+    // A restart after a real try (not the first start) offers what the level is about.
+    const retry = this.introShown || !this.wantIntro ? (this.sim?.tick ?? 0) : 0;
+    const was = this.sim ? { ticks: this.sim.tick, finished: this.sim.finished } : null;
+    this.onStart?.(was);
     this.seed = this.seedOpt;
     this.autoQueue = null;
     this.sim = this.newSim();
-    this.view = new PathView(this.sim);
+    this.view = new PathView(this.sim, this.air, this.ground);
     this.view.arriveFrom = this.arriveFrom();
+    this.ground.reset();
     this.inputs = [];
     this.acc = 0;
     this.speed = settings().gameplay.fastStart ? 2 : 1;
@@ -288,6 +336,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     // baked: meshing it all again would only cost a hitch.)
     if (!world.terrain.shows(this.fieldBytes)) void world.terrain.reload(this.fieldBytes.slice());
     hud.setup({ world: worldName(spec.world), name: this.levelName(), driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !this.introShown && this.wantIntro ? undefined : this.levelHint() });
+    this.offerHow(retry > 600);
     this.selected = hud.skills[0] ?? null;
     this.selectedAt = performance.now();
     if (this.mode === "campaign") markPlayed(this.key);
@@ -327,7 +376,9 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     const brushes: unknown[] = [];
     while (this.sim.tick < target) for (const e of this.sim.step()) this.events.terrainFor(e, brushes, true);
     void world.terrain.reload(this.fieldBytes.slice(), brushes);
-    this.view = new PathView(this.sim);
+    this.ground.reset();
+    this.ground.add(brushes as Carve[], 0);
+    this.view = new PathView(this.sim, this.air, this.ground);
     this.view.arriveFrom = this.arriveFrom();
     this.driftlings.reset();
     this.acc = 0;
@@ -380,6 +431,11 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   act(t: Target) {
     if (!t) return;
     const { sim, selected } = this;
+    if (t.kind === "marker") {
+      const m = this.markers.marks[t.i];
+      if (m) this.watchHow(m.thing);
+      return;
+    }
     if (t.kind === "arrow") {
       this.send({ tick: sim.tick, kind: "post", node: t.node, edge: t.edge });
       audio.sfx("signpost");
@@ -402,6 +458,55 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     }
     this.send({ tick: sim.tick, kind: "assign", driftling: i, skill: selected });
     this.driftlings.onPicked(i, performance.now() / 1000);
+  }
+
+  // ─── How it works, where it helps ─────────────────────────────────────────
+  /**
+   * Show how a skill or mechanic works (How it works, open at it, its live demo playing; the game
+   * pauses under it). With none given, what this level is about: what it brought in new, else the
+   * last thing it asks for. For the skill discs' "?", the path markers, the shelf's chip, the
+   * results card, and anything else (the first-steps tutorial) that wants to offer it.
+   */
+  watchHow(thing?: Thing | SkillName) {
+    this.cards.showLibrary(thing ?? (this.freshLessons[0] ?? this.lessons[this.lessons.length - 1])?.thing);
+  }
+
+  /**
+   * The shelf's "How it works" chip: while a level that brought something new is played, its
+   * badges; after a restart from a real try, the level's own (with a nudge, and once a visit a
+   * line saying so). Never more than that: it's there, not in the way.
+   */
+  offerHow(retried: boolean) {
+    const items = (this.freshLessons.length ? this.freshLessons : retried ? this.lessons.slice(-2).reverse() : []).slice(0, 3);
+    const badge = (l: Lesson) => l.skill
+      ? `<span class="hb sp-disc" style="--disc:${disc(skillFelt(l.skill))}" title="${l.name}">${skillIcon(l.skill)}</span>`
+      : `<span class="hb sp-disc" style="--disc:${disc(l.color ?? "sky")}" title="${l.name}">${l.icon ?? ""}</span>`;
+    this.hud.setHow(items.length ? items.map(badge) : null, (k) => this.watchHow(items[k]?.thing));
+    if (!retried || !items.length) return;
+    this.hud.nudgeHow();
+    if (!this.toldStuck && settings().gameplay.hints) {
+      this.toldStuck = true;
+      this.hud.hint(t("how.stuck"), 5000, { after: true });
+    }
+  }
+
+  /** Each frame: the paths' hints, the links' markers, and the name of the marker pointed at. */
+  private paths(dt: number, now: number, target: Target) {
+    const { sim, aim, hud, camera } = this;
+    const mode = settings().gameplay.pathHints as PathHintMode;
+    const still = settings().access.reduceMotion;
+    const armed = this.selected === "guide" && sim.left("guide") > 0;
+    this.hints.update(sim, this.paused ? 0 : dt, mode, still, sim.finished ? -1 : aim.hoverJunction, target?.kind === "arrow" ? target.edge : -1, armed, this.world.rig.zoom);
+    this.markers.group.visible = mode !== "off";
+    this.markers.hover = target?.kind === "marker" ? target.i : -1;
+    this.markers.update(sim, camera, dt, still, now, mode === "full" ? 1 : 0.85);
+    const m = target?.kind === "marker" ? this.markers.marks[target.i] : undefined;
+    if (!m || mode === "off") return hud.markerTip(null);
+    const v = m.at.clone().project(camera);
+    hud.markerTip({
+      x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight,
+      name: m.danger ? lessonOf("drop").name : m.lesson.name, sub: m.danger ? t("how.fall") : t("how.marker"), danger: m.danger,
+    });
   }
 
   /** Leave: to the galaxy, or back to editing. */
@@ -443,7 +548,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
           rows: sc.lines.filter((l, k) => l.points !== 0 || k === 0).map((l) => [t(`score.${l.code}`, { n: sim.stats.saved }), `${l.points > 0 ? "+" : ""}${num(l.points)}`]),
           note: !sc.passed ? t("results.needed", { n: level.saveQuota }) : sc.stars < 3 ? t("results.threeAt", { score: level.stars[1] }) : sim.stats.saved === level.driftlings ? t("results.perfect") : t("results.three"),
         },
-        { retry: () => this.start(), map: () => this.exit(), ...(next ? { next } : {}), ...(this.mode === "test" ? { mapLabel: t("results.backToEditing") } : this.mode === "community" ? { mapLabel: t("menu.community") } : {}) },
+        { retry: () => this.start(), map: () => this.exit(), ...(next ? { next } : {}), ...(!sc.passed && this.lessons.length ? { how: () => this.watchHow() } : {}), ...(this.mode === "test" ? { mapLabel: t("results.backToEditing") } : this.mode === "community" ? { mapLabel: t("menu.community") } : {}) },
       );
       const slot = card.querySelector<HTMLElement>(".rank-slot");
       if (slot) this.onResults?.(slot, result);
@@ -488,6 +593,10 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
 
     const dragging = aim.frame();
     const alpha = this.paused ? 1 : Math.min(1, this.acc / DT);
+    // Carves count for footing once the terrain has drawn them.
+    this.ground.shown = world.terrain.editsShown;
+    // A touch bigger when the camera is far out, so they stay easy to spot.
+    driftlings.zoomScale = 1 + 0.2 * (1 - world.rig.zoom) ** 2;
     driftlings.update(this.view, alpha, t, this.paused ? 0 : dt, this.speed);
     for (const p of world.buds.update(driftlings.positions(), dt)) world.dirt.burst(p.clone().setY(p.y + 0.3), 6, 0.25, [1.0, 0.85, 0.9]);
     this.controls.cam.update(dt);
@@ -496,6 +605,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     const armedForJunctions = selected === "guide" && (sim.left("guide") > 0 || arrows.junctions.some((n) => sim.posts[n]! >= 0 || sim.guideAt(n) >= 0));
     const target = aim.target;
     arrows.update(sim, dt, aim.nearJunction, armedForJunctions && !sim.finished, target?.kind === "arrow" ? `${target.node}:${target.edge}` : "");
+    this.paths(dt, t, target);
     world.update(t, dt, driftlings.positions(), aim.mouse);
     this.entrance.update(t, dt, world.rig.camera.position);
     for (const h of this.homes) h.tree.update(dt, t);
@@ -536,7 +646,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     if (!world.terrain.shows(this.fieldBytes)) void world.terrain.reload(this.fieldBytes.slice());
     disposeObject(
       this.driftlings.group, ...this.driftlings.specimens(), this.entrance.group, ...this.homes.map((h) => h.tree.group),
-      this.planks.group, this.arrows.group, this.links.group, ...this.standIns,
+      this.planks.group, this.arrows.group, this.links.group, this.hints.group, this.markers.group, ...this.standIns,
     );
   }
 }

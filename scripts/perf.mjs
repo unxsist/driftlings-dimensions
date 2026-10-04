@@ -1,6 +1,6 @@
 // Performance harness: load time and frame times (CPU and GPU, uncapped) for the menu, the galaxy
 // and three levels, per graphics preset, read from the game's stats (window.__perf, gfx/stats.ts).
-//   node scripts/perf.mjs <label> [--presets ultra,high,medium,low] [--scenes menu,galaxy,l1,l5,l8,cloud,village,cove,title][--shots] [--set key=value,…] [--eval "js run once the scene is ready"] [--query "a=1&b"]
+//   node scripts/perf.mjs <label> [--presets ultra,high,medium,low] [--scenes menu,galaxy,l1,l5,l8,cloud,village,cove,title][--shots] [--set key=value,…] [--eval "js run once the scene is ready"] [--query "a=1&b"] [--settings '{"privacy":{"shareStats":false}}']
 //   node scripts/perf.mjs --compare <before> <after>
 // Results go to docs/perf/<label>.json (and docs/perf/shots/<label>/ with --shots).
 // Needs the dev server on :5173 (or BASE=http://localhost:<port>). Don't edit source files while it runs (HMR reloads the page).
@@ -98,7 +98,9 @@ for (const preset of presets) {
     // A retina-class window: 1440×900 CSS pixels at 2× (the heaviest common case).
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
     const graphics = { preset, ...PRESETS[preset], exposure: 1.05, saturation: 0.18, contrast: 1, warmth: 0.06, haze: 1, wind: 1, grain: 0, fpsCap: 0, stats: "full", ...overrides };
-    await ctx.addInitScript((g) => localStorage.setItem("driftlings.settings", JSON.stringify({ graphics: g, gameplay: { hints: false } })), graphics);
+    // --settings '{"privacy":{"shareStats":false}}' adds other saved settings (e.g. play statistics off, for a control run).
+    const extra = JSON.parse(opt("settings", "{}"));
+    await ctx.addInitScript((o) => localStorage.setItem("driftlings.settings", JSON.stringify({ ...o.extra, graphics: o.g, gameplay: { hints: false, ...o.extra.gameplay } })), { g: graphics, extra });
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));

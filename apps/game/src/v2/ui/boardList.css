@@ -1,0 +1,20 @@
+/* A leaderboard's rows (ui/boardList.ts): felt strips with a wooden number tag; the player's own
+   row lit gold. `.small` for the intro card and the galaxy's shrine card. */
+.lf-board { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; text-align: left; font-family: var(--lf-body); }
+.lf-board li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 40px; padding: 2px 14px 2px 6px; border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.6), rgba(245, 234, 214, 0.48)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(120, 85, 50, 0.12); }
+.lf-board li.me { background: linear-gradient(180deg, #ffe7a4, #f6cf72); box-shadow: 0 0 0 2px rgba(255, 250, 230, 0.9), 0 0 12px rgba(255, 190, 90, 0.6); }
+.lf-board li.gap { display: block; min-height: 0; padding: 0; background: none; box-shadow: none; text-align: center; color: var(--lf-ink-2); font-weight: 800; letter-spacing: 0.2em; line-height: 1.1; }
+.lf-board .rk { display: grid; place-items: center; height: 32px; min-width: 40px; border-width: 10px 12px; border-image-width: 50% 14px; font-family: var(--lf-title); font-weight: 600; font-size: 15px; line-height: 10px; color: var(--lf-ink-strong); font-variant-numeric: tabular-nums; }
+.lf-board .nm { min-width: 0; font-weight: 800; font-size: 15.5px; color: var(--lf-ink-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lf-board .st { display: inline-flex; align-items: center; gap: 3px; font-family: var(--lf-title); font-weight: 600; font-size: 15px; color: var(--lf-ink-3); font-variant-numeric: tabular-nums; }
+.lf-board .st::before { content: ""; width: 18px; height: 18px; background: url(/ui/star_on.png) center / contain no-repeat; }
+.lf-board .sc { min-width: 4.2em; text-align: right; font-family: var(--lf-title); font-weight: 600; font-size: 16px; color: var(--lf-ink-3); font-variant-numeric: tabular-nums; }
+.lf-board li:not(:has(.st)) { grid-template-columns: 44px minmax(0, 1fr) auto; }
+
+.lf-board.small { gap: 3px; }
+.lf-board.small li { grid-template-columns: 34px minmax(0, 1fr) auto; min-height: 28px; padding: 1px 10px 1px 3px; border-radius: 15px; }
+.lf-board.small .rk { height: 24px; min-width: 30px; border-width: 8px 9px; font-size: 13px; line-height: 8px; }
+.lf-board.small .nm { font-size: 13.5px; }
+.lf-board.small .sc { min-width: 0; font-size: 13.5px; }
+.lf-board.small li.gap { font-size: 12px; }

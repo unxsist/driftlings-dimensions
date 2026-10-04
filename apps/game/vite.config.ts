@@ -40,15 +40,18 @@ function i18nBoot(): Plugin {
   };
 }
 
+/** Where the dev server sends /api and /l: `pnpm dev:api` on 8787, or API_PORT / API_PROXY to point elsewhere. */
+const apiTarget = process.env.API_PROXY || `http://localhost:${process.env.API_PORT || 8787}`;
+
 export default defineConfig({
   plugins: [levelSaver(), i18nBoot()],
   server: {
     port: 5173,
     // The community API (`pnpm dev:api`) on the same origin in dev.
-    proxy: { "/api": "http://localhost:8787", "/l/": "http://localhost:8787" },
+    proxy: { "/api": apiTarget, "/l/": apiTarget },
   },
   resolve: { dedupe: ["three"] },
-  build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", galaxy: "galaxy.html", play: "play.html", graph: "graph.html", community: "community.html", mod: "mod.html", create: "create.html" } } },
+  build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", galaxy: "galaxy.html", play: "play.html", graph: "graph.html", community: "community.html", mod: "mod.html", insights: "insights.html", create: "create.html" } } },
   worker: { format: "es" },
   // Changes with every build (and dev-server start): keys caches of things the code generates.
   define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },

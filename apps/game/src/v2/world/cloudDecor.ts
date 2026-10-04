@@ -354,9 +354,9 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
   drift("balloon_small", R + 10 + rnd() * 4, topY + 10 + rnd() * 4, 0.035, 1.15, 1.3);
   // The airship flies nose first round its circle (its nose is +x).
   drift("airship", R + 46 + rnd() * 8, topY + 14 + rnd() * 5, 0.012, 1.6, 0, true);
-  // Kites: a few spots on the rim, the kite up and out over the cloud sea, its string down to the spot.
+  // Kites: a couple of spots on the rim, the kite up and out over the cloud sea, its string down to the spot.
   const kites: { o: Object3D; base: Vector3; yaw: number; ph: number }[] = [];
-  for (let k = 0, tries = 0; k < 3 && tries < 400; tries++) {
+  for (let k = 0, tries = 0; k < 2 && tries < 400; tries++) {
     const a = rnd() * Math.PI * 2;
     const f = 0.55 + rnd() * 0.35;
     const x = cx + Math.cos(a) * rx * f, z = cz + Math.sin(a) * rz * f;
@@ -381,8 +381,8 @@ export async function buildCloudDecor(def: WorldDef, paths: Vector3[][], pathDis
     k++;
   }
 
-  // Blossom petals on the wind, across the whole island.
-  sky.add(makePetals(new Vector3(cx, topY + 1, cz), new Vector3(rx * 2 + 10, 14, rz * 2 + 10)));
+  // Blossom petals on the wind, across the whole island: a scattering, not a snowfall.
+  sky.add(makePetals(new Vector3(cx, topY + 1, cz), new Vector3(rx * 2 + 10, 14, rz * 2 + 10), 80));
 
   // The flames' warm light (it shows at dusk): the rotunda's lantern, the braziers.
   for (const at of flames.slice(0, MAX_LIGHTS)) {

@@ -528,7 +528,7 @@ export async function buildCaverns(o: CavernsInput): Promise<Caverns | null> {
 
   // ─── Bats on the wing and gems in the air (moved in their shaders) ───────────────────────
   const batSpots: { c: Vector3; r: number; w: number; ph: number; dir: number }[] = [];
-  const batN = area > 900 ? 6 : 4;
+  const batN = area > 900 ? 3 : 2;
   for (let k = 0, tries = 0; k < batN && tries < 200; tries++) {
     const [x, z] = anywhere();
     if (!ground.land(x, z)) continue;

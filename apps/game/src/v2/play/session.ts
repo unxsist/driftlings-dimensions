@@ -389,7 +389,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     audio.sfx("unpause");
     // The level's hint again, if nothing was planned yet (it faded while they waited).
     const hint = this.levelHint();
-    if (!this.inputs.length && hint && settings().gameplay.hints && !this.coach) this.hud.hint(hint, 8000);
+    if (!this.inputs.length && hint && settings().gameplay.hints && !this.coach) this.hud.hint(hint, 11000);
     this.ready.done(!this.coach);
     this.coach?.letOut();
   }

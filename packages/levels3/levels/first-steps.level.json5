@@ -1,6 +1,7 @@
 // First Steps: the Meadow's first lesson. The path leads to a cliff unless a guide at the fork
 // points the way home.
 {
+  format: 2,
   id: 'v3-first-steps',
   name: 'First Steps',
   world: 'meadow',
@@ -32,5 +33,8 @@
   lands: [{ at: [12, 14], r: 4.5, h: 0.3 }, { at: [30, 33], r: 4, h: 0.4 }],
   brooks: [[[20, 32], [15, 35], [9, 37], [4, 38]]],
   decor: { bigTrees: [[11, 30, 8]], tod: 0.5 },
+  // The opening view from the south: the portal on the left, the fork, the cliff's badge and the
+  // lantern-tree home on the right with its door in sight (the usual angle hid the door).
+  view: { yaw: 0.15, zoom: 0.28, focus: [22.5, 24.2] },
   solution: [{ driftling: 0, guide: 'fork', point: 'home' }],
 }

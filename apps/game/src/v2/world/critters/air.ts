@@ -158,7 +158,7 @@ export class Perchers implements Life {
     for (let k = 0; k < n; k++) {
       const p = this.freePerch(-1, null);
       const o = { mode: "perch" as BirdMode, perch: p, x: 0, y: 0, z: 0, yaw: f.rnd() * TAU, t: 0, dur: 1, fx: 0, fy: 0, fz: 0, tx: 0, ty: 0, tz: 0, to: p, arc: 0.5,
-        timer: 2 + f.rnd() * 8, look: 0, lookGoal: 0, sing: 0, flick: 0, hop: -1, hx: 0, hz: 0, ox: 0, oz: 0, s: 0.95 + f.rnd() * 0.15, seed: f.rnd() * 100, ang: 0, pitch: 0 };
+        timer: 4 + f.rnd() * 10, look: 0, lookGoal: 0, sing: 0, flick: 0, hop: -1, hx: 0, hz: 0, ox: 0, oz: 0, s: 0.95 + f.rnd() * 0.15, seed: f.rnd() * 100, ang: 0, pitch: 0 };
       this.seat(o, p);
       this.ones.push(o);
       herd.tint(at + k, colours[k % colours.length]!);
@@ -194,7 +194,7 @@ export class Perchers implements Life {
     o.y = pp.y;
     o.z = pp.z + o.oz;
     o.mode = "perch";
-    o.timer = 4 + this.f.rnd() * 12;
+    o.timer = 9 + this.f.rnd() * 14;
   }
 
   private flyTo(o: Perchers["ones"][number], tx: number, ty: number, tz: number, to: number) {

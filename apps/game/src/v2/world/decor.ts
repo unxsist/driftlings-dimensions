@@ -2,6 +2,7 @@ import { BufferAttribute, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStanda
 import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 import { floats, loadModel } from "../gfx/assets";
 import { color, uniform } from "three/tsl";
+import { settings } from "../ui/settings";
 
 
 async function load(url: string) {
@@ -123,20 +124,36 @@ interface Fly {
   speed: number;
   target: number;
   until: number;
+  /** Seconds left sitting on its flower (wings slowly fanning), or flying about (when it's run out). */
+  rest: number;
+  fly: number;
 }
 
-/** Butterflies flutter around the meadow; now and then one goes to circle a driftling's head. */
+/**
+ * A few butterflies at the meadow's edges: each sits on its flower, wings slowly fanning, then
+ * takes off for a flutter round about (and now and then over to circle a Driftling's head, about
+ * once a minute one or other of them) before settling again. Their timing comes from the
+ * island (seeded, so it's the same every visit), and they hold still while motion is reduced.
+ */
 export class Butterflies {
   readonly group = new Group();
   private flies: Fly[] = [];
+  private seed = 1;
+
+  private rnd(): number {
+    this.seed = (this.seed * 16807) % 2147483647;
+    return this.seed / 2147483647;
+  }
 
   static async create(homes: Vector3[]): Promise<Butterflies> {
     const s = await load("/assets/butterfly.glb");
     const b = new Butterflies();
+    b.seed = (Math.round(Math.abs((homes[0]?.x ?? 1) * 131 + (homes[0]?.z ?? 1) * 71)) % 2147483646) + 1;
     const tints = ["#ffb3c1", "#ffd36b", "#bfa7ff", "#9fd9ff", "#ffffff", "#ff9e7a"];
     homes.forEach((h, i) => {
       const root = s.clone(true);
       root.scale.setScalar(2.6);
+      root.position.copy(h);
       root.traverse((o) => {
         const m = o as Mesh;
         if (m.isMesh && o.name.startsWith("wing")) {
@@ -148,18 +165,33 @@ export class Butterflies {
         }
       });
       b.group.add(root);
-      b.flies.push({ root, wl: root.getObjectByName("wing_l")!, wr: root.getObjectByName("wing_r")!, home: h.clone(), phase: Math.random() * 10, speed: 0.5 + Math.random() * 0.4, target: -1, until: 0 });
+      b.flies.push({ root, wl: root.getObjectByName("wing_l")!, wr: root.getObjectByName("wing_r")!, home: h.clone(), phase: b.rnd() * 10, speed: 0.5 + b.rnd() * 0.4, target: -1, until: 0, rest: 2 + b.rnd() * 14, fly: 0 });
     });
     return b;
   }
 
   update(t: number, dt: number, driftlings: Vector3[]) {
+    if (settings().access.reduceMotion) return;
     for (const f of this.flies) {
-      if (f.target < 0 && Math.random() < dt * 0.04 && driftlings.length) {
-        f.target = Math.floor(Math.random() * driftlings.length);
-        f.until = t + 6 + Math.random() * 6;
+      if (f.rest > 0) {
+        // Sitting on its flower, wings slowly opening and closing.
+        f.rest -= dt;
+        if (f.rest <= 0) f.fly = 6 + this.rnd() * 7;
+        f.root.position.lerp(rest.copy(f.home).setY(f.home.y - 0.95), 1 - Math.exp(-dt * 3));
+        const fan = 0.35 + 0.45 * Math.sin(t * 1.4 + f.phase);
+        f.wl.rotation.z = fan;
+        f.wr.rotation.z = -fan;
+        continue;
+      }
+      f.fly -= dt;
+      if (f.target < 0 && this.rnd() < dt * 0.012 && driftlings.length) {
+        f.target = Math.floor(this.rnd() * driftlings.length);
+        f.until = t + 6 + this.rnd() * 6;
+        f.fly = Math.max(f.fly, 13);
       }
       if (f.target >= 0 && (t > f.until || f.target >= driftlings.length)) f.target = -1;
+      // Back down on its flower for a while.
+      if (f.fly <= 0 && f.target < 0) f.rest = 12 + this.rnd() * 16;
       f.phase += dt * f.speed;
       const c = f.target >= 0 ? driftlings[f.target]!.clone().setY(driftlings[f.target]!.y + 1.35) : f.home;
       const r = f.target >= 0 ? 0.45 : 2.2;
@@ -174,6 +206,9 @@ export class Butterflies {
     }
   }
 }
+
+/** Where a butterfly sits (scratch). */
+const rest = new Vector3();
 
 interface Bud {
   p: Vector3;

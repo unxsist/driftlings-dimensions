@@ -70,6 +70,8 @@ export interface Theme {
   rockTint: string;
   mushroomGlow: number;
   butterflies: boolean;
+  /** Swifts circling high over the island all the while (world/birds.ts; none unset): a few, in the open-sky day worlds. */
+  swifts?: number;
   /** Fireflies: count and brightness; motes: colour (r, g, b). */
   fireflies: [number, number];
   motes: [number, number, number];
@@ -112,7 +114,7 @@ const COVE: Theme = {
     waterDeep: "#1596b4", waterShallow: "#6aeedd", cloudLit: "#ffb49c", cloudBright: "#fff0dc", cloudShade: "#c88cc6", fog: "#ffc4ae",
   },
   stoneMoss: 0.35, trees: "palm", rockTint: "#f2c0a8", mushroomGlow: 0,
-  butterflies: false, fireflies: [70, 0.9], motes: [1, 0.86, 0.72], haze: 0.6, grassGlow: 0, grassK: 0.035,
+  butterflies: false, fireflies: [45, 0.9], motes: [1, 0.86, 0.72], haze: 0.6, grassGlow: 0, grassK: 0.035,
   pathDirt: 0.75, cliffStone: 0.7, flowerK: 0.15, flowerSize: 1.3, flowerTint: { bell_blue: "#ff7e9a", petal_white: "#fff2e2" },
 };
 
@@ -127,7 +129,7 @@ export const THEMES: Record<ThemeId, Theme> = {
       noon: { zen: "#1f50e6", mid: "#2f86ff", hor: "#3a9bff", below: "#1f6cff", fog: "#5aa4ff", cloudLit: "#ffffff", cloudShade: "#7fb2ff", sun: "#fff2dc" } },
     hemi: ["#ffe2c4", "#6e4a8a"], hemiK: 0.9, sunK: 1.2, sunColor: "#ffb870", night: false,
     colors: MEADOW_COLORS, stoneMoss: 0.85, trees: "oak", rockTint: "#ffffff", mushroomGlow: 0,
-    butterflies: true, fireflies: [140, 1], motes: [1, 0.9, 0.7], haze: 0.8, grassGlow: 0, grassK: 1, pathDirt: 1, cliffStone: 1, flowerK: 2.2, flowerSize: 1.7, flowerTint: { bell_blue: "#f08cb4" },
+    butterflies: true, swifts: 3, fireflies: [80, 1], motes: [1, 0.9, 0.7], haze: 0.8, grassGlow: 0, grassK: 1, pathDirt: 1, cliffStone: 1, flowerK: 2.2, flowerSize: 1.7, flowerTint: { bell_blue: "#f08cb4" },
   },
   crystal: {
     id: "crystal", tod: 0.16,
@@ -140,7 +142,7 @@ export const THEMES: Record<ThemeId, Theme> = {
       waterDeep: "#1b3f6e", waterShallow: "#40e8e0", cloudLit: "#ffa0a8", cloudBright: "#ffe2c8", cloudShade: "#9a78e0", fog: "#3a2c7e",
     },
     stoneMoss: 0.45, trees: "crystal", rockTint: "#6f6fa8", mushroomGlow: 2.2,
-    butterflies: false, fireflies: [240, 2], motes: [0.55, 0.95, 1], haze: 0.55, grassGlow: 0.38, grassK: 0.35,
+    butterflies: false, fireflies: [140, 2], motes: [0.55, 0.95, 1], haze: 0.55, grassGlow: 0.38, grassK: 0.35,
   },
   cloud: {
     id: "cloud", tod: 0.62,
@@ -153,7 +155,7 @@ export const THEMES: Record<ThemeId, Theme> = {
       waterDeep: "#4f9fd8", waterShallow: "#9fe0f0", cloudLit: "#ffcfe4", cloudBright: "#ffe0c4", cloudShade: "#9a80ee", fog: "#d6b6ea",
     },
     stoneMoss: 0.35, trees: "ruin", rockTint: "#f4ecdc", mushroomGlow: 0,
-    butterflies: true, fireflies: [40, 0.5], motes: [1, 0.85, 0.9], haze: 0.2, grassGlow: 0, grassK: 0.85,
+    butterflies: true, swifts: 3, fireflies: [30, 0.5], motes: [1, 0.85, 0.9], haze: 0.2, grassGlow: 0, grassK: 0.85,
   },
   // A cosy moonlit forest: lit from a high silver moon, a deep blue-violet sky with a lilac rim,
   // moss under the moon, pale moonlit paths; glow is the accent (lanterns, a few glowcaps).
@@ -168,7 +170,7 @@ export const THEMES: Record<ThemeId, Theme> = {
       waterDeep: "#24357e", waterShallow: "#4a9ae0", cloudLit: "#5c54b0", cloudBright: "#8c80d8", cloudShade: "#241e62", fog: "#40388e",
     },
     stoneMoss: 0.7, trees: "mushroom", rockTint: "#7a80b4", mushroomGlow: 0.9,
-    butterflies: false, fireflies: [100, 1.1], motes: [0.7, 0.75, 0.95], haze: 0.55, grassGlow: 0.04, grassK: 0.6,
+    butterflies: false, fireflies: [70, 1.1], motes: [0.7, 0.75, 0.95], haze: 0.55, grassGlow: 0.04, grassK: 0.6,
     pathDirt: 0.85, cliffStone: 0.5,
     bloom: { strength: 0.85, threshold: 1.0 }, kitGlow: { glow: 1.2, soft: 0.18, caps: 0.3 }, moonlit: 0.4, heroes: 2, understory: 0.68,
   },

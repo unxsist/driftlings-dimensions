@@ -5,8 +5,9 @@
 //
 // The flow: anonymous player → me → rename → a verified campaign run → publish an island with
 // its clear → picture → list and search → a second player likes, plays and runs it → the
-// leaderboards → the share page → three reports hide it → a moderator restores it from the queue
-// → features it → the log → the author removes it again (so the dev hub stays tidy).
+// leaderboards and campaign boards → play statistics → the share page → three reports hide it →
+// a moderator restores it from the queue → features it → the log → the owner's insights → the
+// author removes it again (so the dev hub stays tidy).
 //
 // It works with either rule set the server reports at /api/health: "fake" (GAME_RULES=fake: fake
 // replays) or "pathsim" (the real rules: the replay is the level's reference solution, made with
@@ -138,6 +139,22 @@ ok(board.total === 2 && board.me && board.around.length === 2, "the island's boa
 await call("GET", `/api/leaderboard/c:${m.campaign.file}?limit=5`);
 await call("GET", `/api/replays/u:${code}/${a.player.id}`);
 
+// --- The campaign boards ---
+const boards = await call("GET", "/api/standings", { token: a.token });
+const mine = boards.levels.find((l) => l.key === `c:${m.campaign.file}`);
+ok(mine?.me?.rank >= 1 && boards.overall.me?.rank >= 1, "the campaign boards know the first player's places", { level: mine, overall: boards.overall });
+const overall = await call("GET", "/api/standings/overall?around=me", { token: a.token });
+ok(overall.me && overall.me.stars >= 1 && overall.around?.length >= 1, "the overall board ranks by stars", overall.me);
+await call("GET", `/api/standings/world/${mine.world}`);
+await call("GET", "/api/standings/world/nowhere", { expect: 404 });
+
+// --- Anonymous play statistics (as a beacon would send them) ---
+const now = Date.now();
+const batch = { v: 1, install: "smoke-install-0000000", session: `smoke-session-${now}`, at: now, events: [{ k: "session", t: now - 3000 }, { k: "page", t: now - 2000, page: "galaxy" }, { k: "start", t: now - 1000, level: `c:${m.campaign.file}` }] };
+await call("POST", "/api/events", { raw: JSON.stringify(batch), type: "text/plain;charset=UTF-8", expect: 204 });
+await call("POST", "/api/events", { raw: JSON.stringify({ ...batch, v: 9 }), type: "text/plain;charset=UTF-8", expect: 400 });
+await call("GET", "/api/insights/players", { token: b.token, expect: 403 });
+
 // --- The share page ---
 const page = await call("GET", `/l/${code}`);
 ok(page.includes('property="og:title"') && page.includes(`play.html?ugc=${code}`), "the share page unfurls and redirects");
@@ -166,6 +183,17 @@ ok(featured.levels.some((l) => l.code === code), "featured");
 await call("POST", "/api/mod/recompute", { token: a.token });
 const log = await call("GET", "/api/mod/actions?limit=10", { token: a.token });
 ok(log.actions.some((x) => x.action === "auto_hide" && x.target === code), "the log has the automatic hide", log.actions);
+
+// --- The owner's insights ---
+const players = await call("GET", "/api/insights/players?range=24h", { token: a.token });
+ok(players.kpi.active >= 1 && players.t.length === 24, "the insights count the smoke test's install", players.kpi);
+const funnel = await call("GET", "/api/insights/funnel?range=24h", { token: a.token });
+ok(funnel.levels.find((l) => l.key === `c:${m.campaign.file}`)?.starts >= 1, "the funnel has the level start", funnel.levels[0]);
+await call("GET", "/api/insights/mix?range=7d", { token: a.token });
+const community = await call("GET", "/api/insights/community?range=24h", { token: a.token });
+ok(community.totals.run >= 1 && community.totals.like >= 1, "the community counters moved", community.totals);
+const health2 = await call("GET", "/api/insights/health?range=24h", { token: a.token });
+ok(health2.routes.some((r) => r.route === "POST /api/events"), "request metrics know the events route", health2.routes.slice(0, 5));
 
 // --- Tidy up ---
 await call("DELETE", `/api/levels/${code}`, { token: a.token });

@@ -386,6 +386,7 @@ const de: Pack = {
     "hud.lost": "{n} verloren",
     "hud.par": "Ziel {time}",
     "hud.noRush": "keine Eile",
+    "hud.starBy": "bis {time}",
 
     // ─── Zielen mit einer Fähigkeit ──────────────────────────────────────────
     "aim.already": "hat das schon",
@@ -483,6 +484,11 @@ const de: Pack = {
     "galaxy.best": "Rekord {score} · {n} daheim",
     "galaxy.toPlay": "{tap:Zum Spielen tippen|Zum Spielen klicken}",
     "galaxy.earn": "verdien erst einen Stern im Level davor",
+    "galaxy.lessonTitle": "Neu bei den Driftlings?",
+    "galaxy.lessonText": "Eine kurze erste Lektion auf einer winzigen Insel zeigt dir, wie du dich umsiehst, sie rauslässt und ihnen den Weg nach Hause zeigst.",
+    "galaxy.lessonGo": "Erste Lektion spielen",
+    "galaxy.lessonSkip": "Direkt zu {name}",
+    "galaxy.lessonLater": "Du kannst sie jederzeit unter Einstellungen › Spiel spielen.",
 
     // ─── Die Community ───────────────────────────────────────────────────────
     "hub.title": "Community-Inseln",

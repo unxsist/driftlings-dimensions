@@ -13,6 +13,7 @@ import { PathView } from "../path/pathView";
 import { BranchArrows } from "../path/branchArrows";
 import { LinkProps } from "../path/linkProps";
 import { AirPaths } from "../path/airPaths";
+import { pathFloors, slabBrush } from "../path/pathFloor";
 import { GroundProbe, type Carve } from "../terrain/groundProbe";
 import { PathHints, type PathHintMode } from "../path/pathHints";
 import { LinkMarkers } from "../path/linkMarkers";
@@ -23,7 +24,7 @@ import type { Skill as SkillName } from "@driftlings/pathsim";
 import type { Thing } from "@driftlings/levels3";
 import { levelHintOf, levelNames, levelTitle } from "../path/levelWorld";
 import { clock, num, onLocale, t } from "../i18n";
-import { worldName } from "./texts";
+import { parText, worldName } from "./texts";
 import { warmUp } from "../gfx/warmUp";
 import { disposeObject } from "../world/dispose";
 import type { World } from "../world/world";
@@ -34,6 +35,7 @@ import { SimEvents, type EventStage } from "./simEvents";
 import { markers, syncHud, type HudSource } from "./hudFrame";
 import { mountHud, unmountHud } from "./hud";
 import { ReadyStart, type ReadyHost } from "./readyStart";
+import { frameOpening, type Sight, type ViewPose } from "./openingView";
 import type { PlayControls } from "./controls";
 import type { AttachOptions, PlayHandle, PlayMode, RunResult, SessionCoach } from "./types";
 
@@ -66,6 +68,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
       get sim() {
         return s.sim;
       },
+      frameOpening: (base) => s.frameOpening(base),
       debug: s,
     };
   }
@@ -93,6 +96,10 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
   ground!: GroundProbe;
   /** The drawn lines of the links that leave the ground (path/airPaths.ts). */
   air!: AirPaths;
+  /** Slabs of ground laid under the paths where the baked island has none (path/pathFloor.ts), as terrain brushes. */
+  floorBrushes: unknown[] = [];
+  /** The terrain's edit count when it last showed the island as laid (baked, plus the slabs): -1, not since. */
+  private laidAt = -1;
   /** The paths' hints (the crowd's way, where a junction's ways lead) and the links' markers. */
   hints!: PathHints;
   markers!: LinkMarkers;
@@ -202,6 +209,18 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     return this.level.driftlings;
   }
 
+  /**
+   * An opening view moved to show the portal (on screen whatever it takes) and home (where a small
+   * change brings it in), neither under the HUD's sign, buttons or shelf (play/openingView.ts).
+   */
+  frameOpening(base: ViewPose): ViewPose {
+    const up = (p: Vector3, h: number) => p.clone().setY(p.y + h);
+    // (Their tops leave room for the calm start's tags over them.)
+    const sights: Sight[] = [{ at: up(this.portalAt, 0), must: true, low: true }, { at: up(this.portalAt, 2.4), must: true }];
+    for (const h of this.homes) sights.push({ at: up(h.tree.hub, 0), must: false }, { at: up(h.tree.hub, 3), must: false });
+    return frameOpening(base, sights, this.hud.keepOut());
+  }
+
   /** Nothing's running: paused, waiting to be let out, or held by the lesson. */
   get still() {
     return this.paused || this.waiting || !!this.coach?.holding;
@@ -234,6 +253,12 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     // Where the drawn island is solid (read from its baked bytes), and the drawn lines of the links
     // that leave the ground, shaped clear of the rock from it: the Driftlings stand on what's drawn.
     this.ground = new GroundProbe(this.fieldBytes);
+    // Ground under every path walked on foot: a slab where the baked island has none (?pathfloor=0: none, to compare).
+    const floors = new URLSearchParams(location.search).get("pathfloor") === "0" ? [] : pathFloors(level, this.ground);
+    this.ground.lay(floors);
+    this.floorBrushes = floors.map(slabBrush);
+    if (this.floorBrushes.length) world.terrain.applyBrushes(this.floorBrushes);
+    this.laidAt = world.terrain.edits;
     this.air = new AirPaths(level, this.ground);
     this.driftlings.footing.probe = this.ground;
     this.links = new LinkProps(level, (x, z) => this.gen.terrain.heightAt(x, z), this.air);
@@ -365,9 +390,16 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     world.buds.reset();
     this.rewindsLeft = REWINDS;
     // (On the first start, and a restart before anything was dug, the island on show is the one
-    // baked: meshing it all again would only cost a hitch.)
-    if (!world.terrain.shows(this.fieldBytes)) void world.terrain.reload(this.fieldBytes.slice());
-    hud.setup({ world: worldName(spec.world), name: this.levelName(), driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !this.introShown && this.wantIntro ? undefined : this.levelHint() });
+    // baked, slabs and all: meshing it all again would only cost a hitch.)
+    if (!this.asLaid()) {
+      void world.terrain.reload(this.fieldBytes.slice(), this.floorBrushes);
+      this.laidAt = world.terrain.edits;
+    }
+    hud.setup({
+      world: worldName(spec.world), name: this.levelName(), driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !this.introShown && this.wantIntro ? undefined : this.levelHint(),
+      // (The first lesson says nothing of par: it's a lesson.)
+      ...(this.mode === "prologue" ? {} : { par: (time: string) => parText(this.key, time) }),
+    });
     this.waiting = this.calmOpt === "always" || (this.calmOpt && settings().gameplay.startLevels === "ready");
     this.ready.show(this.waiting);
     this.offerHow(retry > 600);
@@ -396,6 +428,11 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     if (!this.inputs.length && hint && settings().gameplay.hints && !this.coach) this.hud.hint(hint, 11000);
     this.ready.done(!this.coach);
     this.coach?.letOut();
+  }
+
+  /** Whether the terrain shows the island as laid: as baked, with the slabs under its paths, nothing carved since. */
+  private asLaid(): boolean {
+    return this.floorBrushes.length ? this.laidAt === this.world.terrain.edits : this.world.terrain.shows(this.fieldBytes);
   }
 
   /** The level's name: a campaign level's in the player's language, a community island's as its maker wrote it. */
@@ -428,7 +465,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     world.grass.clearHoles();
     const brushes: unknown[] = [];
     while (this.sim.tick < target) for (const e of this.sim.step()) this.events.terrainFor(e, brushes, true);
-    void world.terrain.reload(this.fieldBytes.slice(), brushes);
+    void world.terrain.reload(this.fieldBytes.slice(), [...this.floorBrushes, ...brushes]);
+    this.laidAt = brushes.length ? -1 : world.terrain.edits;
     this.ground.reset();
     this.ground.add(brushes as Carve[], 0);
     this.view = new PathView(this.sim, this.air, this.ground);

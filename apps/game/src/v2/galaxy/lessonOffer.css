@@ -1,0 +1,19 @@
+/* The first lesson, offered on the way into the first level (galaxy/lessonOffer.ts): a felt card
+   over the dimmed map, a Driftling's head peeking over its top edge. */
+.gx .gx-offer { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; padding: 16px; pointer-events: auto; background: radial-gradient(ellipse at center, rgba(60, 35, 60, 0.12), var(--lf-overlay)); animation: gx-offer-fade 0.35s ease-out; }
+@keyframes gx-offer-fade { from { opacity: 0; } }
+.gx .gx-offer-card { position: relative; width: min(480px, 100%); padding: 18px 22px 8px; text-align: center; animation: gx-offer-swing 0.7s cubic-bezier(0.3, 1.45, 0.5, 1); }
+@keyframes gx-offer-swing { from { transform: translateY(14px) rotate(-3deg); opacity: 0; } 50% { opacity: 1; } }
+.gx .gx-offer-card .go-head { position: absolute; left: 50%; top: -62px; width: 60px; translate: -50% 0; filter: drop-shadow(0 3px 4px rgba(50, 30, 15, 0.35)); }
+.gx .gx-offer-card h2 { margin: 2px 0 6px; font-family: var(--lf-title); font-weight: 600; font-size: 28px; line-height: 1.1; color: var(--lf-ink-strong); text-shadow: 0 1px 0 rgba(255, 246, 225, 0.85); }
+.gx .gx-offer-card p { margin: 0 auto; max-width: 380px; font-family: var(--lf-body); font-size: 16px; font-weight: 700; line-height: 1.4; color: var(--lf-ink-3); }
+.gx .gx-offer-card .go-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 14px 0 6px; }
+.gx .gx-offer-card .go-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: min(300px, 100%); min-height: 52px; padding: 6px 20px; background: none; cursor: pointer; font-family: var(--lf-title); font-weight: 600; font-size: 19px; color: var(--lf-ink-strong); transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s; }
+.gx .gx-offer-card .go-actions .go-lesson { color: #fffaf0; text-shadow: 0 1px 2px rgba(30, 60, 20, 0.55); }
+.gx .gx-offer-card .go-actions .go-skip { min-height: 46px; font-size: 17px; }
+.gx .gx-offer-card .go-actions .bi { width: 30px; height: 30px; margin: -8px 0; filter: drop-shadow(0 1px 1px rgba(40, 25, 10, 0.35)); }
+.gx .gx-offer-card .go-actions button:hover, .gx .gx-offer-card .go-actions button:focus-visible { outline: none; transform: translateY(-2px); filter: drop-shadow(0 0 6px #fff1c0) drop-shadow(0 0 14px rgba(255, 190, 90, 0.85)); }
+.gx .gx-offer-card .go-note { margin-top: 2px; font-size: 13px; font-weight: 700; color: var(--lf-ink-2); opacity: 0.9; }
+:root.lf-still .gx .gx-offer, :root.lf-still .gx .gx-offer-card { animation: none; }
+:root.lf-still .gx .gx-offer-card .go-actions button { transition: none; }
+@media (prefers-reduced-motion: reduce) { .gx .gx-offer, .gx .gx-offer-card { animation: none; } }

@@ -105,7 +105,8 @@ const { rig } = world;
 // The opening view: the level's own (when the usual one would hide what matters), else the
 // island's middle from the south-east.
 const view = gen.spec.view;
-const playPitch = 0.12 + (view?.pitch ?? 0), playZoom = view?.zoom ?? 0.28;
+const playPitch = 0.12 + (view?.pitch ?? 0);
+let playZoom = view?.zoom ?? 0.28;
 rig.yaw = view?.yaw ?? 0.8;
 rig.pitchBias = playPitch;
 if (view?.focus) rig.setOverview(new Vector3(view.focus[0], def.heightAt(view.focus[0], view.focus[1]), view.focus[1]));
@@ -119,7 +120,8 @@ const intro = !prologue && (q.has("intro") || (!navigator.webdriver && !q.has("n
 const calm: AttachOptions["calm"] = prologue ? "always" : q.has("calm") ? true : q.has("nocalm") ? false : undefined;
 // While the intro card is up, the whole island floats in view (the establishing shot, like the
 // HUD mockup); "Let's go" eases the camera in to play. Reduced motion: straight to play.
-if (intro && !q.has("zoom") && !settings().access.reduceMotion) {
+const establishing = intro && !q.has("zoom") && !settings().access.reduceMotion;
+if (establishing) {
   rig.zoom = rig.zoomGoal = 0.1;
   rig.pitchBias = -0.1;
   addEventListener("driftlings:intro-go", () => {
@@ -153,6 +155,14 @@ const attach = (o: Partial<Pick<AttachOptions, "mode" | "intro" | "seed" | "drif
 if (rankKey && intro) mountIntroBoard(rankKey);
 let session = await attach({ driftlings: driftlingsP });
 liveSim = () => session.sim;
+// The opening view kept clear of the HUD at this window's size: the portal and home never under
+// the sign, the buttons or the shelf (play/openingView.ts). ?frame=0 leaves the level's own view.
+if (!q.has("zoom") && q.get("frame") !== "0") {
+  const pose = session.frameOpening({ focus: rig.target.clone(), yaw: rig.yaw, pitchBias: playPitch, zoom: playZoom });
+  rig.setOverview(pose.focus);
+  playZoom = pose.zoom;
+  if (!establishing) rig.zoom = rig.zoomGoal = playZoom;
+}
 if (prologue) session.debug.coach = new Coach(session.debug);
 
 // ─── Debug handle (scripts/*.mjs) ───────────────────────────────────────────

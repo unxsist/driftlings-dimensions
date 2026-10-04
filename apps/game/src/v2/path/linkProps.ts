@@ -222,7 +222,8 @@ export class LinkProps {
             const p = wv(edgePoint(E, Math.trunc(d * Q)));
             const m = new Mesh(new BoxGeometry(1.25 + (n % 3) * 0.08, 0.08, 0.32), old);
             m.position.copy(p).setY(p.y - 0.03);
-            m.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI / 2 + ((n * 37) % 7 - 3) * 0.02;
+            // Across the way, between the ropes (its length runs side to side), a touch askew.
+            m.rotation.y = Math.atan2(dir.x, dir.z) + ((n * 37) % 7 - 3) * 0.02;
             m.userData.deck = true;
             this.group.add(m);
             planks.push({ m, y: m.position.y, tilt: ((n * 53) % 9 - 4) * 0.03 });

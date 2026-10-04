@@ -44,6 +44,8 @@ interface Actor {
   /** When it last landed off a fall (seconds: the squash), and how squashed it is this frame. */
   landAt: number;
   squash: number;
+  /** Falling where the ground fell away under it (a digger breaking into the cave below). */
+  dropping: boolean;
 }
 
 const Q = 1024;
@@ -193,7 +195,7 @@ export class SimDriftlings {
       bubble.renderOrder = 6;
       this.group.add(bubble);
       actions.walk!.play();
-      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, gear, mats, ghosted: false, exitFrom: null, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0, pickedUntil: 0, fear: 0, landAt: -9, squash: 1 });
+      this.actors.push({ root, mixer, actions, clip: "walk", shovel, mallet, umbrella, kit, bubble, gear, mats, ghosted: false, exitFrom: null, yaw: 0, pos: new Vector3(), shown: false, scale: 1, landUntil: 0, pickedUntil: 0, fear: 0, landAt: -9, squash: 1, dropping: false });
     }
     return this.actors[i]!;
   }
@@ -323,6 +325,7 @@ export class SimDriftlings {
       a.scale = 1;
       a.landUntil = 0;
       a.landAt = -9;
+      a.dropping = false;
     }
     this.prevX = new Int32Array(0);
     this.prevY = new Int32Array(0);
@@ -409,6 +412,11 @@ export class SimDriftlings {
       a.yaw += d * (1 - Math.exp(-dt * 10));
       // Feet on the ground drawn under it, body out of the rock (actors/footing.ts).
       this.footing.fit(i, a.pos, a.yaw, (L.ground?.[i] ?? Footing.AIR) as Footing, dt, this.still, FIT);
+      // Where the ground fell away under it (a digger breaking through into the cave below): it
+      // falls, shovel away, and lands with a squash.
+      const dropping = this.footing.dropping(i);
+      if (a.dropping && !dropping) a.landAt = now;
+      a.dropping = dropping;
       a.root.position.copy(a.pos);
       q.setFromAxisAngle(UP, a.yaw);
       a.root.quaternion.copy(q);
@@ -457,6 +465,7 @@ export class SimDriftlings {
         case LState.WASH: clip = "float"; break;
         case LState.PADDLE: clip = "dig"; break;
       }
+      if (a.dropping) clip = "fall";
       if (clip === "walk" && now < a.landUntil) clip = "land";
       if (clip === "walk" && now < a.pickedUntil) clip = "wave";
       // Standing still a moment: looking about (dawdlers) or sniffing something (curious ones).
@@ -466,7 +475,7 @@ export class SimDriftlings {
       a.actions.walk!.timeScale = (((s === LState.CLIMB ? CLIMB_SPEED : L.speed[i]!) * 60) / Q / this.stride) * 0.5 * speedMul;
       for (const k of ["build", "dig", "bash", "climb", "block", "fall", "float"]) if (a.actions[k]) a.actions[k]!.timeScale = speedMul;
 
-      a.shovel.visible = s === LState.DIG;
+      a.shovel.visible = s === LState.DIG && !a.dropping;
       a.mallet.visible = s === LState.BASH;
       a.umbrella.visible = clip === "float" && s !== LState.SOAR && s !== LState.WASH;
       // Skill kit: what this driftling is carrying says what it can do.

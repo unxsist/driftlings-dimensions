@@ -93,6 +93,12 @@ function shape(E: PathEdge, probe: GroundProbe): Float32Array {
   };
   const rising = RISING.has(E.kind) && by > ay + 0.3, falling = E.kind === "drop" && by < ay - 0.3;
   const top = Math.max(ay, by), bottom = Math.min(ay, by);
+  // A fall into the void: its far end isn't ground to land on (it hangs in the air past the
+  // island, or in the bulge of the island's root far below the lip), so the end is shaped like
+  // the rest and kept clear of the rock, and the line may be pushed further out past the root.
+  const bx = b[0] / Q, bz = b[2] / Q;
+  const intoVoid = falling && !(probe.floor(bx, by, bz, 0.3, 0.45) !== null && probe.density(bx, by + 0.5, bz) < 0);
+  const last = intoVoid ? n : n - 1;
   // Lifts and updrafts: in to the column (a lift's light stands halfway across; an updraft's vent
   // a step out), straight up it to just over the top, then across onto the ledge. (The sim's own
   // lines drift across as they rise and only reach the top as they arrive: they cut the lip.)
@@ -118,14 +124,15 @@ function shape(E: PathEdge, probe: GroundProbe): Float32Array {
   // Out of the rock: rising, back toward the open side under the face (a climber hugs it);
   // falling, out past the face of the cliff it leaves.
   const way = rising ? -1 : 1;
-  for (let k = 1; k < n - 1; k++) {
+  for (let k = 1; k < last; k++) {
     if (y[k]! >= top - 0.02 && !falling) continue;
     if (y[k]! <= bottom + 0.02 && rising) continue;
     const climbing = E.kind === "climb" && y[k]! > ay + 0.04 && y[k]! < by - 0.04;
     if (blocked(k, h[k]!, y[k]!, 8)) {
       // Step by step along the way out until the body's clear, or off to one side (a lift beside
-      // a cliff that runs along it): as far as three units, six for a fall past an island's root.
-      for (let d = 0.04; d <= (falling ? 6 : 3); d += 0.04) {
+      // a cliff that runs along it): as far as three units, six for a fall past an island's root,
+      // twelve into the void (a root can bulge out a long way under the lip).
+      for (let d = 0.04; d <= (intoVoid ? 12 : falling ? 6 : 3); d += 0.04) {
         if (!blocked(k, h[k]! + way * d, y[k]!, 8)) {
           h[k] = h[k]! + way * d;
           break;
@@ -146,12 +153,18 @@ function shape(E: PathEdge, probe: GroundProbe): Float32Array {
       }
     }
   }
+  // Into the void, a faller never drifts back in under the island (its end hangs below the root):
+  // once out past the lip, it stays at least that far out.
+  if (intoVoid) for (let k = 1; k < n; k++) h[k] = Math.max(h[k]!, h[k - 1]!);
   // Smooth the line without letting it back into the rock: a few passes of easing each point
   // toward its neighbours, kept only where the body stays clear.
   for (let pass = 0; pass < 6; pass++) {
-    for (let k = 1; k < n - 1; k++) {
-      const want = (h[k - 1]! + h[k]! * 2 + h[k + 1]!) / 4, wy = (y[k - 1]! + y[k]! * 2 + y[k + 1]!) / 4;
-      const ws = (side[k - 1]! + side[k]! * 2 + side[k + 1]!) / 4;
+    for (let k = 1; k < last; k++) {
+      // (The end of a fall into the void has no neighbour after it: it eases toward the one before.)
+      const k1 = Math.min(n - 1, k + 1), end = k1 === k;
+      const want = end ? (h[k - 1]! + h[k]! * 3) / 4 : (h[k - 1]! + h[k]! * 2 + h[k1]!) / 4;
+      const wy = end ? y[k]! : (y[k - 1]! + y[k]! * 2 + y[k1]!) / 4;
+      const ws = end ? (side[k - 1]! + side[k]! * 3) / 4 : (side[k - 1]! + side[k]! * 2 + side[k1]!) / 4;
       if (!blocked(k, want, wy, 8, ws) || blocked(k, h[k]!, y[k]!, 8)) {
         h[k] = want;
         y[k] = wy;
@@ -170,8 +183,8 @@ function shape(E: PathEdge, probe: GroundProbe): Float32Array {
     const p = point(k);
     out.set([p[0], p[1], p[2]], k * 3);
   }
-  // The ends exactly where the sim's are.
+  // The ends exactly where the sim's are (but for a fall into the void: it ends where it fell, clear).
   out.set([ax, ay, az], 0);
-  out.set([b[0] / Q, by, b[2] / Q], (n - 1) * 3);
+  if (!intoVoid) out.set([bx, by, bz], (n - 1) * 3);
   return out;
 }

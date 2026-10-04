@@ -2,12 +2,24 @@ import type { Skill } from "@driftlings/pathsim";
 import type { NewThing } from "../hud/cards";
 import type { FeltColor } from "../ui/kit";
 import { has, t } from "../i18n";
+import { CAMPAIGN3 } from "@driftlings/levels3";
 
 /**
  * What the play screen says, in the player's language (i18n/en.ts and the other tables): the
  * worlds' names and stories, the mechanics met for the first time, what each skill does, and how
  * to use it. Functions, not constants, so a language picked mid-game is used from then on.
  */
+
+/** How many of the campaign's first levels (the Meadow's first) speak of par as a star to aim for, not "par". */
+const SOFT_PAR_LEVELS = 5;
+/** Whether this level (a campaign key) shows par softly: "★ by 0:45" rather than "par 0:45". */
+export const softPar = (key: string): boolean => {
+  const at = (CAMPAIGN3 as readonly string[]).indexOf(key);
+  return at >= 0 && at < SOFT_PAR_LEVELS;
+};
+/** Par as the HUD's sign and the intro card show it: a star to aim for in the first levels, else "par". */
+export const parText = (key: string, time: string, intro = false): string =>
+  softPar(key) ? `<i class="star" aria-hidden="true"></i>${t("hud.starBy", { time })}` : intro ? t("intro.par", { par: time }) : t("hud.par", { time });
 
 /** A world's name ("The Meadow"). */
 export const worldName = (world: string): string => (has(`world.${world}.name`) ? t(`world.${world}.name` as never) : world);

@@ -155,13 +155,17 @@ export function install() {
           if (near) c = `WALK@${near}`;
         }
       } else if (st === 6 || st === 7) c = `${c}:${kind}`;
+      // Drawn falling where the ground fell away under it (a digger breaking into the cave below):
+      // a fall, so its feet aren't on anything (its body is still measured).
+      const dropping = a.dropping === true;
+      if (dropping) c = `FALL:${NAMES[st] ?? st}`;
       const s = cat(c);
       s.n++;
       const scale = a.root.scale.y;
       if (st === 17 && scale < 0.95) continue;
       // Feet.
       const col0 = column(p.x, p.z);
-      if (GROUNDED.has(st)) {
+      if (GROUNDED.has(st) && !dropping) {
         let gap = feetGap(col0, p.y);
         if (kind === "bridge" || kind === "crumble" || kind === "spirit" || st === 3) {
           const pg = propGap(p, a.yaw);
@@ -258,7 +262,8 @@ export function install() {
       for (const e of S.sim.step()) S.events.terrainFor(e, brushes, true);
       S.view.sync();
     }
-    await T.reload(S.fieldBytes.slice(), brushes);
+    // (The island as the session lays it: the slabs under its paths first, then what was carved.)
+    await T.reload(S.fieldBytes.slice(), [...(S.floorBrushes ?? []), ...brushes]);
     D.reset();
     S.paused = false;
     S.speed = 1e-6;

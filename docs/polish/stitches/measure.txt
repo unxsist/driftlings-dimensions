@@ -1,0 +1,28 @@
+The path stitches' cost on Geode Deeps (perf.mjs's "l5"), 1440x900 at 2x, measured while another
+a trailer was rendering on the same machine (load average 4-10).
+
+Page to page (scripts/perf.mjs, interleaved A B B A; A = stitches on, "subtle", B = off;
+docs/perf/stitches-*.json):
+  medium  fps  60 / 102 on, 97 / 92 off    gpu ms  9.7 / 8.7 on,  5.0 / 7.1 off
+  ultra   fps  53 /  76 on, 51 / 64 off    gpu ms 17.9 / 12.7 on, 10.2 / 10.1 off
+  (too noisy to read fps from; "gpu ms" higher with the stitches on)
+
+Within one page (scripts/stitch-cost.mjs: the hint meshes switched on and off in turn, 6 rounds,
+medians), before:
+  ultra   off gpu  9.23 ms, fps 81    on gpu 14.67 ms, fps 83     (+5.4 ms, fps unchanged)
+  medium  off gpu  3.88 ms, fps 111   on gpu  7.03 ms, fps 111    (+3.2 ms, fps unchanged)
+  medium, each mesh alone: route (15 chevrons) +2.2, network (280 dashes, drawn at opacity 0 in
+  "subtle") +2.8, ways (1 empty instance) +2.9 ms; a tiny extra mesh of another material +1.8
+  The jump follows the number of draws, not their size or overdraw: a single zero-size instance
+  costs as much as 280 dashes. At ultra the frame is GPU-bound, and 5 ms of real GPU work would
+  take it from 81 to about 57 fps; it stays at 81-83. So most of "gpu ms" here is the timestamps
+  catching Chrome's encoding of each draw (docs/perf/README.md: "gpu ms" reads oddly on this Mac,
+  and WebGPU calls wait on the GPU), and the real cost is per draw.
+
+After (the running stitch isn't drawn while it can't be seen, "subtle"; nor the junction ways
+while no junction is pointed at): one draw instead of three in the default mode.
+  ultra   off gpu  8.90 ms, fps 81    on gpu 11.55 ms, fps 80     (+2.7 ms)
+  medium  off gpu  6.40 ms, fps 100   on gpu  8.20 ms, fps 104    (+1.8 ms)
+  The look is the same (geode-deeps-subtle.jpg; "full" still draws the running stitch,
+  geode-deeps-full.jpg). hitch.mjs: 0 new shaders on First Steps and Geode Deeps, including
+  pointing at a junction (the ways come back without a compile).

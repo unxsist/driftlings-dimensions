@@ -25,6 +25,8 @@
 .lh .sign .clock { flex: none; margin: -2px -4px 0 0; min-width: 64px; text-align: center; padding: 0 2px; rotate: 2deg; }
 .lh .sign .clock .t { display: block; font-weight: 600; font-size: 21px; line-height: 0.95; color: var(--lf-ink-strong); font-variant-numeric: tabular-nums; }
 .lh .sign .clock small { display: block; font-family: var(--lf-body); font-size: 10.5px; font-weight: 800; line-height: 1.1; color: var(--lf-ink-3); white-space: nowrap; }
+/* Par as a star to aim for (the first levels): a little felt star before the time. */
+.lh .sign .clock small .star { display: inline-block; width: 11px; height: 11px; margin: 0 2px -1px 0; background: url(/ui/star_on.png) center / contain no-repeat; }
 .lh .sign .faces { display: grid; grid-template-columns: repeat(var(--per, 6), 44px); gap: 0 2px; margin: 8px 0 0 -4px; }
 .lh .sign .faces .sp-head { width: 48px; margin: -2px; transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1), opacity 0.35s; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.32)); }
 .lh .sign .faces .pop { transform: scale(1.35) rotate(-10deg); }
@@ -253,6 +255,7 @@
 .lh .card .goal b { font-weight: 700; font-size: 24px; }
 .lh .card .goal .par { font-family: var(--lf-body); font-size: 15px; font-weight: 800; color: var(--lf-ink-3); white-space: nowrap; }
 .lh .card .goal .par.own-line { display: block; }
+.lh .card .goal .par .star { display: inline-block; width: 15px; height: 15px; margin: 0 3px -2px 0; background: url(/ui/star_on.png) center / contain no-repeat; }
 .lh .card .goal .par.own-line .sep { display: none; }
 .lh .card .lhint { margin: 4px auto; max-width: 440px; font-family: var(--lf-body); font-size: 15px; font-weight: 700; color: var(--lf-ink-3); }
 /* Where the live demo of a new skill or mechanic plays (another track fills it); hidden while empty. */
@@ -277,12 +280,13 @@
 @container (max-height: 700px) {
   .lh .card .board { padding-top: 16px; }
   .lh .card .board > .tiny { display: none; }
-  .lh .card .story { margin: 2px auto; line-height: 1.32; }
+  .lh .card .story { margin: 2px auto; font-size: 14px; line-height: 1.3; }
   .lh .card .goal { margin-top: 4px; }
-  .lh .card .new { margin-top: 6px; padding-top: 4px; }
+  .lh .card :is(.lhint, .calm-line) { margin-block: 2px; line-height: 1.3; }
+  .lh .card .new { margin-top: 4px; padding-top: 3px; }
   .lh .card .new .nh { margin-bottom: 0; }
-  .lh .card .new .nt { margin: 3px 0; }
-  .lh .card .new .nb, .lh .card .new .nb.dot.has-ic { width: 42px; height: 42px; }
+  .lh .card .new .nt { margin: 2px 0; line-height: 1.26; }
+  .lh .card .new .nb, .lh .card .new .nb.dot.has-ic { width: 40px; height: 40px; }
   .lh .card .stars .st { --s: 62px; }
   .lh .card .stars .st:nth-child(2) { --s: 80px; margin-bottom: 8px; }
 }

@@ -61,6 +61,8 @@ export class FarMist {
       top: palette.cloudBright, lit: palette.cloudLit, mid: mix(palette.cloudLit, palette.fog, 0.45), shade: palette.cloudShade,
       rim: palette.cloudBright.mul(0.5), haze: mix(palette.fog, palette.cloudBright, 0.3),
       far: [140, 560, 0.7], near: [14, 40], soft: false, lift: 0.5, clear: this.clearView,
+      // Soft-edged: drifting mist, not cut-out clouds (the galaxy's cloud sea keeps its crisp cumulus).
+      feather: 1,
     };
     this.banks = new CloudBanks(renderer, [], look, "backdrop:mist");
     // Early among the see-through things: it lies behind nearly all of them.

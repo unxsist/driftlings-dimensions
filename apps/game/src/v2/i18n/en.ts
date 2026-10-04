@@ -391,6 +391,7 @@ export const en = {
   "hud.lost": "{n} lost",
   "hud.par": "par {time}",
   "hud.noRush": "no rush",
+  "hud.starBy": "by {time}",
 
   // ─── Aiming a skill (the line over the shelf) ──────────────────────────────
   "aim.already": "already has that",
@@ -488,6 +489,11 @@ export const en = {
   "galaxy.best": "best {score} · {n} home",
   "galaxy.toPlay": "{tap:tap|click} to play",
   "galaxy.earn": "earn a star on the one before",
+  "galaxy.lessonTitle": "New to the Driftlings?",
+  "galaxy.lessonText": "A short first lesson on a tiny islet shows you how to look around, let them out and point the way home.",
+  "galaxy.lessonGo": "Play the first lesson",
+  "galaxy.lessonSkip": "Straight to {name}",
+  "galaxy.lessonLater": "You can play it any time from Settings › Gameplay.",
 
   // ─── The community hub ─────────────────────────────────────────────────────
   "hub.title": "Community Islands",

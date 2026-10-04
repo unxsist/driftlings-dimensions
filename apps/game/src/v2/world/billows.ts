@@ -64,6 +64,12 @@ export interface BillowLook {
    * billow would stand between the camera and it, it thins away (the playable island and its root).
    */
   clear?: N;
+  /**
+   * How soft the edges are: 0 (or left out) the crisp cumulus silhouette of the galaxy's cloud sea;
+   * up to 1 for drifting mist (a level's banks), whose shape is read from a blurrier level of the
+   * atlas and thins out over a wide, rounded rim, the mistier the softer.
+   */
+  feather?: number;
 }
 
 /** The shapes atlas: TILES × TILES cumulus silhouettes. */
@@ -275,7 +281,10 @@ function billowMaterial(shapes: Texture, look: BillowLook, sunView: N): MeshBasi
   const q: N = varying(qv, "vCloudQ");
   const flip: N = B.z.greaterThan(15.5).select(float(-1), float(1));
   const tileUV: N = vec2(tileId.mod(TILES), floor(tileId.div(TILES))).add(vec2(q.x.mul(flip), q.y).mul(0.5).add(0.5)).div(TILES);
-  const tex: N = texture(shapes, tileUV);
+  // Feathered: the shape from a coarser level of the atlas (a blurred silhouette), the mistier the more.
+  const feather = look.feather ?? 0;
+  const soften: N = B.w.mul(0.5).add(0.5).mul(feather);
+  const tex: N = feather > 0 ? texture(shapes, tileUV).bias(soften.mul(3.2)) : texture(shapes, tileUV);
   // Each lump's facing, eased toward the whole billow's (one soft volume, not popcorn).
   const n2: N = mix(tex.gb.mul(2).sub(1).mul(vec2(flip, 1)), q.mul(vec2(0.75, 0.6)).add(vec2(0, 0.12)), 0.45);
   const nrm: N = v3(n2, sqrt(max(float(1).sub(dot(n2, n2)), 0.0)));
@@ -311,7 +320,9 @@ function billowMaterial(shapes: Texture, look: BillowLook, sunView: N): MeshBasi
   const [n0, n1] = look.near;
   const near: N = smoothstep(mist.mul(14).add(n0), mist.mul(26).add(n1), viewZ.negate());
   // (Nothing at the quad's edge, whatever the atlas's smaller mip levels bleed in from the next tile.)
-  const body: N = smoothstep(0.0, 0.75, tex.r).mul(fade(0.97, 0.82, max(q.x.abs(), q.y.abs())));
+  let body: N = smoothstep(0.0, 0.75, tex.r).mul(fade(0.97, 0.82, max(q.x.abs(), q.y.abs())));
+  // Feathered: a wider fade at the rim, and rounded off toward the quad's edge (mist, not a cut-out).
+  if (feather > 0) body = smoothstep(0.0, soften.mul(0.45).add(0.75), tex.r).mul(fade(0.97, 0.82, max(q.x.abs(), q.y.abs()))).mul(mix(float(1), fade(1.05, 0.25, q.mul(vec2(1, 1.15)).length()), soften.mul(0.85)));
   // Never between the camera and what must stay clear: how close the line of sight passes to its
   // middle, and whether this billow is nearer than that.
   // (Worked out at the quad's corners and spread across it: smooth enough, and far cheaper.)

@@ -15,6 +15,7 @@ import { discButton, hungLantern, loadFonts, rig } from "../ui/kit";
 import { num, onLocale, t } from "../i18n";
 import { startTelemetry } from "../net/telemetry";
 import { shrineBoard } from "./shrineBoard";
+import { offerLesson, offersLesson } from "./lessonOffer";
 import { worldName } from "../play/texts";
 import { openSettings } from "../ui/settingsPanel";
 import { onSettings, settings } from "../ui/settings";
@@ -911,6 +912,15 @@ addEventListener("keydown", (e: KeyboardEvent) => {
   }
 });
 
+/** The first lesson's offer, while it's up (it closes itself). */
+let offering: (() => void) | null = null;
+/** Into a level; someone new on their way into the first one is offered the first lesson first. */
+function enterLevel(level: string) {
+  const url = `/play.html?level=${campaign.indexOf(level) + 1}`;
+  if (!offersLesson(level, campaign[0]!)) return void (location.href = url);
+  offering ??= offerLesson(ui, { levelName: levelTitle(level), levelUrl: url, onClose: () => (offering = null) });
+}
+
 function pickShrine(): Shrine | null {
   ray.setFromCamera(ndc, camera);
   const hits = ray.intersectObjects(shrines.map((s) => s.hit), false);
@@ -920,7 +930,7 @@ function click() {
   const s = pickShrine();
   if (s) {
     audio.sfx("uiClick");
-    if (s.level && s.lit) location.href = `/play.html?level=${campaign.indexOf(s.level) + 1}`;
+    if (s.level && s.lit) enterLevel(s.level);
     else if (focused?.id !== s.world) flyTo(worlds.find((w) => w.id === s.world)!);
     return;
   }
@@ -973,6 +983,8 @@ function isleBoxes(): Isle[] {
 }
 (window as unknown as Record<string, unknown>).__galaxy = {
   flyTo: (id: string | null) => flyTo(worlds.find((w) => w.id === id) ?? null), worlds, camera, goal, view, scene, life, clock, lifeSpots,
+  /** Into a level, as a click on its shrine goes (the first lesson offered to someone new). */
+  enterLevel,
   /** Looks at a point from `dist` away (for captures of the life and the clouds). */
   lookAt: (x: number, y: number, z: number, dist = 30, pitch = 0.35) => {
     focused = null;

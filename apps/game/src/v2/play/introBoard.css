@@ -1,12 +1,46 @@
 /* The leaderboard on the level's intro card (play/introBoard.ts): a stitched felt patch under the
    card's words, with the top three and the player's own place. */
-.intro-board { margin: 10px 0 2px; padding: 6px 12px 8px; border-radius: 18px; text-align: left;
+.intro-board { margin: 10px auto 2px; max-width: 450px; padding: 4px 12px 6px; border-radius: 18px; text-align: left;
   background: rgba(255, 250, 238, 0.5); outline: 1.6px dashed rgba(160, 120, 80, 0.38); outline-offset: -5px; }
-.intro-board .ib-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 2px 4px; }
+.intro-board .ib-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 0 2px 2px; }
+.intro-board .ib-note { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 700; color: var(--lf-ink-2); }
 .intro-board h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-family: var(--lf-title); font-weight: 600; font-size: 16px; color: var(--lf-ink-strong); }
 .intro-board h4::before { content: ""; width: 18px; height: 18px; background: url(/ui/star_on.png) center / contain no-repeat; }
-.intro-board .ib-all { display: inline-flex; align-items: center; min-height: 32px; padding: 0 4px; font-size: 14px; font-weight: 800; color: var(--lf-ink-3); text-decoration: underline dotted; text-underline-offset: 3px; white-space: nowrap; }
+.intro-board .ib-all { display: inline-flex; align-items: center; min-height: 28px; margin-left: auto; padding: 0 4px; font-size: 14px; font-weight: 800; color: var(--lf-ink-3); text-decoration: underline dotted; text-underline-offset: 3px; white-space: nowrap; }
 .intro-board .ib-all::after { content: "›"; margin-left: 4px; font-size: 17px; text-decoration: none; }
 .intro-board .ib-all:hover, .intro-board .ib-all:focus-visible { color: var(--lf-ink-strong); outline: none; text-shadow: 0 0 8px rgba(255, 200, 100, 0.9); }
 .intro-board .ib-line { margin: 4px 2px 0; font-size: 13.5px; font-weight: 700; color: var(--lf-ink-2); }
 .intro-board .ib-body > .ib-line:first-child { margin-top: 0; }
+/* A little closer than the shrine card's: three rows, at a glance. */
+.intro-board .lf-board.small { gap: 2px; }
+.intro-board .lf-board.small li { min-height: 24px; }
+
+/* With a demo. Stacked (an upright tablet): last, under "New here". Side by side (landscape): in
+   the demo's column, under it, so the words have their column to themselves and the two balance;
+   the demo gives up a little of its size where the room is short, so the card fits without
+   scrolling (in the HUD's own px: 100cqh is the room under the beam). */
+.lh .card-wrap.intro.has-demo .fold > .intro-board { order: 4; width: 100%; box-sizing: border-box; }
+.lh .card-wrap.intro.has-demo:has(.intro-board) .intro-demo .demo-slot { width: min(100%, max(300px, calc((100cqh - 870px) * 16 / 9))); }
+/* Held upright on a tablet: a wider card, so the words take fewer lines and the board fits too. */
+@container (orientation: portrait) and (min-width: 640px) {
+  .lh .card-wrap.intro.has-demo:has(.intro-board) .card { width: min(700px, 100%); }
+  .lh .card-wrap.intro.has-demo:has(.intro-board) :is(.story, .lhint, .calm-line, .new) { max-width: 600px; }
+}
+@container (min-width: 700px) and (orientation: landscape) {
+  .lh .card-wrap.intro.has-demo .fold { grid-template-rows: auto auto; }
+  .lh .card-wrap.intro.has-demo .fold > .intro-demo { grid-column: 1; grid-row: 1; align-self: end; }
+  .lh .card-wrap.intro.has-demo .fold > .intro-words { grid-column: 2; grid-row: 1 / span 2; }
+  .lh .card-wrap.intro.has-demo .fold > .intro-board { grid-column: 1; grid-row: 2; align-self: start; max-width: none; margin: 6px 0 2px; }
+  .lh .card-wrap.intro.has-demo:has(.intro-board) .intro-demo { margin-bottom: 0; }
+  .lh .card-wrap.intro.has-demo:has(.intro-board) .intro-demo .demo-under { margin-top: 4px; }
+  /* (The room, less the title, the card's rims and "Let's go", the demo's caption and arrows on two
+     lines, and the board: the rest is the demo's.) */
+  .lh .card-wrap.intro.has-demo:has(.intro-board) .intro-demo .demo-slot { width: min(100%, calc((100cqh - 400px) * 16 / 9)); margin-inline: auto; }
+}
+@container (min-width: 700px) and (orientation: landscape) and (max-height: 700px) {
+  .lh .card-wrap.intro.has-demo:has(.intro-board) .intro-demo .demo-slot { width: min(100%, calc((100cqh - 428px) * 16 / 9)); }
+  .lh .card-wrap.intro.has-demo:has(.intro-board) .intro-demo .demo-cap { line-height: 1.25; }
+  .lh .card-wrap.intro.has-demo:has(.intro-board) .intro-demo :is(.dw-btn, .dw-dot) { height: 40px; }
+  .lh .card-wrap.intro.has-demo:has(.intro-board) .intro-demo .dw-btn { width: 40px; }
+  .lh .card-wrap.intro.has-demo .fold > .intro-board { padding-top: 3px; padding-bottom: 5px; }
+}

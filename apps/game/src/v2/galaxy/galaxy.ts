@@ -505,7 +505,7 @@ const MYSTERY = {
 // The clouds: round the islands' feet, under each world, a cloud sea (galaxy/clouds.ts). The
 // mystery floats below the cloud sea's level: the overview sees it through a gap left in it.
 const clouds = new CloudBanks(renderer, layClouds({
-  clear: [{ from: MYSTERY.eye.wide, to: MYSTERY.wide, r: 34 }, { from: MYSTERY.eye.tall, to: MYSTERY.tall, r: 34 }],
+  clear: [{ from: MYSTERY.eye.wide, to: MYSTERY.wide, r: 30 }, { from: MYSTERY.eye.tall, to: MYSTERY.tall, r: 30 }],
   worlds: [
     // (The Cloud Sea's ruins lie on a deep bed of it.)
     ...worlds.map((w) => ({ centre: w.centre, isles: w.rocks, bed: w.id === "cloud" ? 2 : 1 })),

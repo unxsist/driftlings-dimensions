@@ -469,6 +469,6 @@ export function layClouds(s: CloudSite): Billow[] {
   return out.filter((b) => s.clear.every((c) => {
     seg.set(c.from, c.to);
     const t = seg.closestPointToPointParameter(p.set(b.x, b.y, b.z), true);
-    return seg.at(t, q).distanceTo(p) > c.r * (0.3 + 0.7 * t) + b.r * b.aspect;
+    return seg.at(t, q).distanceTo(p) > c.r * (0.15 + 0.85 * t) + b.r * 1.1;
   }));
 }

@@ -6,6 +6,7 @@ import { CameraRig } from "../gfx/cameraRig";
 import { cutaway } from "../gfx/cutaway";
 import { makeCloudSea } from "./cloudSea";
 import { makeBackdrop } from "./backdrop";
+import { farRecede } from "./farIsleLook";
 import { Motes } from "./particles";
 import { Birds } from "./birds";
 import { Dirt } from "./dirt";
@@ -113,8 +114,15 @@ export async function buildShell(o: ShellOptions) {
 
   scene.add(makeCloudSea(center.x, center.z, -30));
   // Other islands far off in the haze (open-sky worlds).
-  const backdrop = await makeBackdrop(center.clone().setY(2), theme, SIZE);
+  const backdrop = await makeBackdrop(renderer, center.clone().setY(2), theme, SIZE);
+  // (And the mist between the island and them: world/farMist.ts.)
   scene.add(backdrop.root);
+  // (?farmist=0 leaves the mist out, ?recede=0 the far isles' receding: to compare.)
+  if (q.get("farmist") !== "0") scene.add(backdrop.air);
+  if (q.get("recede") === "0") farRecede.value = 0;
+  /** The island and its root, kept clear of that mist: its middle and reach (from the low haze's floor, which the dressing sets under the root). */
+  const isleMid = new Vector3();
+  const isleReach = Math.hypot(SIZE[0], SIZE[2]) / 2;
   // Room for twice the world's motes (a level may want more); as many as the weather says are out.
   const motes = new Motes(MOTES * 2, center.clone().setY(14), new Vector3(SIZE[0], 10, SIZE[2]));
   motes.tint = theme.motes;
@@ -307,7 +315,8 @@ export async function buildShell(o: ShellOptions) {
       const zc = Math.min(1, Math.max(0, (rig.zoom - 0.6) / 0.35));
       look.close.value = zc * zc * (3 - 2 * zc);
       motes.update(t);
-      backdrop.update(t);
+      backdrop.setIsland(isleMid.set(center.x, (center.y + hazeFloor.value) / 2, center.z), Math.max(isleReach * 0.72, (center.y - hazeFloor.value) / 2 + 8));
+      backdrop.update(t, rig.camera, sunDir);
       backdrop.setHaze(hazeAmt.value);
       dirt.update(dt);
       birds.update(t, dt);

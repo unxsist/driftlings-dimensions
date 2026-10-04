@@ -59,6 +59,11 @@ export interface BillowLook {
   soft: boolean;
   /** How far toward the camera each stands, as a share of its size (when not `soft`). */
   lift: number;
+  /**
+   * A sphere to keep clear in front of (in the camera's view: xyz its middle, w its radius): where a
+   * billow would stand between the camera and it, it thins away (the playable island and its root).
+   */
+  clear?: N;
 }
 
 /** The shapes atlas: TILES × TILES cumulus silhouettes. */
@@ -307,6 +312,18 @@ function billowMaterial(shapes: Texture, look: BillowLook, sunView: N): MeshBasi
   const near: N = smoothstep(mist.mul(14).add(n0), mist.mul(26).add(n1), viewZ.negate());
   // (Nothing at the quad's edge, whatever the atlas's smaller mip levels bleed in from the next tile.)
   const body: N = smoothstep(0.0, 0.75, tex.r).mul(fade(0.97, 0.82, max(q.x.abs(), q.y.abs())));
-  m.colorNode = v4(c, body.mul(B.y).mul(soft).mul(near));
+  // Never between the camera and what must stay clear: how close the line of sight passes to its
+  // middle, and whether this billow is nearer than that.
+  // (Worked out at the quad's corners and spread across it: smooth enough, and far cheaper.)
+  let open: N = float(1);
+  if (look.clear) {
+    const cs: N = look.clear;
+    const dist: N = vpos.length();
+    const dir: N = vpos.div(dist);
+    const along: N = dot(cs.xyz, dir);
+    const miss: N = cs.xyz.sub(dir.mul(along)).length();
+    open = varying(max(smoothstep(cs.w.mul(0.9), cs.w.mul(1.3), miss), smoothstep(along.sub(cs.w.mul(0.3)), along.add(cs.w.mul(0.2)), dist)), "vCloudOpen");
+  }
+  m.colorNode = v4(c, body.mul(B.y).mul(soft).mul(near).mul(open));
   return m;
 }

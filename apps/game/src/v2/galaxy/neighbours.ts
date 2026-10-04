@@ -1,7 +1,7 @@
 import { Box3, Group, Vector3, type Mesh, type Object3D } from "three/webgpu";
 import { loadModel } from "../gfx/assets";
 import { mergeStatic } from "../gfx/mergeStatic";
-import { FAR_ISLES, farIsle, kindsOf } from "../world/backdrop";
+import { FAR_ISLES, farIsle, islePerVertex, kindsOf } from "../world/backdrop";
 import { farClock, farFalls, farSolid, farTints, farWindows, windowGlow } from "../world/farIsleLook";
 import type { ThemeId } from "../world/theme";
 
@@ -55,7 +55,7 @@ export async function addNeighbours(worlds: { id: string; group: Object3D }[], s
       for (const c of isle.children) if ((c as Mesh).material !== falls) box.expandByObject(c);
       boxes.push(box.translate(w.group.position));
     }
-    mergeStatic(g, { perVertex: { phase: (m) => m.userData.phase ?? 0 } });
+    mergeStatic(g, { perVertex: islePerVertex(w.group.position) });
     w.group.add(g);
   }
   // The shards: bare rock (the Meadow's colours), at every depth round the map.
@@ -80,7 +80,7 @@ export async function addNeighbours(worlds: { id: string; group: Object3D }[], s
     const at = new Vector3(-3 + Math.cos(a) * d, -12 + r() * 9, -16 + Math.sin(a) * d * 0.85);
     g.add(farIsle(kind, shardMats, at, 0.3 + r() * 0.16, facing, (phase = (phase + 0.618) % 1), r));
   });
-  mergeStatic(g, { perVertex: { phase: (m) => m.userData.phase ?? 0 } });
+  mergeStatic(g, { perVertex: islePerVertex() });
   scene.add(g);
   return {
     boxes,

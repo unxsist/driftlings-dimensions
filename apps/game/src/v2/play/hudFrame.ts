@@ -98,7 +98,7 @@ export function syncHud(s: HudSource, dragging: boolean) {
     hud.target({ x, y, skill: selected, ok });
   } else hud.target(null);
   hud.status(g.text, g.tone);
-  hud.cursor(aim.mousePx.x, aim.mousePx.y, aim.touchMode || dragging || target?.kind === "arrow" || target?.kind === "post" ? null : selected, target ? (ok ? "ok" : "no") : "idle");
+  hud.cursor(aim.mousePx.x, aim.mousePx.y, aim.touchMode || dragging || target?.kind === "arrow" || target?.kind === "post" || target?.kind === "marker" ? null : selected, target ? (ok ? "ok" : "no") : "idle");
   s.canvas.style.cursor = dragging ? "grabbing" : target && target.kind !== "driftling" ? "pointer" : "default";
   const left: Partial<Record<Skill, number>> = {};
   for (const k of hud.skills) left[k] = sim.left(k);

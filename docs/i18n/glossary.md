@@ -40,6 +40,11 @@ same way. English is the source (`apps/game/src/v2/i18n/en.ts`); the translation
 | nuke | grote knal | grand boum | großer Knall |
 | rewind | terugspoelen | rembobiner | zurückspulen |
 | How it works | Zo werkt het | Comment ça marche | So geht's |
+| Watch how (a demo, offered) | Laat zien hoe | Voir comment | Zeig mir, wie |
+| path hints (the setting) | hulp op de paden | aide sur les chemins | Weghinweise |
+| path hints: full · subtle · off | alles · rustig · uit | complète · discrète · aucune | alle · dezent · aus |
+| stitches (the chevrons on the paths) | steekjes | points de couture | Stiche |
+| badge (a link's felt marker) | badge | badge | Abzeichen |
 
 ### The worlds
 

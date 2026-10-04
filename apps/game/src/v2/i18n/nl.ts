@@ -386,6 +386,7 @@ const nl: Pack = {
     "hud.lost": "{n} kwijt",
     "hud.par": "doel {time}",
     "hud.noRush": "geen haast",
+    "hud.starBy": "vóór {time}",
 
     // ─── Mikken met een vaardigheid ──────────────────────────────────────────
     "aim.already": "heeft dat al",

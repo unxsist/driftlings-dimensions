@@ -386,6 +386,7 @@ const de: Pack = {
     "hud.lost": "{n} verloren",
     "hud.par": "Ziel {time}",
     "hud.noRush": "keine Eile",
+    "hud.starBy": "bis {time}",
 
     // ─── Zielen mit einer Fähigkeit ──────────────────────────────────────────
     "aim.already": "hat das schon",

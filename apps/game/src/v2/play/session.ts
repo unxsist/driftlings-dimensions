@@ -23,7 +23,7 @@ import type { Skill as SkillName } from "@driftlings/pathsim";
 import type { Thing } from "@driftlings/levels3";
 import { levelHintOf, levelNames, levelTitle } from "../path/levelWorld";
 import { clock, num, onLocale, t } from "../i18n";
-import { worldName } from "./texts";
+import { parText, worldName } from "./texts";
 import { warmUp } from "../gfx/warmUp";
 import { disposeObject } from "../world/dispose";
 import type { World } from "../world/world";
@@ -381,7 +381,11 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     // (On the first start, and a restart before anything was dug, the island on show is the one
     // baked: meshing it all again would only cost a hitch.)
     if (!world.terrain.shows(this.fieldBytes)) void world.terrain.reload(this.fieldBytes.slice());
-    hud.setup({ world: worldName(spec.world), name: this.levelName(), driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !this.introShown && this.wantIntro ? undefined : this.levelHint() });
+    hud.setup({
+      world: worldName(spec.world), name: this.levelName(), driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !this.introShown && this.wantIntro ? undefined : this.levelHint(),
+      // (The first lesson says nothing of par: it's a lesson.)
+      ...(this.mode === "prologue" ? {} : { par: (time: string) => parText(this.key, time) }),
+    });
     this.waiting = this.calmOpt === "always" || (this.calmOpt && settings().gameplay.startLevels === "ready");
     this.ready.show(this.waiting);
     this.offerHow(retry > 600);

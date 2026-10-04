@@ -25,6 +25,8 @@
 .lh .sign .clock { flex: none; margin: -2px -4px 0 0; min-width: 64px; text-align: center; padding: 0 2px; rotate: 2deg; }
 .lh .sign .clock .t { display: block; font-weight: 600; font-size: 21px; line-height: 0.95; color: var(--lf-ink-strong); font-variant-numeric: tabular-nums; }
 .lh .sign .clock small { display: block; font-family: var(--lf-body); font-size: 10.5px; font-weight: 800; line-height: 1.1; color: var(--lf-ink-3); white-space: nowrap; }
+/* Par as a star to aim for (the first levels): a little felt star before the time. */
+.lh .sign .clock small .star { display: inline-block; width: 11px; height: 11px; margin: 0 2px -1px 0; background: url(/ui/star_on.png) center / contain no-repeat; }
 .lh .sign .faces { display: grid; grid-template-columns: repeat(var(--per, 6), 44px); gap: 0 2px; margin: 8px 0 0 -4px; }
 .lh .sign .faces .sp-head { width: 48px; margin: -2px; transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1), opacity 0.35s; filter: drop-shadow(0 2px 2px rgba(40, 25, 10, 0.32)); }
 .lh .sign .faces .pop { transform: scale(1.35) rotate(-10deg); }
@@ -253,6 +255,7 @@
 .lh .card .goal b { font-weight: 700; font-size: 24px; }
 .lh .card .goal .par { font-family: var(--lf-body); font-size: 15px; font-weight: 800; color: var(--lf-ink-3); white-space: nowrap; }
 .lh .card .goal .par.own-line { display: block; }
+.lh .card .goal .par .star { display: inline-block; width: 15px; height: 15px; margin: 0 3px -2px 0; background: url(/ui/star_on.png) center / contain no-repeat; }
 .lh .card .goal .par.own-line .sep { display: none; }
 .lh .card .lhint { margin: 4px auto; max-width: 440px; font-family: var(--lf-body); font-size: 15px; font-weight: 700; color: var(--lf-ink-3); }
 /* Where the live demo of a new skill or mechanic plays (another track fills it); hidden while empty. */

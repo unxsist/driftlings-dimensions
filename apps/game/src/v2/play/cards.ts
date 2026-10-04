@@ -11,7 +11,7 @@ import { lessonsOf, type Lesson } from "../teach/demos";
 import { DemoWindow, entryOf } from "../teach/demoWindow";
 import { openLibrary } from "../teach/library";
 import type { Teacher } from "../teach/teacher";
-import { worldName, worldStory } from "./texts";
+import { parText, worldName, worldStory } from "./texts";
 import { clock, t } from "../i18n";
 
 /** What the cards need from the session they sit over. */
@@ -91,7 +91,7 @@ export class Cards {
     this.holding = true;
     this.cardOpen = introCard({
       world: worldName(spec.world), n, name, total: level.driftlings, quota: level.saveQuota,
-      par: clock(par), hint, story, fresh,
+      par: parText(key, clock(par), true), hint, story, fresh,
       onHow: () => this.showLibrary(lessons[win ? shows[win.index]!.li : 0]?.thing),
       onSlot: (slot) => {
         if (!shows.length) return;

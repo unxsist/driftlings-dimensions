@@ -391,6 +391,7 @@ export const en = {
   "hud.lost": "{n} lost",
   "hud.par": "par {time}",
   "hud.noRush": "no rush",
+  "hud.starBy": "by {time}",
 
   // ─── Aiming a skill (the line over the shelf) ──────────────────────────────
   "aim.already": "already has that",

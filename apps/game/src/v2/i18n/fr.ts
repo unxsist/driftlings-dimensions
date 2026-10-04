@@ -386,6 +386,7 @@ const fr: Pack = {
     "hud.lost": "{n} perdus",
     "hud.par": "objectif {time}",
     "hud.noRush": "rien ne presse",
+    "hud.starBy": "avant {time}",
 
     // ─── Viser avec une compétence ───────────────────────────────────────────
     "aim.already": "l'a déjà",

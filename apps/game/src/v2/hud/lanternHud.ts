@@ -41,6 +41,8 @@ export interface HudCallbacks {
 export interface HudState {
   saved: number; lost: number; out: number; total: number; quota: number;
   timeLeft: number; par: number; elapsed: number;
+  /** The Driftlings wait at the portal to be let out (the clock hasn't started). */
+  waiting: boolean;
   skills: Partial<Record<Skill, number>>;
   selected: Skill | null; paused: boolean; speed: number; nukeArmed: boolean; rewinds: number; rate: number;
 }
@@ -84,6 +86,8 @@ export class LanternHud {
   private signWatch = new ResizeObserver(() => this.hangMiddleLantern());
   /** The level the HUD was set up for (its words are said again in another language). */
   private shown: { world: string; name: string } = { world: "", name: "" };
+  /** How the clock speaks of par (from `setup`): `(time) => words`, or null to keep quiet about it. */
+  private parWords: ((time: string) => string) | null = null;
 
   constructor(cb: HudCallbacks) {
     loadFonts();
@@ -164,8 +168,10 @@ export class LanternHud {
     if (!oneLine()) n.style.fontSize = "";
   }
 
-  setup(o: { world: string; name: string; driftlings: number; quota: number; skills: Partial<Record<Skill, number>>; hint?: string }) {
+  /** `par`: how the clock speaks of par (HTML: "par 0:45", or a soft "★ by 0:45"); none, it doesn't. */
+  setup(o: { world: string; name: string; driftlings: number; quota: number; skills: Partial<Record<Skill, number>>; hint?: string; par?: (time: string) => string }) {
     this.skills = ORDER.filter((s) => (o.skills[s] ?? 0) > 0);
+    this.parWords = o.par ?? null;
     this.shown = { world: o.world, name: o.name };
     this.el.innerHTML = `
       <div class="beam sp-beam" data-anchor="beam" data-tie="0.48"></div>
@@ -369,10 +375,13 @@ export class LanternHud {
     }
     const extra = Math.max(0, st.saved - st.quota);
     this.text(".count", `${t("hud.count", { n: st.saved, quota: st.quota })}${st.saved >= st.quota ? ` <span class="ok">✓${extra ? ` +${extra}` : ""}</span>` : ""}<span class="sub">${st.out < st.total ? t("hud.out", { n: st.out, total: st.total }) : t("hud.allOut")}${st.lost ? ` · ${t("hud.lost", { n: st.lost })}` : ""}</span>`, true);
-    // Cozy: the clock counts up against par (for the stars); it never runs out on you.
+    // Cozy: the clock counts up toward par (for the stars); it never runs out on you. Nothing's
+    // said of par while the Driftlings wait to be let out (no deadline before they've started),
+    // and once it's passed the clock just says there's no rush.
     const mmss = (ticks: number) => clock(ticks / 60);
     this.text(".clock .t", mmss(st.elapsed));
-    this.text(".clock .p", st.elapsed <= st.par ? t("hud.par", { time: mmss(st.par) }) : t("hud.noRush"));
+    const par = !this.parWords || st.waiting || !st.par ? "" : st.elapsed <= st.par ? this.parWords(mmss(st.par)) : t("hud.noRush");
+    this.text(".clock .p", par, true);
     for (const [s, el] of this.skillEls) {
       const n = st.skills[s] ?? 0;
       const tag = el.querySelector(".tag") as HTMLElement;

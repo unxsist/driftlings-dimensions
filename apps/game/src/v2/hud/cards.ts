@@ -60,6 +60,7 @@ function wire(wrap: HTMLDivElement, buttons: Record<string, () => void>, keys: R
  * closed (`onGo`). `onSlot` (optional) gets the empty demo slot, to mount a live demo in.
  */
 export function introCard(o: {
+  /** `par`: as the card says it (HTML: "par 0:45", or a soft "★ by 0:45" in the first levels). */
   world: string; n: number; name: string; total: number; quota: number; par: string; hint?: string;
   story?: string; fresh: NewThing[]; onGo(): void; onSlot?(slot: HTMLElement): void;
   /** "How it works" (the "?" by "New here"). */
@@ -77,7 +78,7 @@ export function introCard(o: {
   const body = `
     <div class="sub">${t("intro.sub", { world: o.world, n: o.n })}</div>
     ${o.story ? `<p class="story">${o.story}</p>` : ""}
-    <div class="goal">${t("intro.goal", { quota: o.quota, total: o.total })} <span class="par"><span class="sep">· </span>${t("intro.par", { par: o.par })}</span></div>
+    <div class="goal">${t("intro.goal", { quota: o.quota, total: o.total })} <span class="par"><span class="sep">· </span>${o.par}</span></div>
     ${o.hint ? `<p class="lhint">${t("intro.quote", { hint: o.hint })}</p>` : ""}
     <div class="demo-slot"></div>
     ${fresh || o.onHow ? `<div class="new"><div class="nh">${fresh ? t("intro.new") : t("lib.title")}${o.onHow ? `<button class="c-how sp-disc" style="--disc:${disc("butter")}" title="${t("lib.title")}" aria-label="${t("lib.title")}">?</button>` : ""}</div>${fresh}</div>` : ""}

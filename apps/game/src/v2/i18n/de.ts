@@ -133,7 +133,7 @@ const de: Pack = {
     "settings.p.pathHints.subtle": "Dezent",
     "settings.p.pathHints.off": "Aus",
     "settings.p.tips": "Tipps",
-    "settings.p.tipsSub": "Spielhinweise in den ersten Levels.",
+    "settings.p.tipsSub": "Der Hinweis des Levels und Erinnerungen in den ersten Levels.",
     "settings.p.away": "Pause, wenn du weg bist",
     "settings.p.awaySub": "Wenn das Fenster nicht mehr aktiv ist.",
     "settings.p.fast": "Mit doppeltem Tempo starten",
@@ -367,7 +367,7 @@ const de: Pack = {
     "demo.later": "Einen Moment später",
 
     // ─── Das HUD ─────────────────────────────────────────────────────────────
-    "hud.settings": "Einstellungen (Esc)",
+    "hud.settings": "Einstellungen",
     "hud.map": "Galaxiekarte",
     "hud.home": "Hauptmenü",
     "hud.pause": "Pause (Leertaste)",
@@ -429,7 +429,6 @@ const de: Pack = {
     "intro.quote": "„{hint}“",
     "intro.new": "Neu hier",
     "intro.go": "Los geht's!",
-    "intro.tiny": "{tap:Tippe|Klick} auf „Los geht's!“ oder drück Enter",
     "intro.more": "… und <b>{n} weitere</b>: {list}.",
     "intro.seeHow": "Mehr unter So geht's.",
     "pause.title": "Pause",
@@ -443,15 +442,13 @@ const de: Pack = {
     "results.complete": "Level geschafft!",
     "results.notQuite": "Knapp daneben …",
     "results.star": "Stern",
-    "results.sub": "{n} von {total} daheim · {quota} nötig · {time}",
+    "results.sub": "{n} von {total} daheim · {time}",
     "results.best": "neuer Rekord!",
     "results.galaxy": "Galaxie",
     "results.retry": "Nochmal",
     "results.next": "Nächstes Level",
     "results.needed": "{n} nötig",
     "results.threeAt": "3 Sterne ab {score}",
-    "results.perfect": "alle daheim — perfekt!",
-    "results.three": "drei Sterne!",
     "results.backToEditing": "Zurück zum Bauen",
     "score.home": "{n} daheim",
     "score.quick": "flott",
@@ -471,7 +468,6 @@ const de: Pack = {
 
     // ─── Die Galaxie ─────────────────────────────────────────────────────────
     "galaxy.title": "Die Galaxie",
-    "galaxy.sub": "wähl eine Welt, dann eine Laterne",
     "galaxy.settings": "Einstellungen",
     "galaxy.all": "Alle Welten ansehen",
     "galaxy.home": "Hauptmenü",
@@ -485,10 +481,9 @@ const de: Pack = {
     "galaxy.toPlay": "{tap:Zum Spielen tippen|Zum Spielen klicken}",
     "galaxy.earn": "verdien erst einen Stern im Level davor",
     "galaxy.lessonTitle": "Neu bei den Driftlings?",
-    "galaxy.lessonText": "Eine kurze erste Lektion auf einer winzigen Insel zeigt dir, wie du dich umsiehst, sie rauslässt und ihnen den Weg nach Hause zeigst.",
+    "galaxy.lessonText": "Eine winzige Insel zum Lernen: umsehen, rauslassen, heimbringen.",
     "galaxy.lessonGo": "Erste Lektion spielen",
     "galaxy.lessonSkip": "Direkt zu {name}",
-    "galaxy.lessonLater": "Du kannst sie jederzeit unter Einstellungen › Spiel spielen.",
 
     // ─── Die Community ───────────────────────────────────────────────────────
     "hub.title": "Community-Inseln",
@@ -1312,11 +1307,10 @@ const de: Pack = {
 
     // ─── Der ruhige Start und die erste Lektion ──────────────────────────────
     "ready.go": "Lass sie raus",
-    "ready.sub": "Sie warten am Portal, bis du so weit bist.",
-    "ready.space": "Oder drück die Leertaste.",
+    "ready.space": "Leertaste",
     "ready.waiting": { one: "{n} wartet", other: "{n} warten" },
     "ready.home": "Zuhause",
-    "ready.tipPause": "Tipp: Pausiere, wann immer du willst, mit {tap:dem Pause-Knopf|der Leertaste}. Auch in der Pause kannst du Fähigkeiten verteilen.",
+    "ready.tipPause": "Tipp: {tap:Der Pause-Knopf|Die Leertaste} pausiert, und du kannst trotzdem Fähigkeiten verteilen.",
     "ready.notYet": "Sie sind noch nicht losgegangen",
     "intro.calm": "Lass dir Zeit: Sie warten am Portal, bis du sie rauslässt, und die Uhr zählt nur für die Sterne.",
     "intro.calmNow": "Lass dir Zeit: Die Uhr läuft nie ab. Sie zählt nur für die Sterne.",

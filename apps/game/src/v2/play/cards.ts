@@ -3,7 +3,6 @@ import { parseSpec, type DemoKey, type LevelSpec, type Thing } from "@driftlings
 import { introCard, pauseCard, type NewThing } from "../hud/cards";
 import type { LanternHud } from "../hud/lanternHud";
 import { openSettings } from "../ui/settingsPanel";
-import { settings } from "../ui/settings";
 import { hasSeen, markSeen } from "../ui/progress";
 import { audio } from "../audio";
 import { levelHintOf, levelNames, levelText, levelTitle } from "../path/levelWorld";
@@ -73,7 +72,7 @@ export class Cards {
 
   /** The level's intro: where it is, what to do, and what's new to the player, with live demos. */
   showIntro() {
-    const { level, spec, key, hud } = this.h;
+    const { level, spec, key } = this.h;
     const lessons = this.freshLessons();
     const fresh: NewThing[] = lessons.map((l) => ({ skill: l.skill, color: l.color, icon: l.icon, name: l.name, text: l.text }));
     const keys = lessons.map((l) => l.id);
@@ -110,6 +109,7 @@ export class Cards {
         }
         win = new DemoWindow(this.h.teacher, slot, shows.map((s) => s.entry), {
           label: t("lib.title"),
+          caption: false,
           // The "New here" line of the demo on show lights up; a click on a line shows its demo.
           onChange: (i) => rows.forEach((r, k) => r.classList.toggle("on", k === shows[i]!.li)),
         });
@@ -126,7 +126,6 @@ export class Cards {
         win?.dispose();
         markSeen(keys);
         audio.sfx("uiClick");
-        if (hint && settings().gameplay.hints) hud.hint(hint, 9000);
         // The page eases from the opening view in to play (play3.ts).
         dispatchEvent(new Event("driftlings:intro-go"));
       },

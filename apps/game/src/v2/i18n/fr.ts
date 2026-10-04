@@ -133,7 +133,7 @@ const fr: Pack = {
     "settings.p.pathHints.subtle": "Discrète",
     "settings.p.pathHints.off": "Aucune",
     "settings.p.tips": "Astuces",
-    "settings.p.tipsSub": "Des conseils de jeu dans les premiers niveaux.",
+    "settings.p.tipsSub": "L'indice du niveau, et des rappels dans les premiers niveaux.",
     "settings.p.away": "Pause quand tu t'absentes",
     "settings.p.awaySub": "Quand la fenêtre n'est plus active.",
     "settings.p.fast": "Commencer en vitesse double",
@@ -367,7 +367,7 @@ const fr: Pack = {
     "demo.later": "Un instant plus tard",
 
     // ─── Le HUD ──────────────────────────────────────────────────────────────
-    "hud.settings": "Réglages (Échap)",
+    "hud.settings": "Réglages",
     "hud.map": "Carte de la galaxie",
     "hud.home": "Menu principal",
     "hud.pause": "Pause (Espace)",
@@ -429,7 +429,6 @@ const fr: Pack = {
     "intro.quote": "« {hint} »",
     "intro.new": "Nouveau ici",
     "intro.go": "C'est parti !",
-    "intro.tiny": "{tap:Touche|Clique sur} « C'est parti ! » ou appuie sur Entrée",
     "intro.more": "…et <b>{n} de plus</b> : {list}.",
     "intro.seeHow": "Voir Comment ça marche.",
     "pause.title": "Pause",
@@ -443,15 +442,13 @@ const fr: Pack = {
     "results.complete": "Niveau réussi !",
     "results.notQuite": "Presque…",
     "results.star": "étoile",
-    "results.sub": "{n} sur {total} rentrés · il en fallait {quota} · {time}",
+    "results.sub": "{n} sur {total} rentrés · {time}",
     "results.best": "nouveau record !",
     "results.galaxy": "Galaxie",
     "results.retry": "Réessayer",
     "results.next": "Niveau suivant",
     "results.needed": "il en fallait {n}",
     "results.threeAt": "3 étoiles à {score}",
-    "results.perfect": "tout le monde est rentré — parfait !",
-    "results.three": "trois étoiles !",
     "results.backToEditing": "Retour à l'édition",
     "score.home": "{n} rentrés",
     "score.quick": "rapide",
@@ -471,7 +468,6 @@ const fr: Pack = {
 
     // ─── La galaxie ──────────────────────────────────────────────────────────
     "galaxy.title": "La Galaxie",
-    "galaxy.sub": "choisis un monde, puis une lanterne",
     "galaxy.settings": "Réglages",
     "galaxy.all": "Voir tous les mondes",
     "galaxy.home": "Menu principal",
@@ -485,10 +481,9 @@ const fr: Pack = {
     "galaxy.toPlay": "{tap:touche|clique} pour jouer",
     "galaxy.earn": "gagne d'abord une étoile au niveau d'avant",
     "galaxy.lessonTitle": "Nouveau chez les Driftlings ?",
-    "galaxy.lessonText": "Une courte première leçon sur un tout petit îlot te montre comment regarder autour de toi, les laisser sortir et leur montrer le chemin de la maison.",
+    "galaxy.lessonText": "Un tout petit îlot pour apprendre : regarder autour, les laisser sortir, les ramener chez eux.",
     "galaxy.lessonGo": "Jouer la première leçon",
     "galaxy.lessonSkip": "Aller directement à {name}",
-    "galaxy.lessonLater": "Tu peux la jouer à tout moment depuis Réglages › Jeu.",
 
     // ─── La communauté ───────────────────────────────────────────────────────
     "hub.title": "Îles de la communauté",
@@ -1312,11 +1307,10 @@ const fr: Pack = {
 
     // ─── Le départ en douceur et la première leçon ───────────────────────────
     "ready.go": "Laisse-les sortir",
-    "ready.sub": "Ils attendent au portail que tu leur fasses signe.",
-    "ready.space": "Ou appuie sur Espace.",
+    "ready.space": "Espace",
     "ready.waiting": { one: "{n} attend", other: "{n} attendent" },
     "ready.home": "Maison",
-    "ready.tipPause": "Astuce : mets en pause quand tu veux avec {tap:le bouton pause|Espace}. Tu peux toujours distribuer des compétences pendant la pause.",
+    "ready.tipPause": "Astuce : {tap:le bouton pause|Espace} met en pause, et tu peux toujours distribuer des compétences.",
     "ready.notYet": "Ils ne sont pas encore partis",
     "intro.calm": "Prends ton temps : ils attendent au portail que tu les laisses sortir, et l'horloge ne compte que pour les étoiles.",
     "intro.calmNow": "Prends ton temps : le temps ne presse jamais. L'horloge ne compte que pour les étoiles.",

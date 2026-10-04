@@ -13,7 +13,6 @@
 .gx .gx-offer-card .go-actions .go-skip { min-height: 46px; font-size: 17px; }
 .gx .gx-offer-card .go-actions .bi { width: 30px; height: 30px; margin: -8px 0; filter: drop-shadow(0 1px 1px rgba(40, 25, 10, 0.35)); }
 .gx .gx-offer-card .go-actions button:hover, .gx .gx-offer-card .go-actions button:focus-visible { outline: none; transform: translateY(-2px); filter: drop-shadow(0 0 6px #fff1c0) drop-shadow(0 0 14px rgba(255, 190, 90, 0.85)); }
-.gx .gx-offer-card .go-note { margin-top: 2px; font-size: 13px; font-weight: 700; color: var(--lf-ink-2); opacity: 0.9; }
 :root.lf-still .gx .gx-offer, :root.lf-still .gx .gx-offer-card { animation: none; }
 :root.lf-still .gx .gx-offer-card .go-actions button { transition: none; }
 @media (prefers-reduced-motion: reduce) { .gx .gx-offer, .gx .gx-offer-card { animation: none; } }

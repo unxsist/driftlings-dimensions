@@ -136,7 +136,7 @@ export const en = {
   "settings.p.pathHints.subtle": "Subtle",
   "settings.p.pathHints.off": "Off",
   "settings.p.tips": "Tips",
-  "settings.p.tipsSub": "How-to-play notes on the first levels.",
+  "settings.p.tipsSub": "The level's hint, and reminders in the first levels.",
   "settings.p.away": "Pause when away",
   "settings.p.awaySub": "When the window loses focus.",
   "settings.p.fast": "Start at double speed",
@@ -372,7 +372,7 @@ export const en = {
   "demo.later": "A moment later",
 
   // ─── The HUD ───────────────────────────────────────────────────────────────
-  "hud.settings": "Settings (Esc)",
+  "hud.settings": "Settings",
   "hud.map": "Galaxy map",
   "hud.home": "Main menu",
   "hud.pause": "Pause (Space)",
@@ -434,7 +434,6 @@ export const en = {
   "intro.quote": "“{hint}”",
   "intro.new": "New here",
   "intro.go": "Let's go",
-  "intro.tiny": "{tap:Tap|Click} “Let's go” or press Enter",
   "intro.more": "…and <b>{n} more</b>: {list}.",
   "intro.seeHow": "See How it works.",
   "pause.title": "Paused",
@@ -448,15 +447,13 @@ export const en = {
   "results.complete": "Level complete!",
   "results.notQuite": "Not quite…",
   "results.star": "star",
-  "results.sub": "{n} of {total} home · needed {quota} · {time}",
+  "results.sub": "{n} of {total} home · {time}",
   "results.best": "new best!",
   "results.galaxy": "Galaxy",
   "results.retry": "Try again",
   "results.next": "Next level",
   "results.needed": "{n} needed",
   "results.threeAt": "3 stars at {score}",
-  "results.perfect": "everyone home — perfect!",
-  "results.three": "three stars!",
   "results.backToEditing": "Back to editing",
   "score.home": "{n} home",
   "score.quick": "quick",
@@ -476,7 +473,6 @@ export const en = {
 
   // ─── The galaxy ────────────────────────────────────────────────────────────
   "galaxy.title": "The Galaxy",
-  "galaxy.sub": "pick a world, then a lantern",
   "galaxy.settings": "Settings",
   "galaxy.all": "See every world",
   "galaxy.home": "Main menu",
@@ -490,10 +486,9 @@ export const en = {
   "galaxy.toPlay": "{tap:tap|click} to play",
   "galaxy.earn": "earn a star on the one before",
   "galaxy.lessonTitle": "New to the Driftlings?",
-  "galaxy.lessonText": "A short first lesson on a tiny islet shows you how to look around, let them out and point the way home.",
+  "galaxy.lessonText": "A tiny islet to learn on: look round, let them out, show them home.",
   "galaxy.lessonGo": "Play the first lesson",
   "galaxy.lessonSkip": "Straight to {name}",
-  "galaxy.lessonLater": "You can play it any time from Settings › Gameplay.",
 
   // ─── The community hub ─────────────────────────────────────────────────────
   "hub.title": "Community Islands",
@@ -1317,11 +1312,10 @@ export const en = {
 
   // ─── The calm start (play/readyStart.ts) and the first lesson (teach/coach.ts) ─
   "ready.go": "Let them out",
-  "ready.sub": "They'll wait at the portal until you're ready.",
-  "ready.space": "Or press Space.",
+  "ready.space": "Space",
   "ready.waiting": { one: "{n} waiting", other: "{n} waiting" },
   "ready.home": "Home",
-  "ready.tipPause": "Tip: pause any time with {tap:the pause button|Space}. You can still hand out skills while paused.",
+  "ready.tipPause": "Tip: {tap:the pause button|Space} pauses, and you can still hand out skills.",
   "ready.notYet": "They haven't set out yet",
   "intro.calm": "Take your time: they wait at the portal until you let them out, and the clock only counts toward stars.",
   "intro.calmNow": "Take your time: the clock never runs out. It only counts toward stars.",

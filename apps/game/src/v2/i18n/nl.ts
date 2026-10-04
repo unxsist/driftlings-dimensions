@@ -133,7 +133,7 @@ const nl: Pack = {
     "settings.p.pathHints.subtle": "Rustig",
     "settings.p.pathHints.off": "Uit",
     "settings.p.tips": "Tips",
-    "settings.p.tipsSub": "Speluitleg in de eerste levels.",
+    "settings.p.tipsSub": "De hint van het level, en geheugensteuntjes in de eerste levels.",
     "settings.p.away": "Pauze als je weg bent",
     "settings.p.awaySub": "Als het venster niet meer actief is.",
     "settings.p.fast": "Beginnen op dubbele snelheid",
@@ -367,7 +367,7 @@ const nl: Pack = {
     "demo.later": "Een tikje later",
 
     // ─── De HUD ──────────────────────────────────────────────────────────────
-    "hud.settings": "Instellingen (Esc)",
+    "hud.settings": "Instellingen",
     "hud.map": "Sterrenkaart",
     "hud.home": "Hoofdmenu",
     "hud.pause": "Pauze (spatie)",
@@ -429,7 +429,6 @@ const nl: Pack = {
     "intro.quote": "“{hint}”",
     "intro.new": "Nieuw hier",
     "intro.go": "Op pad!",
-    "intro.tiny": "{tap:Tik|Klik} op ‘Op pad!’ of druk op Enter",
     "intro.more": "…en nog <b>{n}</b>: {list}.",
     "intro.seeHow": "Kijk bij Zo werkt het.",
     "pause.title": "Pauze",
@@ -443,15 +442,13 @@ const nl: Pack = {
     "results.complete": "Level gehaald!",
     "results.notQuite": "Net niet…",
     "results.star": "ster",
-    "results.sub": "{n} van {total} thuis · nodig: {quota} · {time}",
+    "results.sub": "{n} van {total} thuis · {time}",
     "results.best": "nieuw record!",
     "results.galaxy": "Sterrenstelsel",
     "results.retry": "Nog een keer",
     "results.next": "Volgend level",
     "results.needed": "{n} nodig",
     "results.threeAt": "3 sterren bij {score}",
-    "results.perfect": "iedereen thuis — perfect!",
-    "results.three": "drie sterren!",
     "results.backToEditing": "Terug naar bewerken",
     "score.home": "{n} thuis",
     "score.quick": "snel",
@@ -471,7 +468,6 @@ const nl: Pack = {
 
     // ─── Het sterrenstelsel ──────────────────────────────────────────────────
     "galaxy.title": "Het Sterrenstelsel",
-    "galaxy.sub": "kies een wereld, dan een lantaarn",
     "galaxy.settings": "Instellingen",
     "galaxy.all": "Alle werelden bekijken",
     "galaxy.home": "Hoofdmenu",
@@ -485,10 +481,9 @@ const nl: Pack = {
     "galaxy.toPlay": "{tap:tik|klik} om te spelen",
     "galaxy.earn": "verdien eerst een ster in het level ervoor",
     "galaxy.lessonTitle": "Nieuw bij de Driftlings?",
-    "galaxy.lessonText": "Een korte eerste les op een piepklein eilandje laat zien hoe je rondkijkt, ze laat gaan en de weg naar huis wijst.",
+    "galaxy.lessonText": "Een piepklein eilandje om op te leren: rondkijken, ze laten gaan, ze thuisbrengen.",
     "galaxy.lessonGo": "Speel de eerste les",
     "galaxy.lessonSkip": "Meteen naar {name}",
-    "galaxy.lessonLater": "Je kunt hem altijd spelen via Instellingen › Spel.",
 
     // ─── De community ────────────────────────────────────────────────────────
     "hub.title": "Community-eilanden",
@@ -1312,11 +1307,10 @@ const nl: Pack = {
 
     // ─── De rustige start en de eerste les ──────────────────────────────────
     "ready.go": "Laat ze gaan",
-    "ready.sub": "Ze wachten bij het portaal tot jij er klaar voor bent.",
-    "ready.space": "Of druk op spatie.",
+    "ready.space": "Spatie",
     "ready.waiting": { one: "{n} wacht", other: "{n} wachten" },
     "ready.home": "Thuis",
-    "ready.tipPause": "Tip: zet het spel stil wanneer je wilt, met {tap:de pauzeknop|spatie}. Ook dan kun je vaardigheden uitdelen.",
+    "ready.tipPause": "Tip: {tap:de pauzeknop|spatie} zet het spel stil, en ook dan kun je vaardigheden uitdelen.",
     "ready.notYet": "Ze zijn nog niet vertrokken",
     "intro.calm": "Neem je tijd: ze wachten bij het portaal tot jij ze laat gaan, en de klok telt alleen voor de sterren.",
     "intro.calmNow": "Neem je tijd: de klok loopt nooit af. Hij telt alleen mee voor de sterren.",

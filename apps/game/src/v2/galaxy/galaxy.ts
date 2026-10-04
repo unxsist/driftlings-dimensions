@@ -19,7 +19,7 @@ import { offerLesson, offersLesson } from "./lessonOffer";
 import { worldName } from "../play/texts";
 import { openSettings } from "../ui/settingsPanel";
 import { onSettings, settings } from "../ui/settings";
-import { bestOf, unlocked } from "../ui/progress";
+import { bestOf, hasSeen, markSeen, unlocked } from "../ui/progress";
 import { levelNames, levelText, levelTitle } from "../path/levelWorld";
 import { parseSpec } from "@driftlings/levels3";
 import { loadKit, partNow } from "../world/kits";
@@ -671,8 +671,14 @@ function lens() {
 lens();
 /** How far the player may zoom out: well past the overview, whatever the window. */
 const farthest = () => Math.max(170, HOME.dist * 1.5);
+/** How to get round the map, said along its foot until the player first flies to a world. */
+const NAV_TIP = "tip:galaxy-nav";
 function flyTo(w: World | null) {
   focused = w;
+  if (w && !hasSeen(NAV_TIP)) {
+    markSeen([NAV_TIP]);
+    ui.querySelector<HTMLElement>(".hint")?.classList.add("gone");
+  }
   if (!w) {
     moved = false;
     Object.assign(goal, { ...HOME, focus: HOME.focus.clone() });
@@ -716,7 +722,7 @@ ui.innerHTML = `
     <div class="beam sp-beam" data-anchor="beam" data-tie="0.48"></div>
     ${hungLantern({ anchor: "beam", left: "16px", drop: 22, size: 44, cls: "l1" })}${hungLantern({ anchor: "beam", right: "12px", drop: 128, size: 42, cls: "l3" })}
     <div class="sign sp-sign" data-hang="beam" data-eyes="38,-38" data-eye-y="18" data-drop="18" data-sway="0.35">
-      <h1></h1><p></p><i class="sp-bloom sb" aria-hidden="true"></i><i class="sp-sprig sr" aria-hidden="true"></i></div>
+      <h1></h1><i class="sp-bloom sb" aria-hidden="true"></i><i class="sp-sprig sr" aria-hidden="true"></i></div>
     <div class="perch sp-perch" data-hang="beam" data-eyes="27,-27" data-eye-y="50%" data-drop="78" data-ends="knot" data-sway="0.3">
       <div class="discs">
         ${discButton({ cls: "b-set", color: "cream", icon: "gear", title: "" })}
@@ -727,7 +733,7 @@ ui.innerHTML = `
   </div>
   <div class="labels"></div>
   <div class="card sp-panel" hidden></div>
-  <div class="hint sp-pill"></div>`;
+  <div class="hint sp-pill"${hasSeen(NAV_TIP) ? " hidden" : ""}></div>`;
 document.body.appendChild(ui);
 rig(ui);
 (ui.querySelector(".b-home") as HTMLButtonElement).onclick = () => (location.href = "/");
@@ -764,7 +770,6 @@ let carded: Shrine | null = null;
 /** Every word on the map, in the player's language (said again when it changes). */
 function sayGalaxy() {
   ui.querySelector(".sign h1")!.textContent = t("galaxy.title");
-  ui.querySelector(".sign p")!.textContent = t("galaxy.sub");
   for (const [cls, key] of [[".b-set", "galaxy.settings"], [".b-all", "galaxy.all"], [".b-home", "galaxy.home"]] as const) {
     const b = ui.querySelector<HTMLElement>(cls)!;
     b.title = t(key);
@@ -775,7 +780,8 @@ function sayGalaxy() {
     const stars = w.shrines.reduce((s, x) => s + (x.level ? bestOf(x.level)?.stars ?? 0 : 0), 0);
     el.innerHTML = `${worldName(w.id)}<small>${w.open ? t("galaxy.stars", { n: stars, max: w.shrines.filter((s) => s.level).length * 3 }) : t("galaxy.soon")}</small>`;
   }
-  mysteryLabel.innerHTML = `???<small>${t("galaxy.mystery")}</small>`;
+  mysteryLabel.textContent = "???";
+  mysteryLabel.title = t("galaxy.mystery");
   // The card says its words again the next time it's shown.
   carded = null;
 }
@@ -1064,7 +1070,8 @@ renderer.setAnimationLoop(() => {
   for (const { w, el } of worldLabels) el.classList.toggle("on", focused === w);
   tags.place(project, isleBoxes);
   hover = drag && drag.moved > 6 ? null : pickShrine();
-  showCard(hover);
+  // (Under the first lesson's offer, the shrine's card keeps out of the way.)
+  showCard(offering ? null : hover);
   if (hover) {
     const p = project(hover.pos.clone().add(new Vector3(0, 1.4, 0)));
     const hw = card.offsetWidth / 2, ch = card.offsetHeight, top = ch + 22;

@@ -24,7 +24,7 @@ import type { Skill as SkillName } from "@driftlings/pathsim";
 import type { Thing } from "@driftlings/levels3";
 import { levelHintOf, levelNames, levelTitle } from "../path/levelWorld";
 import { clock, num, onLocale, t } from "../i18n";
-import { parText, worldName } from "./texts";
+import { parText, softPar, worldName } from "./texts";
 import { warmUp } from "../gfx/warmUp";
 import { disposeObject } from "../world/dispose";
 import type { World } from "../world/world";
@@ -110,6 +110,16 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
   private toldStuck = false;
   /** How far the last run got before a restart (ticks): a restart after a real try offers the demos. */
   private lastRun = 0;
+  /** Whether this run's start said the level's hint in play (a restart does; the first start leaves it to the intro card). */
+  private saidHint = false;
+
+  /**
+   * The campaign's first levels (those that show par softly): the calm start's reminders (the
+   * intro card's calm line, the portal and home tags) are said there, and then no more.
+   */
+  get early(): boolean {
+    return this.mode === "campaign" && softPar(this.key);
+  }
   entrance!: EventStage["entrance"];
   homes!: EventStage["homes"];
   planks!: Planks;
@@ -290,6 +300,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
       onSkillInfo: (s) => this.watchHow(s),
     });
     this.ready = new ReadyStart(this);
+    this.ready.labels = this.early;
     const signal = this.listening.signal;
     this.aim = new Aim(this, signal);
     this.listenToKeys(signal);
@@ -395,8 +406,10 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
       void world.terrain.reload(this.fieldBytes.slice(), this.floorBrushes);
       this.laidAt = world.terrain.edits;
     }
+    // The level's hint: the intro card says it the first time; a restart says it in play.
+    this.saidHint = this.introShown || !this.wantIntro;
     hud.setup({
-      world: worldName(spec.world), name: this.levelName(), driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: !this.introShown && this.wantIntro ? undefined : this.levelHint(),
+      world: worldName(spec.world), name: this.levelName(), driftlings: level.driftlings, quota: level.saveQuota, skills: level.skills, hint: this.saidHint ? this.levelHint() : undefined, about: this.levelHint(),
       // (The first lesson says nothing of par: it's a lesson.)
       ...(this.mode === "prologue" ? {} : { par: (time: string) => parText(this.key, time) }),
     });
@@ -404,12 +417,13 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     this.ready.show(this.waiting);
     this.offerHow(retry > 600);
     this.selected = hud.skills[0] ?? null;
-    this.selectedAt = performance.now();
+    // (Picked for the player, so the shelf doesn't say how to use it: a pick of their own does.)
+    this.selectedAt = -Infinity;
     if (this.mode === "campaign") markPlayed(this.key);
     if (!this.introShown && this.wantIntro) {
       this.introShown = true;
       this.cards.showIntro();
-      this.ready.dressIntro(this.waiting);
+      if (this.early && settings().gameplay.hints) this.ready.dressIntro(this.waiting);
     }
   }
 
@@ -423,9 +437,11 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     this.acc = 0;
     this.entrance.spawn();
     audio.sfx("unpause");
-    // The level's hint again, if nothing was planned yet (it faded while they waited).
+    // The level's hint in play, if nothing was planned yet and this run hasn't said it (the intro
+    // card did, before the island was there to look at).
     const hint = this.levelHint();
-    if (!this.inputs.length && hint && settings().gameplay.hints && !this.coach) this.hud.hint(hint, 11000);
+    if (!this.saidHint && !this.inputs.length && hint && settings().gameplay.hints && !this.coach) this.hud.hint(hint, 11000);
+    this.saidHint = true;
     this.ready.done(!this.coach);
     this.coach?.letOut();
   }
@@ -531,7 +547,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
     const { sim, selected } = this;
     if (t.kind === "marker") {
       const m = this.markers.marks[t.i];
-      if (m) this.watchHow(m.thing);
+      // A long drop: Cliffs, unless the level has the umbrella that lands it.
+      if (m) this.watchHow(m.danger && !this.lessons.some((l) => l.thing === m.thing) ? "drop" : m.thing);
       return;
     }
     if (t.kind === "arrow") {
@@ -570,14 +587,15 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
   }
 
   /**
-   * The shelf's "How it works" chip: while a level that brought something new is played, its
-   * badges; after a restart from a real try, the level's own (with a nudge, and once a visit a
-   * line saying so). Never more than that: it's there, not in the way.
+   * The shelf's "How it works" chip: after a restart from a real try, the level's own badges (with
+   * a nudge, and once a visit a line saying so). Never more than that: it's there, not in the way.
    */
   offerHow(retried: boolean) {
     // (The first lesson's coach does the teaching there.)
     if (this.mode === "prologue") return this.hud.setHow(null);
-    const items = (this.freshLessons.length ? this.freshLessons : retried ? this.lessons.slice(-2).reverse() : []).slice(0, 3);
+    // (What the level brought in new is on the intro card and behind the skills' "?"; the chip only
+    // comes back to someone stuck.)
+    const items = (retried && settings().gameplay.hints ? this.lessons.slice(-2).reverse() : []).slice(0, 3);
     const badge = (l: Lesson) => l.skill
       ? `<span class="hb sp-disc" style="--disc:${disc(skillFelt(l.skill))}" title="${l.name}">${skillIcon(l.skill)}</span>`
       : `<span class="hb sp-disc" style="--disc:${disc(l.color ?? "sky")}" title="${l.name}">${l.icon ?? ""}</span>`;
@@ -647,7 +665,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage, Re
           passed: sc.passed, saved: sim.stats.saved, quota: level.saveQuota, total: level.driftlings, stars: sc.stars, score: sc.total, best,
           timeText: clock(secs),
           rows: sc.lines.filter((l, k) => l.points !== 0 || k === 0).map((l) => [t(`score.${l.code}`, { n: sim.stats.saved }), `${l.points > 0 ? "+" : ""}${num(l.points)}`]),
-          note: !sc.passed ? t("results.needed", { n: level.saveQuota }) : sc.stars < 3 ? t("results.threeAt", { score: level.stars[1] }) : sim.stats.saved === level.driftlings ? t("results.perfect") : t("results.three"),
+          // (Three stars, and everyone home, the card shows already: no words for them.)
+          note: !sc.passed ? t("results.needed", { n: level.saveQuota }) : sc.stars < 3 ? t("results.threeAt", { score: level.stars[1] }) : "",
         },
         { retry: () => this.start(), map: () => this.exit(), ...(next ? { next } : {}), ...(!sc.passed && this.lessons.length ? { how: () => this.watchHow() } : {}), ...(this.mode === "test" ? { mapLabel: t("results.backToEditing") } : this.mode === "community" ? { mapLabel: t("menu.community") } : {}) },
       );

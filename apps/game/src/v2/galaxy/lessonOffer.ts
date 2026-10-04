@@ -17,7 +17,7 @@ export function offersLesson(level: string, first: string): boolean {
  * main menu's Play already leads someone new there): a little felt card over the map. "First
  * lesson" goes to the lesson's islet (which goes on to the level after); "Straight to …" counts it
  * skipped, as the lesson's own Skip does, and goes to the level; Escape or a click beside the card
- * just closes it. The lesson stays in Settings › Gameplay and How it works.
+ * just closes it. The lesson stays in Settings › Gameplay and How it works (the card needn't say so).
  */
 export function offerLesson(parent: HTMLElement, o: { levelName: string; levelUrl: string; onClose?(): void }): () => void {
   const wrap = document.createElement("div");
@@ -31,7 +31,6 @@ export function offerLesson(parent: HTMLElement, o: { levelName: string; levelUr
         <button class="sp-pill moss go-lesson" type="button">${kitIcon("play", "bi")}<span>${t("galaxy.lessonGo")}</span></button>
         <button class="sp-pill cream go-skip" type="button"><span>${t("galaxy.lessonSkip", { name: o.levelName })}</span></button>
       </div>
-      <p class="go-note">${t("galaxy.lessonLater")}</p>
     </div>`;
   parent.append(wrap);
   const close = () => {

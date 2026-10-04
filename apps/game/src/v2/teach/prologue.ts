@@ -12,6 +12,9 @@ const DONE = "lesson:first";
 
 /** The first lesson has been played to its end, or skipped. */
 export const prologueDone = (): boolean => hasSeen(DONE);
-export const markPrologueDone = () => markSeen([DONE]);
+/** What the lesson teaches by doing (the guide, and that a long fall is the end): level 1's card needn't teach it again. */
+const TAUGHT = ["skill:guide", "mech:drop"];
+/** The first lesson is done: played to its end (`finished`, and what it taught is known), or skipped. */
+export const markPrologueDone = (finished = false) => markSeen(finished ? [DONE, ...TAUGHT] : [DONE]);
 /** Play takes someone new to the first lesson: never played it, never started a level. */
 export const wantsPrologue = (): boolean => !prologueDone() && !lastPlayed();

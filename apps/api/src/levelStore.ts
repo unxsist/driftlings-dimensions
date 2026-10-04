@@ -141,6 +141,7 @@ export const recount = (code: string) =>
 
 /** Record that a player played a community level (and whether they cleared it). */
 export async function recordPlay(ctx: Ctx, playerId: string, code: string, cleared: boolean): Promise<{ plays: number; clears: number }> {
+  ctx.metrics.count("play", "", ctx.now());
   await ctx.db.batch([
     sql(
       `INSERT INTO plays (player_id, level_code, cleared, last_at) VALUES (?, ?, ?, ?)

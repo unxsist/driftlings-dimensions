@@ -10,6 +10,7 @@ import { sqliteDb } from "../src/adapters/sqlite";
 import { fakeGame, fakeReplay, fakeScore, fakeSpec, type FakeLevel } from "../src/fakeGame";
 import type { GameRules } from "../src/game";
 import { memoryMailer } from "../src/mail";
+import { metricsCollector } from "../src/metrics";
 
 export { fakeReplay, fakeSpec };
 
@@ -50,6 +51,9 @@ export async function setup(o: { env?: Env; game?: GameRules; mail?: boolean } =
     now: () => clock.t,
     log: () => undefined,
     clientIp: () => ip,
+    metrics: metricsCollector(),
+    startedAt: T0,
+    runtime: "test",
   };
   const app = createApp(deps);
   /** What the routes see (for housekeeping such as `maintain()`). */

@@ -96,14 +96,18 @@ export async function playersInsight(ctx: Ctx, range: InsightRange): Promise<Pla
   for (const r of actives) {
     const k = binAt(b, r.at);
     if (k >= 0) {
-      series.active[k] = r.n;
-      series.sessions[k] = r.s;
+      series.active[k]! += r.n;
+      series.sessions[k]! += r.s;
     }
   }
-  const news = await ctx.db.all<{ at: number; n: number }>(`SELECT (first_at / ?) * ? AS at, COUNT(*) AS n FROM tm_installs WHERE first_at >= ? GROUP BY first_at / ?`, b.bin, b.bin, b.from, b.bin);
+  // (Numbers are bound as REAL: the bin is cast so the division rounds down.)
+  const news = await ctx.db.all<{ at: number; n: number }>(
+    "SELECT (first_at / CAST(?1 AS INTEGER)) * CAST(?1 AS INTEGER) AS at, COUNT(*) AS n FROM tm_installs WHERE first_at >= ?2 GROUP BY first_at / CAST(?1 AS INTEGER)",
+    b.bin, b.from,
+  );
   for (const r of news) {
     const k = binAt(b, r.at);
-    if (k >= 0) series.new[k] = r.n;
+    if (k >= 0) series.new[k]! += r.n;
   }
   series.returning = series.active.map((a, k) => Math.max(0, a - series.new[k]!));
 
@@ -257,9 +261,11 @@ export async function healthInsight(ctx: Ctx, range: InsightRange): Promise<Heal
   type Row = { n: number; n4: number; n5: number } & Record<string, number>;
   const hist = (r: Row) => BUCKET_COLUMNS.map((h) => r[h] ?? 0);
   const from = Math.floor(b.from / unit);
+  // The bin index, in whole numbers (numbers are bound as REAL, so they're cast first).
+  const binExpr = `(${col} * ${unit} - CAST(?1 AS INTEGER)) / CAST(?2 AS INTEGER)`;
   const rows = await ctx.db.all<Row & { at: number }>(
-    `SELECT (${col} * ${unit} - ?) / ? AS at, SUM(n) AS n, SUM(n4) AS n4, SUM(n5) AS n5, ${sums} FROM ${table} WHERE ${col} >= ? GROUP BY (${col} * ${unit} - ?) / ?`,
-    b.t[0]!, b.bin, from, b.t[0]!, b.bin,
+    `SELECT ${binExpr} AS at, SUM(n) AS n, SUM(n4) AS n4, SUM(n5) AS n5, ${sums} FROM ${table} WHERE ${col} >= ?3 GROUP BY ${binExpr}`,
+    b.t[0]!, b.bin, from,
   );
   const series: HealthInsight["series"] = { n: zeros(b), n4: zeros(b), n5: zeros(b), p50: b.t.map(() => null), p95: b.t.map(() => null) };
   for (const r of rows) {
@@ -279,7 +285,7 @@ export async function healthInsight(ctx: Ctx, range: InsightRange): Promise<Heal
   const size = await ctx.db.get<{ bytes: number; free: number }>("SELECT p.page_count * s.page_size AS bytes, f.freelist_count * s.page_size AS free FROM pragma_page_count() p, pragma_page_size() s, pragma_freelist_count() f");
   const tables: { name: string; rows: number }[] = [];
   for (const name of TABLES) tables.push({ name, rows: await count(ctx, `SELECT COUNT(*) AS n FROM ${name}`).catch(() => -1) });
-  const errors = await ctx.db.all<{ at: number; route: string; status: number; code: string; message: string }>("SELECT at, route, status, code, message FROM api_errors ORDER BY id DESC LIMIT 30");
+  const errors = await ctx.db.all<{ at: number; route: string; status: number; code: string; message: string }>("SELECT at, route, status, code, message FROM api_errors ORDER BY at DESC, id DESC LIMIT 30");
   const codes = [...(await byKey(ctx, b, "err"))].map(([code, n]) => ({ code, n })).sort((x, y) => y.n - x.n);
   return {
     ...b, series, totals, routes,

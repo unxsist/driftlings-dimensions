@@ -13,9 +13,10 @@ const SESSION = "sess-aaaaaaaaaaaaaaaa";
 const ENV = { device: "tablet", browser: "safari", renderer: "webgpu", preset: "high", lang: "nl", screen: "1024" };
 
 /** A batch as the game sends it, its events at the harness clock (`dt` ms apart). */
-function batch(h: Harness, events: Record<string, unknown>[], o: { install?: string; session?: string; skew?: number } = {}) {
+function batch(h: Harness, events: unknown[], o: { install?: string; session?: string; skew?: number } = {}) {
   const now = h.clock.t + (o.skew ?? 0);
-  return { v: 1, install: o.install ?? INSTALL, session: o.session ?? SESSION, at: now, events: events.map((e, k) => ({ t: now - (events.length - k) * 1000, ...e })) };
+  const timed = events.map((e, k) => (e && typeof e === "object" ? { t: now - (events.length - k) * 1000, ...e } : e)) as Record<string, number>[];
+  return { v: 1, install: o.install ?? INSTALL, session: o.session ?? SESSION, at: now, events: timed };
 }
 const send = (h: Harness, body: unknown, ip?: string) => h.call("POST", "/api/events", { raw: JSON.stringify(body), headers: { "content-type": "text/plain;charset=UTF-8" }, ip });
 
@@ -144,7 +145,11 @@ describe("insights (admins)", () => {
     const token = await admin(h);
     const start = h.clock.t;
     // Day 0: three new installs. Day 1: one of them comes back, and a new one arrives.
-    for (const id of ["a", "b", "c"]) await send(h, batch(h, [{ k: "session" }, { k: "page", page: "menu" }, { k: "leave", page: "menu", secs: 300 }], { install: `inst-${id.repeat(16)}`, session: `sess-${id.repeat(16)}` }));
+    // (Minutes apart, so nothing lines up by accident.)
+    for (const id of ["a", "b", "c"]) {
+      await send(h, batch(h, [{ k: "session" }, { k: "page", page: "menu" }, { k: "leave", page: "menu", secs: 300 }], { install: `inst-${id.repeat(16)}`, session: `sess-${id.repeat(16)}` }));
+      h.clock.t += 7 * 60_000 + 1234;
+    }
     h.clock.t = start + DAY_MS;
     await send(h, batch(h, [{ k: "session" }, { k: "page", page: "galaxy" }], { install: `inst-${"a".repeat(16)}`, session: `sess-${"x".repeat(16)}` }));
     await send(h, batch(h, [{ k: "session" }, { k: "page", page: "galaxy" }], { install: `inst-${"d".repeat(16)}`, session: `sess-${"d".repeat(16)}` }));
@@ -211,7 +216,9 @@ describe("insights (admins)", () => {
     const h = await setup();
     const token = await admin(h);
     await h.call("GET", "/api/health");
+    h.clock.t += 3 * 60_000 + 777;
     await h.call("GET", "/api/health");
+    h.clock.t += 21 * 60_000 + 55;
     await h.call("GET", "/api/levels/ZZZZZZZZ");
     await h.call("GET", "/api/nowhere");
     // A real fault (a table gone missing) is a 500, noted with where it happened.

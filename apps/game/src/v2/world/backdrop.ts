@@ -1,9 +1,10 @@
-import { Group, Mesh, PlaneGeometry, Vector3, type Material } from "three/webgpu";
+import { Group, Mesh, PlaneGeometry, Vector3, type Camera, type Material, type WebGPURenderer } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { loadModel } from "../gfx/assets";
 import { mergeStatic } from "../gfx/mergeStatic";
 import { settings } from "../ui/settings";
-import { applyFarLook, FAR_LOOK, farBob, farClock, farDay, farFalls, farSceneHaze, farSolid, farWindows, windowGlow } from "./farIsleLook";
+import { applyFarLook, FAR_LOOK, farBob, farClock, farDay, farFalls, farFlat, farSceneHaze, farSolid, farWindows, windowGlow } from "./farIsleLook";
+import { FarMist, type MistIsle } from "./farMist";
 import type { Theme, ThemeId } from "./theme";
 
 /** The far islands kit (tools/blender/props_farisles.py). */
@@ -82,9 +83,10 @@ export interface Kind {
   solid: Mesh;
   window?: Mesh;
   falls: { at: Vector3; width: number }[];
-  /** How deep its roots hang and how tall it stands (kit units). */
+  /** How deep its roots hang, how tall it stands, and how far it spans from its middle (kit units). */
   depth: number;
   height: number;
+  half: number;
 }
 
 /** The far islands kit's islands by name. */
@@ -104,6 +106,7 @@ export function kindsOf(kit: GLTF): Map<string, Kind> {
       falls,
       depth: -m.geometry.boundingBox!.min.y,
       height: m.geometry.boundingBox!.max.y,
+      half: Math.max(-m.geometry.boundingBox!.min.x, m.geometry.boundingBox!.max.x, -m.geometry.boundingBox!.min.z, m.geometry.boundingBox!.max.z),
     });
   }
   return kinds;
@@ -114,6 +117,22 @@ export interface FarMats {
   solid: Material;
   window: Material;
   fall: Material;
+}
+
+/**
+ * What every far island's vertices carry once merged (their materials read it): its phase, to bob
+ * by, and its rim's middle and scale, to shade and mist it by. `offset`: where the group they're
+ * merged in will stand (the galaxy merges a world's neighbours before placing them).
+ */
+export function islePerVertex(offset = new Vector3()): Record<string, (m: Mesh) => number> {
+  const at = (m: Mesh) => (m.userData.isle as number[] | undefined) ?? [0, 0, 0, 1];
+  return {
+    phase: (m) => m.userData.phase ?? 0,
+    isleX: (m) => at(m)[0]! + offset.x,
+    isleY: (m) => at(m)[1]! + offset.y,
+    isleZ: (m) => at(m)[2]! + offset.z,
+    isleS: (m) => at(m)[3]!,
+  };
 }
 
 /**
@@ -129,10 +148,13 @@ export function farIsle(kind: Kind, mats: FarMats, at: Vector3, s: number, facin
   const lipAngle = lip ? Math.atan2(lip.at.z, lip.at.x) : 0;
   // A yaw θ turns local (x, z) at angle φ to angle φ - θ.
   isle.rotation.y = lip ? lipAngle - facing + (r() - 0.5) * 0.9 : r() * Math.PI * 2;
+  /** Where it is and how big, for its look (each vertex learns it when merged: islePerVertex). */
+  const info = [at.x, at.y, at.z, s];
   const put = (src: Mesh, mat: Material) => {
     const m = new Mesh(src.geometry, mat);
     m.castShadow = m.receiveShadow = false;
     m.userData.phase = phase;
+    m.userData.isle = info;
     isle.add(m);
   };
   put(kind.solid, mats.solid);
@@ -146,6 +168,7 @@ export function farIsle(kind: Kind, mats: FarMats, at: Vector3, s: number, facin
     // Square on to the viewer (a plane's normal at local angle π/2 - ψ, then the island's yaw).
     fall.rotation.y = Math.PI / 2 - isle.rotation.y - facing;
     fall.userData.phase = phase;
+    fall.userData.isle = info;
     fall.renderOrder = 3;
     isle.add(fall);
   }
@@ -161,7 +184,7 @@ export function farIsle(kind: Kind, mats: FarMats, at: Vector3, s: number, facin
  * (rock and buildings, windows, waterfalls), no shadows; farther is hazier, the windows come up
  * as the light falls, and each island bobs gently on its own.
  */
-export async function makeBackdrop(center: Vector3, theme: Theme, size: [number, number, number]) {
+export async function makeBackdrop(renderer: WebGPURenderer, center: Vector3, theme: Theme, size: [number, number, number]) {
   const floats = (t: Theme) => floatsIsles(t.id);
   /** The kit, loaded once a world wants it (the cave never does). */
   let kinds: Map<string, Kind> | null = null;
@@ -174,21 +197,36 @@ export async function makeBackdrop(center: Vector3, theme: Theme, size: [number,
   const reach = Math.hypot(size[0], size[2]) / 2;
   let built: ThemeId | null = null;
   let content: Group | null = null;
+  /** The mist between the level and its far isles (every world has some: the cave its violet haze). */
+  const mist = new FarMist(renderer);
+  const low = settings().graphics.preset === "low";
 
   const compose = (id: ThemeId, kinds: Map<string, Kind>) => {
     const pool = POOLS[id]!;
     const g = new Group();
     const r = rng(91);
+    // (Its own random for the variations, so the layout stays where it was.)
+    const rv = rng(313);
     let phase = 0;
-    /** One island of a kind at angle a (round the middle), d out, y up, scale s. */
-    const place = (kind: Kind, a: number, d: number, y: number, s: number) => {
+    /** Each isle, for the mist to gather round. */
+    const isles: MistIsle[] = [];
+    /** One island of a kind at angle a (round the middle), d out, y up, scale s, in a layer (-1 a set piece). */
+    const place = (kind: Kind, a: number, d: number, y: number, s: number, layer: number) => {
       const at = new Vector3(center.x + Math.cos(a) * d, center.y + y, center.z + Math.sin(a) * d);
-      g.add(farIsle(kind, mats, at, s, Math.atan2(-Math.sin(a), -Math.cos(a)), (phase = (phase + 0.618034) % 1), r));
+      const isle = farIsle(kind, mats, at, s, Math.atan2(-Math.sin(a), -Math.cos(a)), (phase = (phase + 0.618034) % 1), r);
+      // No two of a kind quite alike: each a little wider or narrower, taller or squatter.
+      const wide = 0.86 + rv() * 0.32, tall = 0.88 + rv() * 0.28;
+      isle.scale.set(s * wide, s * tall, s * (0.86 + rv() * 0.32));
+      g.add(isle);
+      // Where its waterfalls thin out (about where they end), for spray.
+      isle.updateMatrixWorld(true);
+      const falls = kind.falls.map((f) => new Vector3(f.at.x, f.at.y - kind.depth * 1.3, f.at.z).applyMatrix4(isle.matrixWorld));
+      isles.push({ x: at.x, y: at.y, z: at.z, half: kind.half * s * wide, depth: kind.depth * s * tall, layer, falls, fallWidth: (kind.falls[0]?.width ?? 1) * s * 0.75 });
     };
     // The set pieces: big islands where the menu and the opening view look past the island.
     for (const f of FEATURED) {
       const kind = kinds.get(pool.heroes[f.hero]!);
-      if (kind) place(kind, Math.atan2(-Math.cos(f.yaw), -Math.sin(f.yaw)) + f.off, f.d, f.y, f.s);
+      if (kind) place(kind, Math.atan2(-Math.cos(f.yaw), -Math.sin(f.yaw)) + f.off, f.d, f.y, f.s, -1);
     }
     // The low preset floats half as many (every other one).
     const every = settings().graphics.preset === "low" ? 2 : 1;
@@ -216,11 +254,11 @@ export async function makeBackdrop(center: Vector3, theme: Theme, size: [number,
         let s = hero ? L.heroScale[0] + r() * (L.heroScale[1] - L.heroScale[0]) : L.smallScale[0] + r() * (L.smallScale[1] - L.smallScale[0]);
         // Shards close by stay small (they pass near the camera).
         if (li === 0 && name.startsWith("fi_shard")) s *= 0.55;
-        place(kind, a, d, y, s);
+        place(kind, a, d, y, s, li);
       }
     });
-    mergeStatic(g, { perVertex: { phase: (m) => m.userData.phase ?? 0 } });
-    return g;
+    mergeStatic(g, { perVertex: islePerVertex() });
+    return { g, isles };
   };
 
   let wanted: ThemeId = theme.id;
@@ -228,7 +266,11 @@ export async function makeBackdrop(center: Vector3, theme: Theme, size: [number,
     wanted = t.id;
     const shown = floats(t);
     root.visible = shown;
-    if (!shown) return;
+    // A world without far isles (the cave) still has its own air.
+    if (!shown) {
+      mist.lay(t.id, [], center, reach, low);
+      return;
+    }
     applyFarLook(t.id);
     if (built === t.id) return;
     // A world switched to in the editor, from the cave: fetch the kit first.
@@ -241,28 +283,39 @@ export async function makeBackdrop(center: Vector3, theme: Theme, size: [number,
       content.removeFromParent();
       content.traverse((o) => (o as Mesh).geometry?.dispose());
     }
-    content = compose(t.id, kinds);
+    const made = compose(t.id, kinds);
+    content = made.g;
     root.add(content);
+    mist.lay(t.id, made.isles, center, reach, low);
     built = t.id;
   };
   setTheme(theme);
   return {
     root,
+    /** The mist between the level and the far isles (it stays when the isles don't show). */
+    air: mist.banks.mesh,
     setTheme,
+    /** The playable island and how far it and its root reach: no mist comes between it and the camera. */
+    setIsland(at: Vector3, radius: number) {
+      mist.setIsland(at, radius);
+    },
     /** The light as the shell has it (0 dusk … 1 day): the windows light up only as it falls. */
     setDay(day: number) {
       windowGlow.value = 1 - smoothstep(day, 0.3, 0.9);
       farDay.value = day;
+      // A far island's flattened colour is lit as the air is: dimmer as the light falls.
+      farFlat.value = 0.45 + 0.5 * day;
     },
     /** The scene's haze amount (the shell's): far islands are as hazy as the air. */
     setHaze(k: number) {
       farSceneHaze.value = k;
     },
-    /** The drift and the waterfalls (still under reduced motion). */
-    update(t: number) {
+    /** The drift, the waterfalls and the mist (still under reduced motion), seen from `camera`, lit from `sun`. */
+    update(t: number, camera: Camera, sun: Vector3) {
       const still = settings().access.reduceMotion;
       farBob.value = still ? 0 : 1;
       if (!still) farClock.value = t;
+      mist.update(camera, sun, farClock.value);
     },
   };
 }

@@ -27,7 +27,7 @@ import { mergeStatic } from "../gfx/mergeStatic";
 import { loading } from "../ui/loading";
 import { loadModel, preload } from "../gfx/assets";
 import { LOOK as L, aura, clock, cloudSea, motes, skyDome, stars, waterfall } from "./atmosphere";
-import { CloudBanks, FlightWisps, layClouds, type CloudIsle } from "./clouds";
+import { FlightWisps, galaxyClouds, layClouds, type CloudIsle } from "./clouds";
 import { galaxyLife, type LifeSpots } from "./life";
 import { driftDay, shaftTops, sunShafts } from "./light";
 import { CRITTER_KIT } from "../world/critters/kit";
@@ -507,7 +507,7 @@ const MYSTERY = {
 };
 // The clouds: round the islands' feet, under each world, a cloud sea (galaxy/clouds.ts). The
 // mystery floats below the cloud sea's level: the overview sees it through a gap left in it.
-const clouds = new CloudBanks(renderer, layClouds({
+const clouds = galaxyClouds(renderer, layClouds({
   clear: [{ from: MYSTERY.eye.wide, to: MYSTERY.wide, r: 30 }, { from: MYSTERY.eye.tall, to: MYSTERY.tall, r: 30 }],
   worlds: [
     // (The Cloud Sea's ruins lie on a deep bed of it.)

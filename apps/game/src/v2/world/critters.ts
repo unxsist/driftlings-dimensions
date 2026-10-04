@@ -65,8 +65,8 @@ export interface Critters {
   where(kind?: string): [number, number, number][] | string[];
   /** Every instance of every kind, where it is (null while hidden): for measuring the life on screen. */
   snapshot(): Record<string, ([number, number, number] | null)[]>;
-  /** Bring a kind's moment on now (the sky whale, a rabbit, a flock): the trailer's cinematic mode. */
-  cue(kind: string): boolean;
+  /** Bring a kind's moment on now (the sky whale, a rabbit, a flock), at (x, z) if it can say where: the trailer's cinematic mode. */
+  cue(kind: string, at?: [number, number]): boolean;
 }
 
 /** One kind's share of a world: how many, and how to bring them to life once their herd exists. */
@@ -307,8 +307,8 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
       }
       return out;
     },
-    cue(kind: string) {
-      return (byKind.get(kind) ?? []).some((l) => l.cue?.() ?? false);
+    cue(kind: string, at?: [number, number]) {
+      return (byKind.get(kind) ?? []).some((l) => l.cue?.(at) ?? false);
     },
     snapshot() {
       const out: Record<string, ([number, number, number] | null)[]> = {};

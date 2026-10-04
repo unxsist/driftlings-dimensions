@@ -39,6 +39,9 @@ const CSS = `
 .cine .endcard { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .cine .endcard .url { margin-top: -10px; padding: 14px 56px 18px; font-size: 54px; font-weight: 600; white-space: nowrap; color: var(--lf-ink); text-shadow: 0 2px 0 rgba(255, 244, 222, 0.7); }
 .cine .endcard .line { margin-top: 10px; padding: 8px 34px 10px; font-size: 30px; font-weight: 600; white-space: nowrap; }
+.cine .pointer { position: absolute; left: 0; top: 0; width: 34px; height: 40px; filter: drop-shadow(0 3px 3px rgba(60, 30, 20, 0.45)); display: none; }
+.cine .pointer svg { width: 100%; height: 100%; overflow: visible; }
+.cine .tapring { position: absolute; left: 0; top: 0; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 4px solid var(--lf-glow); opacity: 0; }
 `;
 
 /** A damped swing: an angle (degrees) `s` seconds after letting go from `a0`. */
@@ -60,6 +63,15 @@ export function cinemaCards() {
   document.body.appendChild(root);
   const cards: Card[] = [];
   let nextId = 1;
+  // A pointer for the shots that show the game's UI being used (the island editor): the screen
+  // capture has no cursor of its own. Cream felt with the ink's outline; a golden ring on a tap.
+  const pointer = document.createElement("div");
+  pointer.className = "pointer";
+  pointer.innerHTML = `<svg viewBox="0 0 34 40"><path d="M3 2 L3 31 L10.5 24.5 L15.5 36 L21 33.6 L16 22.4 L26 22 Z" fill="var(--lf-cream)" stroke="var(--lf-ink)" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
+  const ring = document.createElement("div");
+  ring.className = "tapring";
+  root.append(ring, pointer);
+  let tapAt = -1e9, px = 0, py = 0;
 
   function build(spec: CardSpec): HTMLElement {
     const el = document.createElement("div");
@@ -112,8 +124,23 @@ export function cinemaCards() {
     hide(id?: number, secs = 0.6) {
       for (const c of cards) if ((id === undefined || c.id === id) && c.out === null) (c.out = performance.now()), (c.outSecs = Math.max(0.01, secs));
     },
+    /** Show the pointer at (x, y) (CSS px); `tap`: it presses here now. */
+    pointer(x: number, y: number, tap = false) {
+      px = x;
+      py = y;
+      pointer.style.display = "block";
+      if (tap) tapAt = performance.now();
+      this.frame(performance.now());
+    },
     /** Lay every card out for this moment. */
     frame(now: number) {
+      // The pointer dips as it presses, and a ring spreads from where it tapped.
+      const ts = (now - tapAt) / 1000;
+      const dip = ts < 0.25 ? 1 - Math.abs(ts / 0.125 - 1) : 0;
+      pointer.style.transform = `translate(${px - 3}px, ${py - 2}px) scale(${1 - 0.12 * dip})`;
+      const r = Math.min(1, ts / 0.45);
+      ring.style.opacity = ts < 0.45 ? String(0.9 * (1 - r)) : "0";
+      ring.style.transform = `translate(${px}px, ${py}px) scale(${0.4 + 0.9 * r})`;
       for (let i = cards.length - 1; i >= 0; i--) {
         const c = cards[i]!;
         const s = (now - c.start) / 1000;

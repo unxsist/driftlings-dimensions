@@ -133,8 +133,8 @@ export interface CinemaHost {
   rig?: CameraRig;
   /** Set the time of day (0 dusk … 1 noon). */
   setTimeOfDay?(t: number): void;
-  /** Bring a world moment on now (critters.cue). */
-  cue?(kind: string): boolean;
+  /** Bring a world moment on now (critters.cue), at (x, z) if given. */
+  cue?(kind: string, at?: [number, number]): boolean;
   /** Anything else the page lets the trailer reach (the play session, the friends round the fire…). */
   extra?: Record<string, unknown>;
 }
@@ -168,7 +168,9 @@ export function installCinema(host: CinemaHost): void {
   if (!KEEP_UI) {
     const style = document.createElement("style");
     // Everything but the picture and the title cards goes (the HUD, the menu, cards, hints…).
+    // (A shot may bring one piece back, the results card say: `__cinema.show(selector)`.)
     style.textContent = `html.cinema body > :not(canvas):not(.cine) { visibility: hidden !important; }
+      html.cinema body .cine-show.cine-show.cine-show { visibility: visible !important; }
       html.cinema canvas { cursor: none !important; }`;
     document.head.appendChild(style);
   }
@@ -232,10 +234,12 @@ export function installCinema(host: CinemaHost): void {
       host.setTimeOfDay?.(from);
       todMove = secs > 0 ? { from, to, start: performance.now(), secs, ease } : null;
     },
-    /** Bring a world moment on now: "whale", "rabbit", "flock"… (true if there was one to cue). */
-    cue: (kind: string) => host.cue?.(kind) ?? false,
+    /** Bring a world moment on now: "whale", "rabbit", "swift"… (a rabbit at (x, z) if given; true if there was one to cue). */
+    cue: (kind: string, at?: [number, number]) => host.cue?.(kind, at) ?? false,
     /** A title card over the picture (cinema/cards.ts). Returns its id. */
     card: (spec: CardSpec) => cards.show(spec),
+    /** A pointer on screen at (x, y), pressing if `tap` (shots of the game's UI in use). */
+    pointer: (x: number, y: number, tap = false) => cards.pointer(x, y, tap),
     /** Take a card (or all of them) away, fading over `secs`. */
     uncard: (id?: number, secs = 0.6) => cards.hide(id, secs),
     /** Set any of the post's look values (bloomStrength, vignette, godrays…). */
@@ -246,6 +250,12 @@ export function installCinema(host: CinemaHost): void {
       }
     },
     cutaway: (on: boolean) => (cutaway.on.value = on ? 1 : 0),
+    /** Bring the page's own UI matching `selector` back on screen (the results card); how many matched. */
+    show(selector: string) {
+      const els = document.querySelectorAll(selector);
+      els.forEach((e) => e.classList.add("cine-show"));
+      return els.length;
+    },
     ...host.extra,
   };
   console.log("[cinema] on");

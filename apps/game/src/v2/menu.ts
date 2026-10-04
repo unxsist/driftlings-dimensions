@@ -302,7 +302,7 @@ const still = () => settings().access.reduceMotion;
   set drift(v: number) { drift = v; },
 };
 // The trailer's cinematic mode (?cinema only): no menu, a scripted camera, title cards.
-installCinema({ rig, setTimeOfDay: world.setTimeOfDay, cue: (k) => world.dressing.critters?.cue(k) ?? false, extra: { friends } });
+installCinema({ rig, setTimeOfDay: world.setTimeOfDay, cue: (k, at) => world.dressing.critters?.cue(k, at) ?? false, extra: { friends } });
 // Every Driftling the island sends out, made now, and drawn once in the first frame.
 driftlings.prepare(level.driftlings);
 const warmSet = [world.scene, ...driftlings.specimens()];

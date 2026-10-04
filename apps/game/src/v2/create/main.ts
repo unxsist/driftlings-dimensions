@@ -34,6 +34,7 @@ import { TestRun } from "./test";
 import { publish, snapshot } from "./publish";
 import { renderThumbs } from "./ui/thumbs";
 import { edgePoints, pointAlong } from "./geometry";
+import { installCinema } from "../cinema/cinema";
 
 /**
  * Create (create.html): the island editor for players. Opens the island you had open last (or
@@ -124,6 +125,9 @@ world.rig.pitchBias = 0.1;
 ui.refresh("grow");
 history.replaceState(null, "", `?island=${record.id}`);
 tester.warm();
+
+// The trailer's cinematic mode (?cinema=ui keeps the editor's tools on screen).
+installCinema({ rig: world.rig, setTimeOfDay: world.setTimeOfDay });
 
 // ─── Debug handle (scripts/create-*.mjs) ────────────────────────────────────
 (window as unknown as Record<string, unknown>).__create = {

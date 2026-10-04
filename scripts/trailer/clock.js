@@ -126,11 +126,15 @@
      */
     async step(ms = 1000 / 60, opts = {}) {
       if (!frozen) this.freeze();
+      // A frame the page asked for while time still ran may not have come round yet: wait for it,
+      // so this step draws (it lands in the queue, as the clock is frozen).
+      for (let k = 0; k < 4 && rafQueue.size === 0 && liveRaf.size > 0; k++) await new Promise((r) => realRaf(() => r()));
       vnow += ms;
       fireTimers(vnow);
       const q = rafQueue;
       rafQueue = new Map();
       for (const fn of q.values()) run(fn, [vnow]);
+      this.drawn = q.size;
       if (opts.animations !== false) advanceAnimations(ms);
       // Microtasks the frame started (promises) settle before the picture is taken.
       await Promise.resolve();

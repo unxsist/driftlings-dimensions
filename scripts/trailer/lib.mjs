@@ -42,7 +42,7 @@ export async function launch() {
  */
 export async function open(browser, path, o = {}) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR });
-  const settings = { ...SETTINGS, ...(o.settings ?? {}), graphics: { ...SETTINGS.graphics, ...(o.settings?.graphics ?? {}) }, gameplay: { ...SETTINGS.gameplay, ...(o.settings?.gameplay ?? {}) } };
+  const settings = Object.fromEntries(Object.entries(SETTINGS).map(([k, v]) => [k, { ...v, ...(o.settings?.[k] ?? {}) }]));
   await ctx.addInitScript(({ settings, saves }) => {
     try {
       localStorage.setItem("driftlings.settings", JSON.stringify(settings));
@@ -57,6 +57,8 @@ export async function open(browser, path, o = {}) {
     if ((m.type() === "error" || m.type() === "warning" || t.startsWith("[cinema]") || t.startsWith("[clock]")) && !t.includes("rtt()") && !t.includes("[vite]") && !t.includes("status of")) logs.push(`[${m.type()}] ${t.slice(0, 300)}`);
   });
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}\n${e.stack?.split("\n").slice(0, 4).join("\n")}`));
+  // (A shot may answer the page's network calls itself: the hub's server, hubmock.mjs.)
+  if (o.route) await o.route(page);
   const url = BASE + path + (path.includes("?") ? "&" : "?") + "noauto";
   await page.goto(url, { waitUntil: "load" });
   const cdp = await ctx.newCDPSession(page);

@@ -191,7 +191,7 @@ w.__v2 = {
 };
 
 // The trailer's cinematic mode (?cinema only): no HUD, a scripted camera, title cards.
-installCinema({ rig, setTimeOfDay: world.setTimeOfDay, cue: (k) => world.dressing.critters?.cue(k) ?? false });
+installCinema({ rig, setTimeOfDay: world.setTimeOfDay, cue: (k, at) => world.dressing.critters?.cue(k, at) ?? false });
 
 load.end("actors");
 stopModels();

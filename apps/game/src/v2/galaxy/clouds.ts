@@ -127,6 +127,11 @@ const sunWorld = new Vector3();
 
 /** Floats per billow in each of the three instance attributes. */
 const STRIDE = 4;
+/**
+ * How fast the banks drift to and fro (radians a second: sideways, up and down, in depth). The
+ * shader moves them; the sort follows the same sway.
+ */
+const DRIFT = { x: 0.05, y: 0.07, z: 0.04 };
 
 export class CloudBanks {
   readonly mesh: Mesh;
@@ -201,7 +206,7 @@ export class CloudBanks {
     const e = camera.matrixWorldInverse.elements;
     const d = this.depth;
     this.billows.forEach((b, i) => {
-      const x = b.x + Math.sin(t * 0.021 + b.ph) * b.amp, y = b.y + Math.sin(t * 0.045 + b.ph * 1.3) * b.swell, z = b.z + Math.cos(t * 0.017 + b.ph * 0.7) * b.amp * 0.5;
+      const x = b.x + Math.sin(t * DRIFT.x + b.ph) * b.amp, y = b.y + Math.sin(t * DRIFT.y + b.ph * 1.3) * b.swell, z = b.z + Math.cos(t * DRIFT.z + b.ph * 0.7) * b.amp * 0.5;
       d[i] = e[2]! * x + e[6]! * y + e[10]! * z + e[14]!;
     });
     this.was.set(this.order);
@@ -219,9 +224,9 @@ function billowMaterial(shapes: Texture): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
   const A: N = attribute("iA", "vec4"), B: N = attribute("iB", "vec4"), C: N = attribute("iC", "vec4");
   const t: N = clock;
-  const drift: N = v3(sin(t.mul(0.021).add(C.x)).mul(C.y), sin(t.mul(0.045).add(C.x.mul(1.3))).mul(C.z), cos(t.mul(0.017).add(C.x.mul(0.7))).mul(C.y.mul(0.5)));
+  const drift: N = v3(sin(t.mul(DRIFT.x).add(C.x)).mul(C.y), sin(t.mul(DRIFT.y).add(C.x.mul(1.3))).mul(C.z), cos(t.mul(DRIFT.z).add(C.x.mul(0.7))).mul(C.y.mul(0.5)));
   // Each billow slowly boils: swelling and settling a little on its own beat.
-  const boil: N = sin(t.mul(0.13).add(C.w.mul(6.283))).mul(0.05).add(1);
+  const boil: N = sin(t.mul(0.2).add(C.w.mul(6.283))).mul(0.06).add(1);
   const view: N = modelViewMatrix.mul(vec4(A.xyz.add(drift), 1));
   const tileId: N = B.z.mod(16);
   // The quad covers only the part of its tile the shape can reach (heaps are tall, banks low), so

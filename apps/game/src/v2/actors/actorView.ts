@@ -54,6 +54,10 @@ export interface ActorArrays {
   speed: Uint8Array; pause: Int16Array; fallStart: Int32Array;
   /** 1: walking up to the lip of a drop that would be the end of it (no umbrella): it wobbles. */
   fear: Uint8Array;
+  /** How each one meets the world (`Footing` in actors/footing.ts): the air, the ground, a deck… */
+  ground?: Uint8Array;
+  /** The water's height round each one that's in it (world units; NaN: not in water). */
+  water?: Float32Array;
 }
 
 export interface ActorView {

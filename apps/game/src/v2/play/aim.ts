@@ -3,11 +3,12 @@ import { LState, type PathSim, type Skill } from "@driftlings/pathsim";
 import { audio, initAudio } from "../audio";
 import { toNdc, type PlayControls } from "./controls";
 import type { BranchArrows } from "../path/branchArrows";
+import type { LinkMarkers } from "../path/linkMarkers";
 import type { SimDriftlings } from "../actors/simDriftlings";
 import type { World } from "../world/world";
 
 /** What a click right now would do (worked out each frame; locked in on press). */
-export type Target = { kind: "arrow"; node: number; edge: number } | { kind: "post"; node: number } | { kind: "driftling"; i: number } | null;
+export type Target = { kind: "arrow"; node: number; edge: number } | { kind: "post"; node: number } | { kind: "driftling"; i: number } | { kind: "marker"; i: number } | null;
 
 /** What aiming needs from the session it serves. */
 export interface AimHost {
@@ -16,6 +17,8 @@ export interface AimHost {
   /** The settings board is open (nothing is aimed at under it). */
   readonly settingsShown: boolean;
   readonly arrows: BranchArrows;
+  /** The felt markers at the links (pointing at one names it; a click shows how it works). */
+  readonly markers: LinkMarkers | null;
   readonly driftlings: SimDriftlings;
   readonly world: World;
   readonly controls: PlayControls;
@@ -42,6 +45,8 @@ export class Aim {
   hovered = -1;
   /** The junction the cursor is near while the guide is in hand (-1: none). */
   nearJunction = -1;
+  /** The junction the pointer is near, whatever's in hand (a mouse; -1: none): the paths hint where its ways lead. */
+  hoverJunction = -1;
   /** The last pointer was a finger: there's no hover, so aim where it lands. */
   touchMode = false;
   /** On a touch screen, the junction a tap opened stays open for the next tap (-1: none). */
@@ -128,6 +133,7 @@ export class Aim {
     // A finger only aims while it's down; a mouse aims wherever it hovers.
     if (this.touchMode && !this.drag) {
       this.nearJunction = this.h.selected === "guide" ? this.touchJunction : -1;
+      this.hoverJunction = this.nearJunction;
       this.target = null;
     } else this.aim(dragging);
     this.hovered = this.target?.kind === "driftling" ? this.target.i : -1;
@@ -155,6 +161,7 @@ export class Aim {
   private aim(dragging: boolean) {
     const selected = this.h.selected;
     this.nearJunction = selected === "guide" && !dragging ? (this.touchMode ? this.touchJunction : this.junctionNearMouse()) : -1;
+    this.hoverJunction = this.nearJunction >= 0 ? this.nearJunction : !dragging && !this.touchMode ? this.junctionNearMouse(0.6) : -1;
     this.target = null;
     if (dragging || this.h.settingsShown) return;
     if (this.nearJunction >= 0) this.target = this.junctionTargetUnderMouse();
@@ -162,13 +169,18 @@ export class Aim {
       const i = this.pick();
       if (i >= 0) this.target = { kind: "driftling", i };
     }
+    // A link's marker, when no Driftling is nearer.
+    if (!this.target && this.h.markers) {
+      const m = this.h.markers.pick(this.h.world.rig.camera, this.mousePx.x, this.mousePx.y);
+      if (m >= 0) this.target = { kind: "marker", i: m };
+    }
   }
 
   /** With the guide in hand: the junction nearest the cursor, if it's close enough on screen. */
-  private junctionNearMouse(): number {
+  private junctionNearMouse(share = 1): number {
     const rig = this.h.world.rig;
     let best = -1, bd = Infinity;
-    const reach = Math.max(90, 170 * rig.zoom + 60);
+    const reach = Math.max(90, 170 * rig.zoom + 60) * share;
     for (const j of this.h.arrows.junctionsOnScreen(rig.camera)) {
       const d = Math.hypot(j.x - this.mousePx.x, j.y - this.mousePx.y);
       if (d < reach && d < bd) {

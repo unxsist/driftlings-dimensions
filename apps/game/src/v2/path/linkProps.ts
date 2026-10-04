@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, CylinderGeometry, DodecahedronGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OctahedronGeometry, RingGeometry, TubeGeometry, CatmullRomCurve3, Vector3, type Object3D,
+  AdditiveBlending, CylinderGeometry, DodecahedronGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, OctahedronGeometry, Raycaster, RingGeometry, TubeGeometry, CatmullRomCurve3, Vector3, type Object3D,
 } from "three/webgpu";
 import { LocalLight } from "../gfx/localLights";
 import { color, float, mix, positionLocal, positionWorld, sin, time, uniform, uv } from "three/tsl";
@@ -15,6 +15,7 @@ import { Runes } from "./runes";
 import { Updrafts } from "./updrafts";
 import { Tides } from "./tides";
 import type { Ground } from "./spots";
+import type { AirPaths } from "./airPaths";
 
 const Q = 1024;
 type UNum = import("three/webgpu").UniformNode<"float", number>;
@@ -59,10 +60,11 @@ export class LinkProps {
   private crumbles: { e: number; planks: { m: Mesh; y: number; tilt: number }[]; knots: Mesh[]; fall: number; ropes: Mesh[] }[] = [];
   private gateProps: { e: number; leaf: Group; base: number; swing: number; glow: UNum }[] = [];
 
-  constructor(private level: PathLevel, ground: Ground = () => NaN) {
+  /** `air`: the drawn lines of the links that leave the ground (ropes and columns follow them). */
+  constructor(private level: PathLevel, ground: Ground = () => NaN, air: AirPaths | null = null) {
     this.light = new LightProps(level, this.glimmer, ground);
     this.runes = new Runes(level, this.glimmer, ground);
-    this.updrafts = new Updrafts(level, this.glimmer, ground);
+    this.updrafts = new Updrafts(level, this.glimmer, ground, air);
     this.tides = new Tides(level, ground);
     this.group.add(this.light.group, this.runes.group, this.updrafts.group, this.tides.group, this.glimmer.fx.mesh);
     const stone = new MeshStandardNodeMaterial({ roughness: 0.85 });
@@ -84,7 +86,10 @@ export class LinkProps {
         case "lift": {
           // A lift with a light point is strong while that's lit (and faint, for wisps, while not).
           const power = E.power !== undefined ? uniform(0) : null;
-          const col = this.column(a, b, !!E.stone, power);
+          // The column stands where the riders go up (path/airPaths.ts), or halfway across.
+          const line = air?.line(this.level.edges.indexOf(E));
+          const mid = line ? line[Math.round(line.length * 0.45)]! : a.clone().lerp(b, 0.5);
+          const col = this.column(a, b, !!E.stone, power, mid);
           this.group.add(col);
           this.columns.push({ a, b, strong: !!E.stone, e: this.level.edges.indexOf(E), power });
           if (E.stone) {
@@ -102,8 +107,16 @@ export class LinkProps {
           break;
         }
         case "climb": {
-          // Two ropes down the face with rungs, and vines curling round them.
-          const pts = E.pts.map((p) => wv(p));
+          // Two ropes down the face with rungs, and vines curling round them: along the line the
+          // climbers are drawn on (path/airPaths.ts), which hugs the real face.
+          const e = this.level.edges.indexOf(E);
+          const line = air?.line(e) ?? E.pts.map((p) => wv(p));
+          // Only where it climbs: from the foot of the face, up it, and draped a little over the lip.
+          let k0 = line.findIndex((p) => p.y > a.y + 0.08), k1 = line.findIndex((p) => p.y > b.y - 0.05);
+          if (k0 < 0) k0 = 0;
+          if (k1 < 0) k1 = line.length - 1;
+          const pts = line.slice(Math.max(0, k0 - 2), Math.min(line.length, k1 + 5));
+          const rise = line.slice(k0, Math.max(k0 + 1, k1));
           for (const off of [-0.28, 0.28]) {
             const dir = new Vector3(b.x - a.x, 0, b.z - a.z).normalize();
             const side = new Vector3(-dir.z, 0, dir.x).multiplyScalar(off);
@@ -112,8 +125,8 @@ export class LinkProps {
             const vc = new CatmullRomCurve3(pts.map((p, k) => p.clone().add(side).addScaledVector(dir, 0.1 + Math.sin(k) * 0.05)));
             this.group.add(new Mesh(new TubeGeometry(vc, 40, 0.05, 5), vine));
           }
-          for (let t = 0.15; t < 0.9; t += 0.08) {
-            const p = wv(edgePoint(E, Math.trunc(edgeLen(E) * t)));
+          for (let t = 0.1; t < 0.95; t += 0.1) {
+            const p = air?.has(e) ? rise[Math.round(t * (rise.length - 1))]!.clone() : wv(edgePoint(E, Math.trunc(edgeLen(E) * (0.15 + t * 0.7))));
             const rung = new Mesh(new CylinderGeometry(0.03, 0.03, 0.6, 5), wood);
             const dir = new Vector3(b.x - a.x, 0, b.z - a.z).normalize();
             rung.rotation.set(0, Math.atan2(dir.x, dir.z) + Math.PI / 2, Math.PI / 2);
@@ -132,7 +145,10 @@ export class LinkProps {
         case "spirit": {
           // Spirit glass: a ribbon over the gap, faint until a lantern wakes it.
           const lit = uniform(0);
-          this.group.add(this.ribbon(E.pts.map((p) => wv(p)), 1.5, this.spiritMat(lit)));
+          const glass = this.ribbon(E.pts.map((p) => wv(p)), 1.5, this.spiritMat(lit));
+          // Walked on (scripts/clip-audit.mjs measures feet against what's marked so).
+          glass.userData.deck = true;
+          this.group.add(glass);
           for (const end of [a, b]) {
             const lamp = new Mesh(new CylinderGeometry(0.08, 0.12, 1.2, 6), stone);
             lamp.position.copy(end).setY(end.y + 0.6);
@@ -207,6 +223,7 @@ export class LinkProps {
             const m = new Mesh(new BoxGeometry(1.25 + (n % 3) * 0.08, 0.08, 0.32), old);
             m.position.copy(p).setY(p.y - 0.03);
             m.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI / 2 + ((n * 37) % 7 - 3) * 0.02;
+            m.userData.deck = true;
             this.group.add(m);
             planks.push({ m, y: m.position.y, tilt: ((n * 53) % 9 - 4) * 0.03 });
           }
@@ -318,6 +335,26 @@ export class LinkProps {
     this.group.add(this.motes.mesh);
   }
 
+  private deckRay = new Raycaster();
+  private deckFrom = new Vector3();
+  private deckDown = new Vector3(0, -1, 0);
+  /** The top of a crumbling bridge's board under (x, z) near height y (null: none there). */
+  deckTop(x: number, y: number, z: number): number | null {
+    if (!this.crumbles.length) return null;
+    this.deckRay.set(this.deckFrom.set(x, y + 0.45, z), this.deckDown);
+    this.deckRay.far = 0.9;
+    let top: number | null = null;
+    for (const c of this.crumbles) {
+      if (c.fall > 0) continue;
+      for (const p of c.planks) {
+        if (Math.abs(p.m.position.x - x) > 1 || Math.abs(p.m.position.z - z) > 1) continue;
+        const hit = this.deckRay.intersectObject(p.m, false)[0];
+        if (hit && (top === null || hit.point.y > top)) top = hit.point.y;
+      }
+    }
+    return top;
+  }
+
   private makeCart(): Object3D {
     const kit = partNow(this.crystalKit, "mine_cart");
     if (kit) {
@@ -367,7 +404,7 @@ export class LinkProps {
     }
   }
 
-  private column(a: Vector3, b: Vector3, strong: boolean, power: UNum | null = null) {
+  private column(a: Vector3, b: Vector3, strong: boolean, power: UNum | null = null, at = a.clone().lerp(b, 0.5)) {
     const h = b.y - a.y + 1.2;
     const g = new CylinderGeometry(0.75, 0.9, h, 24, 1, true);
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
@@ -376,7 +413,7 @@ export class LinkProps {
     m.colorNode = mix(color("#a88cff"), color("#7fe6d8"), v);
     m.opacityNode = (power ? mix(float(0.08), float(0.24), power) : float(strong ? 0.22 : 0.08)).mul(float(1).sub(v).mul(0.6).add(0.4)).mul(flow.mul(0.6).add(0.4));
     const mesh = new Mesh(g, m);
-    mesh.position.copy(a.clone().lerp(b, 0.5)).setY(a.y + h / 2 - 0.3);
+    mesh.position.copy(at).setY(a.y + h / 2 - 0.3);
     return mesh;
   }
 

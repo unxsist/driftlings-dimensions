@@ -31,6 +31,8 @@ export class TerrainGen {
   readonly edge: Float32Array;
   /** Distance to the nearest ground path's centre line. */
   readonly pathD: Float32Array;
+  /** The height of the path whose own width a cell is in (NaN: none): kept, whatever else is shaped. */
+  private claimY: Float32Array;
   /** The rock the island hangs from. */
   readonly root: IslandRoot;
   /** World y where the baked field starts (under the root's lowest point; whole chunks). */
@@ -41,6 +43,13 @@ export class TerrainGen {
   private walls: { c: V3; dir: [number, number]; half: number }[] = [];
   private brooks: { pts: [number, number][]; w: number }[] = [];
   private outcrops: { c: V3; r: number }[] = [];
+  /** Where diggers go down (from the floor they open to where they land). */
+  private shafts: { a: V3; b: V3 }[] = [];
+  /**
+   * The open ways into a tunnel hill: along each path to one of its ends, as far as a flat face
+   * just past the end (`at`, facing back along `dir`), cut only where the hill is.
+   */
+  private portals: { segs: [V3, V3][]; at: V3; dir: [number, number]; mound: { a: V3; b: V3; r: number } }[] = [];
 
   constructor(readonly c: Compiled) {
     // Bounds: everything written, with room around.
@@ -61,6 +70,7 @@ export class TerrainGen {
     this.h = new Float32Array(N).fill(NaN);
     this.edge = new Float32Array(N).fill(99);
     this.pathD = new Float32Array(N).fill(99);
+    this.claimY = new Float32Array(N).fill(NaN);
     this.buildMaps();
     this.root = new IslandRoot(this.h, this.nx, this.nz, G, c.spec.id ?? c.spec.name ?? "isle");
     this.floor = Math.min(0, Math.floor((this.root.bottom - 2) / 8) * 8);
@@ -117,6 +127,10 @@ export class TerrainGen {
         // Wobbly, organic shore: each spot's reach is scaled by noise.
         const wob = 1 + (fbm(x * 0.12, 0, z * 0.12, 3) - 0.5) * 0.55;
         let best = Infinity, by = 0, pd = 99;
+        // A path's own width is always its own ground, at its own height: a tier above or below
+        // with a wider reach mustn't take it (a path along a ledge was left in the air over the
+        // land below, or buried under the land above).
+        let claim = Infinity, cy = 0;
         for (let dz = -R; dz <= R; dz++) {
           const row = bz + dz;
           if (row < 0 || row >= bh) continue;
@@ -131,13 +145,22 @@ export class TerrainGen {
                 by = s.y;
               }
               if (s.path && d < pd) pd = d;
+              if (s.path && s.half > 0 && d < s.half + 0.3 && d < claim) {
+                claim = d;
+                cy = s.y;
+              }
             }
           }
+        }
+        if (claim < Infinity) {
+          by = cy;
+          best = Math.min(best, claim - 1.1);
         }
         const k = iz * this.nx + ix;
         this.edge[k] = best;
         this.pathD[k] = pd;
         if (best < 0) this.h[k] = by;
+        if (claim < Infinity) this.claimY[k] = cy;
       }
     }
     this.carveWater();
@@ -179,7 +202,9 @@ export class TerrainGen {
           if (h <= y) continue;
           // Flat across the path itself, then easing back up to the land.
           const u = smooth01(half, r, d);
-          this.h[c] = Math.min(h, y + (h - y) * u);
+          // (Never below the path a cell belongs to: the shore a crowd waits on stays dry.)
+          const keep = this.claimY[c]!;
+          this.h[c] = Math.max(Math.min(h, y + (h - y) * u), Number.isNaN(keep) ? -Infinity : Math.min(h, keep));
         }
       }
     }
@@ -238,7 +263,12 @@ export class TerrainGen {
         case "tunnel": {
           // A mossy rock hill heaped over the path: the basher tunnels through it.
           const m = e.pts[Math.floor(e.pts.length / 2)]!;
-          this.mounds.push({ a: [p0[0], m[1], p0[2]], b: [p1[0], m[1], p1[2]], r: 2.4 });
+          const mound = { a: [p0[0], m[1], p0[2]] as V3, b: [p1[0], m[1], p1[2]] as V3, r: 2.4 };
+          this.mounds.push(mound);
+          // The hill reaches well past both ends of its tunnel, over the paths that lead to them:
+          // those are kept open up to a face at each end, where the basher starts (and walkers
+          // that can't tunnel turn back) instead of inside the hill.
+          for (const end of [e.from, e.to]) this.portalTo(e, end, mound);
           break;
         }
         case "blast": {
@@ -251,11 +281,54 @@ export class TerrainGen {
         case "walk":
           if (e.cave) this.caves.push({ pts: e.pts, r: Math.max(1.1, e.width * 0.75) });
           break;
+        case "dig":
+          // The rock a digger goes down through is soil all the way (the stone under the land
+          // can't be dug: the shaft stayed solid, and the Driftlings went down through rock).
+          this.shafts.push({ a: p0, b: p1 });
+          break;
       }
     }
     // Caves also run under dig shafts (the floor above is dug through at play time).
     for (const b of this.c.spec.brooks ?? []) this.brooks.push({ pts: b, w: 1.2 });
 
+  }
+
+  /** Keep the ground paths into tunnel `t`'s end `end` (a node's name) open through its hill. */
+  private portalTo(t: EdgeGeo, end: string, mound: { a: V3; b: V3; r: number }) {
+    const k = this.c.nodeNames.indexOf(end);
+    if (k < 0) return;
+    const at = this.c.nodePos[k]!;
+    // The tunnel's way in from this end, flat.
+    const tp = t.from === end ? t.pts : [...t.pts].reverse();
+    const ahead = tp[Math.min(4, tp.length - 1)]!;
+    const len = Math.hypot(ahead[0] - at[0], ahead[2] - at[2]) || 1;
+    const dir: [number, number] = [(ahead[0] - at[0]) / len, (ahead[2] - at[2]) / len];
+    const segs: [V3, V3][] = [];
+    for (const e of this.c.edges) {
+      if (e === t || !GROUND.has(e.kind) || (e.from !== end && e.to !== end)) continue;
+      // Out from the tunnel's end along this path, until well clear of the hill.
+      const pts = e.from === end ? e.pts : [...e.pts].reverse();
+      let walked = 0;
+      for (let i = 1; i < pts.length && walked < mound.r + 1.6; i++) {
+        const p = pts[i - 1]!, q = pts[i]!;
+        walked += Math.hypot(q[0] - p[0], q[2] - p[2]);
+        segs.push([p, q]);
+      }
+    }
+    if (segs.length) this.portals.push({ segs, at, dir, mound });
+  }
+
+  /** Negative inside a way into a tunnel hill: a rounded passage over the path, up to a face. */
+  private portalSdf(p: { segs: [V3, V3][]; at: V3; dir: [number, number]; mound: { a: V3; b: V3; r: number } }, x: number, y: number, z: number): number {
+    const m = p.mound;
+    // Only where the hill is (never a notch in anything else beside the path).
+    if (sdCapsule(x, y, z, m.a[0], m.a[1] + 0.2, m.a[2], m.b[0], m.b[1] + 0.2, m.b[2], m.r) > 1.2) return 9;
+    const R = 1.0, LIFT = 1.05;
+    let d = Infinity;
+    for (const [a, b] of p.segs) d = Math.min(d, sdCapsule(x, y, z, a[0], a[1] + LIFT, a[2], b[0], b[1] + LIFT, b[2], R));
+    // The face: a little past the tunnel's end, so a Driftling standing there has its nose to it.
+    const into = (x - p.at[0]) * p.dir[0] + (z - p.at[2]) * p.dir[1];
+    return Math.max(d, into - 0.32) + (fbm(x * 0.9, y * 0.9, z * 0.9, 2) - 0.5) * 0.18;
   }
 
   /** Where the land stops, and its underside (the deep rock root, from `root`). */
@@ -292,6 +365,7 @@ export class TerrainGen {
     // Boulders under the rim, standing out past the shore.
     d = smin(d, this.root.boulderSdf(x, y, z), 0.7);
     for (const m of this.mounds) d = smin(d, sdCapsule(x, y, z, m.a[0], m.a[1] + 0.2, m.a[2], m.b[0], m.b[1] + 0.2, m.b[2], m.r) + (fbm(x * 0.7, y * 0.7, z * 0.7, 2) - 0.5) * 0.5, 0.8);
+    for (const p of this.portals) d = smax(d, -this.portalSdf(p, x, y, z), 0.25);
     for (const w of this.walls) d = Math.min(d, this.wallSdf(w, x, y, z));
     for (const o of this.outcrops) d = smin(d, sdEllipsoid(x, y, z, o.c[0], o.c[1], o.c[2], o.r, o.r * 0.9, o.r * 1.1) + (fbm(x * 0.9, y * 0.9, z * 0.9, 2) - 0.5) * 0.4, 0.6);
     for (const c of this.chasms) d = Math.max(d, -this.chasmSdf(c, x, y, z));
@@ -302,6 +376,7 @@ export class TerrainGen {
 
   material(x: number, y: number, z: number): number {
     for (const w of this.walls) if (this.wallSdf(w, x, y, z) < 0.2) return Mat.CRUMBLE;
+    for (const s of this.shafts) if (sdCapsule(x, y, z, s.a[0], s.a[1], s.a[2], s.b[0], s.b[1], s.b[2], 1.3) < 0) return Mat.SOIL;
     const h = this.h[this.cell(x, z)]!;
     // Deep under the land (the root): stone, and no brook reaches down here.
     if (Number.isNaN(h) || y < h - 4) return Mat.STONE;

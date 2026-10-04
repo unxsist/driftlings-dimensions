@@ -85,6 +85,12 @@ export interface Gameplay {
   autoPause: boolean;
   /** Start levels at 2× speed. */
   fastStart: boolean;
+  /**
+   * Hints on the paths (path/pathHints.ts, path/linkMarkers.ts): stitches along the crowd's way
+   * and every walkable path, markers at the links ("full"); the crowd's way and the markers, more
+   * quietly ("subtle"); or none ("off").
+   */
+  pathHints: "full" | "subtle" | "off";
   /** The language the game speaks (first guessed from the browser's). */
   language: Locale;
 }
@@ -124,7 +130,7 @@ export const DEFAULTS: Settings = {
   graphics: { preset: "high", ...PRESETS.high, ...COLOUR_DEFAULTS, fpsCap: 0, stats: "off" },
   audio: { master: 0.8, music: 0.7, sfx: 0.85, voices: 0.8, ambience: 0.7, muteInBackground: true, spatial: true, menuSounds: true },
   controls: { camera: { ...DEFAULT_PREFS }, keys: { ...DEFAULT_KEYS } },
-  gameplay: { aimSlowmo: true, showDefaults: true, hints: true, autoPause: true, fastStart: false, language: detectLocale() },
+  gameplay: { aimSlowmo: true, showDefaults: true, hints: true, autoPause: true, fastStart: false, pathHints: "subtle", language: detectLocale() },
   access: { uiScale: 1, reduceMotion: false, screenShake: true, highContrast: false, colorSafe: false },
 };
 

@@ -69,6 +69,12 @@ export class LanternHud {
   private curKey = "";
   private targetEl: HTMLDivElement;
   private targetKey = "";
+  /** A path marker's name, by it in the world (pointing at it). */
+  private tipEl: HTMLDivElement;
+  private tipKey = "";
+  /** The lessons the shelf's "How it works" chip offers, and what picking one does. */
+  private howPick: ((k: number) => void) | null = null;
+  private howTimer = 0;
   private marks = new Map<number, HTMLDivElement>();
   private hintTimer = 0;
   /** A hint waiting for the one showing to go (see `hint(…, { after })`). */
@@ -93,7 +99,10 @@ export class LanternHud {
     this.targetEl = document.createElement("div");
     this.targetEl.className = "target sp-disc";
     this.targetEl.hidden = true;
-    this.world.append(this.curEl, this.targetEl);
+    this.tipEl = document.createElement("div");
+    this.tipEl.className = "mtip sp-pill cream";
+    this.tipEl.hidden = true;
+    this.world.append(this.curEl, this.targetEl, this.tipEl);
     onSettings(() => this.recolour());
     rig(this.el);
     const fit = () => {
@@ -127,6 +136,8 @@ export class LanternHud {
     for (const [s, el] of this.skillEls) {
       el.querySelector(".patch")!.setAttribute("aria-label", skillName(s));
       el.querySelector(".nm")!.textContent = skillName(s);
+      const how = el.querySelector<HTMLElement>(".how");
+      if (how) how.title = how.ariaLabel = t("how.skill", { name: skillName(s) });
     }
     this.last = {};
     this.fitShelf();
@@ -179,7 +190,7 @@ export class LanternHud {
         </div>
       </div>
       <div class="shelf">
-        <div class="over"><div class="hint sp-pill">${o.hint ?? ""}</div><div class="plaque sp-pill" hidden></div></div>
+        <div class="over"><div class="hint sp-pill">${o.hint ?? ""}</div><div class="plaque sp-pill" hidden></div><button class="howchip sp-pill cream" hidden><span class="hk"></span><span class="ht"></span></button></div>
         <div class="side l">
           <div class="plank sp-shelf"></div>
           <div class="rate">
@@ -223,7 +234,13 @@ export class LanternHud {
       el.className = "skill";
       const sparks = [[-4, 14], [88, 22], [72, -4], [8, 82], [92, 72]].map(([x, y], k) => `<span class="spark" style="left:${x}%;top:${y}%;animation-delay:${k * 0.3}s"></span>`).join("");
       el.innerHTML = `<button class="patch sp-disc" aria-label="${skillName(s)}"><i class="sp-ring"></i>${skillIcon(s)}</button>${sparks}
-        <span class="tag sp-tag">0</span><span class="key">${i + 1}</span><span class="nm sp-pill">${skillName(s)}</span>`;
+        <span class="tag sp-tag">0</span><span class="key">${i + 1}</span><span class="nm sp-pill">${skillName(s)}</span>
+        <button class="how sp-disc" style="--disc:${disc("cream")}" title="${t("how.skill", { name: skillName(s) })}" aria-label="${t("how.skill", { name: skillName(s) })}">?</button>`;
+      // The little "?" on the disc: its live demo (How it works, open at this skill).
+      (el.querySelector(".how") as HTMLButtonElement).onclick = (e) => {
+        e.stopPropagation();
+        this.cb.onSkillInfo?.(s);
+      };
       const patch = el.querySelector(".patch") as HTMLButtonElement;
       // A long press (half a second) or a right click: how the skill works. The press then
       // doesn't pick it too.
@@ -485,7 +502,55 @@ export class LanternHud {
   }
 
   /** The results card. Returns it; its empty `.rank-slot` is for the run's ranking (filled later). */
-  results(r: { passed: boolean; saved: number; quota: number; total: number; stars: number; score: number; timeText: string; rows: [string, string][]; note: string; best?: boolean }, actions: { retry(): void; next?(): void; map(): void; mapLabel?: string }): HTMLDivElement {
+  /**
+   * The shelf's "How it works" chip: small felt badges of what this level is about (`items`, each
+   * a badge's markup), opening its demo when picked (`pick(k)`). Null: no chip.
+   */
+  setHow(items: string[] | null, pick: ((k: number) => void) | null = null) {
+    const c = this.el.querySelector<HTMLButtonElement>(".howchip");
+    if (!c) return;
+    this.howPick = pick;
+    c.hidden = !items?.length;
+    c.classList.remove("nudge");
+    if (!items?.length) return;
+    c.querySelector(".hk")!.innerHTML = items.join("");
+    c.querySelector(".ht")!.textContent = t("how.chip");
+    c.title = c.ariaLabel = t("how.chip");
+    c.onclick = () => this.howPick?.(0);
+    c.querySelectorAll<HTMLElement>(".hk > *").forEach((b, k) => (b.onclick = (e) => {
+      e.stopPropagation();
+      this.howPick?.(k);
+    }));
+  }
+
+  /** Draw the eye to the chip for a moment (after a restart, a failed attempt): once, gently. */
+  nudgeHow() {
+    const c = this.el.querySelector<HTMLButtonElement>(".howchip");
+    if (!c || c.hidden) return;
+    c.classList.remove("nudge");
+    void c.offsetWidth;
+    c.classList.add("nudge");
+    clearTimeout(this.howTimer);
+    this.howTimer = window.setTimeout(() => c.classList.remove("nudge"), 4000);
+  }
+
+  /** A path marker's name and what pointing at it offers, by it in the world (null: none). */
+  markerTip(p: { x: number; y: number; name: string; sub: string; danger?: boolean } | null) {
+    this.tipEl.hidden = !p;
+    if (!p) return;
+    const key = `${p.name}|${p.sub}`;
+    if (key !== this.tipKey) {
+      this.tipKey = key;
+      this.tipEl.innerHTML = `<b></b><small></small>`;
+      this.tipEl.querySelector("b")!.textContent = p.name;
+      this.tipEl.querySelector("small")!.textContent = p.sub;
+      this.tipEl.classList.toggle("danger", !!p.danger);
+    }
+    this.tipEl.style.left = `${p.x}px`;
+    this.tipEl.style.top = `${p.y}px`;
+  }
+
+  results(r: { passed: boolean; saved: number; quota: number; total: number; stars: number; score: number; timeText: string; rows: [string, string][]; note: string; best?: boolean }, actions: { retry(): void; next?(): void; map(): void; mapLabel?: string; how?(): void }): HTMLDivElement {
     const title = r.passed ? (r.saved === r.total ? t("results.everyone") : t("results.complete")) : t("results.notQuite");
     // An earned star shines like the logo's: a pool of light on the felt round it, and a twinkle.
     const star = (on: boolean, i: number) => `<span class="st${on ? " on" : ""}" style="--d:${0.3 + i * 0.25}s"><img src="/ui/${on ? "star_on" : "star_off"}.png" alt="${on ? t("results.star") : ""}"></span>`;
@@ -504,6 +569,7 @@ export class LanternHud {
       <div class="rank-slot" aria-live="polite"></div>
       <div class="actions">
         <button class="sp-pill sage r-map">${kitIcon(actions.mapLabel ? "back" : "map", "bi")} ${actions.mapLabel ?? t("results.galaxy")}</button>
+        ${actions.how ? `<button class="sp-pill cream r-how">${kitIcon("book", "bi")} ${t("how.watch")}</button>` : ""}
         <button class="sp-pill sky r-retry">${kitIcon("restart", "bi")} ${t("results.retry")}</button>
         ${actions.next ? `<button class="sp-pill gold glow r-next">${t("results.next")} ${kitIcon("play", "bi")}</button>` : ""}
       </div>`;
@@ -516,6 +582,8 @@ export class LanternHud {
       actions.retry();
     };
     (wrap.querySelector(".r-map") as HTMLButtonElement).onclick = () => actions.map();
+    const how = wrap.querySelector<HTMLButtonElement>(".r-how");
+    if (how && actions.how) how.onclick = () => actions.how!();
     const nx = wrap.querySelector(".r-next") as HTMLButtonElement | null;
     if (nx && actions.next) nx.onclick = () => actions.next!();
     (nx ?? (wrap.querySelector(".r-retry") as HTMLButtonElement)).focus({ preventScroll: true });

@@ -229,6 +229,7 @@ export function openSettings(opts: { onClose?(): void } = {}): () => void {
           <div class="col">
             ${head(ICONS.leaf, t("settings.p.play"))}
             ${trow(ICONS.eye, t("settings.p.slowmo"), "gameplay.aimSlowmo", p.aimSlowmo, t("settings.p.slowmoSub"))}
+            ${grow(ICONS.map, t("settings.p.pathHints"), seg("gameplay.pathHints", (["full", "subtle", "off"] as const).map((k) => [k, t(`settings.p.pathHints.${k}`)] as [string, string]), p.pathHints), t("settings.p.pathHintsSub"))}
             ${trow(ICONS.map, t("settings.p.defaults"), "gameplay.showDefaults", p.showDefaults, t("settings.p.defaultsSub"))}
             ${trow(ICONS.book, t("settings.p.tips"), "gameplay.hints", p.hints, t("settings.p.tipsSub"))}
             ${trow(ICONS.pause, t("settings.p.away"), "gameplay.autoPause", p.autoPause, t("settings.p.awaySub"))}

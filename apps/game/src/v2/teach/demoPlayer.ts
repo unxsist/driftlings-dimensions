@@ -10,6 +10,8 @@ import { inset } from "../gfx/pipeline";
 import { warmUp } from "../gfx/warmUp";
 import { settings } from "../ui/settings";
 import type { DemoIsland, DemoStage } from "./demoStage";
+import { GroundProbe, type Carve } from "../terrain/groundProbe";
+import { AirPaths } from "../path/airPaths";
 
 const Q = 1024;
 const DT = 1 / 60;
@@ -34,6 +36,9 @@ export class DemoPlayer {
   isl: DemoIsland | null = null;
   private sim: PathSim | null = null;
   private view: PathView | null = null;
+  /** Each island's ground (its probe) and its links' drawn lines, made the first time it plays. */
+  private footings = new WeakMap<DemoIsland, { probe: GroundProbe; air: AirPaths }>();
+  private foot: { probe: GroundProbe; air: AirPaths } | null = null;
   private queue: Input[] = [];
   private events: SimEvents | null = null;
   private acc = 0;
@@ -88,6 +93,14 @@ export class DemoPlayer {
     d.prepare(isl.level.driftlings);
     const stage = { world: { grass: isl.dressing.grass }, level: isl.level, planks } as unknown as EventStage;
     this.events = new SimEvents(stage);
+    // The Driftlings stand on the island as drawn, as in a level (actors/footing.ts).
+    let foot = this.footings.get(isl);
+    if (!foot) {
+      const probe = new GroundProbe(isl.fieldBytes);
+      this.footings.set(isl, (foot = { probe, air: new AirPaths(isl.level, probe) }));
+    }
+    this.foot = foot;
+    d.footing.probe = foot.probe;
     this.still = settings().access.reduceMotion;
     d.still = this.still;
     const poster = Math.min(isl.ends, isl.demo.poster ?? Math.round(isl.ends / 2));
@@ -113,7 +126,8 @@ export class DemoPlayer {
   private restart() {
     const isl = this.isl!;
     this.sim = new PathSim(isl.level, 1);
-    this.view = new PathView(this.sim);
+    this.foot?.probe.reset();
+    this.view = new PathView(this.sim, this.foot?.air ?? null, this.foot?.probe ?? null);
     const c = isl.entrance.core;
     this.view.arriveFrom = [c.x * Q, c.y * Q, c.z * Q].map(Math.round) as [number, number, number];
     this.queue = isl.inputs.slice();
@@ -129,7 +143,8 @@ export class DemoPlayer {
   private seek(tick: number) {
     const isl = this.isl!;
     this.sim = new PathSim(isl.level, 1);
-    this.view = new PathView(this.sim);
+    this.foot?.probe.reset();
+    this.view = new PathView(this.sim, this.foot?.air ?? null, this.foot?.probe ?? null);
     const c = isl.entrance.core;
     this.view.arriveFrom = [c.x * Q, c.y * Q, c.z * Q].map(Math.round) as [number, number, number];
     this.planks!.clear();
@@ -143,6 +158,7 @@ export class DemoPlayer {
       for (const e of this.sim.step()) this.events!.terrainFor(e, brushes, true);
       this.view.sync();
     }
+    this.foot?.probe.add(brushes as Carve[], 0);
     void isl.dressing.terrain.reload(isl.fieldBytes.slice(), brushes).then(() => (this.redraw = 3));
     this.redraw = 3;
     this.onFrame?.();
@@ -205,7 +221,10 @@ export class DemoPlayer {
           break;
       }
     }
-    if (brushes.length) isl.dressing.terrain.applyBrushes(brushes);
+    if (brushes.length) {
+      isl.dressing.terrain.applyBrushes(brushes);
+      this.foot?.probe.add(brushes as Carve[], isl.dressing.terrain.edits);
+    }
   }
 
   /**
@@ -280,6 +299,7 @@ export class DemoPlayer {
     }
     stage.draw(() => {
       // Still frames: the walk cycles a step on, so nobody stands stiff mid-stride.
+      if (this.foot) this.foot.probe.shown = this.isl!.dressing.terrain.editsShown;
       d.update(view, alpha, t, this.still ? 0.4 : dt, 1);
       isl.links.update(this.still ? 1 : dt, t, sim, (i) => d.positionOf(i) ?? null);
       isl.arrows.update(sim, this.still ? 1 : dt, -1, false, "");

@@ -74,6 +74,12 @@ export class Terrain {
    * (`source`): reloading it is pointless (`shows`).
    */
   private source: Uint8Array | null;
+  /**
+   * Edits sent to the worker (brushes, carves), and how many of them it has meshed and sent back:
+   * an edit is drawn once `editsShown` reaches its number (see GroundProbe).
+   */
+  edits = 0;
+  editsShown = 0;
 
   /** `source`: the bytes `fieldBytes` is a copy of (see `shows`). */
   constructor(fieldBytes: Uint8Array, otherBytes?: Uint8Array, rootTop = -Infinity, source?: Uint8Array) {
@@ -115,7 +121,11 @@ export class Terrain {
       // edits show straight away.
       const load = msg.load !== undefined ? this.loads.get(msg.load as number) : undefined;
       if (load) load.meshes.push(...(msg.meshes as ChunkMesh[]));
-      else this.apply(msg.meshes as ChunkMesh[]);
+      else {
+        this.apply(msg.meshes as ChunkMesh[]);
+        // An edit's chunks (each edit sends back exactly one batch, in order).
+        if (msg.load === undefined) this.editsShown++;
+      }
     }
     if (msg.type === "carved") console.log(`[terrain] carved ${msg.cells} cells, remeshing ${msg.chunks} chunks`);
     if (msg.type === "baked" || msg.type === "shareDone") {
@@ -282,6 +292,7 @@ export class Terrain {
   applyBrushes(brushes: unknown[], otherBrushes: unknown[] = []) {
     if (!brushes.length && !otherBrushes.length) return;
     this.source = null;
+    this.edits++;
     this.worker.postMessage({ type: "brushes", brushes, otherBrushes });
   }
 
@@ -297,6 +308,7 @@ export class Terrain {
   carve(x: number, y: number, z: number, r: number) {
     this.source = null;
     console.log(`[terrain] carve request ${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)} r${r}`);
+    this.edits++;
     this.worker.postMessage({ type: "carve", x, y, z, r });
   }
 

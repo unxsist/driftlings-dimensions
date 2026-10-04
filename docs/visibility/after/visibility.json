@@ -1,0 +1,122 @@
+[
+ {
+  "level": "brookside-stroll",
+  "size": "1280x720",
+  "file": "brookside-stroll-1280x720.jpg",
+  "n": 8,
+  "height": 23,
+  "hidden": 0.08,
+  "mostlyHidden": 0,
+  "contrast": 0.11,
+  "dE": 30.7,
+  "lowContrast": 1
+ },
+ {
+  "level": "glimmer-mine",
+  "size": "1280x720",
+  "file": "glimmer-mine-1280x720.jpg",
+  "n": 8,
+  "height": 20.5,
+  "hidden": 0.067,
+  "mostlyHidden": 0,
+  "contrast": 0.801,
+  "dE": 34.7,
+  "lowContrast": 0
+ },
+ {
+  "level": "kite-hill",
+  "size": "1280x720",
+  "file": "kite-hill-1280x720.jpg",
+  "n": 8,
+  "height": 19.4,
+  "hidden": 0.091,
+  "mostlyHidden": 0,
+  "contrast": 0.343,
+  "dE": 38.8,
+  "lowContrast": 0
+ },
+ {
+  "level": "moonlit-spires",
+  "size": "1280x720",
+  "file": "moonlit-spires-1280x720.jpg",
+  "n": 11,
+  "height": 19.8,
+  "hidden": 0.134,
+  "mostlyHidden": 0,
+  "contrast": 0.731,
+  "dE": 24.2,
+  "lowContrast": 0
+ },
+ {
+  "level": "cove-low-tide",
+  "size": "1280x720",
+  "file": "cove-low-tide-1280x720.jpg",
+  "n": 11,
+  "height": 19,
+  "hidden": 0.021,
+  "mostlyHidden": 0,
+  "contrast": 0.421,
+  "dE": 28.6,
+  "lowContrast": 0
+ },
+ {
+  "level": "brookside-stroll",
+  "size": "1180x820",
+  "file": "brookside-stroll-1180x820.jpg",
+  "n": 8,
+  "height": 26.3,
+  "hidden": 0.09,
+  "mostlyHidden": 0,
+  "contrast": 0.152,
+  "dE": 30.4,
+  "lowContrast": 0
+ },
+ {
+  "level": "glimmer-mine",
+  "size": "1180x820",
+  "file": "glimmer-mine-1180x820.jpg",
+  "n": 8,
+  "height": 23.1,
+  "hidden": 0.081,
+  "mostlyHidden": 0,
+  "contrast": 1.157,
+  "dE": 35.4,
+  "lowContrast": 0
+ },
+ {
+  "level": "kite-hill",
+  "size": "1180x820",
+  "file": "kite-hill-1180x820.jpg",
+  "n": 8,
+  "height": 22.1,
+  "hidden": 0.097,
+  "mostlyHidden": 0,
+  "contrast": 0.361,
+  "dE": 39.8,
+  "lowContrast": 0
+ },
+ {
+  "level": "moonlit-spires",
+  "size": "1180x820",
+  "file": "moonlit-spires-1180x820.jpg",
+  "n": 11,
+  "height": 22.6,
+  "hidden": 0.141,
+  "mostlyHidden": 0,
+  "contrast": 0.735,
+  "dE": 24.4,
+  "lowContrast": 0
+ },
+ {
+  "level": "cove-low-tide",
+  "size": "1180x820",
+  "file": "cove-low-tide-1180x820.jpg",
+  "n": 11,
+  "height": 21.8,
+  "hidden": 0.023,
+  "mostlyHidden": 0,
+  "contrast": 0.43,
+  "dE": 28.2,
+  "lowContrast": 0
+ }
+]

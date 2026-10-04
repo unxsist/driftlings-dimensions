@@ -10,6 +10,7 @@ import type { SimDriftlings } from "../actors/simDriftlings";
 import type { LanternHud } from "../hud/lanternHud";
 import type { LinkProps } from "../path/linkProps";
 import type { stageLevel } from "../path/stage";
+import type { Carve, GroundProbe } from "../terrain/groundProbe";
 
 const Q = 1024;
 const wv = (p: [number, number, number]) => new Vector3(p[0] / Q, p[1] / Q, p[2] / Q);
@@ -29,6 +30,8 @@ export interface EventStage {
   links: LinkProps;
   readonly sim: PathSim;
   readonly view: PathView;
+  /** Where the drawn island is solid (the carves join it once drawn). */
+  readonly ground: GroundProbe | null;
 }
 
 /** The simulation's events, played out: terrain carved, planks laid, bursts, sounds, banners. */
@@ -73,19 +76,25 @@ export class SimEvents {
         const [dx, , dz] = departDirOf(E);
         planks.add(e.pos, headingOf(dx, dz), quiet);
       } else if (e.kind === "tunnel") {
-        const b = sphere(p.clone().add(new Vector3(0, 0.85, 0)), 1.15);
+        // Floored at the path (a bore any lower leaves walkers floating over its floor).
+        const b = sphere(p.clone().add(new Vector3(0, 1.08, 0)), 1.12);
         brushes.push(b);
         world.grass.addHole(p, 1.2);
       } else if (e.kind === "dig") {
-        brushes.push(sphere(p.clone().add(new Vector3(0, 0.2, 0)), 0.95));
+        // A shaft just wide enough for a Driftling (a wider one opened under the paths beside it),
+        // floored where the digger stands (no pit below where it comes out).
+        brushes.push({ ...sphere(p.clone().add(new Vector3(0, 0.74, 0)), 0.78), hole: 1 });
         world.grass.addHole(p, 1);
       }
     } else if (e.t === "explode") {
       const p = wv(e.pos);
-      brushes.push(sphere(p.clone().add(new Vector3(0, 0.5, 0)), 1.7));
+      // A shallow crater where it went off, and a breach through each wall it opened: the walls are
+      // cracked sandstone, which only a smashing blast breaks (a plain carve leaves it standing, and
+      // the Driftlings walked through a wall that was still drawn).
+      brushes.push(sphere(p.clone().add(new Vector3(0, 1.0, 0)), 1.6));
       for (const k of e.opened) {
         const m = wv(blastPoint(level.edges[k]!));
-        brushes.push(sphere(m.clone().add(new Vector3(0, 1.1, 0)), 2.3));
+        brushes.push({ ...sphere(m.clone().add(new Vector3(0, 1.6, 0)), 2.2), smash: 1 });
       }
       world.grass.addHole(p, 1.8);
     }
@@ -288,6 +297,10 @@ export class SimEvents {
           break;
       }
     }
-    if (brushes.length) world.terrain.applyBrushes(brushes);
+    if (brushes.length) {
+      world.terrain.applyBrushes(brushes);
+      // The Driftlings step into what's carved once the terrain has drawn it.
+      this.s.ground?.add(brushes as Carve[], world.terrain.edits);
+    }
   }
 }

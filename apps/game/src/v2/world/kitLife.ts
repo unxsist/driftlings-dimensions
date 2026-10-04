@@ -1,5 +1,5 @@
 import { DoubleSide, MeshStandardNodeMaterial, type Material, type MeshStandardMaterial } from "three/webgpu";
-import { abs, color, float, max, mix, mx_noise_float, normalLocal, normalWorld, positionLocal, positionWorld, pow, sin, smoothstep, uniform, vec3, vertexColor } from "three/tsl";
+import { abs, color, float, luminance, materialColor, max, mix, mx_noise_float, normalLocal, normalWorld, positionLocal, positionWorld, pow, sin, smoothstep, uniform, vec3, vec4, vertexColor } from "three/tsl";
 import { settings } from "../ui/settings";
 import { palette } from "./theme";
 import { fade } from "../gfx/tslUtil";
@@ -28,6 +28,13 @@ export const lifeClock = uniform(0);
 /** How bright the vertex-coloured glow is (vglow), and the soft glow (vsoft). */
 export const glowLevel = uniform(2.4);
 export const softLevel = uniform(0.5);
+/**
+ * How far the felt's colours go toward a moonlit lilac-grey of the same brightness (0 … 1): a
+ * night world's, so its candy caps sit together under the moon. The glow (vglow) keeps its colour.
+ */
+export const moonlit = uniform(0);
+/** The moonlit grey's tint (and the old kits' too: world/kits.ts). */
+export const MOON_TINT = [0.93, 0.94, 1.12] as const;
 /** How far a vertex of full sway weight moves (world units). */
 const SWAY = 0.075;
 
@@ -48,9 +55,12 @@ export function livenKitMaterial(mat: MeshStandardMaterial): Material | null {
   m.color.copy(mat.color);
   m.roughness = mat.roughness;
   m.metalness = mat.metalness;
-  m.vertexColors = true;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const vc: any = vertexColor();
+  // The colour is COLOR_0's (here rather than three's vertexColors, so a night world can moonlight it).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const felt: any = mix(vc.rgb, vec3(luminance(vc.rgb)).mul(vec3(...MOON_TINT)), moonlit);
+  m.colorNode = vec4(felt.mul(materialColor), 1);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p: any = positionLocal;
   const t = lifeClock;
@@ -64,7 +74,7 @@ export function livenKitMaterial(mat: MeshStandardMaterial): Material | null {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const q: any = positionWorld;
     const breath = sin(t.mul(0.85).add(q.x.mul(0.31)).add(q.z.mul(0.23)).add(q.y.mul(0.4))).mul(0.2).add(1);
-    m.emissiveNode = vc.rgb.mul(mat.name === "vglow" ? glowLevel : softLevel).mul(breath);
+    m.emissiveNode = (mat.name === "vglow" ? vc.rgb.mul(glowLevel) : felt.mul(softLevel)).mul(breath);
   }
   living.set(mat.uuid, m);
   return m;

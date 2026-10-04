@@ -30,8 +30,8 @@ interface Frog { body: Object3D; sac: Object3D; base: number; period: number; ph
 interface Snail { o: Object3D; home: Vector3; r: number; speed: number; phase: number; dir: number; base: number }
 interface Moth { c: Vector3; r: number; y: number; speed: number; phase: number }
 
-const MOTHS = 9;
-const SPORES = 220;
+const MOTHS = 4;
+const SPORES = 70;
 
 const seeded = (def: WorldDef) => {
   let seed = Math.round(def.island.cx * 53 + def.island.cz * 29) + 5;
@@ -151,7 +151,7 @@ export async function buildForestLife(def: WorldDef, plan: LifePlan): Promise<Fo
   const nSpores = centres.length ? Math.round(SPORES * (low ? 0.35 : mid ? 0.65 : 1)) : 0;
   const spores = nSpores ? new GlowParticles(nSpores) : null;
   const life = new Float32Array(nSpores), span = new Float32Array(nSpores), drift = new Float32Array(nSpores * 3), tint = new Float32Array(nSpores * 3);
-  const TINTS = [[1.4, 0.45, 1.2], [0.45, 1.4, 1.3], [1.5, 1.1, 0.4], [0.9, 0.6, 1.5]];
+  const TINTS = [[0.75, 0.6, 1], [0.5, 0.95, 0.9], [1, 0.8, 0.45]];
   const respawn = (i: number, fresh: boolean) => {
     const c = centres[Math.floor(rnd() * centres.length)]!;
     const a = rnd() * Math.PI * 2, d = 0.4 + Math.sqrt(rnd()) * 2.4;

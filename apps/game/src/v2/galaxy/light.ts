@@ -1,5 +1,5 @@
 import { AdditiveBlending, Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Vector3, type DirectionalLight, type HemisphereLight } from "three/webgpu";
-import { abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cross, float, length, normalize, positionGeometry, pow, sin, smoothstep, uniform, uv, varying, vec4 } from "three/tsl";
+import { abs, attribute, cameraPosition, cameraProjectionMatrix, cross, float, length, modelViewMatrix, normalize, positionGeometry, pow, sin, smoothstep, uniform, uv, varying, vec4 } from "three/tsl";
 import { fade } from "../gfx/tslUtil";
 import { DUSK, LOOK, clock, driftSky, tone } from "./atmosphere";
 
@@ -35,9 +35,10 @@ export function sunShafts(sun: Vector3, tops: { at: Vector3; width: number }[]):
   // 0 at the top, 1 at the foot.
   const along: N = float(0.5).sub(positionGeometry.y);
   const p: N = s.xyz.add(down.mul(along.mul(LEN)));
-  const side: N = normalize(cross(down, normalize(cameraPosition.sub(p))));
+  // (Across it, facing the camera: this way round, its front face is toward the camera.)
+  const side: N = normalize(cross(normalize(cameraPosition.sub(p)), down));
   const pos: N = p.add(side.mul(positionGeometry.x.mul(s.w).mul(along.mul(0.7).add(1))));
-  m.vertexNode = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(pos, 1));
+  m.vertexNode = cameraProjectionMatrix.mul(modelViewMatrix.mul(vec4(pos, 1)));
   const v: N = varying(along, "vShaftAlong");
   // Only from afar: close up, a shaft would stand in the way like a stage light.
   const seen: N = smoothstep(30.0, 75.0, varying(length(cameraPosition.sub(p)), "vShaftDist"));
@@ -46,10 +47,12 @@ export function sunShafts(sun: Vector3, tops: { at: Vector3; width: number }[]):
   const across: N = pow(fade(1, 0, abs(u.mul(2).sub(1))), 1.6);
   // Streaks of light and shade inside the shaft, sliding slowly.
   const streaks: N = sin(u.mul(19).add(id.mul(7)).add(clock.mul(0.05))).mul(sin(u.mul(7.3).sub(clock.mul(0.031)).add(id))).mul(0.35).add(0.65);
-  const ends: N = smoothstep(0.0, 0.25, v).mul(fade(1.0, 0.55, v));
+  // Lit from where it comes down past the worlds to where it meets the cloud sea (high up it's
+  // clear air: it would only veil the islands).
+  const ends: N = smoothstep(0.3, 0.6, v).mul(fade(1.0, 0.82, v));
   // Each shaft brightens and fades on its own beat (about half of them showing at once).
   const breathe: N = smoothstep(-0.2, 0.9, sin(clock.mul(0.042).add(id.mul(6.283))));
-  m.colorNode = vec4(tone.cloudRim.mul(across.mul(streaks).mul(ends).mul(breathe).mul(seen).mul(0.24)), 1);
+  m.colorNode = vec4(tone.cloudRim.mul(across.mul(streaks).mul(ends).mul(breathe).mul(seen).mul(0.2)), 1);
   const mesh = new Mesh(g, m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 6;
@@ -88,7 +91,7 @@ export function shaftTops(middle: Vector3, worlds: Vector3[], n: number, sun: Ve
     const foot = at.clone().addScaledVector(down, 60);
     if (worlds.some((w) => Math.hypot(w.x - foot.x, w.z - foot.z) < 12)) continue;
     if (out.some((o) => o.at.distanceTo(at) < 18)) continue;
-    out.push({ at, width: 5 + rnd() * 7 });
+    out.push({ at, width: 3 + rnd() * 3.5 });
   }
   return out;
 }

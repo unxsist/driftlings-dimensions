@@ -3,8 +3,8 @@
 // solution verifies, survives the JSON round trip community levels go through, and plays end to
 // end through the routes.
 import { describe, expect, it } from "vitest";
-import { fingerprint, type PathLevel } from "@driftlings/pathsim";
-import { parseSpec } from "@driftlings/levels3";
+import { PathSim, SIM_VERSION, encodeReplay, fingerprint, score3, type Input, type PathLevel } from "@driftlings/pathsim";
+import { compile, parseSpec } from "@driftlings/levels3";
 import { campaignFromDisk } from "../src/adapters/nodeEnv";
 import { realGameRules, solutionRun } from "../src/gameRules";
 import { setup } from "./helpers";
@@ -82,5 +82,29 @@ describe("the real game rules", () => {
     expect(mangled.json.error).toBe("bad_replay");
     const lie = await publish({ claimed: { ...claimed, score: claimed.score + 10 } });
     expect(lie.json.error).toBe("score_mismatch");
+  });
+
+  it("ranks a run whose signpost was planted before the Driftlings were let out (an input at tick 0)", async () => {
+    const { rules } = await load();
+    const h = await setup({ game: rules });
+    const a = await h.anon();
+    const file = "first-steps";
+    const prepared = rules.campaignLevel(file)!;
+    const level = prepared.level as PathLevel;
+    const spec = parseSpec(campaignFromDisk().read(file)!);
+    const c = compile(spec);
+    // Planned while they wait (the game settles it at once, so the signpost stands), then let out.
+    const fork = c.nodeNames.indexOf("fork"), home = c.nodeNames.indexOf("home");
+    const edge = level.edges.findIndex((e) => (e.a === fork && e.b === home) || (e.b === fork && e.a === home));
+    const planned: Input = { tick: 0, kind: "post", node: fork, edge };
+    const sim = new PathSim(level, 1);
+    sim.push(planned);
+    sim.settle();
+    while (!sim.finished) sim.step();
+    const replay = encodeReplay({ v: SIM_VERSION, seed: 1, ticks: sim.tick, inputs: [planned] });
+    const claimed = { saved: sim.stats.saved, score: score3(level, sim.stats, sim.tick, sim.skills).total, ticks: sim.tick };
+    const run = await h.call("POST", "/api/runs", { token: a.token, body: { levelKey: `c:${file}`, replay, claimed, simVersion: rules.simVersion, fingerprint: prepared.fingerprint } });
+    expect(run.status, run.text).toBe(200);
+    expect(run.json).toMatchObject({ passed: true, rank: 1 });
   });
 });

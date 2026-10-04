@@ -333,11 +333,7 @@ export class PathSim {
   step(): SimEvent[] {
     this.events = [];
     if (this.finished) return this.events;
-    if (this.inputs.length) {
-      const now = this.inputs.filter((i) => i.tick <= this.tick);
-      this.inputs = this.inputs.filter((i) => i.tick > this.tick);
-      for (const inp of now) this.apply(inp);
-    }
+    this.applyDue();
     // At the start, say where the light already shines (the renderer draws its beams).
     if (this.tick === 0 && this.litPoint.includes(1)) this.emitLight();
     this.spawn();
@@ -353,6 +349,25 @@ export class PathSim {
     const allOut = this.stats.spawned === this.level.driftlings || this.nuked;
     if ((allOut && this.active === 0) || this.tick >= this.level.timeLimit) this.finished = true;
     return this.events;
+  }
+
+  /**
+   * Apply the inputs due by now without running the tick: the first thing a step does anyway.
+   * The game calls it while the Driftlings wait at the portal (tick 0, before the first step),
+   * so a signpost planted then stands at once; the step that follows finds them done, and the run
+   * plays out exactly as if they had waited for it. Returns what they did.
+   */
+  settle(): SimEvent[] {
+    this.events = [];
+    if (!this.finished) this.applyDue();
+    return this.events;
+  }
+
+  private applyDue() {
+    if (!this.inputs.length) return;
+    const now = this.inputs.filter((i) => i.tick <= this.tick);
+    this.inputs = this.inputs.filter((i) => i.tick > this.tick);
+    for (const inp of now) this.apply(inp);
   }
 
   snapshot(): Snapshot {

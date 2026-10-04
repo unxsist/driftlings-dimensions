@@ -31,29 +31,45 @@ export function tints(hexes: string[]): Color[] {
 
 // ─── Rabbits ─────────────────────────────────────────────────────────────────
 
+/** A visiting rabbit's rhythm: out of its burrow for a while, then down it for longer. */
+const STAY: [number, number] = [22, 38];
+const AWAY: [number, number] = [75, 150];
+
 /**
  * Rabbits: sit about their patch of meadow twitching their noses, hop to somewhere new now and
  * then, sit up to watch a Driftling go by, and bolt (a run of quick long hops) when one comes
  * close, settling down further off.
+ *
+ * With `visit` (it says what the camera sees now), they live in burrows instead and come out now
+ * and then, one at a time and well off the paths, somewhere in view: a rabbit pops up out of the
+ * ground, sits up and looks round, potters about its burrow for half a minute, hops home and
+ * ducks back down. The first comes out within the first quarter minute, then each about every two
+ * minutes (the island's own seeded rhythm).
  */
 export class Rabbits implements Life {
   private bunnies: {
     x: number; z: number; y: number; yaw: number; hx: number; hz: number;
     hop: number; dur: number; fx: number; fz: number; nx: number; nz: number; tx: number; tz: number; hops: number; fast: boolean;
     wait: number; alert: number; look: number; lookGoal: number; glance: number; flick: number; groom: number; s: number; seed: number;
+    /** Visiting: out of the burrow, how far up out of it (0 … 1), going back down, time left out, time till next out, peeking round. */
+    out: boolean; rise: number; sink: boolean; stay: number; away: number; peek: number;
   }[] = [];
 
-  constructor(private herd: Herd, private f: Field, homes: { x: number; z: number }[], colours: Color[]) {
+  constructor(private herd: Herd, private f: Field, homes: { x: number; z: number }[], colours: Color[], private visit?: () => Seen) {
     homes.forEach((h, i) => {
       const s = 0.95 + f.rnd() * 0.25;
       this.bunnies.push({ x: h.x, z: h.z, y: f.h(h.x, h.z), yaw: f.rnd() * TAU, hx: h.x, hz: h.z, hop: -1, dur: 0.3, fx: 0, fz: 0, nx: 0, nz: 0, tx: 0, tz: 0, hops: 0, fast: false,
-        wait: 1 + f.rnd() * 4, alert: 0, look: 0, lookGoal: 0, glance: 0, flick: 0, groom: 0, s, seed: f.rnd() * 100 });
+        wait: 1 + f.rnd() * 4, alert: 0, look: 0, lookGoal: 0, glance: 0, flick: 0, groom: 0, s, seed: f.rnd() * 100,
+        out: !visit, rise: 1, sink: false, stay: 0, away: i === 0 ? 7 + f.rnd() * 8 : 50 + i * 40 + f.rnd() * 30, peek: 0 });
       herd.tint(i, colours[i % colours.length]!);
-      this.write(i, 0);
+      if (visit) herd.hide(i);
+      else this.write(i, 0);
     });
   }
 
   settle(seen: Seen) {
+    // (Visitors are in their burrows: they come out when it's their time.)
+    if (this.visit) return;
     this.bunnies.forEach((b, i) => {
       if (!misplaced(this.f, seen, i, b.x, b.y, b.z)) return;
       const p = this.f.inView(seen, 2.0) ?? (crowded(this.f, b.x, b.z) ? this.f.anywhere(2.0) : null);
@@ -94,12 +110,39 @@ export class Rabbits implements Life {
     b.yaw = Math.atan2(dx, dz);
   }
 
+  /** A visitor's turn to come out: up out of the ground somewhere in view, off the paths. False if there's nowhere. */
+  private emerge(b: Rabbits["bunnies"][number]): boolean {
+    const p = this.f.inView(this.visit!(), 2.5, 200);
+    if (!p) return false;
+    b.x = b.hx = p.x;
+    b.z = b.hz = p.z;
+    b.y = this.f.h(p.x, p.z);
+    b.yaw = this.f.rnd() * TAU;
+    b.out = true;
+    b.rise = 0;
+    b.sink = false;
+    b.hop = -1;
+    b.hops = 0;
+    b.stay = STAY[0] + this.f.rnd() * (STAY[1] - STAY[0]);
+    b.wait = 3 + this.f.rnd() * 2;
+    b.peek = 2.6;
+    return true;
+  }
+
   update(t: number, dt: number) {
     const f = this.f;
     this.bunnies.forEach((b, i) => {
+      if (!b.out) {
+        if ((b.away -= dt) > 0) return;
+        // (No room in view just now: look again in a second.)
+        if (!this.emerge(b)) {
+          b.away = 1;
+          return;
+        }
+      }
       f.threat(b.x, b.y, b.z, threat);
       // Bolt from a Driftling that comes close (and away from places that want room).
-      if (threat.d < 1.9 && !(b.hop >= 0 && b.fast)) {
+      if (threat.d < 1.9 && !(b.hop >= 0 && b.fast) && !b.sink) {
         const ax = b.x - threat.x, az = b.z - threat.z, ad = Math.hypot(ax, az) || 1;
         for (const turnBy of [0, 0.6, -0.6, 1.2, -1.2, 2]) {
           const c = Math.cos(turnBy), s = Math.sin(turnBy);
@@ -109,11 +152,14 @@ export class Rabbits implements Life {
             this.plan(b, tx, tz, true);
             b.hx = tx;
             b.hz = tz;
+            // A visitor runs for another burrow, and down it.
+            if (this.visit) b.stay = Math.min(b.stay, 0.5);
             break;
           }
         }
       }
-      b.alert = ease(b.alert, threat.d < 3.8 && b.hop < 0 ? 1 : 0, 3, dt);
+      b.alert = ease(b.alert, (threat.d < 3.8 || b.peek > 0) && b.hop < 0 ? 1 : 0, 3, dt);
+      b.peek = Math.max(0, b.peek - dt);
       if (b.hop >= 0) {
         b.hop += dt / b.dur;
         const u = Math.min(1, b.hop);
@@ -128,6 +174,10 @@ export class Rabbits implements Life {
             b.wait = (b.fast ? 3 : 2) + f.rnd() * 5;
           }
         }
+      } else if (this.visit && b.stay <= 0) {
+        // Time to go: hop home to the burrow, then down it.
+        if (!b.sink && Math.hypot(b.x - b.hx, b.z - b.hz) > 0.4 && b.stay > -6) this.plan(b, b.hx, b.hz, false);
+        else b.sink = true;
       } else {
         b.wait -= dt;
         if (b.wait <= 0) {
@@ -148,7 +198,18 @@ export class Rabbits implements Life {
         b.groom = Math.max(0, b.groom - dt);
         b.flick = Math.max(0, b.flick - dt * 3);
       }
-      const goal = b.alert > 0.3 ? clamp(angleTo(b.yaw, Math.atan2(threat.x - b.x, threat.z - b.z)), -1, 1) : b.lookGoal;
+      if (this.visit) {
+        b.stay -= dt;
+        b.rise = b.sink ? b.rise - dt / 0.4 : Math.min(1, b.rise + dt / 0.5);
+        if (b.sink && b.rise <= 0) {
+          b.out = false;
+          b.away = AWAY[0] + f.rnd() * (AWAY[1] - AWAY[0]);
+          this.herd.hide(i);
+          return;
+        }
+      }
+      // Looks at a Driftling nearby; peeks left and right just out of the burrow; else glances about.
+      const goal = b.alert > 0.3 && threat.d < 3.8 ? clamp(angleTo(b.yaw, Math.atan2(threat.x - b.x, threat.z - b.z)), -1, 1) : b.peek > 0 ? Math.sin(t * 2.4 + b.seed) * 0.9 : b.lookGoal;
       b.look = ease(b.look, goal, 5, dt);
       this.write(i, t);
     });
@@ -168,9 +229,11 @@ export class Rabbits implements Life {
     const sitUp = b.alert;
     const groom = b.groom > 0 ? Math.sin(Math.min(1, b.groom / 1.4) * Math.PI) : 0;
     const twitch = Math.sin(t * 21 + b.seed) * 0.035 * (1 - groom);
-    h.place(i, b.x, b.y, b.z, b.s, b.yaw, -0.42 * sitUp, 0);
+    // Coming up out of its burrow (or going down it): lower in the ground, a stretch as it pops up.
+    const r = b.rise, down = (1 - r) * 0.32 * b.s, pop = Math.sin(Math.PI * r) * 0.12;
+    h.place(i, b.x, b.y - down, b.z, b.s * (0.6 + 0.4 * r), b.yaw, -0.42 * sitUp, 0);
     h.pose(i, 0.38 * sitUp + 0.55 * groom + twitch, b.look * (1 - groom), 0, -0.15 * sitUp, Math.sin(t * 2 + b.seed) * 0.15, 0.1 * b.flick,
-      0.08 * Math.sin(t * 0.8 + b.seed) + 0.35 * b.flick * Math.sin(t * 30) - 0.1 * sitUp, 0.06 * sitUp - 0.08 * land + 0.012 * Math.sin(t * 2.6 + b.seed));
+      0.08 * Math.sin(t * 0.8 + b.seed) + 0.35 * b.flick * Math.sin(t * 30) - 0.1 * sitUp, 0.06 * sitUp - 0.08 * land + 0.012 * Math.sin(t * 2.6 + b.seed) + pop);
   }
 }
 

@@ -30,7 +30,7 @@ interface Frog { body: Object3D; sac: Object3D; base: number; period: number; ph
 interface Snail { o: Object3D; home: Vector3; r: number; speed: number; phase: number; dir: number; base: number }
 interface Moth { c: Vector3; r: number; y: number; speed: number; phase: number }
 
-const MOTHS = 4;
+const MOTHS = 2;
 const SPORES = 70;
 
 const seeded = (def: WorldDef) => {
@@ -56,13 +56,13 @@ export function planForestLife(def: WorldDef, pathDist: (x: number, z: number) =
     }
     return null;
   };
-  for (let k = plan.frogs.length; k < 3; k++) {
+  for (let k = plan.frogs.length; k < 2; k++) {
     const p = spot(1.6, 0.5);
     if (!p) continue;
     plan.frogs.push({ at: p.setY(p.y - 0.02), yaw: rnd() * Math.PI * 2, s: 1.7 + rnd() * 0.3 });
     plan.clearings.push({ x: p.x, z: p.z, r: 0.55, k: 0.25 });
   }
-  const n = settings().graphics.preset === "low" ? 2 : 3;
+  const n = settings().graphics.preset === "low" ? 1 : 2;
   for (let k = 0; k < n; k++) {
     const r = 0.5 + rnd() * 0.3;
     const p = spot(2.2, r + 0.4);

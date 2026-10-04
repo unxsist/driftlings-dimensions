@@ -272,8 +272,11 @@ export async function dressIsland(shell: Shell, def: WorldDef, o: DressOptions) 
   // cliffs too, where no homestead hangs its own curtains there.
   const hanging = new HangingLife(terrain.latest, def, theme, { rimIvy: !homestead });
   root.add(hanging.group);
-  const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 14 : 0 }, (_, i) => {
-    const sp = flowerSpots[(i * 97) % Math.max(1, flowerSpots.length)]?.p ?? center;
+  // A few butterflies, round flowers away from the paths (the edges, not over the Driftlings' way).
+  const quiet = flowerSpots.filter((s) => pathDist(s.p.x, s.p.z) > 3);
+  const blooms = quiet.length >= 5 ? quiet : flowerSpots;
+  const butterflies = await Butterflies.create(Array.from({ length: theme.butterflies ? 4 : 0 }, (_, i) => {
+    const sp = blooms[(i * 97) % Math.max(1, blooms.length)]?.p ?? center;
     return sp.clone().setY(sp.y + 1.1);
   }));
   root.add(butterflies.group);

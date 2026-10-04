@@ -73,6 +73,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   private seedOpt: number;
   private wantIntro: boolean;
   private onFinish: AttachOptions["onFinish"];
+  private onStart: AttachOptions["onStart"];
   private onResults: AttachOptions["onResults"];
   private onExit: AttachOptions["onExit"];
 
@@ -137,6 +138,7 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
     this.seedOpt = o.seed ?? 1;
     this.wantIntro = o.intro ?? true;
     this.onFinish = o.onFinish;
+    this.onStart = o.onStart;
     this.onResults = o.onResults;
     this.onExit = o.onExit;
     this.cards = new Cards(this);
@@ -268,6 +270,8 @@ export class PlaySession implements AimHost, CardHost, HudSource, EventStage {
   /** (Re)start the level from the top. */
   start() {
     const { world, level, spec, hud } = this;
+    const was = this.sim ? { ticks: this.sim.tick, finished: this.sim.finished } : null;
+    this.onStart?.(was);
     this.seed = this.seedOpt;
     this.autoQueue = null;
     this.sim = this.newSim();

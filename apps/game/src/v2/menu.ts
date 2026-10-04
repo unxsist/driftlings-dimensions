@@ -21,12 +21,13 @@ import { warmUp } from "./gfx/warmUp";
 import { preload } from "./gfx/assets";
 import { worldModels } from "./world/themeDecor";
 import { themeOf } from "./world/theme";
-import { initNet } from "./net";
+import { initNet, startTelemetry } from "./net";
 import { MenuView, type ViewAngle } from "./menuView";
 import { onLocale, t } from "./i18n";
 
 // A sign-in link may come back here (#auth=…): finish it, and send any queued runs.
 void initNet();
+startTelemetry("menu");
 
 /**
  * The main menu: the title island, alive — driftlings stroll from the portal over the brook to the

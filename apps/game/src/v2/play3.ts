@@ -1,5 +1,5 @@
 import { Vector3 } from "three/webgpu";
-import type { Input, Skill } from "@driftlings/pathsim";
+import type { Input, PathSim, Skill } from "@driftlings/pathsim";
 import { parseSpec } from "@driftlings/levels3";
 import { createRenderer } from "./gfx/renderer";
 import { buildWorld } from "./world/world";
@@ -14,9 +14,11 @@ import { themeOf } from "./world/theme";
 import { PlayControls } from "./play/controls";
 import { PlaySession } from "./play/session";
 import { landmarksOf } from "./world/village";
-import type { AttachOptions, PlayMode } from "./play/types";
+import type { AttachOptions, PlayMode, RunResult } from "./play/types";
+import { levelStats } from "./play/stats";
+import { mountIntroBoard } from "./play/introBoard";
 import { fillRanking } from "./play/ranking";
-import { getLevel, initNet, recordPlay } from "./net";
+import { getLevel, initNet, recordPlay, startTelemetry } from "./net";
 import { cutaway } from "./gfx/cutaway";
 import { t } from "./i18n";
 
@@ -38,6 +40,7 @@ const levelIndex = (() => {
   return Math.max(0, names.findIndex((m) => m.includes(key.toLowerCase())));
 })();
 void initNet();
+startTelemetry("play");
 // ?ugc= plays a community island (fetched from the server); ?file= plays any level file (from
 // the level-graph page) as a community level; otherwise a campaign level.
 const ugc = q.get("ugc")?.toUpperCase().replace(/[^A-Z0-9]/g, "") || null;
@@ -117,18 +120,31 @@ if (intro && !q.has("zoom") && !settings().access.reduceMotion) {
   }, { once: true });
 }
 const seed = q.get("seed") ? Number(q.get("seed")) : 1;
-const toGalaxy = () => (location.href = "/galaxy.html");
-const toCommunity = () => (location.href = ugc ? `/community.html?open=${ugc}` : "/community.html");
+// Play statistics for the level (started, again, finished, left mid-run), when the player shares them.
+let liveSim: () => PathSim | null = () => null;
+const stats = levelStats(rankKey, () => liveSim());
+const toGalaxy = () => {
+  stats.quit();
+  location.href = "/galaxy.html";
+};
+const toCommunity = () => {
+  stats.quit();
+  location.href = ugc ? `/community.html?open=${ugc}` : "/community.html";
+};
 // A community island counts a play once per finished run; the results card shows its ranking.
-const onFinish = (r: { passed: boolean; solved?: boolean }) => {
+const onFinish = (r: RunResult) => {
   if (ugc && !r.solved) void recordPlay(ugc, r.passed).catch(() => {});
+  stats.onFinish(r);
 };
 const onResults: AttachOptions["onResults"] = (slot, r) => {
   if (rankKey) fillRanking(slot, r, rankKey);
 };
 const attach = (o: Partial<Pick<AttachOptions, "mode" | "intro" | "seed" | "driftlings" | "onExit" | "onFinish">> = {}) =>
-  PlaySession.attach({ world, gen, level: fileName, fieldBytes, mode, controls, seed, intro, onExit: ugc ? toCommunity : toGalaxy, onFinish, onResults, ...o, driftlings: o.driftlings ?? SimDriftlings.create(modelUrl) });
+  PlaySession.attach({ world, gen, level: fileName, fieldBytes, mode, controls, seed, intro, onExit: ugc ? toCommunity : toGalaxy, onFinish, onStart: stats.onStart, onResults, ...o, driftlings: o.driftlings ?? SimDriftlings.create(modelUrl) });
+// The level's leaderboard on its intro card (it finds the card itself).
+if (rankKey && intro) mountIntroBoard(rankKey);
 let session = await attach({ driftlings: driftlingsP });
+liveSim = () => session.sim;
 
 // ─── Debug handle (scripts/*.mjs) ───────────────────────────────────────────
 const s = () => session.debug;

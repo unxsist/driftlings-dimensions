@@ -21,7 +21,7 @@
       "pipelines": 323
     },
     {
-      "t": 9.2,
+      "t": 9.1,
       "shot": "02-prologue-open.jpg",
       "note": "the first lesson opens",
       "url": "/play.html?prologue",
@@ -38,7 +38,7 @@
       "pipelines": 172
     },
     {
-      "t": 10.6,
+      "t": 10.5,
       "shot": "03-prologue-looked.jpg",
       "note": "dragged to look around",
       "url": "/play.html?prologue",
@@ -72,7 +72,7 @@
       "pipelines": 172
     },
     {
-      "t": 12.9,
+      "t": 12.8,
       "shot": "05-prologue-portal.jpg",
       "note": "the coach points at the portal",
       "url": "/play.html?prologue",
@@ -89,7 +89,7 @@
       "pipelines": 172
     },
     {
-      "t": 13.9,
+      "t": 13.8,
       "shot": "06-prologue-home.jpg",
       "note": "the coach points at the home",
       "url": "/play.html?prologue",
@@ -157,7 +157,7 @@
       "pipelines": 172
     },
     {
-      "t": 26.1,
+      "t": 26,
       "shot": "10-prologue-planted.jpg",
       "note": "the signpost is planted",
       "url": "/play.html?prologue",
@@ -174,7 +174,7 @@
       "pipelines": 172
     },
     {
-      "t": 32.7,
+      "t": 32.6,
       "shot": "11-prologue-guide.jpg",
       "note": "held again: let the guide go",
       "url": "/play.html?prologue",
@@ -191,7 +191,7 @@
       "pipelines": 172
     },
     {
-      "t": 34.5,
+      "t": 34.4,
       "shot": "12-prologue-homeward.jpg",
       "note": "the guide follows the others home",
       "url": "/play.html?prologue",
@@ -208,7 +208,7 @@
       "pipelines": 172
     },
     {
-      "t": 47.7,
+      "t": 47.6,
       "shot": "13-prologue-done.jpg",
       "note": "home: the celebration",
       "url": "/play.html?prologue",
@@ -225,7 +225,7 @@
       "pipelines": 172
     },
     {
-      "t": 53,
+      "t": 54,
       "shot": "14-intro-card.jpg",
       "note": "level 1's intro card",
       "url": "/play.html?level=1",
@@ -242,7 +242,7 @@
       "pipelines": 337
     },
     {
-      "t": 54.1,
+      "t": 55,
       "shot": "15-go+1s.jpg",
       "note": "1 s after Let's go",
       "url": "/play.html?level=1",
@@ -259,7 +259,7 @@
       "pipelines": 337
     },
     {
-      "t": 57,
+      "t": 58,
       "shot": "16-go+4s.jpg",
       "note": "4 s after",
       "url": "/play.html?level=1",
@@ -276,7 +276,7 @@
       "pipelines": 337
     },
     {
-      "t": 61.1,
+      "t": 62,
       "shot": "17-go+8s.jpg",
       "note": "8 s after",
       "url": "/play.html?level=1",
@@ -293,7 +293,7 @@
       "pipelines": 337
     },
     {
-      "t": 68,
+      "t": 69,
       "shot": "18-waiting+15s.jpg",
       "note": "15 s after Let's go, nothing done: still waiting?",
       "url": "/play.html?level=1",
@@ -310,11 +310,11 @@
       "pipelines": 337
     },
     {
-      "t": 70.2,
+      "t": 71.1,
       "shot": "19-out+2s.jpg",
       "note": "2 s after letting them out, nothing done",
       "url": "/play.html?level=1",
-      "tick": 122,
+      "tick": 123,
       "spawned": 1,
       "saved": 0,
       "lost": 0,
@@ -327,7 +327,7 @@
       "pipelines": 337
     },
     {
-      "t": 74.2,
+      "t": 75.1,
       "shot": "20-out+6s.jpg",
       "note": "6 s after letting them out, nothing done",
       "url": "/play.html?level=1",
@@ -344,11 +344,11 @@
       "pipelines": 337
     },
     {
-      "t": 80.2,
+      "t": 81.1,
       "shot": "21-out+12s.jpg",
       "note": "12 s after letting them out, nothing done",
       "url": "/play.html?level=1",
-      "tick": 723,
+      "tick": 724,
       "spawned": 6,
       "saved": 0,
       "lost": 0,
@@ -361,11 +361,11 @@
       "pipelines": 337
     },
     {
-      "t": 88.1,
+      "t": 89.1,
       "shot": "22-out+20s.jpg",
       "note": "20 s after letting them out, nothing done",
       "url": "/play.html?level=1",
-      "tick": 1202,
+      "tick": 1203,
       "spawned": 8,
       "saved": 0,
       "lost": 0,
@@ -378,7 +378,7 @@
       "pipelines": 337
     },
     {
-      "t": 98.1,
+      "t": 99.1,
       "shot": "23-out+30s.jpg",
       "note": "30 s after letting them out, nothing done",
       "url": "/play.html?level=1",

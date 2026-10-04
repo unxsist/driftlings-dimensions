@@ -14,6 +14,8 @@ told it isn't a script, so the cards and the calm start show as they do for a pe
   moment the first Driftling met the fork (bottom: before it walked off the cliff, now the lesson
   holds still and asks for a signpost).
 - Also checked at 1280×720 and 820×1180, in Dutch and German, and with reduced motion.
+- Shot again after merging main (the intro card's leaderboard, play statistics through the
+  session's `onStart`): the board offline says it's out of reach, as it should without the API.
 
 ## What was built
 
@@ -122,9 +124,11 @@ What still gives pause, and is left:
 - **The stack over the shelf** (hint, How it works, the button and its line) covers the lower middle
   of the island while they wait. Clear of the paths in First Steps' new view, but other levels'
   opening views weren't checked one by one.
-- **The intro card is getting tall.** At 1180×820 in Dutch it already scrolls in its fold; the
-  leaderboard panel another track is adding will make it taller. The calm line was kept short and
-  sits in its own module (`ReadyStart.dressIntro`), so it's easy to move.
+- **The intro card is getting tall.** With main's leaderboard panel merged in, the card fits at
+  1440×900 ([14](after/14-intro-card.jpg)) but at 1180×820 it scrolls in its fold, the board just
+  under it ([14](after-tablet/14-intro-card.jpg)). The calm line was kept to two short lines and
+  sits in its own module (`ReadyStart.dressIntro`), as the board does (`play/introBoard.ts`), so
+  either is easy to move.
 - **The galaxy doesn't lead to the lesson.** Only Play does; someone who opens the galaxy first and
   picks First Steps skips it (they can still find it in Settings or How it works).
 - **No slower playback for levels 1 and 2.** The calm start and pause-and-plan do that job, and a

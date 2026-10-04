@@ -4,7 +4,7 @@
   "errors": [],
   "log": [
     {
-      "t": 5.3,
+      "t": 5.4,
       "shot": "01-menu.jpg",
       "note": "the main menu, first launch",
       "url": "/",
@@ -21,7 +21,7 @@
       "pipelines": 323
     },
     {
-      "t": 9,
+      "t": 9.2,
       "shot": "02-prologue-open.jpg",
       "note": "the first lesson opens",
       "url": "/play.html?prologue",
@@ -38,7 +38,7 @@
       "pipelines": 172
     },
     {
-      "t": 10.3,
+      "t": 10.4,
       "shot": "03-prologue-looked.jpg",
       "note": "dragged to look around",
       "url": "/play.html?prologue",
@@ -55,7 +55,7 @@
       "pipelines": 172
     },
     {
-      "t": 11.5,
+      "t": 11.7,
       "shot": "04-prologue-zoomed.jpg",
       "note": "scrolled to zoom",
       "url": "/play.html?prologue",
@@ -72,7 +72,7 @@
       "pipelines": 172
     },
     {
-      "t": 12.5,
+      "t": 12.7,
       "shot": "05-prologue-portal.jpg",
       "note": "the coach points at the portal",
       "url": "/play.html?prologue",
@@ -89,7 +89,7 @@
       "pipelines": 172
     },
     {
-      "t": 13.4,
+      "t": 13.7,
       "shot": "06-prologue-home.jpg",
       "note": "the coach points at the home",
       "url": "/play.html?prologue",
@@ -106,7 +106,7 @@
       "pipelines": 172
     },
     {
-      "t": 14.2,
+      "t": 14.5,
       "shot": "07-prologue-letout.jpg",
       "note": "asked to let one out",
       "url": "/play.html?prologue",
@@ -123,7 +123,7 @@
       "pipelines": 172
     },
     {
-      "t": 17.3,
+      "t": 17.5,
       "shot": "08-prologue-walking.jpg",
       "note": "the Driftling walks out",
       "url": "/play.html?prologue",
@@ -140,7 +140,7 @@
       "pipelines": 172
     },
     {
-      "t": 24.1,
+      "t": 24.3,
       "shot": "09-prologue-fork.jpg",
       "note": "paused at the fork: plant a signpost",
       "url": "/play.html?prologue",
@@ -157,7 +157,7 @@
       "pipelines": 172
     },
     {
-      "t": 26,
+      "t": 26.2,
       "shot": "10-prologue-planted.jpg",
       "note": "the signpost is planted",
       "url": "/play.html?prologue",
@@ -174,7 +174,7 @@
       "pipelines": 172
     },
     {
-      "t": 32.6,
+      "t": 32.8,
       "shot": "11-prologue-guide.jpg",
       "note": "held again: let the guide go",
       "url": "/play.html?prologue",
@@ -191,11 +191,11 @@
       "pipelines": 172
     },
     {
-      "t": 34.7,
+      "t": 35,
       "shot": "12-prologue-homeward.jpg",
       "note": "the guide follows the others home",
       "url": "/play.html?prologue",
-      "tick": 770,
+      "tick": 771,
       "spawned": 2,
       "saved": 0,
       "lost": 0,
@@ -208,7 +208,7 @@
       "pipelines": 172
     },
     {
-      "t": 48,
+      "t": 48.3,
       "shot": "13-prologue-done.jpg",
       "note": "home: the celebration",
       "url": "/play.html?prologue",
@@ -225,7 +225,7 @@
       "pipelines": 172
     },
     {
-      "t": 53.3,
+      "t": 54.1,
       "shot": "14-intro-card.jpg",
       "note": "level 1's intro card",
       "url": "/play.html?level=1",
@@ -242,7 +242,7 @@
       "pipelines": 337
     },
     {
-      "t": 54.4,
+      "t": 55.2,
       "shot": "15-go+1s.jpg",
       "note": "1 s after Let's go",
       "url": "/play.html?level=1",
@@ -259,7 +259,7 @@
       "pipelines": 337
     },
     {
-      "t": 57.4,
+      "t": 58.2,
       "shot": "16-go+4s.jpg",
       "note": "4 s after",
       "url": "/play.html?level=1",
@@ -276,7 +276,7 @@
       "pipelines": 337
     },
     {
-      "t": 61.4,
+      "t": 62.2,
       "shot": "17-go+8s.jpg",
       "note": "8 s after",
       "url": "/play.html?level=1",
@@ -293,7 +293,7 @@
       "pipelines": 337
     },
     {
-      "t": 68.4,
+      "t": 69.2,
       "shot": "18-waiting+15s.jpg",
       "note": "15 s after Let's go, nothing done: still waiting?",
       "url": "/play.html?level=1",
@@ -310,7 +310,7 @@
       "pipelines": 337
     },
     {
-      "t": 70.5,
+      "t": 71.3,
       "shot": "19-out+2s.jpg",
       "note": "2 s after letting them out, nothing done",
       "url": "/play.html?level=1",
@@ -327,11 +327,11 @@
       "pipelines": 337
     },
     {
-      "t": 74.5,
+      "t": 75.2,
       "shot": "20-out+6s.jpg",
       "note": "6 s after letting them out, nothing done",
       "url": "/play.html?level=1",
-      "tick": 364,
+      "tick": 362,
       "spawned": 3,
       "saved": 0,
       "lost": 0,
@@ -344,11 +344,11 @@
       "pipelines": 337
     },
     {
-      "t": 80.5,
+      "t": 81.2,
       "shot": "21-out+12s.jpg",
       "note": "12 s after letting them out, nothing done",
       "url": "/play.html?level=1",
-      "tick": 725,
+      "tick": 723,
       "spawned": 6,
       "saved": 0,
       "lost": 0,
@@ -361,7 +361,7 @@
       "pipelines": 337
     },
     {
-      "t": 88.5,
+      "t": 89.3,
       "shot": "22-out+20s.jpg",
       "note": "20 s after letting them out, nothing done",
       "url": "/play.html?level=1",
@@ -378,11 +378,11 @@
       "pipelines": 337
     },
     {
-      "t": 98.5,
+      "t": 99.2,
       "shot": "23-out+30s.jpg",
       "note": "30 s after letting them out, nothing done",
       "url": "/play.html?level=1",
-      "tick": 1805,
+      "tick": 1803,
       "spawned": 8,
       "saved": 0,
       "lost": 4,
@@ -396,8 +396,8 @@
     },
     {
       "firstLoss": {
-        "tick": 1805,
-        "secs": 30.083333333333332
+        "tick": 1803,
+        "secs": 30.05
       }
     },
     {

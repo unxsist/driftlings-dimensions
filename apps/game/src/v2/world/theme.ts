@@ -40,8 +40,28 @@ export interface Theme {
   hemiK: number;
   sunColor?: string;
   sunK: number;
-  /** Night worlds get stars and a moon. */
+  /** Night worlds get stars and a moon, and are lit by the moon. */
   night: boolean;
+  /** Night worlds: how high the moonlight comes from (radians over the horizon; 0.8 unset). */
+  moonEl?: number;
+  /**
+   * The world's own bloom: a share of the player's bloom strength (1 unset) and the threshold
+   * (0.85 unset). A night world's lights stand out against the dark; less bloom keeps them crisp.
+   */
+  bloom?: { strength: number; threshold: number };
+  /**
+   * How brightly the kits glow: the living felt's vglow (2.4 unset) and vsoft (0.5 unset)
+   * (world/kitLife.ts), and a share of the older parts' painted caps and gills (1 unset; world/kits.ts).
+   */
+  kitGlow?: { glow: number; soft: number; caps: number };
+  /** How far the kits' felt colours go toward a moonlit lilac-grey (0 … 1; 0 unset): a night world's. */
+  moonlit?: number;
+  /**
+   * How many of the level's trees stand full height as the island's heroes; the rest grow to
+   * `understory` of their height round them (unset: every tree full height).
+   */
+  heroes?: number;
+  understory?: number;
   colors: Record<keyof typeof palette, string>;
   stoneMoss: number;
   /** What stands where the level's trees go. */
@@ -135,18 +155,22 @@ export const THEMES: Record<ThemeId, Theme> = {
     stoneMoss: 0.35, trees: "ruin", rockTint: "#f4ecdc", mushroomGlow: 0,
     butterflies: true, fireflies: [40, 0.5], motes: [1, 0.85, 0.9], haze: 0.2, grassGlow: 0, grassK: 0.85,
   },
+  // A cosy moonlit forest: lit from a high silver moon, a deep blue-violet sky with a lilac rim,
+  // moss under the moon, pale moonlit paths; glow is the accent (lanterns, a few glowcaps).
   mushroom: {
     id: "mushroom", tod: 0.04,
-    sky: { dusk: { zen: "#0a0630", mid: "#2a1270", hor: "#7a2a90" }, day: { zen: "#140a40", mid: "#3a1a80", hor: "#9a3aa0" }, below: "#10143a" },
-    hemi: ["#8f9aff", "#1a1438"], hemiK: 1.4, sunColor: "#aebfff", sunK: 2.2, night: true,
+    sky: { dusk: { zen: "#161c5a", mid: "#36378c", hor: "#8a6cbc" }, day: { zen: "#1c2468", mid: "#4a3f98", hor: "#a07ac4" }, below: "#232a66" },
+    hemi: ["#b4b0f4", "#4c4280"], hemiK: 2.8, sunColor: "#d6d2ff", sunK: 4.6, night: true, moonEl: 0.85,
     colors: {
-      grassA: "#1f4f4a", grassB: "#2f6f60", grassC: "#163a38", soilA: "#2a2440", soilB: "#3b3258", stoneA: "#2a2d52", stoneB: "#3f4270",
-      mossA: "#1f6f60", mossB: "#34a890", sandA: "#3f3a60", sandB: "#5a5280",
-      bladeRootA: "#0a2224", bladeRootB: "#10302f", bladeTipA: "#2a8a78", bladeTipB: "#48c8a8", bladeDry: "#ff4fd0", bladeGlow: "#30f0e0",
-      waterDeep: "#1a2a6e", waterShallow: "#3a8fd8", cloudLit: "#3a3f8a", cloudBright: "#6a70c0", cloudShade: "#141a44", fog: "#2a1a5a",
+      grassA: "#265840", grassB: "#367050", grassC: "#1e4636", soilA: "#3e3458", soilB: "#54487a", stoneA: "#4a4c7e", stoneB: "#6a6a9c",
+      mossA: "#2f6e4c", mossB: "#4a9066", sandA: "#ac98bc", sandB: "#c8b6d2",
+      bladeRootA: "#123224", bladeRootB: "#1a422c", bladeTipA: "#2e7650", bladeTipB: "#509a6c", bladeDry: "#b4a0e0", bladeGlow: "#8ce8c8",
+      waterDeep: "#24357e", waterShallow: "#4a9ae0", cloudLit: "#5c54b0", cloudBright: "#8c80d8", cloudShade: "#241e62", fog: "#40388e",
     },
-    stoneMoss: 0.7, trees: "mushroom", rockTint: "#5a6090", mushroomGlow: 3,
-    butterflies: false, fireflies: [320, 2.6], motes: [0.5, 1, 0.9], haze: 0.7, grassGlow: 0.22, grassK: 0.6,
+    stoneMoss: 0.7, trees: "mushroom", rockTint: "#7a80b4", mushroomGlow: 0.9,
+    butterflies: false, fireflies: [100, 1.1], motes: [0.7, 0.75, 0.95], haze: 0.55, grassGlow: 0.04, grassK: 0.6,
+    pathDirt: 0.85, cliffStone: 0.5,
+    bloom: { strength: 0.85, threshold: 1.0 }, kitGlow: { glow: 1.2, soft: 0.18, caps: 0.3 }, moonlit: 0.4, heroes: 2, understory: 0.68,
   },
   cove: COVE,
 };

@@ -196,8 +196,8 @@ export async function buildCritters(o: CritterOptions): Promise<Critters | null>
       add("hedgehog", hogs.length, (h) => new Walkers(h, f, hogs, tints(["#9a6450", "#7a5a70"]), HEDGEHOG));
       if (F.roosts.length) add("bat", many(6), (h, at) => new Bats(h, at, many(6), f, F.roosts, tints(["#ffffff"])));
       const capped = F.caps.flatMap((c) => [0, 1, 2].map((j) => ({ x: c.x + Math.cos(j * 2.1 + c.x) * c.r * 0.55, y: c.under - 0.02, z: c.z + Math.sin(j * 2.1 + c.x) * c.r * 0.55 })));
-      const worms = glowSpots(f, many(16), capped);
-      add("glowworm", worms.length, (h, at) => new Glowworms(h, at, worms, f, tints(["#5ff0ff", "#34e0cf", "#ff8cd0", "#b48cff"])));
+      const worms = glowSpots(f, many(6), capped);
+      add("glowworm", worms.length, (h, at) => new Glowworms(h, at, worms, f, tints(["#8ce8d8", "#b4a0ff"])));
       break;
     }
     case "cove": {

@@ -67,9 +67,14 @@ export async function buildShell(o: ShellOptions) {
   const sky = makeSky(sunDir);
   sky.below.value.set(theme.sky.below);
   scene.add(sky.mesh);
+  /**
+   * Where the moon hangs: where the level's light comes from (the sun's way round, which lights
+   * the island from the camera's side), a quarter of the way up the sky.
+   */
+  const moonDir = new Vector3(Math.sin(sunAz), 0.45, Math.cos(sunAz)).normalize();
   /** Stars and the moon, in the night worlds. */
   let night: Group | null = null;
-  if (theme.night) scene.add((night = nightSky(sunDir)));
+  if (theme.night) scene.add((night = nightSky(moonDir)));
   {
     const envScene = new Scene();
     envScene.add(makeSky(sunDir).mesh);
@@ -142,7 +147,15 @@ export async function buildShell(o: ShellOptions) {
   function setTimeOfDay(t: number) {
     tod = t;
     const el = -0.06 + t * 0.9;
-    const d = new Vector3(Math.sin(sunAz) * Math.cos(el), Math.sin(el), Math.cos(sunAz) * Math.cos(el)).normalize();
+    let d = new Vector3(Math.sin(sunAz) * Math.cos(el), Math.sin(el), Math.cos(sunAz) * Math.cos(el)).normalize();
+    // A night world is lit by its moon, high up from where the moon hangs (not by a sun under the
+    // horizon), so the island's tops, its paths and the Driftlings catch the light; the sky shows
+    // no sun halo.
+    if (theme.night) {
+      const me = theme.moonEl ?? 0.8;
+      d = new Vector3(Math.sin(sunAz) * Math.cos(me), Math.sin(me), Math.cos(sunAz) * Math.cos(me));
+    }
+    sky.sunGlow.value = theme.night ? 0 : 1;
     sunDir.copy(d);
     sky.sun.value.copy(d);
     sun.position.copy(center).addScaledVector(d, 60);
@@ -155,8 +168,12 @@ export async function buildShell(o: ShellOptions) {
     sun.color.setHSL(0.07 + 0.03 * k, 0.9 - 0.3 * Math.max(0, t - 0.5), 0.6 + 0.15 * k);
     if (theme.sunColor) sun.color.set(theme.sunColor);
     hemi.intensity = (0.35 + 0.45 * k) * theme.hemiK;
-    hemi.color.lerpColors(new Color("#8a7ab8"), new Color(theme.hemi[0]), k);
+    // (At night the sky light is the world's own moonlit one, not the dusk's grey-violet.)
+    hemi.color.lerpColors(new Color(theme.night ? theme.hemi[0] : "#8a7ab8"), new Color(theme.hemi[0]), k);
     hemi.groundColor.set(theme.hemi[1]);
+    // The world's own bloom (a night world's lights stand out against the dark: less of it).
+    look.worldBloom.value = theme.bloom?.strength ?? 1;
+    look.bloomThreshold.value = theme.bloom?.threshold ?? 0.85;
     // Under an open sky the air and the cloud sea go to dusk with the light: violet-rose haze,
     // peach-lit cloud tops, plum shadows (the menu mockup's sky), instead of staying daytime-pale.
     if (!theme.night && theme.id !== "crystal") {
@@ -171,7 +188,7 @@ export async function buildShell(o: ShellOptions) {
       // Past mid-day, toward the world's clear noon sky (the main menu): blue sky, crisp clouds.
       const noon = theme.sky.noon, n = noon ? MathUtils.smoothstep(t, 0.55, 0.75) : 0;
       // A bright noon picture is all above the dusk bloom threshold: raise it, or it veils everything.
-      look.bloomThreshold.value = 0.85 + 0.6 * n;
+      look.bloomThreshold.value = (theme.bloom?.threshold ?? 0.85) + 0.6 * n;
       if (noon && n > 0) {
         sky.zenith.value.lerp(tmpA.set(noon.zen), n);
         sky.mid.value.lerp(tmpA.set(noon.mid), n);
@@ -202,7 +219,7 @@ export async function buildShell(o: ShellOptions) {
     sky.below.value.set(theme.sky.below);
     dayCols = { zen: new Color(theme.sky.day.zen), mid: new Color(theme.sky.day.mid), hor: new Color(theme.sky.day.hor) };
     duskCols = { zen: new Color(theme.sky.dusk.zen), mid: new Color(theme.sky.dusk.mid), hor: new Color(theme.sky.dusk.hor) };
-    if (theme.night && !night) scene.add((night = nightSky(sunDir)));
+    if (theme.night && !night) scene.add((night = nightSky(moonDir)));
     if (!theme.night && night) {
       disposeObject(night);
       night = null;

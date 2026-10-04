@@ -19,6 +19,8 @@ import { film } from "three/addons/tsl/display/FilmNode.js";
 export const look = {
   bloomStrength: uniform(0.75),
   bloomThreshold: uniform(0.85),
+  /** The world's own share of the bloom strength (theme.bloom; the player's setting is `bloomStrength`). */
+  worldBloom: uniform(1),
   tilt: uniform(1.0),
   tiltBand: uniform(0.13),
   focusY: uniform(0.5),
@@ -181,7 +183,7 @@ export class Post {
     const bloomIn = vec4(luminance(lit.rgb).lessThan(1e4).select(lit.rgb.min(vec3(32)), vec3(0)), 1);
     const glow = keep(bloom(bloomIn, 1, 0.85, 0.6));
     // Close up, bright sky fills the frame and heavy bloom would veil everything: ease it off.
-    glow.strength = look.bloomStrength.mul(float(1).sub(look.close.mul(0.7))) as never;
+    glow.strength = look.bloomStrength.mul(look.worldBloom).mul(float(1).sub(look.close.mul(0.7))) as never;
     glow.threshold = look.bloomThreshold.add(look.close.mul(0.2)) as never;
     const withBloom = convertToTexture(lit.add(glow));
 

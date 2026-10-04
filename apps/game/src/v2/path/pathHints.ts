@@ -186,6 +186,11 @@ export class PathHints {
     ease(this.route.opacity as never, mode === "full" ? 0.85 : 0.62);
     ease(this.network.opacity as never, mode === "full" ? 0.28 : 0);
     ease(this.ways.opacity as never, preview >= 0 ? (armed ? 0.95 : 0.7) : 0);
+    // Nothing drawn where nothing shows: subtle hints leave the running stitch out, and with no
+    // junction pointed at there are no ways to trace (each was still a draw, at no opacity).
+    // (Their shaders are warmed up with the rest, so they come back without a hitch.)
+    this.network.mesh.visible = (this.network.opacity.value as number) > 0.004;
+    this.ways.mesh.visible = (this.ways.opacity.value as number) > 0.004;
     // The crowd's route: worked out again now and then (signposts, links opened, the tide).
     if (sim.tick - this.lastTick >= 15 || sim.tick < this.lastTick || this.builtMode !== mode) {
       this.lastTick = sim.tick;

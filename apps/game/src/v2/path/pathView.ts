@@ -53,7 +53,7 @@ export class PathView implements ActorView {
       x: new Int32Array(n), y: new Int32Array(n), z: new Int32Array(n),
       heading: new Int16Array(n), face: new Int16Array(n),
       state: new Uint8Array(n), flags: new Uint8Array(n), fuse: new Int16Array(n).fill(-1), count: new Int16Array(n), timer: new Int32Array(n),
-      speed: new Uint8Array(n), pause: new Int16Array(n), fallStart: new Int32Array(n), fear: new Uint8Array(n), ground: new Uint8Array(n),
+      speed: new Uint8Array(n), pause: new Int16Array(n), fallStart: new Int32Array(n), fear: new Uint8Array(n), ground: new Uint8Array(n), water: new Float32Array(n).fill(NaN),
     };
     this.sway = new Float32Array(n);
     // Nodes where a deadly drop begins (as far as an umbrella-less walker is concerned).
@@ -97,7 +97,7 @@ export class PathView implements ActorView {
       const x = p[0] + Math.round(Math.cos(a) * this.sway[i]! * Q);
       let y = p[1];
       const z = p[2] - Math.round(Math.sin(a) * this.sway[i]! * Q);
-      let state: number = S2.WALK, flags = 0, count = 0, timer = 0, fallStart = y, wantX = 0, wantZ = 0;
+      let state: number = S2.WALK, flags = 0, count = 0, timer = 0, fallStart = y, wantX = 0, wantZ = 0, water = NaN;
       if (L.flags[i]! & FLAG_FLOATER) flags |= F2;
       if (L.flags[i]! & FLAG_CLIMBER) flags |= C2;
       if (L.flags[i]! & FLAG_LANTERN) flags |= LN2;
@@ -179,6 +179,7 @@ export class PathView implements ActorView {
           if (b >= 0) {
             const w = waterLevel(this.water[b]!, P.tick) * Q;
             y = st === LState.PADDLE ? Math.max(y, Math.round(w + 0.05 * Q)) : Math.max(y, Math.round(w - 0.2 * Q));
+            water = w / Q;
           }
           break;
         }
@@ -206,6 +207,7 @@ export class PathView implements ActorView {
       }
       V.fear[i] = fear;
       V.ground![i] = footingOf(st, E.kind);
+      V.water![i] = water;
     }
   }
 

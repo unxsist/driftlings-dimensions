@@ -11,6 +11,8 @@ import { OutfitCrowd, worldOf } from "./outfits";
 import { Gear, type GearSet } from "./gear";
 import { settings } from "../ui/settings";
 import { Footing, Footings, type Fit } from "./footing";
+import { ContactShadows } from "./contactShadows";
+import { Ripples } from "./ripples";
 
 interface Actor {
   root: Group;
@@ -87,6 +89,10 @@ export class SimDriftlings {
   readonly footing = new Footings();
   /** A touch bigger when the camera is far out, so they stay easy to spot (set each frame). */
   zoomScale = 1;
+  /** The soft shade under each one (actors/contactShadows.ts). */
+  readonly shadows = new ContactShadows(160);
+  /** Rings on the water round those in it (actors/ripples.ts). */
+  readonly ripples = new Ripples(64);
 
   static async create(modelUrl: string): Promise<SimDriftlings> {
     const s = new SimDriftlings();
@@ -134,7 +140,7 @@ export class SimDriftlings {
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.visible = false;
     this.ring.renderOrder = 6;
-    this.group.add(this.ring);
+    this.group.add(this.ring, this.shadows.mesh, this.ripples.mesh);
   }
 
   /** Make the actors for this many driftlings now (cloning one mid-game stutters). */
@@ -378,6 +384,8 @@ export class SimDriftlings {
     const L = sim.lem;
     const q = new Quaternion();
     this.outfits?.update(worldOf(this.group), now, this.still);
+    this.shadows.begin();
+    this.ripples.begin(this.still);
     for (let i = 0; i < sim.stats.spawned; i++) {
       const a = this.actor(i);
       const s = L.state[i]! as LState;
@@ -505,7 +513,18 @@ export class SimDriftlings {
       a.root.scale.set(size / Math.sqrt(a.squash), size * a.squash, size / Math.sqrt(a.squash));
       a.mixer.update(dt);
       this.gear.pose(a.gear, a.root, s, now, i, this.still, this.eye);
+      // In the water: rings where it meets the body.
+      const water = L.water?.[i] ?? NaN;
+      if (!Number.isNaN(water)) this.ripples.put(i, a.pos.x, water, a.pos.z);
+      // A pool of shade under it: at its feet on the ground, or on the ground below it in the air.
+      else if (s !== LState.EXITING && a.scale > 0.3) {
+        const onFoot = L.ground?.[i] !== Footing.AIR && L.ground?.[i] !== Footing.SHAFT;
+        const below = onFoot ? a.pos.y : this.footing.probe?.floor(a.pos.x, a.pos.y, a.pos.z, 0.1, 7) ?? null;
+        if (below !== null) this.shadows.put(a.pos.x, below, a.pos.z, a.pos.y - below, size);
+      }
     }
+    this.shadows.end();
+    this.ripples.end();
     const hp = this.hovered >= 0 ? this.positionOf(this.hovered) : null;
     this.ring.visible = !!hp;
     if (hp) {

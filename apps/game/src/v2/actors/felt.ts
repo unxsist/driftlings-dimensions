@@ -19,6 +19,7 @@ export function feltMaterial(src: Material & { color?: Color; vertexColors?: boo
   // Fuzzy rim: fibres standing proud of the silhouette glow softly.
   const ndv = dot(normalize(normalView), positionViewDirection).abs();
   const rim = pow(fade(1.0, 0.0, ndv), float(2.5));
-  m.emissiveNode = mix(tint, vec3(1, 0.93, 0.85), 0.35).mul(rim.mul(0.12));
+  // (Bright enough to lift a Driftling off busy grass and dark moss: it reads at any zoom.)
+  m.emissiveNode = mix(tint, vec3(1, 0.93, 0.85), 0.25).mul(rim.mul(0.2));
   return m;
 }

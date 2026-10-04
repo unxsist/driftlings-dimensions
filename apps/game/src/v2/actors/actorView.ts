@@ -56,6 +56,8 @@ export interface ActorArrays {
   fear: Uint8Array;
   /** How each one meets the world (`Footing` in actors/footing.ts): the air, the ground, a deck… */
   ground?: Uint8Array;
+  /** The water's height round each one that's in it (world units; NaN: not in water). */
+  water?: Float32Array;
 }
 
 export interface ActorView {

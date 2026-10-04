@@ -277,12 +277,13 @@
 @container (max-height: 700px) {
   .lh .card .board { padding-top: 16px; }
   .lh .card .board > .tiny { display: none; }
-  .lh .card .story { margin: 2px auto; line-height: 1.32; }
+  .lh .card .story { margin: 2px auto; font-size: 14px; line-height: 1.3; }
   .lh .card .goal { margin-top: 4px; }
-  .lh .card .new { margin-top: 6px; padding-top: 4px; }
+  .lh .card :is(.lhint, .calm-line) { margin-block: 2px; line-height: 1.3; }
+  .lh .card .new { margin-top: 4px; padding-top: 3px; }
   .lh .card .new .nh { margin-bottom: 0; }
-  .lh .card .new .nt { margin: 3px 0; }
-  .lh .card .new .nb, .lh .card .new .nb.dot.has-ic { width: 42px; height: 42px; }
+  .lh .card .new .nt { margin: 2px 0; line-height: 1.26; }
+  .lh .card .new .nb, .lh .card .new .nb.dot.has-ic { width: 40px; height: 40px; }
   .lh .card .stars .st { --s: 62px; }
   .lh .card .stars .st:nth-child(2) { --s: 80px; margin-bottom: 8px; }
 }

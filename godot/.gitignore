@@ -1,0 +1,6 @@
+.godot/
+.mono/
+bin/
+obj/
+data/
+*.tmp

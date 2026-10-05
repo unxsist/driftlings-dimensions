@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Level specs: JSON5, validate, compile, shape, tide, plan, teach, decor (packages/levels3). -->
+  <ItemGroup>
+    <ProjectReference Include="../Driftlings.Sim/Driftlings.Sim.csproj" />
+  </ItemGroup>
+</Project>

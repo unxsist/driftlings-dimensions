@@ -1,0 +1,146 @@
+; Driftlings: Dimensions, the Godot port's vertical slice (docs/engine-port/PLAN.md, Gate 2).
+config_version=5
+
+[application]
+
+config/name="Driftlings: Dimensions"
+config/description="A cozy 3D puzzle game, a love letter to Lemmings."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+config/icon="res://icon.png"
+
+[display]
+
+window/size/viewport_width=1440
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[dotnet]
+
+project/assembly_name="Driftlings"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+anti_aliasing/quality/screen_space_aa=2
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/defaults/default_clear_color=Color(0.97, 0.79, 0.64, 1)
+textures/vram_compression/import_etc2_astc=true
+
+[shader_globals]
+
+grass_a={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+grass_b={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+grass_c={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+soil_a={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+soil_b={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+stone_a={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+stone_b={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+moss_a={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+moss_b={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+sand_a={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+sand_b={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+blade_root_a={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+blade_root_b={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+blade_tip_a={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+blade_tip_b={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+blade_dry={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+water_deep={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+water_shallow={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+cloud_lit={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+cloud_bright={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+cloud_shade={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+fog={
+"type": "vec3",
+"value": Vector3(0.5, 0.5, 0.5)
+}
+stone_moss={
+"type": "float",
+"value": 0.85
+}
+path_dirt={
+"type": "float",
+"value": 1.0
+}
+cliff_stone={
+"type": "float",
+"value": 1.0
+}
+life_clock={
+"type": "float",
+"value": 0.0
+}
+wind={
+"type": "float",
+"value": 1.0
+}
+reduce_motion={
+"type": "float",
+"value": 0.0
+}

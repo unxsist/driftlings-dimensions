@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Driftlings.Tools;
+
+/**
+ * The capture director (PLAN §4.13), in its first form: waits `--frames` frames (90 unset), saves
+ * the viewport to `--shot`, prints the frame time it saw and quits. `--at <s>` waits for the sim
+ * to reach that second of play first (with `--speed 4` to get there sooner).
+ */
+public partial class Capture : Node
+{
+	int _frame;
+	int _frames;
+	int _over;
+	readonly List<double> _times = [];
+
+	public override void _Ready()
+	{
+		_frames = int.Parse(Main.Args.GetValueOrDefault("frames", "90"));
+	}
+
+	int _botStep;
+
+	/**
+	 * `--bot`: plays First Steps through the pointer, as a person would: lets them out, moves to
+	 * the fork (its arrows open), clicks the way home.
+	 */
+	void Bot(Main main)
+	{
+		var s = main.Session;
+		var level = s.Sim.Level;
+		var cam = main.Rig.Camera;
+		if (_botStep == 0 && _frame > 10)
+		{
+			s.LetOut();
+			_botStep = 1;
+		}
+		if (_botStep is 1 or 2 && s.JunctionView.Nodes.Count > 0)
+		{
+			var n = s.JunctionView.Nodes[0];
+			var home = -1;
+			for (var e = 0; e < level.Edges.Length; e++)
+			{
+				var E = level.Edges[e];
+				if ((E.A == n || E.B == n) && level.Nodes[E.A == n ? E.B : E.A].Exit) home = e;
+			}
+			if (home < 0 || s.JunctionView.ArrowAt(n, home) is not { } at) return;
+			var px = cam.UnprojectPosition(at);
+			Input.ParseInputEvent(new InputEventMouseMotion { Position = px, GlobalPosition = px });
+			Input.WarpMouse(px);
+			if (_botStep == 1)
+			{
+				_botStep = 2;
+				_wait = _frame + 6;
+				return;
+			}
+			if (_frame < _wait) return;
+			Input.ParseInputEvent(new InputEventMouseButton { Position = px, GlobalPosition = px, ButtonIndex = MouseButton.Left, Pressed = true });
+			Input.ParseInputEvent(new InputEventMouseButton { Position = px, GlobalPosition = px, ButtonIndex = MouseButton.Left, Pressed = false });
+			GD.Print($"[bot] clicked the arrow home at the fork ({px.X:0}, {px.Y:0})");
+			_botStep = 3;
+		}
+	}
+	int _wait;
+
+	public override void _Process(double delta)
+	{
+		_frame++;
+		if (Main.Args.ContainsKey("bot")) Bot(GetParent<Main>());
+		if (_frame > 5) _times.Add(delta);
+		if (!Main.Args.ContainsKey("shot") || _frame < _frames) return;
+		// `--at <seconds>`: wait for the sim to get there (play time, not frames).
+		var sim = GetParent<Main>().Session.Sim;
+		if (Main.Args.TryGetValue("at", out var at) && sim.Tick < float.Parse(at, System.Globalization.CultureInfo.InvariantCulture) * 60 && !sim.Finished) return;
+		// (A level that's over: a few frames for its results card to come up.)
+		if (sim.Finished && _over++ < 8) return;
+		var path = Main.Args["shot"];
+		var img = GetViewport().GetTexture().GetImage();
+		var err = path.EndsWith(".jpg") ? img.SaveJpg(path, 0.9f) : img.SavePng(path);
+		_times.Sort();
+		var med = _times.Count > 0 ? _times[_times.Count / 2] * 1000 : 0;
+		GD.Print($"[capture] {path} {img.GetWidth()}x{img.GetHeight()} ({err}); median frame {med:0.0} ms on {RenderingServer.GetVideoAdapterName()}");
+		GD.Print($"[capture] draws {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}, objects {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalObjectsInFrame)}, primitives {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}, video memory {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB");
+		GetTree().Quit();
+		// (A capture never waits on a slow shutdown: out after a few seconds whatever happens.)
+		new System.Threading.Thread(() =>
+		{
+			System.Threading.Thread.Sleep(5000);
+			System.Environment.Exit(0);
+		}) { IsBackground = true }.Start();
+	}
+}

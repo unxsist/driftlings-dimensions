@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The path sim (packages/pathsim). -->
+  <ItemGroup>
+    <ProjectReference Include="../Driftlings.Js/Driftlings.Js.csproj" />
+  </ItemGroup>
+</Project>

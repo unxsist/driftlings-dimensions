@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The density field, bake, brushes, surface-nets mesher and LRF bytes (packages/field). -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Driftlings.Js/Driftlings.Js.csproj" />
+  </ItemGroup>
+</Project>

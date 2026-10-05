@@ -1,0 +1,19 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Driftlings</RootNamespace>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Godot's generated code trips a few nullable checks; keep the rest strict. -->
+    <NoWarn>$(NoWarn);CS8618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The rules (rules/): the same sim, compiler and generator the server verifies runs with. -->
+    <ProjectReference Include="../rules/Driftlings.Sim/Driftlings.Sim.csproj" />
+    <ProjectReference Include="../rules/Driftlings.Levels/Driftlings.Levels.csproj" />
+    <ProjectReference Include="../rules/Driftlings.Levels.Gen/Driftlings.Levels.Gen.csproj" />
+    <ProjectReference Include="../rules/Driftlings.Field/Driftlings.Field.csproj" />
+  </ItemGroup>
+</Project>

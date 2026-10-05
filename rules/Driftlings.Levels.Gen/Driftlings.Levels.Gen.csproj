@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The island a level becomes: terrain maps, root, SDF scene and generate() (levels3 terrain.ts, root.ts). -->
+  <ItemGroup>
+    <ProjectReference Include="../Driftlings.Levels/Driftlings.Levels.csproj" />
+    <ProjectReference Include="../Driftlings.Field/Driftlings.Field.csproj" />
+  </ItemGroup>
+</Project>

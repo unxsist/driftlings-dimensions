@@ -11,7 +11,7 @@ import { MeshoptDecoder } from "meshoptimizer";
 
 const SRC = "apps/game/public/assets";
 const OUT = "godot/assets/models";
-const names = process.argv.slice(2).length ? process.argv.slice(2) : ["driftling", "meadow", "tree", "rocks", "flowers", "home", "portal", "clutter", "items", "tools", "butterfly", "farisles", "critters"];
+const names = process.argv.slice(2).length ? process.argv.slice(2) : ["driftling", "meadow", "tree", "rocks", "flowers", "home", "portal", "clutter", "items", "tools", "butterfly", "farisles", "critters", "bridge", "umbrella"];
 
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions([...KHRONOS_EXTENSIONS, EXTMeshoptCompression]).registerDependencies({ "meshopt.decoder": MeshoptDecoder });

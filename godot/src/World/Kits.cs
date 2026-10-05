@@ -41,6 +41,19 @@ public static class Kits
 		return parts;
 	}
 
+	/**
+	 * Free every loaded part (they're never in the scene tree, so nothing else would): when a level
+	 * closes. Godot objects left in static caches are torn down after the engine at exit, which
+	 * crashes the exported build.
+	 */
+	public static void Release()
+	{
+		foreach (var (_, parts) in Cache)
+			foreach (var (_, p) in parts)
+				if (GodotObject.IsInstanceValid(p)) p.Free();
+		Cache.Clear();
+	}
+
 	/** A fresh copy of a kit's part, or null if the kit hasn't one. */
 	public static Node3D? Part(string kit, string name) => Load(kit).TryGetValue(name, out var p) ? (Node3D)p.Duplicate() : null;
 

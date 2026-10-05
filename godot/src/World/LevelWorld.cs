@@ -13,6 +13,8 @@ namespace Driftlings.World;
 /** One terrain chunk's surface (the mesher's output): positions, normals, material weights. */
 public sealed class ChunkMesh
 {
+	/** Which chunk of the field (x + Cx·(z + Cz·y)). */
+	public int Index;
 	public float[] Positions = [];
 	public float[] Normals = [];
 	/** Per vertex: soil, stone, wood, sand. */
@@ -42,6 +44,9 @@ public sealed class LevelWorld
 	public float[] PathD = [];
 	public float RootRim, RootBottom, RootBand;
 	public List<ChunkMesh> Chunks = [];
+	/** The island as it stands in play (carved by diggers, bashers, bombs), and as baked. */
+	public DensityField Field = null!;
+	public byte[] Pristine = [];
 	/** Worn trails along every path on the ground (play3.ts `trails`). */
 	public readonly List<List<Vector3>> Trails = [];
 	/** Distance across the ground to the nearest trail point (world/nearest.ts). */
@@ -60,8 +65,10 @@ public sealed class LevelWorld
 		var meshes = Mesher.MeshField(field);
 		var tMesh = sw.ElapsedMilliseconds;
 		w.Timings = (tGen, tBake - tGen, tMesh - tBake);
-		foreach (var (_, m) in meshes)
-			if (m.Indices.Length > 0) w.Chunks.Add(new ChunkMesh { Positions = m.Positions, Normals = m.Normals, Mats = m.Mats, Indices = m.Indices });
+		foreach (var (ci, m) in meshes)
+			if (m.Indices.Length > 0) w.Chunks.Add(new ChunkMesh { Index = ci, Positions = m.Positions, Normals = m.Normals, Mats = m.Mats, Indices = m.Indices });
+		w.Field = field;
+		w.Pristine = FieldBytes.Serialize(field, false);
 		var t = w.Gen.Terrain;
 		w.Size = new Vector3(t.Size.X, t.Size.Y, t.Size.Z);
 		w.Nx = t.Nx;
@@ -145,6 +152,44 @@ public sealed class LevelWorld
 			}
 			return (float)Math.Sqrt(best);
 		};
+	}
+
+	/**
+	 * Carve spheres out of the island (brush units, 64 a world unit; `smash` breaks crumbly walls),
+	 * and the chunks that changed, meshed again.
+	 */
+	public List<ChunkMesh> Carve(IEnumerable<(Vector3 at, float r, bool smash)> spheres)
+	{
+		foreach (var (at, r, smash) in spheres)
+			Brushes.CarveSphere(Field, (int)MathF.Round(at.X * 64), (int)MathF.Round(at.Y * 64) - Field.Oy * Brushes.SUB, (int)MathF.Round(at.Z * 64), (int)MathF.Round(r * 64), 0, smash);
+		return Remesh(Field.TakeDirty());
+	}
+
+	List<ChunkMesh> Remesh(IEnumerable<int> chunks)
+	{
+		var list = new List<ChunkMesh>();
+		foreach (var ci in chunks)
+		{
+			var m = Field.Quiet(ci) ? MeshData.Empty : Mesher.MeshChunk(Field.Extract(ci));
+			list.Add(new ChunkMesh { Index = ci, Positions = m.Positions, Normals = m.Normals, Mats = m.Mats, Indices = m.Indices });
+		}
+		return list;
+	}
+
+	/** Back to the island as baked (a restart): the chunks carved since, meshed again. */
+	public List<ChunkMesh> Reset()
+	{
+		Field = FieldBytes.Deserialize(Pristine);
+		var changed = Remesh(_carved);
+		_carved.Clear();
+		return changed;
+	}
+
+	readonly HashSet<int> _carved = [];
+	/** Note chunks carved (so a restart knows which to put back). */
+	public void Noted(IEnumerable<ChunkMesh> chunks)
+	{
+		foreach (var c in chunks) _carved.Add(c.Index);
 	}
 
 	/** Land height at (x, z), smoothly blended within a tier (NaN off the island). */

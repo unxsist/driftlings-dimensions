@@ -88,7 +88,7 @@ public partial class Capture : Node
 		new System.Threading.Thread(() =>
 		{
 			System.Threading.Thread.Sleep(5000);
-			System.Environment.Exit(0);
+			OS.Kill(OS.GetProcessId());
 		}) { IsBackground = true }.Start();
 	}
 }

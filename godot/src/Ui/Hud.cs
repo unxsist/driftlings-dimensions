@@ -30,7 +30,7 @@ public sealed class HudState
  */
 public partial class Hud : CanvasLayer
 {
-	public event Action? LetOut, Pause, Faster, Restart, Nuke, Slower, Quicker, Rewind;
+	public event Action? LetOut, Pause, Faster, Restart, Nuke, Slower, Quicker, Rewind, Home;
 	public event Action<string>? PickSkill;
 
 	Label _title = null!, _clock = null!, _par = null!, _home = null!, _out = null!, _rate = null!, _hint = null!;
@@ -65,9 +65,16 @@ public partial class Hud : CanvasLayer
 		h.Beam(root);
 		h.SignBoard(root, s);
 		h.TopShelf(root);
-		h.SkillShelf(root, s);
-		h.RatePanel(root, s);
-		h.ControlsPanel(root);
+		// The bottom row: release rate, the skill shelf, the speed and restart buttons.
+		var bottom = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
+		bottom.AddThemeConstantOverride("separation", 22);
+		bottom.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+		bottom.GrowVertical = Control.GrowDirection.Begin;
+		bottom.OffsetBottom = -14;
+		root.AddChild(bottom);
+		h.RatePanel(bottom, s);
+		h.SkillShelf(bottom, s);
+		h.ControlsPanel(bottom);
 		h.Hint(root, hint);
 		h.LetOutButton(root);
 		h.Refresh(s);
@@ -166,22 +173,31 @@ public partial class Hud : CanvasLayer
 		_play = UiKit.Disc("sky", "play", 88);
 		_play.Pressed += () => (Waiting ? LetOut : Pause)?.Invoke();
 		row.AddChild(_play);
-		row.AddChild(UiKit.Disc("rose", "home", 88));
+		var home = UiKit.Disc("rose", "home", 88);
+		home.TooltipText = "Back to the levels (Esc)";
+		home.Pressed += () => Home?.Invoke();
+		row.AddChild(home);
 		Hover(shelf);
 	}
 
 	bool Waiting = true;
 
+	/** Each skill's felt (ui/kit.ts SKILL_FELT). */
+	static readonly Dictionary<string, string> Felt = new()
+	{
+		["guide"] = "peach", ["builder"] = "sage", ["basher"] = "rose", ["digger"] = "sky", ["floater"] = "teal", ["climber"] = "butter",
+		["bomber"] = "pink", ["wisp"] = "slate", ["lantern"] = "coral", ["prism"] = "lilac", ["kite"] = "cobalt", ["raft"] = "moss",
+	};
+	readonly Dictionary<string, TextureRect> _rings = [];
+
 	void SkillShelf(Control root, HudState s)
 	{
 		var shelf = UiKit.Panel(UiKit.Sign(16, 12));
-		shelf.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-		shelf.GrowHorizontal = Control.GrowDirection.Both;
-		shelf.GrowVertical = Control.GrowDirection.Begin;
-		shelf.OffsetBottom = -13;
-		shelf.OffsetLeft = 20;
-		shelf.OffsetRight = 20;
+		shelf.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
 		root.AddChild(shelf);
+		// One skill gets the big disc; more share the shelf.
+		var big = s.Skills.Count <= 2;
+		float ringSize = big ? 112 : 84, discSize = big ? 92 : 70;
 		_skillRow = new HBoxContainer();
 		_skillRow.AddThemeConstantOverride("separation", 12);
 		shelf.AddChild(_skillRow);
@@ -189,11 +205,13 @@ public partial class Hud : CanvasLayer
 		{
 			var col = new VBoxContainer();
 			col.AddThemeConstantOverride("separation", -10);
-			var ring = new Control { CustomMinimumSize = new Vector2(112, 112) };
-			var glow = UiKit.Picture("ring_gold", 112);
+			var ring = new Control { CustomMinimumSize = new Vector2(ringSize, ringSize) };
+			var glow = UiKit.Picture("ring_gold", ringSize);
 			ring.AddChild(glow);
-			var b = UiKit.Disc("peach", skill, 92);
-			b.Position = new Vector2(10, 10);
+			_rings[skill] = glow;
+			var b = UiKit.Disc(Felt.GetValueOrDefault(skill, "peach"), skill, discSize);
+			b.Position = new Vector2((ringSize - discSize) / 2, (ringSize - discSize) / 2);
+			b.TooltipText = $"{char.ToUpper(skill[0])}{skill[1..]} ({s.Skills.FindIndex(x => x.skill == skill) + 1})";
 			b.Pressed += () => PickSkill?.Invoke(skill);
 			ring.AddChild(b);
 			col.AddChild(ring);
@@ -212,11 +230,7 @@ public partial class Hud : CanvasLayer
 	void RatePanel(Control root, HudState s)
 	{
 		var p = UiKit.Panel(UiKit.Sign(14, 10));
-		p.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-		p.GrowVertical = Control.GrowDirection.Begin;
-		p.OffsetLeft = -270;
-		p.OffsetRight = -95;
-		p.OffsetBottom = -18;
+		p.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
 		root.AddChild(p);
 		var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
 		row.AddThemeConstantOverride("separation", 4);
@@ -246,11 +260,7 @@ public partial class Hud : CanvasLayer
 	void ControlsPanel(Control root)
 	{
 		var p = UiKit.Panel(UiKit.Sign(12, 10));
-		p.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
-		p.GrowVertical = Control.GrowDirection.Begin;
-		p.OffsetLeft = 135;
-		p.OffsetRight = 270;
-		p.OffsetBottom = -18;
+		p.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
 		root.AddChild(p);
 		var grid = new GridContainer { Columns = 2 };
 		grid.AddThemeConstantOverride("h_separation", 6);
@@ -351,6 +361,7 @@ public partial class Hud : CanvasLayer
 			_headPics[i].Texture = UiKit.Sprite(want, 34f / 256f);
 		}
 		_rate.Text = s.Rate.ToString();
+		foreach (var (skill, ring) in _rings) ring.Visible = skill == s.Picked;
 		foreach (var (skill, left) in s.Skills)
 			if (_skills.TryGetValue(skill, out var e))
 			{

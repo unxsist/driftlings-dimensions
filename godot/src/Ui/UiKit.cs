@@ -24,6 +24,13 @@ public static class UiKit
 	static readonly Dictionary<string, Texture2D> Textures = [];
 	static readonly Dictionary<string, FontVariation> Fonts = [];
 
+	/** Drop the cached sprites and fonts (at exit, so nothing outlives the engine). */
+	public static void Release()
+	{
+		Textures.Clear();
+		Fonts.Clear();
+	}
+
 	/** A sprite from ui/kit, scaled by `k` (1: as rendered). */
 	public static Texture2D Sprite(string name, float k = 1)
 	{

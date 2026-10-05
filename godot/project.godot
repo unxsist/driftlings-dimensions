@@ -3,9 +3,10 @@ config_version=5
 
 [application]
 
-config/name="Driftlings: Dimensions"
+config/name="Driftlings: Dimensions (Godot test build)"
 config/description="A cozy 3D puzzle game, a love letter to Lemmings."
 run/main_scene="res://scenes/main.tscn"
+config/version="0.1.0-slice"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://icon.png"
 
@@ -15,6 +16,7 @@ window/size/viewport_width=1440
 window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/size/resizable=true
 
 [dotnet]
 

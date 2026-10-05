@@ -62,6 +62,13 @@ public partial class PlaySession : Node
 		s._state.Quota = level.SaveQuota;
 		s._state.Total = level.Driftlings;
 		s.FillSkills();
+		// The first of the level's skills in hand.
+		foreach (Skill k in Enum.GetValues<Skill>())
+			if (level.Skills.Has(k))
+			{
+				s._selected = k;
+				break;
+			}
 		if (Main.Args.TryGetValue("speed", out var sp)) s._speed = int.Parse(sp);
 		s._hud = Hud.Build(main, s._state, hint);
 		s._hud.LetOut += s.LetOut;
@@ -69,6 +76,7 @@ public partial class PlaySession : Node
 		s._hud.Faster += s.CycleSpeed;
 		s._hud.Restart += s.Restart;
 		s._hud.Nuke += s.Nuke;
+		s._hud.Home += s.BackToLevels;
 		s._hud.Slower += () => s.SetRate(s.Sim.Rate - 10);
 		s._hud.Quicker += () => s.SetRate(s.Sim.Rate + 10);
 		s._hud.PickSkill += sk => s._selected = Enum.TryParse<Skill>(sk, true, out var v) ? v : null;
@@ -132,6 +140,10 @@ public partial class PlaySession : Node
 		_log.Clear();
 		_junctions.Clear();
 		_main.Driftlings.Reset();
+		foreach (var p in _planks) p.QueueFree();
+		_planks.Clear();
+		_main.Terrain.Update(_main.World.Reset());
+		_main.Decor.Grass?.ClearHoles();
 		_prev = [];
 		_cur = [];
 		_waiting = true;
@@ -164,11 +176,65 @@ public partial class PlaySession : Node
 				case AssignEvent a:
 					_main.Driftlings.Picked(a.Id, _now);
 					break;
+				case WorkEvent w:
+					Work(w);
+					break;
+				case ExplodeEvent x:
+					Explode(x);
+					break;
 			}
 		}
 	}
 
 	static Vector3 V(QVec p) => new(p.X / Q, p.Y / Q, p.Z / Q);
+
+	readonly List<Node3D> _planks = [];
+
+	/**
+	 * A builder's plank, a basher's bore, a digger's shaft (play/simEvents.ts terrainFor): planks
+	 * laid along the bridge, the island carved where the Driftlings work, the grass taken with it.
+	 */
+	void Work(WorkEvent w)
+	{
+		var p = V(w.Pos);
+		if (w.Kind == EdgeKind.Bridge)
+		{
+			if (World.Kits.Part("bridge", "plank") is not { } plank) return;
+			var d = PathSim.DepartDirOf(Sim.Level.Edges[w.Edge]);
+			plank.Position = p - new Vector3(0, 0.13f, 0);
+			plank.Rotation = new Vector3(0, MathF.Atan2(d.X, d.Z), 0);
+			_main.AddChild(plank);
+			_planks.Add(plank);
+		}
+		else if (w.Kind == EdgeKind.Tunnel)
+		{
+			// Floored at the path (a bore any lower leaves walkers floating over its floor).
+			Carve([(p + new Vector3(0, 1.08f, 0), 1.12f, false)]);
+			_main.Decor.Grass?.AddHole(p, 1.2f);
+		}
+		else if (w.Kind == EdgeKind.Dig)
+		{
+			Carve([(p + new Vector3(0, 0.74f, 0), 0.78f, false)]);
+			_main.Decor.Grass?.AddHole(p, 1);
+		}
+	}
+
+	/** A bomb: a shallow crater, and a breach through each crumbly wall it opened. */
+	void Explode(ExplodeEvent x)
+	{
+		var p = V(x.Pos);
+		var spheres = new List<(Vector3, float, bool)> { (p + new Vector3(0, 1.0f, 0), 1.6f, false) };
+		foreach (var k in x.Opened) spheres.Add((V(PathSim.BlastPoint(Sim.Level.Edges[k])) + new Vector3(0, 1.6f, 0), 2.2f, true));
+		Carve(spheres);
+		_main.Decor.Grass?.AddHole(p, 1.8f);
+	}
+
+	void Carve(List<(Vector3 at, float r, bool smash)> spheres)
+	{
+		var changed = _main.World.Carve(spheres);
+		_main.World.Noted(changed);
+		_main.Terrain.Update(changed);
+	}
 
 	void Tick()
 	{
@@ -252,6 +318,7 @@ public partial class PlaySession : Node
 		_state.Speed = _speed;
 		_state.Paused = _paused;
 		_state.Waiting = _waiting;
+		_state.Picked = _selected?.ToString().ToLowerInvariant() ?? "";
 		for (var k = 0; k < _state.Skills.Count; k++)
 		{
 			var (name, _) = _state.Skills[k];
@@ -266,6 +333,7 @@ public partial class PlaySession : Node
 			GD.Print($"[play] finished at tick {Sim.Tick}: {Sim.Stats.Saved} home, score {score.Total}, {score.Stars} stars, hash {Sim.Hash()}");
 			_results = ResultsCard.Show(_main, score, _level, Sim.Tick);
 			_results.Again += Restart;
+			_results.Levels += BackToLevels;
 		}
 	}
 
@@ -353,7 +421,10 @@ public partial class PlaySession : Node
 				case Key.F: CycleSpeed(); break;
 				case Key.R: Restart(); break;
 				case Key.N: Nuke(); break;
-				case Key.Key1: _selected = Skill.Guide; break;
+				case >= Key.Key1 and <= Key.Key9:
+					var idx = (int)(k.PhysicalKeycode - Key.Key1);
+					if (idx < _state.Skills.Count && Enum.TryParse<Skill>(_state.Skills[idx].skill, true, out var sk)) _selected = sk;
+					break;
 				case Key.Minus: SetRate(Sim.Rate - 10); break;
 				case Key.Equal: SetRate(Sim.Rate + 10); break;
 			}
@@ -382,6 +453,8 @@ public partial class PlaySession : Node
 
 	public Junctions JunctionView => _junctions;
 	public Hud Hud => _hud;
+
+	void BackToLevels() => GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
 
 	/** Play a level's own solution (for captures and checks): its inputs, as the server would. */
 	public void PlaySolution(IEnumerable<Input> inputs)

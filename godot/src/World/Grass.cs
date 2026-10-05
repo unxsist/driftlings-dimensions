@@ -145,6 +145,15 @@ public partial class Grass : MultiMeshInstance3D
 		_mat.SetShaderParameter("trampler_count", n);
 	}
 
+	/** Forget every crater (a restart). */
+	public void ClearHoles()
+	{
+		for (var i = 0; i < MaxTramplers; i++) _holes[i] = new Vector4(0, -999, 0, 0);
+		_holeN = 0;
+		_mat.SetShaderParameter("holes", _holes);
+		_mat.SetShaderParameter("hole_count", 0);
+	}
+
 	/** A crater the blades round it fall into. */
 	public void AddHole(Vector3 p, float r)
 	{

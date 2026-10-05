@@ -11,7 +11,7 @@ namespace Driftlings.Ui;
  */
 public partial class ResultsCard : CanvasLayer
 {
-	public event Action? Again;
+	public event Action? Again, Levels;
 
 	public static ResultsCard Show(Node parent, Score3 score, PathLevel level, int ticks)
 	{
@@ -62,7 +62,19 @@ public partial class ResultsCard : CanvasLayer
 		again.AddThemeFontSizeOverride("font_size", 22);
 		foreach (var k in new[] { "font_color", "font_hover_color", "font_pressed_color" }) again.AddThemeColorOverride(k, UiKit.Cream);
 		again.Pressed += () => c.Again?.Invoke();
-		v.AddChild(again);
+		var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		buttons.AddThemeConstantOverride("separation", 16);
+		var levels = new Button { Text = "Levels", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(160, 52), MouseDefaultCursorShape = Control.CursorShape.PointingHand };
+		var lbox = UiKit.Pill("cream", 52, 24, 6);
+		foreach (var k in new[] { "normal", "hover", "pressed" }) levels.AddThemeStyleboxOverride(k, lbox);
+		levels.AddThemeFontOverride("font", UiKit.Font("title", 600));
+		levels.AddThemeFontSizeOverride("font_size", 22);
+		foreach (var k in new[] { "font_color", "font_hover_color", "font_pressed_color" }) levels.AddThemeColorOverride(k, UiKit.InkStrong);
+		levels.Pressed += () => c.Levels?.Invoke();
+		again.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+		buttons.AddChild(levels);
+		buttons.AddChild(again);
+		v.AddChild(buttons);
 		return c;
 	}
 }

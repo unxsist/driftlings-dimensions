@@ -22,3 +22,4 @@ docs/i18n/shots/
 
 # The trailer's videos (scripts/trailer/ renders them; the shot list, contact sheet and poster are kept)
 docs/trailer/*.mp4
+build/

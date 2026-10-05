@@ -19,6 +19,10 @@ namespace Driftlings;
 public partial class Main : Node3D
 {
 	public static Dictionary<string, string> Args { get; } = ParseArgs();
+	/** The level the menu picked (the command line's `--level` wins). */
+	public static string? Picked;
+	Ui.StatsOverlay? _stats;
+	int _quality;
 	public LevelWorld World { get; private set; } = null!;
 	public WorldShell Shell { get; private set; } = null!;
 	public TerrainView Terrain { get; private set; } = null!;
@@ -43,7 +47,13 @@ public partial class Main : Node3D
 
 	public override void _Ready()
 	{
-		var name = Args.GetValueOrDefault("level", "first-steps");
+		// A plain launch starts at the level menu; scripts and captures name their level.
+		if (Picked == null && !Args.ContainsKey("level") && !Args.ContainsKey("shot") && !Args.ContainsKey("bot"))
+		{
+			CallDeferred(MethodName.ToMenu);
+			return;
+		}
+		var name = Args.GetValueOrDefault("level", Picked ?? "first-steps");
 		var t0 = Time.GetTicksMsec();
 		// The level from its file, generated in C# (rules/): compiled level, terrain, bake, meshes.
 		World = LevelWorld.Generate(name, LevelText(name));
@@ -72,7 +82,11 @@ public partial class Main : Node3D
 		Rig.Yaw = Arg("yaw", (float)(World.SpecNumber("view", "yaw") ?? 0.8));
 		Rig.PitchBias = Arg("pitch", 0.12f + (float)(World.SpecNumber("view", "pitch") ?? 0));
 		Rig.Zoom = Rig.ZoomGoal = Arg("zoom", (float)(World.SpecNumber("view", "zoom") ?? 0.28));
-		if (World.ViewFocus is { } f) Rig.SetOverview(new Vector3(f.X, World.GroundAt(f.X, f.Y), f.Y));
+		// The level's own focus, else the island's middle (play3.ts `overview`).
+		var isl = World.Scenery.Island;
+		var focus = World.ViewFocus ?? new Vector2((float)isl.Cx, (float)isl.Cz);
+		var fy = World.HeightAt(focus.X, focus.Y);
+		Rig.SetOverview(new Vector3(focus.X, float.IsNaN(fy) ? 14 : fy, focus.Y));
 		Rig.Step(0);
 
 		Driftlings = Actors.DriftlingView.Create(this);
@@ -81,6 +95,7 @@ public partial class Main : Node3D
 		if (!Args.ContainsKey("zoom") && Args.GetValueOrDefault("frame", "1") != "0") CallDeferred(nameof(FrameOpening));
 		if (Args.ContainsKey("solve")) Session.PlaySolution(Levels.Plan.RunSolution(World.Gen.Compiled).Inputs);
 		if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
+		else AddChild(_stats = new Ui.StatsOverlay());
 	}
 
 	/**
@@ -116,10 +131,59 @@ public partial class Main : Node3D
 		Rig.Step(0);
 	}
 
+	/** The level closes (back to the menu, or quitting): free the kits' parts. */
+	public override void _ExitTree()
+	{
+		global::Driftlings.World.Kits.Release();
+		Ui.UiKit.Release();
+	}
+
+	void ToMenu() => GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
+
+	public static void ToggleFullscreen()
+	{
+		var full = DisplayServer.WindowGetMode() is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
+		DisplayServer.WindowSetMode(full ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
+	}
+
+	/**
+	 * F4: a step down in quality, round again after low (the web's presets in spirit): high is
+	 * everything; medium drops SSAO, halves the grass and the shadow distance; low drops the post
+	 * chain's blurs, shadows and most of the grass.
+	 */
+	void CycleQuality()
+	{
+		_quality = (_quality + 1) % 3;
+		var env = Shell.Env.Environment;
+		var grass = Decor.Grass?.Multimesh;
+		env.SsaoEnabled = _quality == 0;
+		Shell.Sun.ShadowEnabled = _quality < 2;
+		Shell.Sun.DirectionalShadowMaxDistance = _quality == 0 ? 140 : 80;
+		Shell.Post.Tilt = _quality < 2 ? 0.6f : 0;
+		Shell.Post.Bloom = _quality < 2;
+		if (grass != null) grass.VisibleInstanceCount = _quality == 0 ? -1 : (int)(grass.InstanceCount * (_quality == 1 ? 0.5f : 0.25f));
+		GetViewport().ScreenSpaceAA = _quality < 2 ? Viewport.ScreenSpaceAAEnum.Smaa : Viewport.ScreenSpaceAAEnum.Fxaa;
+		if (_stats != null) _stats.Quality = _quality switch { 0 => "high", 1 => "medium", _ => "low" };
+	}
+
+	public override void _UnhandledInput(InputEvent e)
+	{
+		if (Shell == null) return;
+		if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
+		switch (k.Keycode)
+		{
+			case Key.F3 when _stats != null: _stats.Visible = !_stats.Visible; break;
+			case Key.F4: CycleQuality(); break;
+			case Key.F11: ToggleFullscreen(); break;
+			case Key.Escape when !Args.ContainsKey("level"): GetTree().ChangeSceneToFile("res://scenes/menu.tscn"); break;
+		}
+	}
+
 	float _life;
 
 	public override void _Process(double delta)
 	{
+		if (Shell == null) return;
 		// One clock for the world's life (the grass's wind, the kits' sway).
 		_life += MathF.Min((float)delta, 0.1f);
 		RenderingServer.GlobalShaderParameterSet("life_clock", _life);

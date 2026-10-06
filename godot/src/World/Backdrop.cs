@@ -137,12 +137,8 @@ public partial class Backdrop : Node3D
 			foreach (var (mesh, mat) in new[] { (kind.Solid, b._solid), (kind.Window, b._window) })
 			{
 				if (mesh == null) continue;
-				var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = kind.At.Count };
-				for (var i = 0; i < kind.At.Count; i++)
-				{
-					mm.SetInstanceTransform(i, kind.At[i].t);
-					mm.SetInstanceCustomData(i, kind.At[i].custom);
-				}
+				var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh };
+				Kits.Fill(mm, kind.At.Count, i => kind.At[i].t, i => kind.At[i].custom);
 				b.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 			}
 		}

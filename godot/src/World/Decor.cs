@@ -24,18 +24,21 @@ public partial class Decor : Node3D
 		d.Trees(w);
 		d.Rocks(w);
 		d.Scatter(w, homes, portals);
+		d.Grass = Grass.Build(d, w, w.GrassPlan ?? PlanGrass(w), 1 / 1.5f, sunDir);
+		d.Flowers(w, theme, d.Grass.Roots);
+		return d;
+	}
+
+	/** Where the grass grows: everywhere grassy but the brooks, shorter along the trails (plain C#, off the main thread). */
+	public static Grass.Plan PlanGrass(LevelWorld w)
+	{
 		var brooks = new List<Vector3>();
 		foreach (var b in w.Scenery.Brooks)
 			foreach (var p in b) brooks.Add(new Vector3((float)p.X, (float)p.Y, (float)p.Z));
-		bool Exclude(float x, float y, float z)
-		{
-			foreach (var p in brooks) if (MathF.Sqrt((p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z)) < 1.5f) return true;
-			return false;
-		}
+		var brookDist = LevelWorld.NearestOn(brooks);
+		bool Exclude(float x, float y, float z) => brookDist(x, z) < 1.5f;
 		float HeightScale(float x, float z) => Math.Clamp((w.TrailDist(x, z) - 0.6f) / 1.3f, 0, 1);
-		d.Grass = Grass.Build(d, w, Grass.Densest * float.Parse(Main.Args.GetValueOrDefault("grass", "1"), System.Globalization.CultureInfo.InvariantCulture), 1 / 1.5f, Exclude, HeightScale, sunDir);
-		d.Flowers(w, theme, d.Grass.Roots);
-		return d;
+		return Grass.Scatter(w, Grass.Densest * float.Parse(Main.Args.GetValueOrDefault("grass", "1"), System.Globalization.CultureInfo.InvariantCulture), Exclude, HeightScale);
 	}
 
 	void Trees(LevelWorld w)

@@ -48,9 +48,10 @@ public partial class Grass : MultiMeshInstance3D
 
 	/**
 	 * Scatter blades over grassy terrain triangles (up-facing, soil), area-weighted, as the web
-	 * build does, then draw `share` of them (shuffled, so any share is spread evenly).
+	 * build does, shuffled so any leading share is spread evenly. Plain C#: it runs off the main
+	 * thread while the level loads.
 	 */
-	public static Grass Build(Node parent, LevelWorld w, float density, float share, Func<float, float, float, bool> exclude, Func<float, float, float> heightScale, Vector3 sunDir)
+	public static Plan Scatter(LevelWorld w, float density, Func<float, float, float, bool> exclude, Func<float, float, float> heightScale)
 	{
 		var blades = new List<float>();
 		var shapes = new List<float>();
@@ -109,15 +110,23 @@ public partial class Grass : MultiMeshInstance3D
 				(shapes[i * 4 + k], shapes[j * 4 + k]) = (shapes[j * 4 + k], shapes[i * 4 + k]);
 			}
 		}
+		return new Plan(blades.ToArray(), shapes.ToArray());
+	}
+
+	/** Where every blade stands (x, y, z, turn) and its shape, four floats each. */
+	public sealed record Plan(float[] Blades, float[] Shapes)
+	{
+		public int Total => Blades.Length / 4;
+	}
+
+	/** The grass as drawn: `share` of the plan's blades. */
+	public static Grass Build(Node parent, LevelWorld w, Plan plan, float share, Vector3 sunDir)
+	{
+		var (blades, shapes, total) = (plan.Blades, plan.Shapes, plan.Total);
 		var count = Math.Min(total, (int)(total * share));
-		var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = BladeMesh(), InstanceCount = count };
+		var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = BladeMesh() };
 		var g = new Grass { Name = "Grass", Multimesh = mm, CastShadow = ShadowCastingSetting.Off };
-		for (var i = 0; i < count; i++)
-		{
-			var root = new Vector3(blades[i * 4], blades[i * 4 + 1], blades[i * 4 + 2]);
-			mm.SetInstanceTransform(i, new Transform3D(Basis.Identity, root));
-			mm.SetInstanceCustomData(i, new Color(shapes[i * 4], shapes[i * 4 + 1], shapes[i * 4 + 2], shapes[i * 4 + 3]));
-		}
+		Kits.Fill(mm, count, i => new Transform3D(Basis.Identity, new Vector3(blades[i * 4], blades[i * 4 + 1], blades[i * 4 + 2])), i => new Color(shapes[i * 4], shapes[i * 4 + 1], shapes[i * 4 + 2], shapes[i * 4 + 3]));
 		for (var i = 0; i < total; i++) g.Roots.Add(new Vector3(blades[i * 4], blades[i * 4 + 1], blades[i * 4 + 2]));
 		// The blades' bounds: the whole island (the shader moves them from their roots).
 		g.CustomAabb = new Aabb(Vector3.Zero, w.Size + new Vector3(0, 10, 0));
@@ -140,10 +149,15 @@ public partial class Grass : MultiMeshInstance3D
 	public void SetTramplers(IReadOnlyList<Vector3> feet)
 	{
 		var n = Math.Min(MaxTramplers, feet.Count);
-		for (var i = 0; i < n; i++) _feet[i] = new Vector4(feet[i].X, feet[i].Y, feet[i].Z, 1);
-		_mat.SetShaderParameter("tramplers", _feet);
-		_mat.SetShaderParameter("trampler_count", n);
+		for (var i = 0; i < n; i++) _feetNow[i] = new Vector4(feet[i].X, feet[i].Y, feet[i].Z, 1);
+		if (n == 0 && _feetShown == 0) return;
+		_feetShown = n;
+		_mat.SetShaderParameter(Tramplers, _feetNow);
+		_mat.SetShaderParameter(TramplerCount, n);
 	}
+	static readonly StringName Tramplers = "tramplers", TramplerCount = "trampler_count";
+	readonly Vector4[] _feetNow = new Vector4[MaxTramplers];
+	int _feetShown = -1;
 
 	/** Forget every crater (a restart). */
 	public void ClearHoles()

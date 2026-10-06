@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using Driftlings.Sim;
 using Godot;
 
 namespace Driftlings.Actors;
 
-/** What the renderer needs of one Driftling this frame (from the sim, interpolated). */
+/** What the renderer needs of one Driftling this frame (from the sim, interpolated: path/pathView.ts). */
 public struct ActorPose
 {
 	public bool Shown;
@@ -12,31 +13,35 @@ public struct ActorPose
 	/** Radians, 0 = +z. */
 	public float Heading;
 	/** The sim's state (pathsim LState). */
-	public int State;
+	public LState State;
 	/** Walking speed (Q10 units a tick). */
 	public float Speed;
 	/** A floater (umbrella) or a climber, and so on: pathsim's FLAG_* bits. */
 	public int Flags;
 	/** Ticks left on its timer (going in at the home counts it down). */
 	public int Timer;
-	/** Standing still a moment (a pause on the path). */
-	public bool Paused;
+	/** Ticks left on a bomber's fuse (-1: none). */
+	public int Fuse;
+	/** Planks a builder still has to lay. */
+	public int Planks;
+	/** Walking up to the lip of a drop that would be the end of it (no umbrella). */
+	public bool Fear;
+	/** Drifting down from the portal in a bubble. */
+	public bool Bubble;
 }
 
 /**
  * The Driftlings as felt plush characters (apps/game/src/v2/actors/simDriftlings.ts): positions
  * from the sim, the yaw eased toward its heading, a clip per state with the walk's rate tied to
- * the stride so the feet stay planted, and the whisk-up into the home's door.
+ * the stride so the feet stay planted, the tools of the work in hand (shovel, pickaxe, umbrella),
+ * the kit that says what each can do (an umbrella furled on the back, a rope coil, a stack of
+ * planks, a sparking fuse, a signpost held up), and the whisk-up into the home's door.
  */
 public partial class DriftlingView : Node3D
 {
 	/** Half the distance the feet cover per walk cycle (STRIDE_BY_MODEL.driftling). */
 	const float Stride = 0.21f;
 	const float Q = 1024;
-	/** A guide standing at its signpost, waving the crowd on (not a sim state: the session's). */
-	public const int STANDS = 200;
-	public const int WALK = 1, GUIDE = 2, BUILD = 3, BASH = 4, DIG = 5, FALL = 6, FLOAT = 7, LIFT = 8, CLIMB = 9, EXITING = 10, SAVED = 11, DEAD = 12;
-	const int FlagFloater = 1;
 
 	sealed class Actor
 	{
@@ -48,6 +53,14 @@ public partial class DriftlingView : Node3D
 		public float Scale = 1;
 		public Vector3? ExitFrom;
 		public float PickedUntil;
+		public float LandUntil;
+		public float LandAt = -9;
+		public float Fear;
+		public Node3D Shovel = null!, Pickaxe = null!, Umbrella = null!;
+		public Node3D UmbrellaBack = null!, Rope = null!, Sign = null!, Lantern = null!;
+		public MeshInstance3D Spark = null!;
+		public MeshInstance3D[] Planks = [];
+		public MeshInstance3D Bubble = null!;
 	}
 
 	PackedScene _scene = null!;
@@ -60,9 +73,13 @@ public partial class DriftlingView : Node3D
 	/** The hover ring under the Driftling the pointer is on (-1: none). */
 	public int Hovered = -1;
 	MeshInstance3D _ring = null!;
+	/** Reduced motion: no swinging or wobbling. */
 	public bool Still;
+	Node3D? _shovel, _pickaxe, _umbrella, _rope, _lantern;
+	Material _bubbleMat = null!;
 
-	public static DriftlingView Create(Node parent)
+	/** The view, with every Driftling the level will release built ahead (one built mid-play is a hitch). */
+	public static DriftlingView Create(Node parent, int count)
 	{
 		var v = new DriftlingView { Name = "Driftlings" };
 		v._scene = GD.Load<PackedScene>("res://assets/models/driftling.glb");
@@ -70,8 +87,51 @@ public partial class DriftlingView : Node3D
 		v._ring = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.36f, OuterRadius = 0.44f, Rings = 32, RingSegments = 6 }, MaterialOverride = ringMat, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 		v._ring.Scale = new Vector3(1, 0.15f, 1);
 		v.AddChild(v._ring);
+		v._bubbleMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx/bubble.gdshader") };
+		v.LoadTools();
 		parent.AddChild(v);
+		if (count > 0) v.ActorAt(count - 1);
 		return v;
+	}
+
+	/**
+	 * The tools from the items kit (props_items.py): the ribboned pickaxe, the shovel, the patched
+	 * umbrella, the rope coil and the hand lantern, each sized to the old tool it replaces.
+	 */
+	void LoadTools()
+	{
+		static Node3D? Fit(Node3D? next, Node3D? old, float extra = 1)
+		{
+			if (next == null) return old;
+			var s = old != null ? Size(old) / MathF.Max(1e-3f, Size(next)) : 1;
+			next = (Node3D)next.Duplicate();
+			next.Scale *= s * extra;
+			return next;
+		}
+		var tools = World.Kits.Load("tools");
+		var items = World.Kits.Load("items");
+		var umbrella = World.Kits.Load("umbrella");
+		_shovel = Fit(items.GetValueOrDefault("shovel"), tools.GetValueOrDefault("shovel"));
+		_pickaxe = Fit(items.GetValueOrDefault("pickaxe"), tools.GetValueOrDefault("mallet"));
+		// (The patched umbrella's crook handle makes it long for its canopy: a touch bigger.)
+		_umbrella = Fit(items.GetValueOrDefault("umbrella"), umbrella.GetValueOrDefault("umbrella"), 1.3f);
+		_rope = items.GetValueOrDefault("rope_coil");
+		_lantern = items.GetValueOrDefault("hand_lantern");
+	}
+
+	/** A part's biggest extent. */
+	static float Size(Node3D n)
+	{
+		var lo = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+		var hi = -lo;
+		foreach (var (mesh, local, _) in World.Kits.MeshesOf(n))
+		{
+			var b = n.Transform * local * mesh.GetAabb();
+			lo = lo.Min(b.Position);
+			hi = hi.Max(b.End);
+		}
+		var d = hi - lo;
+		return MathF.Max(d.X, MathF.Max(d.Y, d.Z));
 	}
 
 	Material Felt(StandardMaterial3D src)
@@ -84,6 +144,11 @@ public partial class DriftlingView : Node3D
 		return _felt[key] = f;
 	}
 
+	/** Plain felt-ish cloth in a colour (the kit's planks, the signpost): shared, one per colour. */
+	readonly Dictionary<string, StandardMaterial3D> Cloth = [];
+	StandardMaterial3D ClothOf(string hex) =>
+		Cloth.TryGetValue(hex, out var m) ? m : Cloth[hex] = new StandardMaterial3D { AlbedoColor = new Color(hex), Roughness = 0.95f };
+
 	void Restyle(Node n)
 	{
 		if (n is MeshInstance3D mi && mi.Mesh != null)
@@ -95,6 +160,9 @@ public partial class DriftlingView : Node3D
 		foreach (var c in n.GetChildren()) Restyle(c);
 	}
 
+	static MeshInstance3D Part(Mesh mesh, Material mat, Vector3 at, Vector3? rot = null) =>
+		new() { Mesh = mesh, MaterialOverride = mat, Position = at, Rotation = rot ?? Vector3.Zero, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
+
 	Actor ActorAt(int i)
 	{
 		while (_actors.Count <= i)
@@ -105,18 +173,84 @@ public partial class DriftlingView : Node3D
 			foreach (var name in player.GetAnimationList())
 			{
 				var a = player.GetAnimation(name);
-				a.LoopMode = name is "land" or "cheer" or "poof" or "shrug" ? Animation.LoopModeEnum.None : Animation.LoopModeEnum.Linear;
+				a.LoopMode = name is "land" or "cheer" or "poof" or "shrug" or "wave" ? Animation.LoopModeEnum.None : Animation.LoopModeEnum.Linear;
 			}
 			root.Visible = false;
 			AddChild(root);
 			var actor = new Actor { Root = root, Player = player };
+			Equip(actor);
 			Play(actor, "walk", 0);
 			_actors.Add(actor);
 		}
 		return _actors[i];
 	}
 
-	static void Play(Actor a, string name, float fade)
+	/** The tools on the hand's prop bone, the kit on the back. */
+	void Equip(Actor a)
+	{
+		Node3D hand = a.Root;
+		if (a.Root.FindChild("Skeleton3D", true, false) is Skeleton3D sk && sk.FindBone("prop") >= 0)
+		{
+			var bone = new BoneAttachment3D { BoneName = "prop" };
+			sk.AddChild(bone);
+			hand = bone;
+		}
+		Node3D Copy(Node3D? proto, Node3D parent)
+		{
+			var n = proto != null ? (Node3D)proto.Duplicate() : new Node3D();
+			n.Visible = false;
+			parent.AddChild(n);
+			return n;
+		}
+		a.Shovel = Copy(_shovel, hand);
+		a.Pickaxe = Copy(_pickaxe, hand);
+		a.Umbrella = Copy(_umbrella, hand);
+		// Floater: the umbrella, furled and strapped across the back.
+		a.UmbrellaBack = Copy(_umbrella, a.Root);
+		a.UmbrellaBack.Scale = new Vector3(0.32f, 0.62f, 0.32f);
+		a.UmbrellaBack.Position = new Vector3(0.05f, 0.36f, -0.2f);
+		a.UmbrellaBack.Rotation = new Vector3(0, 0, 0.55f);
+		// Climber: a coil of rope (with its hook) over the shoulder.
+		a.Rope = Copy(_rope, a.Root);
+		a.Rope.Scale = Vector3.One * 0.55f;
+		a.Rope.Position = new Vector3(-0.1f, 0.72f, -0.12f);
+		a.Rope.Rotation = new Vector3(0.25f, 0.9f, 0.35f);
+		// Builder: a stack of planks on the back that shrinks as they're laid.
+		a.Planks = new MeshInstance3D[5];
+		for (var k = 0; k < 5; k++)
+		{
+			var p = Part(PlankMesh, ClothOf(k % 2 == 1 ? "#b07c48" : "#9c6a3e"), new Vector3(0, 0.44f + k * 0.04f, -0.22f), new Vector3(0, k % 2 == 1 ? 0.08f : -0.06f, 0));
+			p.Visible = false;
+			a.Root.AddChild(p);
+			a.Planks[k] = p;
+		}
+		// Guide: a little arrow board on a pole, held up.
+		a.Sign = new Node3D { Visible = false };
+		a.Sign.AddChild(Part(new CylinderMesh { TopRadius = 0.012f, BottomRadius = 0.012f, Height = 0.5f, RadialSegments = 6 }, ClothOf("#6b4526"), new Vector3(0, 0.2f, 0)));
+		a.Sign.AddChild(Part(new BoxMesh { Size = new Vector3(0.26f, 0.1f, 0.02f) }, ClothOf("#f3e6cf"), new Vector3(0.06f, 0.42f, 0)));
+		a.Sign.AddChild(Part(new CylinderMesh { TopRadius = 0, BottomRadius = 0.07f, Height = 0.08f, RadialSegments = 3 }, ClothOf("#b58be0"), new Vector3(0.22f, 0.42f, 0), new Vector3(0, 0, -MathF.PI / 2)));
+		hand.AddChild(a.Sign);
+		// Bomber: a sparking fuse on the head.
+		a.Spark = Part(new SphereMesh { Radius = 0.05f, Height = 0.1f, RadialSegments = 10, Rings = 8 }, SparkMat, new Vector3(0, 1.06f, 0));
+		a.Spark.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+		a.Spark.Visible = false;
+		a.Root.AddChild(a.Spark);
+		// Lantern bearer: the kit's paper lantern on a crooked stick, over the shoulder.
+		a.Lantern = Copy(_lantern, a.Root);
+		a.Lantern.Scale = Vector3.One * 1.25f;
+		a.Lantern.Position = new Vector3(0.16f, 0.62f, -0.05f);
+		a.Lantern.Rotation = new Vector3(0, MathF.PI / 2, -0.28f);
+		// Arriving: a soap bubble round it until it touches down.
+		a.Bubble = new MeshInstance3D { Mesh = BubbleMesh, MaterialOverride = _bubbleMat, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+		AddChild(a.Bubble);
+	}
+
+	// (Not static: Godot resources held past the engine's shutdown crash the exported build.)
+	readonly BoxMesh PlankMesh = new() { Size = new Vector3(0.34f, 0.035f, 0.12f) };
+	readonly SphereMesh BubbleMesh = new() { Radius = 0.62f, Height = 1.24f, RadialSegments = 24, Rings = 16 };
+	readonly StandardMaterial3D SparkMat = new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color("#ffd27a") };
+
+	void Play(Actor a, string name, float fade)
 	{
 		if (a.Clip == name || !a.Player.HasAnimation(name)) return;
 		a.Player.Play(name, fade);
@@ -126,7 +260,20 @@ public partial class DriftlingView : Node3D
 	/** Given a skill: a quick happy wave (while it's walking along). */
 	public void Picked(int i, float now)
 	{
-		if (i < _actors.Count) _actors[i].PickedUntil = now + 0.9f;
+		if (i >= _actors.Count) return;
+		var a = _actors[i];
+		a.PickedUntil = now + 0.7f;
+		if (a.Clip == "wave") a.Player.Seek(0, true);
+	}
+
+	/** Down off a fall: a landing, with a squash. */
+	public void Landed(int i, float now)
+	{
+		if (i >= _actors.Count) return;
+		var a = _actors[i];
+		a.LandUntil = now + 0.45f;
+		a.LandAt = now;
+		Play(a, "land", 0.08f);
 	}
 
 	/** Hide everyone (a restart). */
@@ -135,10 +282,28 @@ public partial class DriftlingView : Node3D
 		foreach (var a in _actors)
 		{
 			a.Root.Visible = false;
+			a.Bubble.Visible = false;
 			a.Shown = false;
 			a.ExitFrom = null;
 			a.Scale = 1;
+			a.LandUntil = 0;
+			a.LandAt = -9;
 		}
+	}
+
+	/** A Driftling with all its gear out, the bubble and the hover ring, for the warm-up (the same materials as in play). */
+	public IEnumerable<Node3D> WarmModels()
+	{
+		var a = ActorAt(0);
+		var root = (Node3D)a.Root.Duplicate();
+		root.Visible = true;
+		foreach (var n in root.FindChildren("*", "Node3D", true, false)) ((Node3D)n).Visible = true;
+		if (root.FindChild("AnimationPlayer", true, false) is AnimationPlayer player && player.HasAnimation("walk")) player.Play("walk");
+		yield return root;
+		yield return new MeshInstance3D { Mesh = BubbleMesh, MaterialOverride = _bubbleMat };
+		var ring = (Node3D)_ring.Duplicate();
+		ring.Visible = true;
+		yield return ring;
 	}
 
 	public Vector3? PositionOf(int i) => i >= 0 && i < _actors.Count && _actors[i].Shown ? _actors[i].Root.Position : null;
@@ -149,9 +314,10 @@ public partial class DriftlingView : Node3D
 		{
 			var p = poses[i];
 			var a = ActorAt(i);
-			if (!p.Shown || p.State is DEAD or SAVED)
+			if (!p.Shown || p.State is LState.Dead or LState.Saved)
 			{
 				a.Root.Visible = false;
+				a.Bubble.Visible = false;
 				a.Shown = false;
 				continue;
 			}
@@ -161,41 +327,100 @@ public partial class DriftlingView : Node3D
 			var d = p.Heading - a.Yaw;
 			d = MathF.Atan2(MathF.Sin(d), MathF.Cos(d));
 			a.Yaw += d * (1 - MathF.Exp(-dt * 10));
-			a.Root.Position = p.Pos;
-			a.Root.Rotation = new Vector3(0, a.Yaw, 0);
+			var floater = (p.Flags & PathSim.FLAG_FLOATER) != 0;
 			var clip = p.State switch
 			{
-				FALL => (p.Flags & FlagFloater) != 0 ? "float" : "fall",
-				CLIMB => "climb",
-				BUILD => "build",
-				BASH => "bash",
-				DIG => "dig",
-				EXITING => "cheer",
-				STANDS => "wave",
+				LState.Arrive or LState.Fall or LState.Bounce => "fall",
+				LState.Float or LState.Lift or LState.Glide or LState.Soar => "float",
+				LState.Climb => "climb",
+				LState.Build => "build",
+				LState.Bash => "bash",
+				LState.Dig => "dig",
+				LState.Guide => "wave",
+				LState.Exiting => "cheer",
 				_ => "walk",
 			};
+			if (clip == "walk" && now < a.LandUntil) clip = "land";
 			if (clip == "walk" && now < a.PickedUntil) clip = "wave";
-			if (clip == "walk" && p.Paused) clip = "idle";
 			Play(a, clip, clip == "fall" ? 0.12f : 0.25f);
+			// The wave loops while a guide stands, once when it's given a skill.
+			if (clip == "wave" && p.State == LState.Guide && !a.Player.IsPlaying()) a.Player.Play("wave");
 			a.Player.SpeedScale = clip == "walk" ? p.Speed * 60 / Q / Stride * 0.5f * speedMul : speedMul;
+
+			var pos = p.Pos;
+			var basis = new Basis(Vector3.Up, a.Yaw);
+			// Under an umbrella: a gentle swing on the way down.
+			if (!Still && clip == "float")
+			{
+				var sw = MathF.Sin(now * 1.7f + i * 2.1f);
+				pos += new Vector3(MathF.Cos(a.Yaw), 0, -MathF.Sin(a.Yaw)) * sw * 0.07f;
+				basis *= new Basis(Vector3.Back, -sw * 0.09f);
+			}
+			// At the lip of a deadly drop: a nervous side-to-side wobble.
+			a.Fear += ((p.Fear ? 1 : 0) - a.Fear) * MathF.Min(1, dt * 6);
+			if (a.Fear > 0.01f && !Still) basis *= new Basis(Vector3.Back, MathF.Sin(now * 19 + i) * 0.14f * a.Fear);
+			// Off a fall: a quick squash on landing, and back.
+			var squash = 1f;
+			var since = now - a.LandAt;
+			if (!Still && since >= 0 && since < 0.4f)
+			{
+				var k = since / 0.4f;
+				squash = 1 - 0.2f * MathF.Cos(k * MathF.PI * 1.5f) * (1 - k) * (1 - k);
+			}
+
+			// The tools of the work in hand, and the kit that says what it can do.
+			a.Shovel.Visible = p.State == LState.Dig;
+			a.Pickaxe.Visible = p.State == LState.Bash;
+			a.Umbrella.Visible = clip == "float" && p.State != LState.Soar;
+			a.UmbrellaBack.Visible = floater && !a.Umbrella.Visible;
+			a.Rope.Visible = (p.Flags & PathSim.FLAG_CLIMBER) != 0;
+			a.Lantern.Visible = (p.Flags & PathSim.FLAG_LANTERN) != 0;
+			var planksLeft = p.State == LState.Build ? p.Planks : 0;
+			for (var k = 0; k < a.Planks.Length; k++) a.Planks[k].Visible = k < planksLeft;
+			a.Sign.Visible = p.State == LState.Guide;
+			a.Spark.Visible = p.Fuse >= 0;
+			if (p.Fuse >= 0)
+			{
+				// The spark flickers faster as the fuse burns down.
+				var rate = 10 + (1 - p.Fuse / 300f) * 30;
+				a.Spark.Scale = Vector3.One * (0.8f + 0.5f * MathF.Abs(MathF.Sin(now * rate)) + (p.Fuse < 60 ? 0.5f : 0));
+			}
+			// Arriving: a soap bubble round it until it touches down.
+			a.Bubble.Visible = p.Bubble;
+			if (p.Bubble)
+			{
+				a.Bubble.Position = p.Pos + new Vector3(0, 0.5f, 0);
+				var wob = 1 + MathF.Sin(now * 5 + i) * 0.03f;
+				a.Bubble.Scale = new Vector3(wob, 2 - wob, wob);
+			}
+
 			// Home: whisked up in a spiral into the door, shrinking as it goes.
 			var target = 1f;
-			if (p.State == EXITING && ExitHub is { } hub)
+			if (p.State == LState.Exiting && ExitHub is { } hub)
 			{
 				a.ExitFrom ??= p.Pos;
 				var k = 1 - MathF.Max(0, p.Timer / 30f);
 				var e = k * k * (3 - 2 * k);
 				var swirl = (1 - e) * 0.45f;
 				var ang = k * MathF.PI * 5 + i;
-				a.Root.Position = a.ExitFrom.Value.Lerp(hub, e) + new Vector3(MathF.Cos(ang) * swirl, MathF.Sin(k * MathF.PI) * 0.6f, MathF.Sin(ang) * swirl);
-				a.Root.Rotation = new Vector3(0, a.Yaw + now * 14, 0);
+				pos = a.ExitFrom.Value.Lerp(hub, e) + new Vector3(MathF.Cos(ang) * swirl, MathF.Sin(k * MathF.PI) * 0.6f, MathF.Sin(ang) * swirl);
+				basis = new Basis(Vector3.Up, a.Yaw + now * 14);
 				target = MathF.Max(0.05f, 1 - e * 0.95f);
 			}
 			else a.ExitFrom = null;
 			a.Scale += (target - a.Scale) * MathF.Min(1, dt * 12);
-			a.Root.Scale = Vector3.One * MathF.Max(0.001f, a.Scale * ZoomScale);
+			// A bomber in its last second swells and trembles.
+			var swell = p.Fuse is >= 0 and < 60 ? 1 + 0.07f * MathF.Abs(MathF.Sin(now * 28)) : 1;
+			var size = MathF.Max(0.001f, a.Scale * swell * ZoomScale);
+			// Squashed: shorter and a little wider, its volume kept.
+			var wide = size / MathF.Sqrt(squash);
+			a.Root.Transform = new Transform3D(basis * Basis.FromScale(new Vector3(wide, size * squash, wide)), pos);
 		}
-		for (var i = poses.Count; i < _actors.Count; i++) _actors[i].Root.Visible = false;
+		for (var i = poses.Count; i < _actors.Count; i++)
+		{
+			_actors[i].Root.Visible = false;
+			_actors[i].Bubble.Visible = false;
+		}
 		var hp = PositionOf(Hovered);
 		_ring.Visible = hp != null;
 		if (hp is { } h)

@@ -88,14 +88,37 @@ public static class Kits
 		return list;
 	}
 
+	/**
+	 * A MultiMesh's instances written in one call (its buffer), not one engine call each: thousands
+	 * of those are a visible stall at load. `custom` needs the MultiMesh's custom data on.
+	 */
+	public static void Fill(MultiMesh mm, int count, Func<int, Transform3D> at, Func<int, Color>? custom = null)
+	{
+		mm.InstanceCount = count;
+		var stride = custom != null ? 16 : 12;
+		var b = new float[count * stride];
+		for (var i = 0; i < count; i++)
+		{
+			var t = at(i);
+			var o = i * stride;
+			b[o] = t.Basis.X.X; b[o + 1] = t.Basis.Y.X; b[o + 2] = t.Basis.Z.X; b[o + 3] = t.Origin.X;
+			b[o + 4] = t.Basis.X.Y; b[o + 5] = t.Basis.Y.Y; b[o + 6] = t.Basis.Z.Y; b[o + 7] = t.Origin.Y;
+			b[o + 8] = t.Basis.X.Z; b[o + 9] = t.Basis.Y.Z; b[o + 10] = t.Basis.Z.Z; b[o + 11] = t.Origin.Z;
+			if (custom == null) continue;
+			var c = custom(i);
+			b[o + 12] = c.R; b[o + 13] = c.G; b[o + 14] = c.B; b[o + 15] = c.A;
+		}
+		if (count > 0) mm.Buffer = b;
+	}
+
 	/** Many copies of a part, one MultiMesh per mesh in it. */
 	public static Node3D Instance(Node3D proto, IReadOnlyList<Transform3D> at, bool shadows)
 	{
 		var g = new Node3D { Name = proto.Name + "s" };
 		foreach (var (mesh, local, over) in MeshesOf(proto))
 		{
-			var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = at.Count };
-			for (var i = 0; i < at.Count; i++) mm.SetInstanceTransform(i, at[i] * local);
+			var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh };
+			Fill(mm, at.Count, i => at[i] * local);
 			g.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = over, CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
 		}
 		return g;

@@ -13,6 +13,15 @@ public partial class ResultsCard : CanvasLayer
 {
 	public event Action? Again, Levels;
 
+	/** Its sprites built ahead (each is scaled on the CPU the first time), so the card comes up without a stall. */
+	public static void Prepare()
+	{
+		UiKit.Nine("panel", new(92, 92), new(36, 36), new(40, 30));
+		foreach (var c in new[] { "moss", "peach", "cream" }) UiKit.Pill(c, 52, 24, 6);
+		GD.Load<Texture2D>("res://ui/star_on.png");
+		GD.Load<Texture2D>("res://ui/star_off.png");
+	}
+
 	public static ResultsCard Show(Node parent, Score3 score, PathLevel level, int ticks)
 	{
 		var c = new ResultsCard { Name = "Results", Layer = 8 };

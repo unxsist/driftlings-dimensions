@@ -8,6 +8,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Godot's generated code trips a few nullable checks; keep the rest strict. -->
     <NoWarn>$(NoWarn);CS8618</NoWarn>
+    <!-- Exported builds ship precompiled code: no stalls while the JIT compiles a method on first use. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <TieredPGO>true</TieredPGO>
   </PropertyGroup>
   <ItemGroup>
     <!-- The rules (rules/): the same sim, compiler and generator the server verifies runs with. -->

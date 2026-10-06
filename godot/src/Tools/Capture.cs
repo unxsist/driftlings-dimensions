@@ -85,6 +85,7 @@ public partial class Capture : Node
 		GD.Print($"[capture] draws {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}, objects {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalObjectsInFrame)}, primitives {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}, video memory {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB");
 		GetTree().Quit();
 		// (A capture never waits on a slow shutdown: out after a few seconds whatever happens.)
+		if (Main.Args.ContainsKey("no-watchdog")) return;
 		new System.Threading.Thread(() =>
 		{
 			System.Threading.Thread.Sleep(5000);

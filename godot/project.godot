@@ -1,14 +1,26 @@
-; Driftlings: Dimensions, the Godot port's vertical slice (docs/engine-port/PLAN.md, Gate 2).
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
 
 [application]
 
 config/name="Driftlings: Dimensions (Godot test build)"
 config/description="A cozy 3D puzzle game, a love letter to Lemmings."
+config/version="0.2.0-slice"
 run/main_scene="res://scenes/main.tscn"
-config/version="0.1.0-slice"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+run/flush_stdout_on_print=true
 config/icon="res://icon.png"
+
+[autoload]
+
+Lifetime="*res://src/Lifetime.cs"
 
 [display]
 
@@ -16,7 +28,6 @@ window/size/viewport_width=1440
 window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/size/resizable=true
 
 [dotnet]
 
@@ -24,13 +35,10 @@ project/assembly_name="Driftlings"
 
 [rendering]
 
-renderer/rendering_method="forward_plus"
-renderer/rendering_method.mobile="mobile"
-anti_aliasing/quality/screen_space_aa=2
-lights_and_shadows/directional_shadow/size=4096
+textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 environment/defaults/default_clear_color=Color(0.97, 0.79, 0.64, 1)
-textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/screen_space_aa=2
 
 [shader_globals]
 

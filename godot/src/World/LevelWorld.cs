@@ -51,6 +51,8 @@ public sealed class LevelWorld
 	public readonly List<List<Vector3>> Trails = [];
 	/** Distance across the ground to the nearest trail point (world/nearest.ts). */
 	public Func<float, float, float> TrailDist = (_, _) => float.PositiveInfinity;
+	/** Where the grass grows, worked out with the rest off the main thread (Decor.PlanGrass). */
+	public Grass.Plan? GrassPlan;
 	/** How long each stage took (ms): generate, bake, mesh. */
 	public (long gen, long bake, long mesh) Timings;
 
@@ -96,7 +98,7 @@ public sealed class LevelWorld
 	 * The distance (across the ground) from anywhere to the nearest of `pts` (world/nearest.ts):
 	 * a grid of cells, searched in rings out from the question's own.
 	 */
-	static Func<float, float, float> NearestOn(List<Vector3> pts, float cell = 2)
+	public static Func<float, float, float> NearestOn(List<Vector3> pts, float cell = 2)
 	{
 		if (pts.Count == 0) return (_, _) => float.PositiveInfinity;
 		double x0 = double.MaxValue, z0 = double.MaxValue, x1 = double.MinValue, z1 = double.MinValue;

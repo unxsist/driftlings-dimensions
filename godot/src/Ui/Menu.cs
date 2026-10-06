@@ -14,15 +14,15 @@ public partial class Menu : Control
 	static readonly (string file, string name, string note)[] Levels =
 	[
 		("first-steps", "First Steps", "The slice: everything it needs is ported."),
-		("mind-the-gap", "Mind the Gap", "Builders: planks are laid; no building animation yet."),
-		("up-and-over", "Up and Over", "Floaters and climbers: no umbrella or climbing animation yet."),
-		("brookside-stroll", "Brookside Stroll", "The brook's water isn't drawn yet."),
-		("three-hollows", "Three Hollows", "Guides, basher, builder, floaters: bashing carves the island."),
-		("crumbling-crossing", "Crumbling Crossing", "Crumbling bridges aren't drawn yet."),
-		("garden-gate", "Garden Gate", "The gate and its switch aren't drawn yet."),
-		("wisp-lights", "Wisp Lights", "Wisps' light columns aren't drawn yet."),
-		("knock-and-dig", "Knock and Dig", "Bomber and digger: blasts and digs carve; no explosion effect yet."),
-		("lantern-terraces", "Lantern Terraces", "Many skills: expect missing visuals."),
+		("mind-the-gap", "Mind the Gap", "Builders: the plank stack, the building, planks springing into place."),
+		("up-and-over", "Up and Over", "Floaters and climbers: umbrellas and rope coils; climbs follow the sim's line."),
+		("brookside-stroll", "Brookside Stroll", "Guides and a builder over the brook's gap."),
+		("three-hollows", "Three Hollows", "Guides, basher, builder, floaters: bashing carves the island, with dirt flying."),
+		("crumbling-crossing", "Crumbling Crossing", "Crumbling bridges aren't drawn yet (coming in 0.3)."),
+		("garden-gate", "Garden Gate", "The brook and its waterfall; the gate and switch aren't drawn yet (0.3)."),
+		("wisp-lights", "Wisp Lights", "Wisps' light columns aren't drawn yet (0.3)."),
+		("knock-and-dig", "Knock and Dig", "Bomber and digger: fuses, blasts and digs; no explosion effect yet (0.3)."),
+		("lantern-terraces", "Lantern Terraces", "Many skills: lifts aren't drawn yet (0.3)."),
 	];
 
 	public override void _Ready()
@@ -91,20 +91,11 @@ public partial class Menu : Control
 	void Play(string file)
 	{
 		Main.Picked = file;
-		// A frame for the loading line to show, then the level (generating takes a second or two).
-		var cover = new ColorRect { Color = new Color(0.27f, 0.12f, 0.35f, 0.55f) };
-		cover.SetAnchorsPreset(LayoutPreset.FullRect);
-		AddChild(cover);
-		var l = UiKit.Text("Planting the island…", 30, UiKit.Cream, "title", 600);
-		l.SetAnchorsPreset(LayoutPreset.Center);
-		l.GrowHorizontal = GrowDirection.Both;
-		cover.AddChild(l);
-		GetTree().CreateTimer(0.1).Timeout += () => GetTree().ChangeSceneToFile("res://scenes/main.tscn");
+		// The level shows its own loading card while it grows.
+		GetTree().ChangeSceneToFile("res://scenes/main.tscn");
 	}
 
 	int _frame;
-
-	public override void _ExitTree() => UiKit.Release();
 
 	/** `--menu-shot <png>`: a picture of the menu, then quit (for the review). */
 	public override void _Process(double delta)

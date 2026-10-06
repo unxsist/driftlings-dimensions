@@ -129,19 +129,42 @@ public partial class Junctions : Node3D
 	public void Post(int n, int e)
 	{
 		Unpost(n);
-		var g = new Node3D { Position = _pos[n] };
-		if (World.Kits.Part("meadow", "signpost_post") is { } post) g.AddChild(post);
-		if (World.Kits.Part("meadow", "signpost_arrow") is { } arrow)
-		{
-			arrow.Position = new Vector3(0, 1.05f, 0);
-			g.AddChild(arrow);
-		}
+		var g = Signpost();
+		g.Position = _pos[n];
 		var dir = Departing(_level, e, n);
 		g.Rotation = new Vector3(0, MathF.Atan2(dir.X, dir.Z) - MathF.PI / 2, 0);
 		// Off to the side of the path, so the guide and the walkers pass it.
 		g.Position += new Vector3(-dir.Z, 0, dir.X) * 0.9f;
 		AddChild(g);
 		_posts[n] = g;
+	}
+
+	/** A signpost from the Meadow kit: the post, and its arrow on top. */
+	static Node3D Signpost()
+	{
+		var g = new Node3D();
+		if (World.Kits.Part("meadow", "signpost_post") is { } post) g.AddChild(post);
+		if (World.Kits.Part("meadow", "signpost_arrow") is { } arrow)
+		{
+			arrow.Position = new Vector3(0, 1.05f, 0);
+			g.AddChild(arrow);
+		}
+		return g;
+	}
+
+	/** One of each thing drawn here (an arrow, a ring, a cue, a signpost), for the warm-up. */
+	public IEnumerable<Node3D> WarmModels()
+	{
+		var seen = new HashSet<string>();
+		foreach (var c in GetChildren())
+			if (c is MeshInstance3D { MaterialOverride: BaseMaterial3D m } mi && seen.Add($"{m.BlendMode}{m.CullMode}{m.EmissionEnabled}"))
+			{
+				var d = (MeshInstance3D)mi.Duplicate();
+				d.Visible = true;
+				d.Rotation = Vector3.Zero;
+				yield return d;
+			}
+		yield return Signpost();
 	}
 
 	public void Unpost(int n)

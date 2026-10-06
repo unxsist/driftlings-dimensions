@@ -4,15 +4,24 @@
 #   scripts/port/release.sh [version]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-V="${1:-0.1.0}"
+V="${1:-0.2.0}"
 scripts/port/sync-data.sh
 dotnet10 build godot/Driftlings.csproj -nologo -v quiet -warnaserror
 godot-net --headless --path godot --import >/dev/null 2>&1 || true
 rm -rf build && mkdir -p build/linux build/windows build/macos
 for p in Linux Windows macOS; do
   echo "== $p"
-  # (Export from a headless editor; the build is the release template, not debug.)
-  godot-net --headless --path godot --export-release "$p" 2>&1 | grep -E "ERROR|error|savepack|Export" | grep -v "^$" | tail -5 || true
+  # (Export from an editor with a display, off-screen, so the shader baker has a GPU device to bake
+  # with: a headless one skips it. The build is the release template, not debug.)
+  # macOS stays headless: its shaders (Metal) can only be baked on a Mac, and exported from a
+  # display here its app comes out with an empty executable.
+  # It also splits and re-signs the universal binary under /tmp, several hundred MB: in a shared
+  # /tmp that fills up, the app comes out cut short without a word, so it gets a /tmp of its own.
+  if [ "$p" = macOS ]; then
+    mkdir -p "$HOME/.cache/godot-tmp"
+    run=(unshare -rm sh -c 'mount --bind "$HOME/.cache/godot-tmp" /tmp && exec "$0" "$@"' godot-net --headless)
+  else run=(godot-shot); fi
+  "${run[@]}" --path godot --export-release "$p" 2>&1 | grep -E "ERROR|error|baking_shaders.*(Started|DONE)|savepack.*DONE" | grep -v "^$" | tail -6 || true
 done
 cp godot/release/TESTING.md build/linux/ && cp godot/release/TESTING.md build/windows/
 (cd build/linux && zip -qr "../driftlings-godot-$V-linux.zip" .)
@@ -22,4 +31,16 @@ if [ -f build/macos/Driftlings.zip ]; then
   cp build/macos/Driftlings.zip "build/driftlings-godot-$V-macos.zip"
   (cd godot/release && zip -q "../../build/driftlings-godot-$V-macos.zip" TESTING.md)
 fi
+# A whole macOS app: its universal binary as long as its slices say (a short one won't start).
+python3 - "build/driftlings-godot-$V-macos.zip" <<'PY'
+import struct, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+exe = next(n for n in z.namelist() if "/Contents/MacOS/" in n and not n.endswith("/"))
+data = z.read(exe)
+n = struct.unpack(">I", data[4:8])[0]
+end = max(sum(struct.unpack(">II", data[16 + i * 20:24 + i * 20])) for i in range(n))
+sign = any(n.endswith("_CodeSignature/CodeResources") and z.getinfo(n).file_size > 0 for n in z.namelist())
+print(f"macOS: {len(data)} bytes, slices end at {end}, signed: {sign}")
+sys.exit(0 if len(data) >= end and sign else 1)
+PY
 ls -la build/*.zip

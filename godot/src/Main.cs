@@ -11,7 +11,8 @@ namespace Driftlings;
  * The slice's entry point: a level in play. Command-line options after `--`:
  *   --level <name>      the level file (first-steps)
  *   --tod <0..1>        time of day
- *   --zoom, --yaw, --pitch   the camera (the level's opening view unset)
+ *   --zoom, --yaw, --pitch   the camera (the level's opening view unset); --focus x,z where it looks
+ *   --warm 0            skip the warm-up (captures); --alloc-check, --hitch-ms <ms>: the hitch log
  *   --solve             play the level's own solution; --bot plays it through the pointer
  *   --speed <1|2|4>     start at this speed
  *   --shot <png>        capture: save a frame and quit (--frames N, --at <seconds of play>)
@@ -22,6 +23,7 @@ public partial class Main : Node3D
 	/** The level the menu picked (the command line's `--level` wins). */
 	public static string? Picked;
 	Ui.StatsOverlay? _stats;
+	public Tools.HitchLog Hitches { get; private set; } = null!;
 	int _quality;
 	public LevelWorld World { get; private set; } = null!;
 	public WorldShell Shell { get; private set; } = null!;
@@ -30,6 +32,8 @@ public partial class Main : Node3D
 	public Stage Stage { get; private set; } = null!;
 	public Decor Decor { get; private set; } = null!;
 	public Actors.DriftlingView Driftlings { get; private set; } = null!;
+	/** Puffs and clumps thrown up by what happens in play. */
+	public Dirt Dirt { get; private set; } = null!;
 	public Play.PlaySession Session { get; private set; } = null!;
 
 	static Dictionary<string, string> ParseArgs()
@@ -45,6 +49,9 @@ public partial class Main : Node3D
 		return d;
 	}
 
+	/** The level is built and warmed: play runs, the keys work. */
+	bool _live;
+
 	public override void _Ready()
 	{
 		// A plain launch starts at the level menu; scripts and captures name their level.
@@ -53,49 +60,105 @@ public partial class Main : Node3D
 			CallDeferred(MethodName.ToMenu);
 			return;
 		}
-		var name = Args.GetValueOrDefault("level", Picked ?? "first-steps");
-		var t0 = Time.GetTicksMsec();
-		// The level from its file, generated in C# (rules/): compiled level, terrain, bake, meshes.
-		World = LevelWorld.Generate(name, LevelText(name));
-		var (tg, tb, tm) = World.Timings;
-		GD.Print($"[level] {name}: generated {tg} ms, baked {tb} ms, meshed {tm} ms ({World.Chunks.Count} chunks); fingerprint {World.Gen.Compiled.Fingerprint}");
-		var tod = (float)(World.SpecNumber("decor", "tod") ?? WorldTheme.Meadow.Tod);
-		// Daytime worlds sit in the golden hour at the latest (world/shell.ts).
-		if (tod > 0.3f) tod = MathF.Min(tod, 0.5f);
-		if (Args.TryGetValue("tod", out var ts)) tod = float.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
-		Shell = WorldShell.Build(this, WorldTheme.Meadow, World.Size, tod);
-		Terrain = TerrainView.Build(this, World);
-		Backdrop.Build(this, new Vector3(World.Size.X / 2, 12, World.Size.Z / 2), World.Size, 0.85f * Shell.Theme.Haze * 0.5625f, Shell.Day);
-		Stage = Stage.Build(this, World.Level);
-		// The level's landmarks (world/village.ts landmarksOf): its homes and its entrance, as nodes.
-		Vector3 NodeAt(int n) => new(World.Level.Nodes[n].Pos.X / 1024f, World.Level.Nodes[n].Pos.Y / 1024f, World.Level.Nodes[n].Pos.Z / 1024f);
-		var homes = new List<Vector3>();
-		for (var n = 0; n < World.Level.Nodes.Length; n++) if (World.Level.Nodes[n].Exit) homes.Add(NodeAt(n));
-		List<Vector3> entrances = [NodeAt(World.Level.EntranceNode)];
-		Decor = Decor.Build(this, World, Shell.Theme, Shell.SunDir, homes, entrances);
-		if (!Args.ContainsKey("nohomestead")) Homestead.Build(this, World, World.Level, Decor.Placed, homes, entrances);
-		GD.Print($"[level] ready in {Time.GetTicksMsec() - t0} ms");
+		Load(Args.GetValueOrDefault("level", Picked ?? "first-steps"));
+	}
 
-		Rig = new CameraRig { Name = "Rig" };
-		AddChild(Rig);
-		float Arg(string k, float d) => Args.TryGetValue(k, out var v) ? float.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : d;
-		Rig.Yaw = Arg("yaw", (float)(World.SpecNumber("view", "yaw") ?? 0.8));
-		Rig.PitchBias = Arg("pitch", 0.12f + (float)(World.SpecNumber("view", "pitch") ?? 0));
-		Rig.Zoom = Rig.ZoomGoal = Arg("zoom", (float)(World.SpecNumber("view", "zoom") ?? 0.28));
-		// The level's own focus, else the island's middle (play3.ts `overview`).
-		var isl = World.Scenery.Island;
-		var focus = World.ViewFocus ?? new Vector2((float)isl.Cx, (float)isl.Cz);
-		var fy = World.HeightAt(focus.X, focus.Y);
-		Rig.SetOverview(new Vector3(focus.X, float.IsNaN(fy) ? 14 : fy, focus.Y));
-		Rig.Step(0);
+	SignalAwaiter Frame() => ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-		Driftlings = Actors.DriftlingView.Create(this);
-		Session = Play.PlaySession.Attach(this, World.Level, World.Spec.Name, World.Spec.Hint ?? "");
-		// The opening view kept clear of the HUD at this window's size (`--frame 0` leaves the level's own).
-		if (!Args.ContainsKey("zoom") && Args.GetValueOrDefault("frame", "1") != "0") CallDeferred(nameof(FrameOpening));
-		if (Args.ContainsKey("solve")) Session.PlaySolution(Levels.Plan.RunSolution(World.Gen.Compiled).Inputs);
-		if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
-		else AddChild(_stats = new Ui.StatsOverlay());
+	/**
+	 * Load a level behind the loading card (ui/loading.ts): the island grown, baked and meshed and
+	 * its grass scattered on a worker thread, then the scene built a piece a frame, then everything
+	 * that can appear in play drawn once under the card (Gfx/WarmUp.cs), so nothing compiles mid-game.
+	 */
+	async void Load(string name)
+	{
+		try
+		{
+			var t0 = Time.GetTicksMsec();
+			var card = Ui.LoadingCard.Show(this, Title(name));
+			await Frame();
+			var text = LevelText(name);
+			World = await System.Threading.Tasks.Task.Run(() =>
+			{
+				var w = LevelWorld.Generate(name, text);
+				var tg = Time.GetTicksMsec();
+				w.GrassPlan = Decor.PlanGrass(w);
+				GD.Print($"[level] grass planned in {Time.GetTicksMsec() - tg} ms");
+				return w;
+			});
+			var (tg, tb, tm) = World.Timings;
+			GD.Print($"[level] {name}: generated {tg} ms, baked {tb} ms, meshed {tm} ms ({World.Chunks.Count} chunks); fingerprint {World.Gen.Compiled.Fingerprint}");
+			card.Stage("Raising the sky…");
+			await Frame();
+			var tod = (float)(World.SpecNumber("decor", "tod") ?? WorldTheme.Meadow.Tod);
+			// Daytime worlds sit in the golden hour at the latest (world/shell.ts).
+			if (tod > 0.3f) tod = MathF.Min(tod, 0.5f);
+			if (Args.TryGetValue("tod", out var ts)) tod = float.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
+			Shell = WorldShell.Build(this, WorldTheme.Meadow, World.Size, tod);
+			Terrain = TerrainView.Build(this, World);
+			Water.Build(this, World);
+			AddChild(Dirt = new Dirt());
+			await Frame();
+			Backdrop.Build(this, new Vector3(World.Size.X / 2, 12, World.Size.Z / 2), World.Size, 0.85f * Shell.Theme.Haze * 0.5625f, Shell.Day);
+			Stage = Stage.Build(this, World.Level);
+			card.Stage("Growing the meadow…");
+			await Frame();
+			// The level's landmarks (world/village.ts landmarksOf): its homes and its entrance, as nodes.
+			Vector3 NodeAt(int n) => new(World.Level.Nodes[n].Pos.X / 1024f, World.Level.Nodes[n].Pos.Y / 1024f, World.Level.Nodes[n].Pos.Z / 1024f);
+			var homes = new List<Vector3>();
+			for (var n = 0; n < World.Level.Nodes.Length; n++) if (World.Level.Nodes[n].Exit) homes.Add(NodeAt(n));
+			List<Vector3> entrances = [NodeAt(World.Level.EntranceNode)];
+			Decor = Decor.Build(this, World, Shell.Theme, Shell.SunDir, homes, entrances);
+			await Frame();
+			if (!Args.ContainsKey("nohomestead")) Homestead.Build(this, World, World.Level, Decor.Placed, homes, entrances);
+			card.Stage("Waking the Driftlings…");
+			await Frame();
+
+			Rig = new CameraRig { Name = "Rig" };
+			AddChild(Rig);
+			float Arg(string k, float d) => Args.TryGetValue(k, out var v) ? float.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : d;
+			Rig.Yaw = Arg("yaw", (float)(World.SpecNumber("view", "yaw") ?? 0.8));
+			Rig.PitchBias = Arg("pitch", 0.12f + (float)(World.SpecNumber("view", "pitch") ?? 0));
+			Rig.Zoom = Rig.ZoomGoal = Arg("zoom", (float)(World.SpecNumber("view", "zoom") ?? 0.28));
+			// The level's own focus, else the island's middle (play3.ts `overview`).
+			var isl = World.Scenery.Island;
+			var focus = World.ViewFocus ?? new Vector2((float)isl.Cx, (float)isl.Cz);
+			// (`--focus x,z`: look somewhere else, for captures.)
+			if (Args.TryGetValue("focus", out var fs) && fs.Split(',') is [var fx, var fz])
+				focus = new Vector2(float.Parse(fx, System.Globalization.CultureInfo.InvariantCulture), float.Parse(fz, System.Globalization.CultureInfo.InvariantCulture));
+			var fy = World.HeightAt(focus.X, focus.Y);
+			Rig.SetOverview(new Vector3(focus.X, float.IsNaN(fy) ? 14 : fy, focus.Y));
+			Rig.Step(0);
+
+			Driftlings = Actors.DriftlingView.Create(this, World.Level.Driftlings);
+			Session = Play.PlaySession.Attach(this, World.Level, World.Spec.Name, World.Spec.Hint ?? "");
+			Session.ProcessMode = ProcessModeEnum.Disabled;
+			// Everything that can turn up in play, drawn once under the card.
+			// (`--warm 0`: not for captures, which don't mind a first-frame stall.)
+			if (Args.GetValueOrDefault("warm", "1") != "0") await Gfx.WarmUp.Run(this);
+			// The opening view kept clear of the HUD at this window's size (`--frame 0` leaves the level's own).
+			if (!Args.ContainsKey("zoom") && Args.GetValueOrDefault("frame", "1") != "0") FrameOpening();
+			Session.ProcessMode = ProcessModeEnum.Inherit;
+			GD.Print($"[level] ready in {Time.GetTicksMsec() - t0} ms");
+			_live = true;
+			card.Close();
+			if (Args.ContainsKey("solve")) Session.PlaySolution(Levels.Plan.RunSolution(World.Gen.Compiled).Inputs);
+			Hitches = Tools.HitchLog.Attach(this, name);
+			if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
+			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches });
+		}
+		catch (Exception e)
+		{
+			GD.PushError($"[level] {name} failed to load: {e}");
+		}
+	}
+
+	/** "first-steps" → "First Steps", for the loading card (the file's own name comes with the file). */
+	static string Title(string file)
+	{
+		var words = file.Split('-');
+		for (var i = 0; i < words.Length; i++) if (words[i].Length > 0) words[i] = char.ToUpperInvariant(words[i][0]) + words[i][1..];
+		return string.Join(' ', words);
 	}
 
 	/**
@@ -131,13 +194,6 @@ public partial class Main : Node3D
 		Rig.Step(0);
 	}
 
-	/** The level closes (back to the menu, or quitting): free the kits' parts. */
-	public override void _ExitTree()
-	{
-		global::Driftlings.World.Kits.Release();
-		Ui.UiKit.Release();
-	}
-
 	void ToMenu() => GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
 
 	public static void ToggleFullscreen()
@@ -168,7 +224,7 @@ public partial class Main : Node3D
 
 	public override void _UnhandledInput(InputEvent e)
 	{
-		if (Shell == null) return;
+		if (!_live) return;
 		if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
 		switch (k.Keycode)
 		{
@@ -180,13 +236,14 @@ public partial class Main : Node3D
 	}
 
 	float _life;
+	static readonly StringName LifeClock = "life_clock";
 
 	public override void _Process(double delta)
 	{
-		if (Shell == null) return;
+		if (!_live) return;
 		// One clock for the world's life (the grass's wind, the kits' sway).
 		_life += MathF.Min((float)delta, 0.1f);
-		RenderingServer.GlobalShaderParameterSet("life_clock", _life);
+		RenderingServer.GlobalShaderParameterSet(LifeClock, _life);
 		// Close up, bright things fill the frame and heavy bloom would veil everything: ease it off.
 		var zc = Math.Clamp((Rig.Zoom - 0.6f) / 0.35f, 0, 1);
 		Shell.Post.Close = zc * zc * (3 - 2 * zc);

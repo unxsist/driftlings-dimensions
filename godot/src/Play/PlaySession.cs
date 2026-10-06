@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Driftlings.Actors;
 using Driftlings.Gfx;
 using Driftlings.Sim;
@@ -37,12 +38,24 @@ public partial class PlaySession : Node
 	(int node, int edge)? _hot;
 	int _hoverDriftling = -1;
 	readonly List<ActorPose> _poses = [];
-	QVec[] _prev = [];
-	QVec[] _cur = [];
+	// Where each Driftling is drawn (path/pathView.ts): last tick's and this tick's place, its
+	// heading, and its drift to one side of the line (a loose single file, not beads on a wire).
+	Vector3[] _prev = [];
+	Vector3[] _cur = [];
 	float[] _heading = [];
+	float[] _swayX = [], _swayZ = [];
+	/** Nodes where a drop that would be the end of an umbrella-less walker starts. */
+	bool[] _cliff = [];
+	/** Where arriving Driftlings come out of (the portal's core). */
+	Vector3? _arriveFrom;
 	bool _finishedShown;
 	bool _nukeArmed;
 	float _nukeArmedUntil;
+	readonly List<Vector3> _feet = [];
+	/** Each skill's name as the HUD knows it (made once, not every frame). */
+	static readonly string[] SkillNames = [.. Enum.GetValues<Skill>().Select(k => k.ToString().ToLowerInvariant())];
+	/** The HUD's skills, in its order. */
+	readonly List<Skill> _shelf = [];
 	/** Everything the player did, for the replay (and a server check). */
 	readonly List<Input> _log = [];
 
@@ -57,11 +70,16 @@ public partial class PlaySession : Node
 		s.Sim = new PathSim(level);
 		s._start = s.Sim.Snapshot();
 		s._junctions = Junctions.Build(main, level);
+		main.AddChild(s._planks = new World.Planks());
 		s._state.Level = name;
 		s._state.Par = level.ParTime / (float)PathSim.TPS;
 		s._state.Quota = level.SaveQuota;
 		s._state.Total = level.Driftlings;
 		s.FillSkills();
+		s._cliff = new bool[level.Nodes.Length];
+		foreach (var e in level.Edges)
+			if (e.Kind == EdgeKind.Drop && (e.Drop ?? 0) > PathSim.SPLAT_HEIGHT) s._cliff[e.A] = true;
+		if (main.Stage.Entrance is { } portal) s._arriveFrom = portal.Core;
 		// The first of the level's skills in hand.
 		foreach (Skill k in Enum.GetValues<Skill>())
 			if (level.Skills.Has(k))
@@ -87,8 +105,13 @@ public partial class PlaySession : Node
 	void FillSkills()
 	{
 		_state.Skills.Clear();
+		_shelf.Clear();
 		foreach (Skill k in Enum.GetValues<Skill>())
-			if (_level.Skills.Has(k)) _state.Skills.Add((k.ToString().ToLowerInvariant(), Sim.Left(k)));
+			if (_level.Skills.Has(k))
+			{
+				_state.Skills.Add((SkillNames[(int)k], Sim.Left(k)));
+				_shelf.Add(k);
+			}
 	}
 
 	void Send(Input inp)
@@ -140,12 +163,13 @@ public partial class PlaySession : Node
 		_log.Clear();
 		_junctions.Clear();
 		_main.Driftlings.Reset();
-		foreach (var p in _planks) p.QueueFree();
 		_planks.Clear();
 		_main.Terrain.Update(_main.World.Reset());
 		_main.Decor.Grass?.ClearHoles();
 		_prev = [];
 		_cur = [];
+		_swayX = [];
+		_swayZ = [];
 		_waiting = true;
 		_paused = false;
 		_finishedShown = false;
@@ -154,41 +178,85 @@ public partial class PlaySession : Node
 		FillSkills();
 	}
 
-	/** The sim's events, as the world reacts to them (play/simEvents.ts, the slice's share). */
+	/** The sim's events, as the world reacts to them (play/simEvents.ts): carves, planks, bursts. */
 	void Handle(List<SimEvent> events)
 	{
+		var dirt = _main.Dirt;
+		_brushes.Clear();
 		foreach (var ev in events)
 		{
 			switch (ev)
 			{
 				case SpawnEvent:
+					Tools.HitchLog.Note("spawn");
 					_main.Stage.Entrance?.Spawn();
 					break;
+				case LandEvent l:
+					if (Sim.Tick < 400 || Sim.Lem.Vel[l.Id] == 0) dirt.Burst(Lem(l.Id) + new Vector3(0, 0.5f, 0), 12, 0.5f, new Color(0.8f, 0.92f, 1.0f));
+					_main.Driftlings.Landed(l.Id, _now);
+					break;
 				case SavedEvent:
-					foreach (var (_, h) in _main.Stage.Homes) h.Cheer();
+					foreach (var (_, h) in _main.Stage.Homes)
+					{
+						h.Cheer();
+						dirt.Burst(h.Hub, 16, 0.6f, new Color(1.0f, 0.85f, 0.5f));
+					}
+					break;
+				case DeathEvent d when d.Cause != Cause.Exploded:
+					dirt.Burst(Lem(d.Id), 30, 0.8f, new Color(0.37f, 0.52f, 0.86f));
 					break;
 				case PostEvent p:
+					Tools.HitchLog.Note("signpost");
 					_junctions.Post(p.Node, p.Edge);
+					dirt.Burst(V(Sim.Level.Nodes[p.Node].Pos) + new Vector3(0.5f, 1.2f, 0.3f), 14, 0.5f, new Color(1.0f, 0.85f, 0.5f));
 					break;
 				case UnpostEvent u:
 					_junctions.Unpost(u.Node);
 					break;
 				case AssignEvent a:
+					Tools.HitchLog.Note($"assign {a.Skill}");
 					_main.Driftlings.Picked(a.Id, _now);
 					break;
 				case WorkEvent w:
+					Tools.HitchLog.Note($"work {w.Kind}");
 					Work(w);
+					if (w.Kind != EdgeKind.Bridge) dirt.Burst(V(w.Pos) + new Vector3(0, 0.6f, 0), 10, 0.5f);
+					break;
+				case OpenEvent o:
+					dirt.Burst(Middle(o.Edge) + new Vector3(0, 0.8f, 0), 30, 0.8f, new Color(1.0f, 0.9f, 0.6f));
 					break;
 				case ExplodeEvent x:
+					Tools.HitchLog.Note("explode");
 					Explode(x);
+					dirt.Burst(V(x.Pos), 90, 1.6f);
+					break;
+				case CrumbleEvent c:
+					dirt.Burst(Middle(c.Edge), 70, 1.4f, new Color(0.55f, 0.42f, 0.3f));
+					break;
+				case LiftEvent l:
+					dirt.Burst(Lem(l.Id), 20, 0.7f, new Color(0.75f, 0.9f, 1.0f));
 					break;
 			}
 		}
+		// Everything carved this step, at once (the web applies a step's brushes together).
+		if (_brushes.Count > 0) Carve(_brushes);
+	}
+
+	readonly List<(Vector3 at, float r, bool smash)> _brushes = [];
+
+	/** Where Driftling i is drawn now. */
+	Vector3 Lem(int i) => i < _cur.Length && _cur[i] != Vector3.Zero ? _cur[i] : V(Sim.PosOf(i));
+
+	/** The middle of an edge, along its line. */
+	Vector3 Middle(int e)
+	{
+		var E = Sim.Level.Edges[e];
+		return V(PathSim.EdgePoint(E, E.Length / 2));
 	}
 
 	static Vector3 V(QVec p) => new(p.X / Q, p.Y / Q, p.Z / Q);
 
-	readonly List<Node3D> _planks = [];
+	World.Planks _planks = null!;
 
 	/**
 	 * A builder's plank, a basher's bore, a digger's shaft (play/simEvents.ts terrainFor): planks
@@ -199,22 +267,18 @@ public partial class PlaySession : Node
 		var p = V(w.Pos);
 		if (w.Kind == EdgeKind.Bridge)
 		{
-			if (World.Kits.Part("bridge", "plank") is not { } plank) return;
 			var d = PathSim.DepartDirOf(Sim.Level.Edges[w.Edge]);
-			plank.Position = p - new Vector3(0, 0.13f, 0);
-			plank.Rotation = new Vector3(0, MathF.Atan2(d.X, d.Z), 0);
-			_main.AddChild(plank);
-			_planks.Add(plank);
+			_planks.Add(p, MathF.Atan2(d.X, d.Z));
 		}
 		else if (w.Kind == EdgeKind.Tunnel)
 		{
 			// Floored at the path (a bore any lower leaves walkers floating over its floor).
-			Carve([(p + new Vector3(0, 1.08f, 0), 1.12f, false)]);
+			_brushes.Add((p + new Vector3(0, 1.08f, 0), 1.12f, false));
 			_main.Decor.Grass?.AddHole(p, 1.2f);
 		}
 		else if (w.Kind == EdgeKind.Dig)
 		{
-			Carve([(p + new Vector3(0, 0.74f, 0), 0.78f, false)]);
+			_brushes.Add((p + new Vector3(0, 0.74f, 0), 0.78f, false));
 			_main.Decor.Grass?.AddHole(p, 1);
 		}
 	}
@@ -223,44 +287,93 @@ public partial class PlaySession : Node
 	void Explode(ExplodeEvent x)
 	{
 		var p = V(x.Pos);
-		var spheres = new List<(Vector3, float, bool)> { (p + new Vector3(0, 1.0f, 0), 1.6f, false) };
-		foreach (var k in x.Opened) spheres.Add((V(PathSim.BlastPoint(Sim.Level.Edges[k])) + new Vector3(0, 1.6f, 0), 2.2f, true));
-		Carve(spheres);
+		_brushes.Add((p + new Vector3(0, 1.0f, 0), 1.6f, false));
+		foreach (var k in x.Opened) _brushes.Add((V(PathSim.BlastPoint(Sim.Level.Edges[k])) + new Vector3(0, 1.6f, 0), 2.2f, true));
 		_main.Decor.Grass?.AddHole(p, 1.8f);
 	}
 
 	void Carve(List<(Vector3 at, float r, bool smash)> spheres)
 	{
+		var t0 = Time.GetTicksUsec();
 		var changed = _main.World.Carve(spheres);
+		var t1 = Time.GetTicksUsec();
 		_main.World.Noted(changed);
 		_main.Terrain.Update(changed);
+		Tools.HitchLog.Note($"carve {changed.Count} chunks ({(t1 - t0) / 1000} + {(Time.GetTicksUsec() - t1) / 1000} ms)");
 	}
 
 	void Tick()
 	{
 		var n = Sim.Stats.Spawned;
-		if (_prev.Length < Sim.Level.Driftlings)
+		var total = Sim.Level.Driftlings;
+		if (_prev.Length < total)
 		{
-			Array.Resize(ref _prev, Sim.Level.Driftlings);
-			Array.Resize(ref _cur, Sim.Level.Driftlings);
-			Array.Resize(ref _heading, Sim.Level.Driftlings);
+			Array.Resize(ref _prev, total);
+			Array.Resize(ref _cur, total);
+			Array.Resize(ref _heading, total);
+			Array.Resize(ref _swayX, total);
+			Array.Resize(ref _swayZ, total);
 		}
 		for (var i = 0; i < n; i++) _prev[i] = _cur[i];
 		Handle(Sim.Step());
 		for (var i = 0; i < Sim.Stats.Spawned; i++)
 		{
-			var p = Sim.PosOf(i);
-			if (i >= n) _prev[i] = p;
-			_cur[i] = p;
-			// Heading: along its edge, the way it walks.
-			var E = Sim.Level.Edges[Sim.Lem.Edge[i]];
-			var s = Sim.Lem.S[i];
-			var dir = Sim.Lem.Dir[i];
-			var ahead = PathSim.EdgePoint(E, Math.Clamp(s + dir * 200, 0, E.Length));
-			var here = PathSim.EdgePoint(E, Math.Clamp(s - dir * 200, 0, E.Length));
-			float dx = ahead.X - here.X, dz = ahead.Z - here.Z;
-			if (dx * dx + dz * dz > 400) _heading[i] = MathF.Atan2(dx, dz);
+			_cur[i] = Place(i);
+			if (i >= n) _prev[i] = _cur[i];
 		}
+	}
+
+	const int ArriveTicks = 50;
+
+	/** Where Driftling i is drawn this tick, and which way it faces (pathView.ts sync). */
+	Vector3 Place(int i)
+	{
+		var L = Sim.Lem;
+		var lv = Sim.Level;
+		var E = lv.Edges[L.Edge[i]];
+		var st = (LState)L.State[i];
+		var p = V(PathSim.EdgePoint(E, L.S[i]));
+		// Heading: along the path the way it's going (kept when climbing straight up).
+		var ahead = PathSim.EdgePoint(E, Math.Clamp(L.S[i] + L.Dir[i] * 200, 0, E.Length));
+		var behind = PathSim.EdgePoint(E, Math.Clamp(L.S[i] - L.Dir[i] * 200, 0, E.Length));
+		float dx = ahead.X - behind.X, dz = ahead.Z - behind.Z;
+		if (MathF.Abs(dx) + MathF.Abs(dz) > 40) _heading[i] = MathF.Atan2(dx, dz);
+		if (st == LState.Guide && L.GNode[i] >= 0)
+		{
+			// A guide stands at its junction facing the way it points.
+			p = V(lv.Nodes[L.GNode[i]].Pos);
+			if (L.GEdge[i] >= 0)
+			{
+				var d = Junctions.Departing(lv, L.GEdge[i], L.GNode[i]);
+				_heading[i] = MathF.Atan2(d.X, d.Z);
+			}
+		}
+		// Loose single file: a personal offset to one side of the line, drifting slowly as they go
+		// (eased in the world, so a walker turning round drifts across the path).
+		var walking = st is LState.Walk or LState.Guide;
+		var want = walking ? ((PathSim.H32((int)Sim.Seed, i, 11) % 1000) / 1000f - 0.5f) * 0.55f + MathF.Sin(L.S[i] / 1400f + i * 1.7f) * 0.12f : 0;
+		var h = _heading[i];
+		_swayX[i] += (MathF.Cos(h) * want - _swayX[i]) * 0.08f;
+		_swayZ[i] += (-MathF.Sin(h) * want - _swayZ[i]) * 0.08f;
+		p += new Vector3(_swayX[i], 0, _swayZ[i]);
+		// Arriving: drifting out of the portal's core in a bubble, down onto the path.
+		if (st == LState.Arrive && _arriveFrom is { } f)
+		{
+			var t = L.Timer[i] / (float)ArriveTicks;
+			p = new Vector3(f.X + (p.X - f.X) * (1 - t), p.Y + (f.Y - p.Y) * t * t, f.Z + (p.Z - f.Z) * (1 - t));
+		}
+		return p;
+	}
+
+	/** Teetering: walking the last stretch before a node where a deadly drop starts, no umbrella. */
+	bool Fear(int i)
+	{
+		var L = Sim.Lem;
+		if ((LState)L.State[i] != LState.Walk || (L.Flags[i] & PathSim.FLAG_FLOATER) != 0) return false;
+		var E = Sim.Level.Edges[L.Edge[i]];
+		var end = L.Dir[i] > 0 ? E.B : E.A;
+		var left = L.Dir[i] > 0 ? E.Length - L.S[i] : L.S[i];
+		return _cliff[end] && left < 1.6f * Q;
 	}
 
 	public override void _Process(double delta)
@@ -283,24 +396,26 @@ public partial class PlaySession : Node
 		}
 		var alpha = stepping ? Math.Clamp(_acc * PathSim.TPS, 0, 1) : 1;
 		_poses.Clear();
-		var feet = new List<Vector3>();
+		var feet = _feet;
+		feet.Clear();
 		for (var i = 0; i < Sim.Stats.Spawned; i++)
 		{
-			var st = (LState)Sim.Lem.State[i];
-			var a = V(_prev[i]);
-			var b = V(_cur[i]);
-			var pos = a.Lerp(b, alpha);
-			// A guide at its post stands still and waves the crowd on.
-			var standing = st == LState.Guide && a.DistanceSquaredTo(b) < 1e-6f;
+			var L = Sim.Lem;
+			var st = (LState)L.State[i];
+			var pos = _prev[i].Lerp(_cur[i], alpha);
 			_poses.Add(new ActorPose
 			{
 				Shown = st != LState.Saved && st != LState.Dead,
 				Pos = pos,
 				Heading = _heading[i],
-				State = standing ? DriftlingView.STANDS : (int)st,
-				Speed = Sim.Lem.Speed[i] == 0 ? PathSim.WALK_SPEED : Sim.Lem.Speed[i],
-				Flags = Sim.Lem.Flags[i],
-				Timer = Sim.Lem.Timer[i],
+				State = st,
+				Speed = st == LState.Ride ? 0 : L.Speed[i] == 0 ? PathSim.WALK_SPEED : L.Speed[i],
+				Flags = L.Flags[i],
+				Timer = L.Timer[i],
+				Fuse = L.Fuse[i],
+				Planks = st == LState.Build ? L.WorkN[i] - L.Work[i] : 0,
+				Fear = Fear(i),
+				Bubble = st == LState.Arrive,
 			});
 			if (st is LState.Walk or LState.Guide) feet.Add(pos);
 		}
@@ -318,12 +433,8 @@ public partial class PlaySession : Node
 		_state.Speed = _speed;
 		_state.Paused = _paused;
 		_state.Waiting = _waiting;
-		_state.Picked = _selected?.ToString().ToLowerInvariant() ?? "";
-		for (var k = 0; k < _state.Skills.Count; k++)
-		{
-			var (name, _) = _state.Skills[k];
-			if (Enum.TryParse<Skill>(name, true, out var sk)) _state.Skills[k] = (name, Sim.Left(sk));
-		}
+		_state.Picked = _selected is { } picked ? SkillNames[(int)picked] : "";
+		for (var k = 0; k < _shelf.Count; k++) _state.Skills[k] = (_state.Skills[k].skill, Sim.Left(_shelf[k]));
 		_hud.Refresh(_state, _now);
 
 		if (Sim.Finished && !_finishedShown)
@@ -423,7 +534,7 @@ public partial class PlaySession : Node
 				case Key.N: Nuke(); break;
 				case >= Key.Key1 and <= Key.Key9:
 					var idx = (int)(k.PhysicalKeycode - Key.Key1);
-					if (idx < _state.Skills.Count && Enum.TryParse<Skill>(_state.Skills[idx].skill, true, out var sk)) _selected = sk;
+					if (idx < _shelf.Count) _selected = _shelf[idx];
 					break;
 				case Key.Minus: SetRate(Sim.Rate - 10); break;
 				case Key.Equal: SetRate(Sim.Rate + 10); break;
@@ -452,6 +563,13 @@ public partial class PlaySession : Node
 	}
 
 	public Junctions JunctionView => _junctions;
+
+	/** One of each thing play can add to the island (a plank, a signpost…), for the warm-up. */
+	public IEnumerable<Node3D> WarmModels()
+	{
+		foreach (var n in _junctions.WarmModels()) yield return n;
+		if (World.Kits.Part("bridge", "plank") is { } plank) yield return plank;
+	}
 	public Hud Hud => _hud;
 
 	void BackToLevels() => GetTree().ChangeSceneToFile("res://scenes/menu.tscn");

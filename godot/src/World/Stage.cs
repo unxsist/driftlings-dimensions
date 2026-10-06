@@ -71,6 +71,7 @@ public partial class Stage : Node3D
 /** The stone portal: its ring, runes and a turning core the Driftlings come out of. */
 public partial class Portal : Node3D
 {
+	static readonly StringName Swirl = "swirl", Pulse = "pulse";
 	readonly ShaderMaterial _inner = Stage.Mat("portal_core");
 	readonly ShaderMaterial _shell = Stage.Mat("portal_core");
 	readonly ShaderMaterial _halo = Stage.Mat("halo");
@@ -117,12 +118,11 @@ public partial class Portal : Node3D
 		var t = (float)Time.GetTicksMsec() / 1000f;
 		_kick *= MathF.Exp(-dt * 2.5f);
 		_swirl += dt * (0.6f + _kick * 2.4f);
-		foreach (var m in new[] { _inner, _shell })
-		{
-			m.SetShaderParameter("swirl", _swirl);
-			m.SetShaderParameter("pulse", _kick);
-		}
-		_halo.SetShaderParameter("pulse", _kick);
+		_inner.SetShaderParameter(Swirl, _swirl);
+		_inner.SetShaderParameter(Pulse, _kick);
+		_shell.SetShaderParameter(Swirl, _swirl);
+		_shell.SetShaderParameter(Pulse, _kick);
+		_halo.SetShaderParameter(Pulse, _kick);
 		_light.LightEnergy = (3 + _kick * 5 + MathF.Sin(t * 1.7f) * 0.4f) / MathF.PI;
 	}
 }
@@ -133,6 +133,7 @@ public partial class Portal : Node3D
  */
 public partial class HomeTree : Node3D
 {
+	static readonly StringName Glow = "glow";
 	readonly ShaderMaterial _glass = Stage.Mat("glow");
 	readonly ShaderMaterial _paper = Stage.Mat("glow");
 	readonly List<Node3D> _crown = [];
@@ -206,8 +207,8 @@ public partial class HomeTree : Node3D
 		var t = (float)Time.GetTicksMsec() / 1000f;
 		_cheer *= MathF.Exp(-dt * 1.5f);
 		var glow = 1 + _cheer * 0.35f;
-		_glass.SetShaderParameter("glow", glow);
-		_paper.SetShaderParameter("glow", glow);
+		_glass.SetShaderParameter(Glow, glow);
+		_paper.SetShaderParameter(Glow, glow);
 		foreach (var c in _crown) c.Rotation = new Vector3(MathF.Sin(t * 0.8f) * 0.008f, 0, MathF.Cos(t * 0.6f) * 0.007f);
 	}
 }

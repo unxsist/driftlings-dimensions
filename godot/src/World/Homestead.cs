@@ -393,12 +393,8 @@ public partial class Homestead : Node3D
 			var shadow = Plants.GetValueOrDefault(part, new(0.8f, 1.1f, false, 0.5f)).Shadow;
 			foreach (var (mesh, local, _) in Kits.MeshesOf(proto))
 			{
-				var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = list.Count };
-				for (var i = 0; i < list.Count; i++)
-				{
-					mm.SetInstanceTransform(i, list[i].t * local);
-					mm.SetInstanceCustomData(i, list[i].c);
-				}
+				var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh };
+				Kits.Fill(mm, list.Count, i => list[i].t * local, i => list[i].c);
 				AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = greenery, CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
 			}
 			count += list.Count;

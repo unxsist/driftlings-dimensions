@@ -124,10 +124,13 @@ public static class UiKit
 		return b;
 	}
 
+	/** A disc's icon, at the size that disc draws it (built ahead, so a swap mid-play costs nothing). */
+	public static Texture2D IconFor(TextureButton disc, string icon) => Sprite($"icon_{icon}", disc.CustomMinimumSize.X * 0.62f / 256f);
+
 	/** Swap a disc's icon. */
-	public static void SetIcon(TextureButton disc, string icon)
+	public static void SetIcon(TextureButton disc, Texture2D icon)
 	{
-		if (disc.GetNodeOrNull<TextureRect>("Icon") is { } ic) ic.Texture = Sprite($"icon_{icon}", disc.CustomMinimumSize.X * 0.62f / 256f);
+		if (disc.GetNodeOrNull<TextureRect>("Icon") is { } ic) ic.Texture = icon;
 	}
 
 	public static TextureRect Picture(string sprite, float size)

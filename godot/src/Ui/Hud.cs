@@ -338,9 +338,8 @@ public partial class Hud : CanvasLayer
 		c.MouseExited += () => Hovering = false;
 	}
 
-	static string Clock(float s)
+	static string Clock(int t)
 	{
-		var t = (int)MathF.Floor(s);
 		return $"{t / 60}:{t % 60:00}";
 	}
 
@@ -348,31 +347,52 @@ public partial class Hud : CanvasLayer
 	public void ShowHint(float now, float seconds) => _hintUntil = seconds > 0 ? now + seconds : float.MaxValue;
 	public void HideHint() => _hintUntil = 0;
 
+	// What's on show, so a frame where nothing changed formats no text (no garbage a frame).
+	int _shownSecond = -1, _shownPar = -1, _shownSaved = -1, _shownOut = -1, _shownRate = -1, _shownSpeed = -1, _shownRewinds = -1;
+	string _shownLevel = "", _shownPicked = "";
+	bool? _shownPlay;
+	readonly Dictionary<string, int> _shownLeft = [];
+	Texture2D? _headHome, _headGhost, _iconPlay, _iconPause;
+
 	public void Refresh(HudState s, float now = 0)
 	{
-		_title.Text = s.Level;
-		_clock.Text = Clock(s.Seconds);
-		_par.Text = $"par {Clock(s.Par)}";
-		_home.Text = $"{s.Saved} of {s.Quota} home";
-		_out.Text = $"{s.Out}/{s.Total} out";
-		for (var i = 0; i < _headPics.Count; i++)
+		if (_shownLevel != s.Level) _title.Text = _shownLevel = s.Level;
+		if ((int)MathF.Floor(s.Seconds) != _shownSecond) _clock.Text = Clock(_shownSecond = (int)MathF.Floor(s.Seconds));
+		if ((int)MathF.Floor(s.Par) != _shownPar) _par.Text = $"par {Clock(_shownPar = (int)MathF.Floor(s.Par))}";
+		if (s.Saved != _shownSaved)
 		{
-			var want = i < s.Saved ? "head_home" : "head_ghost";
-			_headPics[i].Texture = UiKit.Sprite(want, 34f / 256f);
+			_shownSaved = s.Saved;
+			_home.Text = $"{s.Saved} of {s.Quota} home";
+			_headHome ??= UiKit.Sprite("head_home", 34f / 256f);
+			_headGhost ??= UiKit.Sprite("head_ghost", 34f / 256f);
+			for (var i = 0; i < _headPics.Count; i++) _headPics[i].Texture = i < s.Saved ? _headHome : _headGhost;
 		}
-		_rate.Text = s.Rate.ToString();
-		foreach (var (skill, ring) in _rings) ring.Visible = skill == s.Picked;
+		if (s.Out != _shownOut) _out.Text = $"{_shownOut = s.Out}/{s.Total} out";
+		if (s.Rate != _shownRate) _rate.Text = (_shownRate = s.Rate).ToString();
+		if (_shownPicked != s.Picked)
+		{
+			_shownPicked = s.Picked;
+			foreach (var (skill, ring) in _rings) ring.Visible = skill == s.Picked;
+		}
 		foreach (var (skill, left) in s.Skills)
-			if (_skills.TryGetValue(skill, out var e))
+			if (_skills.TryGetValue(skill, out var e) && (!_shownLeft.TryGetValue(skill, out var was) || was != left))
 			{
+				_shownLeft[skill] = left;
 				e.n.Text = left.ToString();
 				e.b.Modulate = left > 0 ? Colors.White : new Color(1, 1, 1, 0.55f);
 			}
 		Waiting = s.Waiting;
 		_letOut.Visible = s.Waiting;
-		UiKit.SetIcon(_play, s.Waiting || s.Paused ? "play" : "pause");
-		_speedTag.Text = $"{s.Speed}x";
-		_rewindTag.Text = s.Rewinds.ToString();
+		var play = s.Waiting || s.Paused;
+		if (_shownPlay != play)
+		{
+			_shownPlay = play;
+			_iconPlay ??= UiKit.IconFor(_play, "play");
+			_iconPause ??= UiKit.IconFor(_play, "pause");
+			UiKit.SetIcon(_play, play ? _iconPlay : _iconPause);
+		}
+		if (s.Speed != _shownSpeed) _speedTag.Text = $"{_shownSpeed = s.Speed}x";
+		if (s.Rewinds != _shownRewinds) _rewindTag.Text = (_shownRewinds = s.Rewinds).ToString();
 		_hintBox.Visible = s.Waiting || now < _hintUntil;
 	}
 }

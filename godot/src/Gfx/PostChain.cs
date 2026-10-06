@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 using Godot.Collections;
 
@@ -32,9 +33,29 @@ public partial class PostChain : CompositorEffect
 	/** 0 at overview → 1 down among the Driftlings (from the camera's zoom): bloom eases off close up. */
 	public float Close;
 
-	RenderingDevice? _rd;
-	Rid _blurShader, _blurPipe, _gradeShader, _gradePipe, _brightShader, _brightPipe, _mixShader, _mixPipe, _sampler;
+	/** The compute shaders, compiled once for the game's life (glslang at every level load is a stall). */
+	static RenderingDevice? _rd;
+	static Rid _blurShader, _blurPipe, _gradeShader, _gradePipe, _brightShader, _brightPipe, _mixShader, _mixPipe, _sampler;
 	static readonly StringName Ctx = "driftlings_post";
+	static readonly StringName[] Mip = [.. new[] { 0, 1, 2, 3, 4 }.Select(i => new StringName($"b{i}"))];
+	static readonly StringName[] Scratch = [.. new[] { 0, 1, 2, 3, 4 }.Select(i => new StringName($"t{i}"))];
+	static readonly StringName H1 = "h1", H2 = "h2", Q1 = "q1", Q2 = "q2", BrightTex = "bright";
+	static readonly int[] Kernel = [3, 5, 7, 9, 11];
+
+	/** One compute dispatch, its uniform set and push constants built once per size (no garbage a frame). */
+	sealed class Pass(Rid pipe, Rid set, Vector2I size, int floats)
+	{
+		public readonly Rid Pipe = pipe, Set = set;
+		public readonly Vector2I Size = size;
+		public readonly float[] Values = new float[floats];
+		public readonly byte[] Bytes = new byte[floats * 4];
+	}
+
+	Pass? _bright, _mix, _grade;
+	readonly System.Collections.Generic.List<Pass> _bloomBlurs = [], _tiltBlurs = [];
+	Vector2I _size;
+	ulong _buffersId;
+	Rid _color;
 
 	const string BlurSrc = @"
 #version 450
@@ -170,10 +191,10 @@ void main() {
 	public PostChain()
 	{
 		EffectCallbackType = EffectCallbackTypeEnum.PostTransparent;
-		RenderingServer.CallOnRenderThread(Callable.From(Init));
+		if (_rd == null) RenderingServer.CallOnRenderThread(Callable.From(Init));
 	}
 
-	Rid Compile(string src, out Rid pipe)
+	static Rid Compile(string src, out Rid pipe)
 	{
 		var source = new RDShaderSource { Language = RenderingDevice.ShaderLanguage.Glsl, SourceCompute = src };
 		var spirv = _rd!.ShaderCompileSpirVFromSource(source);
@@ -184,10 +205,12 @@ void main() {
 		return shader;
 	}
 
-	void Init()
+	static void Init()
 	{
-		_rd = RenderingServer.GetRenderingDevice();
-		if (_rd == null) return;
+		if (_rd != null) return;
+		var rd = RenderingServer.GetRenderingDevice();
+		if (rd == null) return;
+		_rd = rd;
 		_blurShader = Compile(BlurSrc, out _blurPipe);
 		_gradeShader = Compile(GradeSrc, out _gradePipe);
 		_brightShader = Compile(BrightSrc, out _brightPipe);
@@ -195,21 +218,14 @@ void main() {
 		_sampler = _rd.SamplerCreate(new RDSamplerState { MinFilter = RenderingDevice.SamplerFilter.Linear, MagFilter = RenderingDevice.SamplerFilter.Linear, RepeatU = RenderingDevice.SamplerRepeatMode.ClampToEdge, RepeatV = RenderingDevice.SamplerRepeatMode.ClampToEdge });
 	}
 
-	static byte[] Push(params float[] v)
-	{
-		var b = new byte[v.Length * 4];
-		Buffer.BlockCopy(v, 0, b, 0, b.Length);
-		return b;
-	}
-
-	RDUniform Img(int binding, Rid tex)
+	static RDUniform Img(int binding, Rid tex)
 	{
 		var u = new RDUniform { UniformType = RenderingDevice.UniformType.Image, Binding = binding };
 		u.AddId(tex);
 		return u;
 	}
 
-	RDUniform Tex(int binding, Rid tex)
+	static RDUniform Tex(int binding, Rid tex)
 	{
 		var u = new RDUniform { UniformType = RenderingDevice.UniformType.SamplerWithTexture, Binding = binding };
 		u.AddId(_sampler);
@@ -217,27 +233,79 @@ void main() {
 		return u;
 	}
 
-	void Blur(Rid src, Rid dst, Vector2I dstSize, Vector2 dir, float sigma, float radius = -1)
+	static Pass Make(Rid shader, Rid pipe, Vector2I size, int floats, params RDUniform[] uniforms) =>
+		new(pipe, UniformSetCacheRD.GetCache(shader, 0, new Array<RDUniform>(uniforms)), size, floats);
+
+	/** A separable blur's half, from `src` into `dst` (its constants never change, so they're set here). */
+	static Pass BlurPass(Rid src, Rid dst, Vector2I size, Vector2 dir, float sigma, float radius = -1)
 	{
-		var set = UniformSetCacheRD.GetCache(_blurShader, 0, new Array<RDUniform> { Tex(0, src), Img(1, dst) });
+		var p = Make(_blurShader, _blurPipe, size, 8, Tex(0, src), Img(1, dst));
+		Fill(p, size.X, size.Y, dir.X, dir.Y, sigma, radius >= 0 ? radius : MathF.Ceiling(sigma * 2.5f), 0, 0);
+		return p;
+	}
+
+	static void Fill(Pass p, params ReadOnlySpan<float> v)
+	{
+		v.CopyTo(p.Values);
+		Buffer.BlockCopy(p.Values, 0, p.Bytes, 0, p.Bytes.Length);
+	}
+
+	static void Dispatch(Pass p)
+	{
 		var list = _rd!.ComputeListBegin();
-		_rd.ComputeListBindComputePipeline(list, _blurPipe);
-		_rd.ComputeListBindUniformSet(list, set, 0);
-		var pc = Push(dstSize.X, dstSize.Y, dir.X, dir.Y, sigma, radius >= 0 ? radius : MathF.Ceiling(sigma * 2.5f), 0, 0);
-		_rd.ComputeListSetPushConstant(list, pc, (uint)pc.Length);
-		_rd.ComputeListDispatch(list, (uint)((dstSize.X + 7) / 8), (uint)((dstSize.Y + 7) / 8), 1);
+		_rd.ComputeListBindComputePipeline(list, p.Pipe);
+		_rd.ComputeListBindUniformSet(list, p.Set, 0);
+		_rd.ComputeListSetPushConstant(list, p.Bytes, (uint)p.Bytes.Length);
+		_rd.ComputeListDispatch(list, (uint)((p.Size.X + 7) / 8), (uint)((p.Size.Y + 7) / 8), 1);
 		_rd.ComputeListEnd();
 	}
 
-	void Run(Rid shader, Rid pipe, Array<RDUniform> uniforms, Vector2I size, byte[] pc)
+	/** The textures and every pass, for this size and colour buffer (on a resize, or new buffers). */
+	void Build(RenderSceneBuffersRD buffers, Vector2I size, Rid color)
 	{
-		var set = UniformSetCacheRD.GetCache(shader, 0, uniforms);
-		var list = _rd!.ComputeListBegin();
-		_rd.ComputeListBindComputePipeline(list, pipe);
-		_rd.ComputeListBindUniformSet(list, set, 0);
-		_rd.ComputeListSetPushConstant(list, pc, (uint)pc.Length);
-		_rd.ComputeListDispatch(list, (uint)((size.X + 7) / 8), (uint)((size.Y + 7) / 8), 1);
-		_rd.ComputeListEnd();
+		var half = new Vector2I(Math.Max(1, size.X / 2), Math.Max(1, size.Y / 2));
+		var quarter = new Vector2I(Math.Max(1, size.X / 4), Math.Max(1, size.Y / 4));
+		var fmt = RenderingDevice.DataFormat.R16G16B16A16Sfloat;
+		var usage = (uint)(RenderingDevice.TextureUsageBits.StorageBit | RenderingDevice.TextureUsageBits.SamplingBit);
+		// Bloom's mips: half, quarter … a 32nd, each with a scratch twin for the separable blur.
+		var mips = new Vector2I[5];
+		for (var i = 0; i < 5; i++) mips[i] = new Vector2I(Math.Max(1, size.X >> (i + 1)), Math.Max(1, size.Y >> (i + 1)));
+		buffers.ClearContext(Ctx);
+		Rid Make2(StringName n, Vector2I s)
+		{
+			buffers.CreateTexture(Ctx, n, fmt, usage, RenderingDevice.TextureSamples.Samples1, s, 1, 1, true, false);
+			return buffers.GetTextureSlice(Ctx, n, 0, 0, 1, 1);
+		}
+		Rid h1 = Make2(H1, half), h2 = Make2(H2, half), q1 = Make2(Q1, quarter), q2 = Make2(Q2, quarter), bright = Make2(BrightTex, half);
+		var b = new Rid[5];
+		var t = new Rid[5];
+		for (var i = 0; i < 5; i++)
+		{
+			b[i] = Make2(Mip[i], mips[i]);
+			t[i] = Make2(Scratch[i], mips[i]);
+		}
+		// three's UnrealBloom-style soft bloom: a bright pass, then each mip blurred from the one
+		// above (kernel 3, 5, 7, 9, 11 taps), mixed back by the radius 0.6.
+		_bright = Make(_brightShader, _brightPipe, half, 4, Tex(0, color), Img(1, bright));
+		_bloomBlurs.Clear();
+		var src = bright;
+		for (var i = 0; i < 5; i++)
+		{
+			_bloomBlurs.Add(BlurPass(src, t[i], mips[i], new Vector2(1f / mips[i].X, 0), Kernel[i] / 2f, Kernel[i]));
+			_bloomBlurs.Add(BlurPass(t[i], b[i], mips[i], new Vector2(0, 1f / mips[i].Y), Kernel[i] / 2f, Kernel[i]));
+			src = b[i];
+		}
+		_mix = Make(_mixShader, _mixPipe, size, 4, Img(0, color), Tex(1, b[0]), Tex(2, b[1]), Tex(3, b[2]), Tex(4, b[3]), Tex(5, b[4]));
+		// Screen pixels at the web's 1440-wide reference: the blurs keep their look at any size.
+		var k = size.X / 1440f;
+		_tiltBlurs.Clear();
+		// Soft: σ 3 screen pixels, at half resolution (σ 1.5 there).
+		_tiltBlurs.Add(BlurPass(color, h1, half, new Vector2(1f / half.X, 0), 1.5f * k));
+		_tiltBlurs.Add(BlurPass(h1, h2, half, new Vector2(0, 1f / half.Y), 1.5f * k));
+		// Heavy: σ 9 screen pixels, at quarter resolution, from the soft one.
+		_tiltBlurs.Add(BlurPass(h2, q1, quarter, new Vector2(1f / quarter.X, 0), 2.1f * k));
+		_tiltBlurs.Add(BlurPass(q1, q2, quarter, new Vector2(0, 1f / quarter.Y), 2.1f * k));
+		_grade = Make(_gradeShader, _gradePipe, size, 12, Img(0, color), Tex(1, h2), Tex(2, q2));
 	}
 
 	public override void _RenderCallback(int effectCallbackType, RenderData renderData)
@@ -245,75 +313,23 @@ void main() {
 		if (_rd == null || !_gradePipe.IsValid) return;
 		if (renderData.GetRenderSceneBuffers() is not RenderSceneBuffersRD buffers) return;
 		var size = buffers.GetInternalSize();
-		if (size.X == 0 || size.Y == 0) return;
-		// Screen pixels at the web's 1440-wide reference: the blurs keep their look at any size.
-		var k = size.X / 1440f;
-		var half = new Vector2I(Math.Max(1, size.X / 2), Math.Max(1, size.Y / 2));
-		var quarter = new Vector2I(Math.Max(1, size.X / 4), Math.Max(1, size.Y / 4));
-		var fmt = RenderingDevice.DataFormat.R16G16B16A16Sfloat;
-		var usage = RenderingDevice.TextureUsageBits.StorageBit | RenderingDevice.TextureUsageBits.SamplingBit;
-		// Bloom's mips: half, quarter … a 32nd, each with a scratch twin for the separable blur.
-		var mips = new Vector2I[5];
-		for (var i = 0; i < 5; i++) mips[i] = new Vector2I(Math.Max(1, size.X >> (i + 1)), Math.Max(1, size.Y >> (i + 1)));
-		var want = new System.Collections.Generic.List<(string, Vector2I)> { ("h1", half), ("h2", half), ("q1", quarter), ("q2", quarter), ("bright", half) };
-		for (var i = 0; i < 5; i++)
+		if (size.X == 0 || size.Y == 0 || buffers.GetViewCount() != 1) return;
+		var color = buffers.GetColorLayer(0);
+		if (size != _size || color != _color || buffers.GetInstanceId() != _buffersId || _grade == null)
 		{
-			want.Add(($"b{i}", mips[i]));
-			want.Add(($"t{i}", mips[i]));
+			Build(buffers, size, color);
+			(_size, _color, _buffersId) = (size, color, buffers.GetInstanceId());
 		}
-		foreach (var (n, s) in want)
+		if (Bloom && BloomStrength > 0)
 		{
-			var name = new StringName(n);
-			if (buffers.HasTexture(Ctx, name) && buffers.GetTextureFormat(Ctx, name).Width != s.X)
-				buffers.ClearContext(Ctx);
+			Fill(_bright!, _bright!.Size.X, _bright.Size.Y, BloomThreshold + Close * 0.2f, 0);
+			Dispatch(_bright!);
+			foreach (var p in _bloomBlurs) Dispatch(p);
+			Fill(_mix!, size.X, size.Y, BloomStrength * (1 - Close * 0.7f), 0.6f);
+			Dispatch(_mix!);
 		}
-		foreach (var (n, s) in want)
-		{
-			var name = new StringName(n);
-			if (!buffers.HasTexture(Ctx, name)) buffers.CreateTexture(Ctx, name, fmt, (uint)usage, RenderingDevice.TextureSamples.Samples1, s, 1, 1, true, false);
-		}
-		for (uint view = 0; view < buffers.GetViewCount(); view++)
-		{
-			var color = buffers.GetColorLayer(view);
-			Rid T(string n) => buffers.GetTextureSlice(Ctx, n, 0, 0, 1, 1);
-			if (Bloom && BloomStrength > 0)
-			{
-				// three's UnrealBloom-style soft bloom: a bright pass, then each mip blurred from the
-				// one above (kernel 3, 5, 7, 9, 11 taps), mixed back by the radius 0.6.
-				Run(_brightShader, _brightPipe, new Array<RDUniform> { Tex(0, color), Img(1, T("bright")) }, half, Push(half.X, half.Y, BloomThreshold + Close * 0.2f, 0));
-				int[] kernel = [3, 5, 7, 9, 11];
-				var src = T("bright");
-				for (var i = 0; i < 5; i++)
-				{
-					Blur(src, T($"t{i}"), mips[i], new Vector2(1f / mips[i].X, 0), kernel[i] / 2f, kernel[i]);
-					Blur(T($"t{i}"), T($"b{i}"), mips[i], new Vector2(0, 1f / mips[i].Y), kernel[i] / 2f, kernel[i]);
-					src = T($"b{i}");
-				}
-				Run(_mixShader, _mixPipe, new Array<RDUniform> { Img(0, color), Tex(1, T("b0")), Tex(2, T("b1")), Tex(3, T("b2")), Tex(4, T("b3")), Tex(5, T("b4")) }, size, Push(size.X, size.Y, BloomStrength * (1 - Close * 0.7f), 0.6f));
-			}
-			Rid h1 = buffers.GetTextureSlice(Ctx, "h1", 0, 0, 1, 1), h2 = buffers.GetTextureSlice(Ctx, "h2", 0, 0, 1, 1);
-			Rid q1 = buffers.GetTextureSlice(Ctx, "q1", 0, 0, 1, 1), q2 = buffers.GetTextureSlice(Ctx, "q2", 0, 0, 1, 1);
-			// Soft: σ 3 screen pixels, at half resolution (σ 1.5 there).
-			Blur(color, h1, half, new Vector2(1f / half.X, 0), 1.5f * k);
-			Blur(h1, h2, half, new Vector2(0, 1f / half.Y), 1.5f * k);
-			// Heavy: σ 9 screen pixels, at quarter resolution, from the soft one.
-			Blur(h2, q1, quarter, new Vector2(1f / quarter.X, 0), 2.1f * k);
-			Blur(q1, q2, quarter, new Vector2(0, 1f / quarter.Y), 2.1f * k);
-			var set = UniformSetCacheRD.GetCache(_gradeShader, 0, new Array<RDUniform> { Img(0, color), Tex(1, h2), Tex(2, q2) });
-			var list = _rd.ComputeListBegin();
-			_rd.ComputeListBindComputePipeline(list, _gradePipe);
-			_rd.ComputeListBindUniformSet(list, set, 0);
-			var pc = Push(size.X, size.Y, Tilt, TiltBand, FocusY, Vibrance, Contrast, Warmth, Vignette, Exposure, 0, 0);
-			_rd.ComputeListSetPushConstant(list, pc, (uint)pc.Length);
-			_rd.ComputeListDispatch(list, (uint)((size.X + 7) / 8), (uint)((size.Y + 7) / 8), 1);
-			_rd.ComputeListEnd();
-		}
-	}
-
-	public override void _Notification(int what)
-	{
-		if (what != NotificationPredelete || _rd == null) return;
-		foreach (var r in new[] { _blurShader, _gradeShader, _brightShader, _mixShader, _sampler })
-			if (r.IsValid) _rd.FreeRid(r);
+		foreach (var p in _tiltBlurs) Dispatch(p);
+		Fill(_grade!, size.X, size.Y, Tilt, TiltBand, FocusY, Vibrance, Contrast, Warmth, Vignette, Exposure, 0, 0);
+		Dispatch(_grade!);
 	}
 }

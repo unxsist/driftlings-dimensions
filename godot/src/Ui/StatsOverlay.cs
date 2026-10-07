@@ -10,8 +10,8 @@ public partial class StatsOverlay : CanvasLayer
 	double _acc;
 	int _frames;
 	double _worst;
-	public string Quality = "high";
 	public Tools.HitchLog? Hitches;
+	public Gfx.QualityLadder? Ladder;
 
 	public override void _Ready()
 	{
@@ -33,8 +33,8 @@ public partial class StatsOverlay : CanvasLayer
 		var fps = _frames / _acc;
 		_l.Text = $"{fps:0} fps · {1000 / fps:0.0} ms (worst {_worst * 1000:0})\n" +
 			$"draws {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} · tris {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000}k · vram {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB\n" +
-			(Hitches is { } h ? $"hitches {h.SlowFrames} (worst {h.Worst * 1000:0} ms) · GCs {h.Collections} · pipelines {h.PipelinesInPlay}\n" : "") +
-			$"{DisplayServer.WindowGetSize().X}×{DisplayServer.WindowGetSize().Y} · scale {DisplayServer.ScreenGetScale():0.#} · quality {Quality} (F4)\n" +
+			(Hitches is { } h ? $"p50 {h.Percentile(0.5):0.0} ms · p99 {h.Percentile(0.99):0.0} ms · hitches {h.SlowFrames} (worst {h.Worst * 1000:0} ms)\nGCs {h.Collections} · pipelines in play {h.PipelinesInPlay} · loaded in {h.LoadMs} ms\n" : "") +
+			$"{DisplayServer.WindowGetSize().X}×{DisplayServer.WindowGetSize().Y} · scale {DisplayServer.ScreenGetScale():0.#} · quality {(Ladder is { } q ? Gfx.Quality.Name(q.Tier) + (q.Auto ? " auto" : "") : "?")} (F4) · 3D at {GetViewport().Scaling3DScale * 100:0}%\n" +
 			$"{RenderingServer.GetCurrentRenderingMethod()} · {RenderingServer.GetVideoAdapterName()}";
 		_acc = 0;
 		_frames = 0;

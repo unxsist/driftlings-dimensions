@@ -31,6 +31,12 @@ public partial class CameraRig : Node3D
 
 	public void FocusOn(Vector3? p) => Goal = p ?? _overview;
 
+	float _shake;
+	float _shakeTime;
+
+	/** A jolt (a bomb going off): the camera shakes a moment, easing out. */
+	public void Shake(float amount) => _shake = MathF.Max(_shake, amount);
+
 	public override void _Process(double delta) => Step((float)delta);
 
 	public void Step(float dt)
@@ -48,6 +54,13 @@ public partial class CameraRig : Node3D
 		}
 		Target = Target.Lerp(Goal, k);
 		Place(Camera, Target, Yaw, PitchBias, Zoom);
+		if (_shake > 0.001f)
+		{
+			_shakeTime += dt;
+			_shake *= MathF.Exp(-dt * 6);
+			var d = Mathf.Lerp(78f, 4.2f, MathF.Pow(Zoom, 0.7f)) * 0.012f * _shake;
+			Camera.GlobalPosition += new Vector3(MathF.Sin(_shakeTime * 47), MathF.Sin(_shakeTime * 61 + 1), MathF.Sin(_shakeTime * 53 + 2)) * d;
+		}
 	}
 
 	/** Where the rig puts a camera looking at `target` from `yaw`, tilted by `pitchBias`, at `zoom`. */

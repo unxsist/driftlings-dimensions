@@ -7,9 +7,11 @@ namespace Driftlings.Tools;
 /**
  * The hitch recorder: every frame's time, the garbage it made, the collections it caused and the
  * render pipelines compiled while drawing it, with what the game was doing just before. Any frame
- * over 33 ms goes to `user://hitches.log` (on a player's machine, the file to send back); F3 shows
- * the worst one. `--alloc-check` prints a summary every five seconds, for checking that steady
- * play makes no garbage.
+ * over 33 ms goes to `user://hitches.log` (on a player's machine, the file to send back), and
+ * each level adds a line when it closes: its frame times' median and 99th percentile (smoothness
+ * is judged on the p99, not the mean), the worst, and the load time. F3 shows the same.
+ * `--alloc-check` prints a summary every five seconds, for checking that steady play makes no
+ * garbage.
  */
 public partial class HitchLog : Node
 {
@@ -32,6 +34,16 @@ public partial class HitchLog : Node
 	public int SlowFrames { get; private set; }
 	public int Collections { get; private set; }
 	public int PipelinesInPlay { get; private set; }
+	/** How long the level took to be ready (ms, from Main). */
+	public long LoadMs;
+	// The last ten seconds or so of frame times (ms), for the percentiles; and the whole level's.
+	const int Window = 1200;
+	readonly float[] _recent = new float[Window];
+	readonly float[] _sorted = new float[Window];
+	int _recentN, _recentAt;
+	// (Half-millisecond buckets up to half a second.)
+	readonly int[] _histogram = new int[1000];
+	int _frames;
 
 	public static HitchLog Attach(Node parent, string level)
 	{
@@ -56,7 +68,34 @@ public partial class HitchLog : Node
 	public override void _ExitTree()
 	{
 		if (_live == this) _live = null;
+		if (_frames > 60)
+			Write($"summary: {_frames} frames, median {LevelPercentile(0.5):0.0} ms, p99 {LevelPercentile(0.99):0.0} ms, worst {Worst * 1000:0} ms, {SlowFrames} over {Slow * 1000:0} ms, {Collections} GCs, {PipelinesInPlay} pipelines in play; loaded in {LoadMs} ms", true);
 		_file?.Close();
+	}
+
+	/** Forget the recent frames (the tier changed: judge the new one on its own). */
+	public void ResetWindow() => _recentN = _recentAt = 0;
+
+	/** The p-th percentile of the recent frames (ms): sorted in a scratch array, no garbage. */
+	public float Percentile(double p)
+	{
+		if (_recentN == 0) return 0;
+		Array.Copy(_recent, _sorted, _recentN);
+		Array.Sort(_sorted, 0, _recentN);
+		return _sorted[Math.Min(_recentN - 1, (int)(p * _recentN))];
+	}
+
+	/** The p-th percentile over the whole level (ms, to the histogram's 0.5 ms). */
+	float LevelPercentile(double p)
+	{
+		var want = p * _frames;
+		var seen = 0;
+		for (var b = 0; b < _histogram.Length; b++)
+		{
+			seen += _histogram[b];
+			if (seen >= want) return (b + 0.5f) * 0.5f;
+		}
+		return _histogram.Length * 0.5f;
 	}
 
 	public override void _Process(double delta)
@@ -73,6 +112,12 @@ public partial class HitchLog : Node
 		var settled = _clock > 1.5;
 		if (settled)
 		{
+			var ms = (float)(delta * 1000);
+			_recent[_recentAt] = ms;
+			_recentAt = (_recentAt + 1) % Window;
+			_recentN = Math.Min(Window, _recentN + 1);
+			_histogram[Math.Min(_histogram.Length - 1, (int)(ms * 2))]++;
+			_frames++;
 			Worst = Math.Max(Worst, delta);
 			Collections += dg0;
 			PipelinesInPlay += dp;
@@ -106,10 +151,10 @@ public partial class HitchLog : Node
 
 	int _written;
 
-	void Write(string line)
+	void Write(string line, bool always = false)
 	{
 		// (A slow machine is slow every frame: the first thousand say enough.)
-		if (++_written > 1000) return;
+		if (++_written > 1000 && !always) return;
 		if (_file == null)
 		{
 			_file = Godot.FileAccess.Open("user://hitches.log", Godot.FileAccess.FileExists("user://hitches.log") ? Godot.FileAccess.ModeFlags.ReadWrite : Godot.FileAccess.ModeFlags.Write);

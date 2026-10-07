@@ -183,7 +183,8 @@ public partial class Hud : CanvasLayer
 	bool Waiting = true;
 
 	/** Each skill's felt (ui/kit.ts SKILL_FELT). */
-	static readonly Dictionary<string, string> Felt = new()
+	/** Each skill's felt colour (the shelf's discs, the link markers). */
+	public static readonly Dictionary<string, string> Felt = new()
 	{
 		["guide"] = "peach", ["builder"] = "sage", ["basher"] = "rose", ["digger"] = "sky", ["floater"] = "teal", ["climber"] = "butter",
 		["bomber"] = "pink", ["wisp"] = "slate", ["lantern"] = "coral", ["prism"] = "lilac", ["kite"] = "cobalt", ["raft"] = "moss",

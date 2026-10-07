@@ -13,16 +13,16 @@ public partial class Menu : Control
 	/** The Meadow's levels in campaign order, and how much of each the port draws. */
 	static readonly (string file, string name, string note)[] Levels =
 	[
-		("first-steps", "First Steps", "The slice: everything it needs is ported."),
-		("mind-the-gap", "Mind the Gap", "Builders: the plank stack, the building, planks springing into place."),
-		("up-and-over", "Up and Over", "Floaters and climbers: umbrellas and rope coils; climbs follow the sim's line."),
+		("first-steps", "First Steps", "A guide at the fork; the path hints show where the crowd will go."),
+		("mind-the-gap", "Mind the Gap", "Builders: posts and ropes where a bridge could go, planks springing into place."),
+		("up-and-over", "Up and Over", "Floaters and climbers: umbrellas, rope coils and a rope ladder up the cliff."),
 		("brookside-stroll", "Brookside Stroll", "Guides and a builder over the brook's gap."),
 		("three-hollows", "Three Hollows", "Guides, basher, builder, floaters: bashing carves the island, with dirt flying."),
-		("crumbling-crossing", "Crumbling Crossing", "Crumbling bridges aren't drawn yet (coming in 0.3)."),
-		("garden-gate", "Garden Gate", "The brook and its waterfall; the gate and switch aren't drawn yet (0.3)."),
-		("wisp-lights", "Wisp Lights", "Wisps' light columns aren't drawn yet (0.3)."),
-		("knock-and-dig", "Knock and Dig", "Bomber and digger: fuses, blasts and digs; no explosion effect yet (0.3)."),
-		("lantern-terraces", "Lantern Terraces", "Many skills: lifts aren't drawn yet (0.3)."),
+		("crumbling-crossing", "Crumbling Crossing", "An old plank bridge: a knot gone per crossing, then it falls away."),
+		("garden-gate", "Garden Gate", "The gate swings open while someone stands on its glowing switch stone."),
+		("wisp-lights", "Wisp Lights", "Lifts: a faint column for a wisp, a strong one over a float-stone."),
+		("knock-and-dig", "Knock and Dig", "Bomber and digger: dig rings, fuses, blasts that shake the camera."),
+		("lantern-terraces", "Lantern Terraces", "Everything at once: lifts, climbs, digs, blasts and treasure."),
 	];
 
 	public override void _Ready()
@@ -80,7 +80,7 @@ public partial class Menu : Control
 			list.AddChild(row);
 			if (i == 0) b.CallDeferred(Control.MethodName.GrabFocus);
 		}
-		var keys = UiKit.Text("Space let out / pause · 1–9 skills · F speed · R restart · N N nuke · drag orbit · right-drag pan · wheel zoom\nF3 stats · F4 quality · F11 fullscreen · Esc back here", 14, UiKit.InkStrong, "body", 800);
+		var keys = UiKit.Text("Space let out / pause · 1–9 skills · F speed · R restart · N N nuke · drag orbit · right-drag pan · wheel zoom\nH path hints · F3 stats · F4 quality · F11 fullscreen · Esc back here", 14, UiKit.InkStrong, "body", 800);
 		keys.HorizontalAlignment = HorizontalAlignment.Center;
 		col.AddChild(keys);
 		var ver = UiKit.Text($"{ProjectSettings.GetSetting("application/config/version")} · Godot {Engine.GetVersionInfo()["string"]} · {RenderingServer.GetCurrentRenderingMethod()} · {RenderingServer.GetVideoAdapterName()}", 12, UiKit.Ink2, "body", 700);

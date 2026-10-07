@@ -56,13 +56,23 @@ public sealed class LevelWorld
 	/** How long each stage took (ms): generate, bake, mesh. */
 	public (long gen, long bake, long mesh) Timings;
 
-	public static LevelWorld Generate(string name, string text)
+	/** The island baked here, gzipped (null: it came baked, BakedIslands.Find), to keep for next time. */
+	public byte[]? FreshBake;
+
+	/** A level from its file; `baked`: its field as baked ahead (BakedIslands), to skip the bake. */
+	public static LevelWorld Generate(string name, string text, byte[]? baked = null)
 	{
 		var w = new LevelWorld { Name = name };
 		var sw = Stopwatch.StartNew();
 		w.Gen = LevelGen.Generate(text);
 		var tGen = sw.ElapsedMilliseconds;
-		var field = LevelGen.Bake(w.Gen);
+		DensityField field;
+		if (baked != null) field = FieldBytes.Deserialize(baked);
+		else
+		{
+			field = LevelGen.Bake(w.Gen);
+			w.FreshBake = FieldBytes.Serialize(field);
+		}
 		var tBake = sw.ElapsedMilliseconds;
 		var meshes = Mesher.MeshField(field);
 		var tMesh = sw.ElapsedMilliseconds;

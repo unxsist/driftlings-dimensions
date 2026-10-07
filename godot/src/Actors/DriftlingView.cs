@@ -77,6 +77,15 @@ public partial class DriftlingView : Node3D
 	public bool Still;
 	Node3D? _shovel, _pickaxe, _umbrella, _rope, _lantern;
 	Material _bubbleMat = null!;
+	/** The tools resized for the hand: patterns copied per Driftling, never in the scene themselves. */
+	readonly List<Node3D> _patterns = [];
+
+	/** Free the patterns (nothing else would: they're not in the scene, and outliving the engine crashes it). */
+	public override void _ExitTree()
+	{
+		foreach (var p in _patterns) if (IsInstanceValid(p)) p.Free();
+		_patterns.Clear();
+	}
 
 	/** The view, with every Driftling the level will release built ahead (one built mid-play is a hitch). */
 	public static DriftlingView Create(Node parent, int count)
@@ -100,12 +109,13 @@ public partial class DriftlingView : Node3D
 	 */
 	void LoadTools()
 	{
-		static Node3D? Fit(Node3D? next, Node3D? old, float extra = 1)
+		Node3D? Fit(Node3D? next, Node3D? old, float extra = 1)
 		{
 			if (next == null) return old;
 			var s = old != null ? Size(old) / MathF.Max(1e-3f, Size(next)) : 1;
 			next = (Node3D)next.Duplicate();
 			next.Scale *= s * extra;
+			_patterns.Add(next);
 			return next;
 		}
 		var tools = World.Kits.Load("tools");

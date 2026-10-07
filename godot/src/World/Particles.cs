@@ -63,7 +63,8 @@ public partial class Dirt : Node3D
 	readonly GlowParticles _fx = new(N, false);
 	readonly float[] _vel = new float[N * 3];
 	readonly float[] _life = new float[N];
-	readonly Random _rnd = new();
+	// (Seeded, so captures and goldens come out the same every time.)
+	readonly Random _rnd = new(1);
 	int _n;
 	bool _quiet = true;
 

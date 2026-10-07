@@ -194,6 +194,16 @@ void main() {
 		if (_rd == null) RenderingServer.CallOnRenderThread(Callable.From(Init));
 	}
 
+	/** Free the shared shaders (when the game quits). */
+	public static void ReleaseShared()
+	{
+		if (_rd == null) return;
+		// (Freeing a shader frees its pipeline with it.)
+		foreach (var r in new[] { _blurShader, _gradeShader, _brightShader, _mixShader, _sampler })
+			if (r.IsValid) _rd.FreeRid(r);
+		_rd = null;
+	}
+
 	static Rid Compile(string src, out Rid pipe)
 	{
 		var source = new RDShaderSource { Language = RenderingDevice.ShaderLanguage.Glsl, SourceCompute = src };

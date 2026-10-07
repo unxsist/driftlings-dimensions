@@ -73,6 +73,7 @@ public partial class Decor : Node3D
 			foreach (var c in tree.GetChildren())
 				if (c is Node3D n && (n.Name.ToString().StartsWith("canopy") || n.Name.ToString().StartsWith("leaves"))) _crowns.Add((n, seed));
 		}
+		// (The pattern never joins the scene, so nothing else would free it.)
 		proto.Free();
 	}
 

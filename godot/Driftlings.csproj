@@ -19,4 +19,25 @@
     <ProjectReference Include="../rules/Driftlings.Levels.Gen/Driftlings.Levels.Gen.csproj" />
     <ProjectReference Include="../rules/Driftlings.Field/Driftlings.Field.csproj" />
   </ItemGroup>
+  <!--
+    The rules' stamp (World/BakedIslands.cs): a hash of their sources, the same in every build of
+    them (debug, release, precompiled), so an island baked ahead is used exactly while the rules
+    that baked it are unchanged.
+  -->
+  <Target Name="RulesStamp" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <RulesSource Include="../rules/Driftlings.*/**/*.cs" Exclude="../rules/**/obj/**;../rules/**/bin/**" />
+    </ItemGroup>
+    <GetFileHash Files="@(RulesSource)">
+      <Output TaskParameter="Items" ItemName="RulesHashed" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(IntermediateOutputPath)rules.hashes" Lines="@(RulesHashed->'%(FileHash)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <GetFileHash Files="$(IntermediateOutputPath)rules.hashes">
+      <Output TaskParameter="Hash" PropertyName="RulesHash" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(IntermediateOutputPath)RulesStamp.g.cs" Lines="namespace Driftlings.World%3B static class RulesStamp { public const string Hash = &quot;$(RulesHash)&quot;%3B }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)RulesStamp.g.cs" />
+    </ItemGroup>
+  </Target>
 </Project>

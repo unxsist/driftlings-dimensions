@@ -47,7 +47,8 @@ public partial class Capture : Node
 				if ((E.A == n || E.B == n) && level.Nodes[E.A == n ? E.B : E.A].Exit) home = e;
 			}
 			if (home < 0 || s.JunctionView.ArrowAt(n, home) is not { } at) return;
-			var px = cam.UnprojectPosition(at);
+			// (Unprojected into the stretched viewport; events come in as window pixels.)
+			var px = cam.UnprojectPosition(at) * ((Vector2)DisplayServer.WindowGetSize() / GetViewport().GetVisibleRect().Size);
 			Input.ParseInputEvent(new InputEventMouseMotion { Position = px, GlobalPosition = px });
 			Input.WarpMouse(px);
 			if (_botStep == 1)

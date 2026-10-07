@@ -26,5 +26,6 @@ public partial class Lifetime : Node
 	{
 		World.Kits.Release();
 		Ui.UiKit.Release();
+		Gfx.PostChain.ReleaseShared();
 	}
 }

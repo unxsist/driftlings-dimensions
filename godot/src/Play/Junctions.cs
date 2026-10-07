@@ -28,6 +28,27 @@ public partial class Junctions : Node3D
 	readonly Dictionary<int, (MeshInstance3D mesh, StandardMaterial3D mat)> _rings = [];
 	readonly Dictionary<int, Node3D> _posts = [];
 	readonly Dictionary<int, Vector3> _pos = [];
+	readonly Node3D _cues = new() { Name = "Cues" };
+	/** The default ways' cues shown (when the path hints are off). */
+	public bool Cues { set => _cues.Visible = value; }
+
+	/** The junction the pointer is near (within its arrows' reach on screen), or -1. */
+	public int Near(Camera3D cam, Vector2 mouse)
+	{
+		var best = -1;
+		var bestD = 180f;
+		foreach (var (n, p) in _pos)
+		{
+			if (cam.IsPositionBehind(p)) continue;
+			var d = cam.UnprojectPosition(p).DistanceTo(mouse);
+			if (d < bestD)
+			{
+				bestD = d;
+				best = n;
+			}
+		}
+		return best;
+	}
 	PathLevel _level = null!;
 
 	static ArrayMesh ArrowMesh(float len, float w)
@@ -81,7 +102,9 @@ public partial class Junctions : Node3D
 				j._arrows.Add(new Arrow { Node = n, Edge = e, Mesh = mi, Mat = mat, At = pos });
 			}
 		}
-		// Default cues: a soft chevron a little way along each default way out.
+		// Default cues: a soft chevron a little way along each default way out (only without path
+		// hints, which say it better: play/session.ts showDefaults).
+		j.AddChild(j._cues);
 		var cue = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1, 0.85f, 0.54f, 0.26f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
 		foreach (var (n, map) in level.Defaults)
 		{
@@ -93,7 +116,7 @@ public partial class Junctions : Node3D
 				for (var k = 0; k < 2; k++)
 				{
 					var p = V(level.Nodes[n].Pos) + dir * (1.6f + k * 0.55f) + new Vector3(0, 0.1f, 0);
-					j.AddChild(new MeshInstance3D { Mesh = small, MaterialOverride = cue, Position = p, Rotation = new Vector3(0, MathF.Atan2(dir.X, dir.Z), 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+					j._cues.AddChild(new MeshInstance3D { Mesh = small, MaterialOverride = cue, Position = p, Rotation = new Vector3(0, MathF.Atan2(dir.X, dir.Z), 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 				}
 			}
 		}

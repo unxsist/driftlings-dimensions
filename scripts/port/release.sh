@@ -4,10 +4,12 @@
 #   scripts/port/release.sh [version]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-V="${1:-0.2.0}"
+V="${1:-0.3.0}"
 scripts/port/sync-data.sh
 dotnet10 build godot/Driftlings.csproj -nologo -v quiet -warnaserror
 godot-net --headless --path godot --import >/dev/null 2>&1 || true
+# Every island baked ahead (World/BakedIslands.cs): a level then loads without its bake.
+godot-net --headless --path godot -- --bake-islands 2>&1 | grep "\[islands\]"
 rm -rf build && mkdir -p build/linux build/windows build/macos
 for p in Linux Windows macOS; do
   echo "== $p"
@@ -31,6 +33,8 @@ if [ -f build/macos/Driftlings.zip ]; then
   cp build/macos/Driftlings.zip "build/driftlings-godot-$V-macos.zip"
   (cd godot/release && zip -q "../../build/driftlings-godot-$V-macos.zip" TESTING.md)
 fi
+# The build's islands all current (a stale one would be baked again at load: slower, never wrong).
+(cd build/linux && ./Driftlings.x86_64 --headless -- --check-islands 2>&1 | grep "\[islands\]") || { echo "stale island bakes in the build" >&2; exit 1; }
 # A whole macOS app: its universal binary as long as its slices say (a short one won't start).
 python3 - "build/driftlings-godot-$V-macos.zip" <<'PY'
 import struct, sys, zipfile

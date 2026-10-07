@@ -71,6 +71,11 @@ public partial class PlaySession : Node
 		s._start = s.Sim.Snapshot();
 		s._junctions = Junctions.Build(main, level);
 		main.AddChild(s._planks = new World.Planks());
+		s._links = LinkProps.Build(main, level);
+		var w = main.World;
+		s._hints = PathHints.Build(main, level, (x, y, z) => float.IsNaN(w.HeightAt(x, z)) ? y : w.HeightAt(x, z));
+		s._markers = LinkMarkers.Build(main, level, w.HeightAt, w.EdgeAt);
+		s._junctions.Cues = s.HintMode == PathHintMode.Off;
 		s._state.Level = name;
 		s._state.Par = level.ParTime / (float)PathSim.TPS;
 		s._state.Quota = level.SaveQuota;
@@ -229,6 +234,10 @@ public partial class PlaySession : Node
 					Tools.HitchLog.Note("explode");
 					Explode(x);
 					dirt.Burst(V(x.Pos), 90, 1.6f);
+					_main.Rig.Shake(0.3f);
+					break;
+				case CollectEvent ce:
+					dirt.Burst(Lem(ce.Id) + new Vector3(0, 1, 0), 40, 1, new Color(1.0f, 0.85f, 0.4f));
 					break;
 				case CrumbleEvent c:
 					dirt.Burst(Middle(c.Edge), 70, 1.4f, new Color(0.55f, 0.42f, 0.3f));
@@ -257,6 +266,11 @@ public partial class PlaySession : Node
 	static Vector3 V(QVec p) => new(p.X / Q, p.Y / Q, p.Z / Q);
 
 	World.Planks _planks = null!;
+	LinkProps _links = null!;
+	PathHints _hints = null!;
+	LinkMarkers _markers = null!;
+	/** How the paths are hinted: subtle, as the web build starts (`--hints full|subtle|off`). */
+	public PathHintMode HintMode = Main.Args.GetValueOrDefault("hints", "subtle") switch { "full" => PathHintMode.Full, "off" => PathHintMode.Off, _ => PathHintMode.Subtle };
 
 	/**
 	 * A builder's plank, a basher's bore, a digger's shaft (play/simEvents.ts terrainFor): planks
@@ -422,6 +436,11 @@ public partial class PlaySession : Node
 		_main.Driftlings.Hovered = _hoverDriftling;
 		_main.Driftlings.Update(_poses, _now, dt, stepping ? _speed : 0);
 		_main.Decor.Grass?.SetTramplers(feet);
+		_links.Update(Sim, dt, _now, _main.Driftlings.Still);
+		var armed = (_selected == Skill.Guide && Sim.Left(Skill.Guide) > 0) || Sim.PostsWaiting() > 0;
+		var preview = Sim.Finished || _hud.Hovering ? -1 : _hot?.node ?? _junctions.Near(_main.Rig.Camera, GetViewport().GetMousePosition());
+		_hints.Update(Sim, _paused ? 0 : dt, HintMode, _main.Driftlings.Still, preview, _hot?.edge ?? -1, armed, _main.Rig.Zoom);
+		_markers.Update(Sim, _main.Rig.Camera, dt, _main.Driftlings.Still, _now);
 		var mouse = GetViewport().GetMousePosition();
 		var guide = _selected == Skill.Guide && Sim.Left(Skill.Guide) > 0;
 		_junctions.Update(_main.Rig.Camera, mouse, guide || Sim.PostsWaiting() > 0, _hot, _now, dt);
@@ -532,6 +551,11 @@ public partial class PlaySession : Node
 				case Key.F: CycleSpeed(); break;
 				case Key.R: Restart(); break;
 				case Key.N: Nuke(); break;
+				case Key.H:
+					// The path hints: subtle, full, off (the web build's Settings › Gameplay).
+					HintMode = HintMode switch { PathHintMode.Subtle => PathHintMode.Full, PathHintMode.Full => PathHintMode.Off, _ => PathHintMode.Subtle };
+					_junctions.Cues = HintMode == PathHintMode.Off;
+					break;
 				case >= Key.Key1 and <= Key.Key9:
 					var idx = (int)(k.PhysicalKeycode - Key.Key1);
 					if (idx < _shelf.Count) _selected = _shelf[idx];

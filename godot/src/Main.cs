@@ -24,7 +24,7 @@ public partial class Main : Node3D
 	public static string? Picked;
 	Ui.StatsOverlay? _stats;
 	public Tools.HitchLog Hitches { get; private set; } = null!;
-	int _quality;
+	public Gfx.QualityLadder Quality { get; private set; } = null!;
 	public LevelWorld World { get; private set; } = null!;
 	public WorldShell Shell { get; private set; } = null!;
 	public TerrainView Terrain { get; private set; } = null!;
@@ -54,6 +54,12 @@ public partial class Main : Node3D
 
 	public override void _Ready()
 	{
+		// The release's tools: bake every island ahead, or check the bakes shipped are all current.
+		if (Args.ContainsKey("bake-islands") || Args.ContainsKey("check-islands"))
+		{
+			BakeIslands(Args.ContainsKey("bake-islands"));
+			return;
+		}
 		// A plain launch starts at the level menu; scripts and captures name their level.
 		if (Picked == null && !Args.ContainsKey("level") && !Args.ContainsKey("shot") && !Args.ContainsKey("bot"))
 		{
@@ -78,16 +84,18 @@ public partial class Main : Node3D
 			var card = Ui.LoadingCard.Show(this, Title(name));
 			await Frame();
 			var text = LevelText(name);
+			var baked = BakedIslands.Find(name, text);
 			World = await System.Threading.Tasks.Task.Run(() =>
 			{
-				var w = LevelWorld.Generate(name, text);
+				var w = LevelWorld.Generate(name, text, baked);
 				var tg = Time.GetTicksMsec();
 				w.GrassPlan = Decor.PlanGrass(w);
 				GD.Print($"[level] grass planned in {Time.GetTicksMsec() - tg} ms");
 				return w;
 			});
+			if (World.FreshBake is { } fresh) BakedIslands.Save(name, text, fresh);
 			var (tg, tb, tm) = World.Timings;
-			GD.Print($"[level] {name}: generated {tg} ms, baked {tb} ms, meshed {tm} ms ({World.Chunks.Count} chunks); fingerprint {World.Gen.Compiled.Fingerprint}");
+			GD.Print($"[level] {name}: generated {tg} ms, {(baked != null ? "came baked" : "baked")} {tb} ms, meshed {tm} ms ({World.Chunks.Count} chunks); fingerprint {World.Gen.Compiled.Fingerprint}");
 			card.Stage("Raising the sky…");
 			await Frame();
 			var tod = (float)(World.SpecNumber("decor", "tod") ?? WorldTheme.Meadow.Tod);
@@ -144,13 +152,48 @@ public partial class Main : Node3D
 			card.Close();
 			if (Args.ContainsKey("solve")) Session.PlaySolution(Levels.Plan.RunSolution(World.Gen.Compiled).Inputs);
 			Hitches = Tools.HitchLog.Attach(this, name);
+			Hitches.LoadMs = (long)(Time.GetTicksMsec() - t0);
+			// The graphics tier: this machine's own (`--quality <tier>` for captures, which never step down).
+			var scripted = (Args.ContainsKey("shot") || Args.ContainsKey("bot") || Args.ContainsKey("quality")) && !Args.ContainsKey("auto-quality");
+			var tier = Args.TryGetValue("quality", out var qs) && Enum.TryParse<Gfx.Tier>(qs, true, out var qt) ? qt : scripted ? Gfx.Tier.High : Gfx.Quality.Saved();
+			Quality = Gfx.QualityLadder.Attach(this, tier, !scripted && !Gfx.Quality.Chosen());
 			if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
-			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches });
+			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches, Ladder = Quality });
 		}
 		catch (Exception e)
 		{
 			GD.PushError($"[level] {name} failed to load: {e}");
 		}
+	}
+
+	/**
+	 * `--bake-islands`: every level file's island baked into res://data/baked (for the release);
+	 * `--check-islands`: every one there and current (the release checks its build with it).
+	 */
+	void BakeIslands(bool bake)
+	{
+		var dir = DirAccess.Open("res://data/levels");
+		var missing = 0;
+		var count = 0;
+		foreach (var file in dir?.GetFiles() ?? [])
+		{
+			if (!file.EndsWith(".level.json5")) continue;
+			var name = file[..^".level.json5".Length];
+			var text = Godot.FileAccess.GetFileAsString($"res://data/levels/{file}");
+			count++;
+			if (bake)
+			{
+				var w = LevelWorld.Generate(name, text);
+				BakedIslands.Save(name, text, w.FreshBake!, true);
+			}
+			else if (BakedIslands.Find(name, text) == null)
+			{
+				missing++;
+				GD.PrintErr($"[islands] {name}: no current bake");
+			}
+		}
+		GD.Print(bake ? $"[islands] baked {count}" : $"[islands] {count - missing} of {count} current");
+		GetTree().Quit(missing > 0 ? 1 : 0);
 	}
 
 	/** "first-steps" → "First Steps", for the loading card (the file's own name comes with the file). */
@@ -202,26 +245,6 @@ public partial class Main : Node3D
 		DisplayServer.WindowSetMode(full ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
 	}
 
-	/**
-	 * F4: a step down in quality, round again after low (the web's presets in spirit): high is
-	 * everything; medium drops SSAO, halves the grass and the shadow distance; low drops the post
-	 * chain's blurs, shadows and most of the grass.
-	 */
-	void CycleQuality()
-	{
-		_quality = (_quality + 1) % 3;
-		var env = Shell.Env.Environment;
-		var grass = Decor.Grass?.Multimesh;
-		env.SsaoEnabled = _quality == 0;
-		Shell.Sun.ShadowEnabled = _quality < 2;
-		Shell.Sun.DirectionalShadowMaxDistance = _quality == 0 ? 140 : 80;
-		Shell.Post.Tilt = _quality < 2 ? 0.6f : 0;
-		Shell.Post.Bloom = _quality < 2;
-		if (grass != null) grass.VisibleInstanceCount = _quality == 0 ? -1 : (int)(grass.InstanceCount * (_quality == 1 ? 0.5f : 0.25f));
-		GetViewport().ScreenSpaceAA = _quality < 2 ? Viewport.ScreenSpaceAAEnum.Smaa : Viewport.ScreenSpaceAAEnum.Fxaa;
-		if (_stats != null) _stats.Quality = _quality switch { 0 => "high", 1 => "medium", _ => "low" };
-	}
-
 	public override void _UnhandledInput(InputEvent e)
 	{
 		if (!_live) return;
@@ -229,7 +252,7 @@ public partial class Main : Node3D
 		switch (k.Keycode)
 		{
 			case Key.F3 when _stats != null: _stats.Visible = !_stats.Visible; break;
-			case Key.F4: CycleQuality(); break;
+			case Key.F4: Quality.Cycle(); break;
 			case Key.F11: ToggleFullscreen(); break;
 			case Key.Escape when !Args.ContainsKey("level"): GetTree().ChangeSceneToFile("res://scenes/menu.tscn"); break;
 		}

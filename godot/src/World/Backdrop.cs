@@ -11,8 +11,30 @@ namespace Driftlings.World;
  */
 public partial class Backdrop : Node3D
 {
-	static readonly string[] Heroes = ["fi_castle", "fi_windmill", "fi_forest", "fi_castle", "fi_spire", "fi_windmill", "fi_forest", "fi_castle", "fi_windmill", "fi_temple"];
-	static readonly string[] Small = ["fi_hut", "fi_pines", "fi_watch", "fi_rock_tree", "fi_shards", "fi_hut", "fi_shard", "fi_watch", "fi_pines", "fi_shards"];
+	/** Which islands float round each open-sky world: the big ones, and the small far ones (the cave has none). */
+	static readonly Dictionary<string, (string[] heroes, string[] small)> Pools = new()
+	{
+		["meadow"] = (["fi_castle", "fi_windmill", "fi_forest", "fi_castle", "fi_spire", "fi_windmill", "fi_forest", "fi_castle", "fi_windmill", "fi_temple"],
+			["fi_hut", "fi_pines", "fi_watch", "fi_rock_tree", "fi_shards", "fi_hut", "fi_shard", "fi_watch", "fi_pines", "fi_shards"]),
+		// The night forest: dark wooded isles and hamlets under the moon, every window lit.
+		["mushroom"] = (["fi_forest", "fi_castle", "fi_spire", "fi_forest", "fi_windmill", "fi_forest", "fi_castle", "fi_spire", "fi_forest", "fi_windmill"],
+			["fi_hut", "fi_pines", "fi_watch", "fi_rock_tree", "fi_shards", "fi_hut", "fi_pines", "fi_watch", "fi_shard", "fi_rock_tree"]),
+		// The lagoon: palm islets, lighthouse rocks and sandbars, a hut here and there.
+		["cove"] = (["fi_lighthouse", "fi_palms", "fi_sandbar", "fi_palms", "fi_forest", "fi_lighthouse", "fi_palms", "fi_sandbar", "fi_palms", "fi_windmill"],
+			["fi_hut", "fi_rock_tree", "fi_shards", "fi_palms", "fi_shard", "fi_sandbar", "fi_rock_tree", "fi_shards"]),
+		["cloud"] = (["fi_temple", "fi_spire", "fi_castle", "fi_temple", "fi_spire", "fi_windmill", "fi_temple", "fi_castle", "fi_spire", "fi_forest"],
+			["fi_watch", "fi_rock_tree", "fi_shards", "fi_pines", "fi_watch", "fi_hut", "fi_shard", "fi_rock_tree", "fi_shards"]),
+	};
+
+	/** Each world's recolours of the kit (rock, grass, leaf, wall, roof, accent: colour and how far), and its haze. */
+	static readonly Dictionary<string, ((string, float)[] tints, float haze)> Looks = new()
+	{
+		["meadow"] = ([("#c49a86", 0.15f), ("#94b244", 0), ("#78a640", 0), ("#f6e2bc", 0), ("#c4603e", 0), ("#ffffff", 0)], 0.72f),
+		["mushroom"] = ([("#3a3a6a", 0.75f), ("#2a5a5a", 0.7f), ("#245a56", 0.7f), ("#9a8ab8", 0.6f), ("#8a3a8a", 0.55f), ("#5a4a7a", 0.5f)], 0.75f),
+		["cove"] = ([("#d88a78", 0.6f), ("#f2d8a4", 0.75f), ("#5fa848", 0.3f), ("#fbeedc", 0.5f), ("#2fb4b0", 0.5f), ("#ffffff", 0)], 0.62f),
+		["cloud"] = ([("#ead6bc", 0.7f), ("#b2d47a", 0.45f), ("#8cbc68", 0.3f), ("#fcf8f0", 0.9f), ("#e8bc5c", 0.55f), ("#ffffff", 0)], 0.6f),
+	};
+	static readonly string[] Surfaces = ["tint_rock", "tint_grass", "tint_leaf", "tint_wall", "tint_roof", "tint_accent"];
 
 	sealed record Layer(int N, float D0, float D1, float Y0, float Y1, float High, float Hero, float H0, float H1, float S0, float S1);
 	static readonly Layer[] Layers =
@@ -42,7 +64,7 @@ public partial class Backdrop : Node3D
 
 	ShaderMaterial _solid = null!, _window = null!;
 
-	public static Backdrop Build(Node parent, Vector3 center, Vector3 size, float sceneHaze, float day)
+	public static Backdrop Build(Node parent, string world, Vector3 center, Vector3 size, float sceneHaze, float day)
 	{
 		var b = new Backdrop { Name = "Backdrop" };
 		parent.AddChild(b);
@@ -52,6 +74,10 @@ public partial class Backdrop : Node3D
 		sea.MaterialOverride = seaMat;
 		b.AddChild(sea);
 
+		// The cave floats no far isles.
+		if (!Pools.TryGetValue(world, out var pool)) return b;
+		var (Heroes, Small) = pool;
+		var look = Looks[world];
 		var shader = GD.Load<Shader>("res://shaders/far_isle.gdshader");
 		b._solid = new ShaderMaterial { Shader = shader };
 		b._window = new ShaderMaterial { Shader = shader };
@@ -60,6 +86,12 @@ public partial class Backdrop : Node3D
 		{
 			m.SetShaderParameter("scene_haze", sceneHaze);
 			m.SetShaderParameter("far_flat", 0.45f + 0.5f * day);
+			m.SetShaderParameter("haze_max", look.haze);
+			for (var i = 0; i < Surfaces.Length; i++)
+			{
+				var c = WorldTheme.Lin(look.tints[i].Item1);
+				m.SetShaderParameter(Surfaces[i], new Vector4(c.R, c.G, c.B, look.tints[i].Item2));
+			}
 		}
 		var wg = Mathf.SmoothStep(0.3f, 0.9f, day);
 		b._window.SetShaderParameter("window_glow", 1 - wg);

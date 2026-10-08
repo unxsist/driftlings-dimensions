@@ -18,6 +18,22 @@ uniform float sun_glow = 1.0;
 uniform vec3 hemi_sky = vec3(0.2);
 uniform vec3 hemi_ground = vec3(0.1);
 uniform float env_k = 0.55;
+/** Night worlds (world/themeDecor.ts nightSky): stars, and the moon toward `moon_dir`. */
+uniform float night = 0.0;
+uniform vec3 moon_dir = vec3(0.3, 0.45, 0.85);
+
+/** Twinkling stars over the upper sky: one in a few cells of a grid on the sphere. */
+float stars(vec3 d) {
+	if (d.y < 0.08) return 0.0;
+	vec3 p = d * 260.0;
+	vec3 cell = floor(p);
+	float h = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	if (h > 0.035) return 0.0;
+	vec3 at = cell + 0.5 + (vec3(fract(h * 71.0), fract(h * 137.0), fract(h * 293.0)) - 0.5) * 0.6;
+	float r = length(p - at);
+	float tw = sin(TIME * 1.7 + at.x * 0.37) * 0.35 + 0.75;
+	return smoothstep(0.32, 0.0, r) * tw * smoothstep(0.08, 0.2, d.y);
+}
 
 vec3 sky_colour(vec3 d, bool clouds_on) {
 	float y = d.y;
@@ -34,7 +50,16 @@ vec3 sky_colour(vec3 d, bool clouds_on) {
 		clouds = smoothstep(0.05, 0.4, cl) * band * 0.55;
 	}
 	vec3 cloud_col = mix(vec3(1.0, 0.86, 0.75), vec3(1.0, 0.95, 0.9), s);
-	return mix(base, cloud_col, clouds) + sun_col * halo * sun_glow;
+	vec3 col = mix(base, cloud_col, clouds) + sun_col * halo * sun_glow;
+	if (night > 0.0) {
+		col += vec3(1.0, 0.96, 0.9) * stars(d) * night;
+		// A pale disc with a soft halo (a 90-unit plane 700 away in the web build).
+		float m = acos(clamp(dot(d, normalize(moon_dir)), -1.0, 1.0)) / 0.0643;
+		float disc = fade_between(0.42, 0.38, m);
+		float glow = pow(fade_between(1.0, 0.3, m), 2.0) * 0.3;
+		col = mix(col, vec3(0.86, 0.87, 1.0) * 1.15, clamp(disc + glow, 0.0, 1.0) * night);
+	}
+	return col;
 }
 
 void sky() {

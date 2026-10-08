@@ -98,16 +98,21 @@ public partial class Main : Node3D
 			GD.Print($"[level] {name}: generated {tg} ms, {(baked != null ? "came baked" : "baked")} {tb} ms, meshed {tm} ms ({World.Chunks.Count} chunks); fingerprint {World.Gen.Compiled.Fingerprint}");
 			card.Stage("Raising the sky…");
 			await Frame();
-			var tod = (float)(World.SpecNumber("decor", "tod") ?? WorldTheme.Meadow.Tod);
-			// Daytime worlds sit in the golden hour at the latest (world/shell.ts).
-			if (tod > 0.3f) tod = MathF.Min(tod, 0.5f);
+			var theme = WorldTheme.Of(World.Spec.World);
+			var weather = World.Spec.Raw["weather"] as Js.JsObject;
+			var tod = (float)(World.SpecNumber("decor", "tod") ?? theme.Tod);
+			// Daytime worlds sit in the golden hour at the latest (world/shell.ts); night stays night,
+			// and a level's own time of day is kept as it is.
+			if (!theme.Night && tod > 0.3f) tod = MathF.Min(tod, 0.5f);
+			if (weather?["tod"]?.AsNumber is { } wt) tod = (float)wt;
 			if (Args.TryGetValue("tod", out var ts)) tod = float.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
-			Shell = WorldShell.Build(this, WorldTheme.Meadow, World.Size, tod);
+			Shell = WorldShell.Build(this, theme, World.Size, tod, weather);
+			KitLife.SetLook(theme);
 			Terrain = TerrainView.Build(this, World);
 			Water.Build(this, World);
 			AddChild(Dirt = new Dirt());
 			await Frame();
-			Backdrop.Build(this, new Vector3(World.Size.X / 2, 12, World.Size.Z / 2), World.Size, 0.85f * Shell.Theme.Haze * 0.5625f, Shell.Day);
+			Backdrop.Build(this, theme.Id, new Vector3(World.Size.X / 2, 12, World.Size.Z / 2), World.Size, Shell.Haze, Shell.Day);
 			Stage = Stage.Build(this, World.Level);
 			card.Stage("Growing the meadow…");
 			await Frame();
@@ -259,7 +264,7 @@ public partial class Main : Node3D
 	}
 
 	float _life;
-	static readonly StringName LifeClock = "life_clock";
+	static readonly StringName LifeClock = "life_clock", CavernClock = "cavern_clock";
 
 	public override void _Process(double delta)
 	{
@@ -267,6 +272,7 @@ public partial class Main : Node3D
 		// One clock for the world's life (the grass's wind, the kits' sway).
 		_life += MathF.Min((float)delta, 0.1f);
 		RenderingServer.GlobalShaderParameterSet(LifeClock, _life);
+		RenderingServer.GlobalShaderParameterSet(CavernClock, _life);
 		// Close up, bright things fill the frame and heavy bloom would veil everything: ease it off.
 		var zc = Math.Clamp((Rig.Zoom - 0.6f) / 0.35f, 0, 1);
 		Shell.Post.Close = zc * zc * (3 - 2 * zc);

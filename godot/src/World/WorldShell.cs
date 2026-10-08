@@ -19,13 +19,30 @@ public partial class WorldShell : Node3D
 	ShaderMaterial _sky = null!;
 	Vector3 _center;
 	float _sunAz = 0.3f;
+	/** The level's weather amounts (0 … 1, ½ the world's own; unset: the world's own). */
+	public float HazeShare { get; private set; } = 1;
+	public float FireflyShare { get; private set; } = 1;
+	public float MoteShare { get; private set; } = 1;
+	/** The player's haze setting (× the grade). */
+	float _hazeSetting = 0.5625f;
 	public Vector3 SunDir { get; private set; }
 	/** How much day it is (0 … 1). */
 	public float Day { get; private set; } = 1;
 
-	public static WorldShell Build(Node parent, WorldTheme theme, Vector3 size, float tod)
+	/** A weather amount (0 … 1, unset ½) as a share of the world's own: ½ is 1, 1 is twice. */
+	static float Share(double? v) => v is { } x ? (float)x * 2 : 1;
+
+	/**
+	 * `weather`: the level's own sky and air (LevelSpec `weather`): its sun's direction (degrees)
+	 * and how much haze, fireflies and motes (world/shell.ts).
+	 */
+	public static WorldShell Build(Node parent, WorldTheme theme, Vector3 size, float tod, Js.JsObject? weather = null)
 	{
 		var s = new WorldShell { Name = "Shell", Theme = theme };
+		if (weather?["sunAz"]?.AsNumber is { } az) s._sunAz = (float)(az * Math.PI / 180);
+		s.HazeShare = Share(weather?["haze"]?.AsNumber);
+		s.FireflyShare = Share(weather?["fireflies"]?.AsNumber);
+		s.MoteShare = Share(weather?["motes"]?.AsNumber);
 		parent.AddChild(s);
 		s._center = new Vector3(size.X / 2, 12, size.Z / 2);
 		theme.Apply();
@@ -95,16 +112,26 @@ public partial class WorldShell : Node3D
 	/** The haze (world/shell.ts): the world's own × the grade's, as the range fog's strength. */
 	public void SetHaze(float k)
 	{
-		Env.Environment.FogDensity = Math.Clamp(0.85f * Theme.Haze * k, 0, 1);
+		_hazeSetting = k;
+		Env.Environment.FogDensity = Math.Clamp(Haze, 0, 1);
 	}
+
+	/** The haze as it stands: the world's own × the level's share × the player's setting. */
+	public float Haze => 0.85f * Theme.Haze * HazeShare * _hazeSetting;
 
 	/** The time of day (0 dusk … 1 noon): the sun's height, the sky's tones, the light. */
 	public void SetTimeOfDay(float t)
 	{
 		var th = Theme;
 		var el = -0.06f + t * 0.9f;
+		// A night world is lit by its moon, high up from where the moon hangs, not by a sun under
+		// the horizon; the sky shows no sun halo.
+		if (th.Night) el = th.MoonEl;
 		var d = new Vector3(MathF.Sin(_sunAz) * MathF.Cos(el), MathF.Sin(el), MathF.Cos(_sunAz) * MathF.Cos(el)).Normalized();
 		SunDir = d;
+		_sky.SetShaderParameter("sun_glow", th.Night ? 0f : 1f);
+		_sky.SetShaderParameter("night", th.Night ? 1f : 0f);
+		_sky.SetShaderParameter("moon_dir", new Vector3(MathF.Sin(_sunAz), 0.45f, MathF.Cos(_sunAz)).Normalized());
 		var k = Math.Clamp((t - 0.05f) / 0.5f, 0, 1);
 		Day = k;
 		Color L(string h) => WorldTheme.Lin(h);
@@ -113,8 +140,9 @@ public partial class WorldShell : Node3D
 		_sky.SetShaderParameter("zenith", V(L(th.Dusk.Zen).Lerp(L(th.Day.Zen), k)));
 		_sky.SetShaderParameter("mid", V(L(th.Dusk.Mid).Lerp(L(th.Day.Mid), k)));
 		_sky.SetShaderParameter("horizon", V(L(th.Dusk.Hor).Lerp(L(th.Day.Hor), k)));
-		// Under an open sky the air goes to dusk with the light: violet-rose haze.
-		var f = 1 - Mathf.SmoothStep(0.15f, 0.6f, k);
+		// Under an open sky the air goes to dusk with the light: violet-rose haze (a cave or a night
+		// keeps its own colours).
+		var f = th.OpenSky ? 1 - Mathf.SmoothStep(0.15f, 0.6f, k) : 0;
 		Color Dusk(string day, string toward, float mixK, float dim)
 		{
 			var c = L(day).Lerp(L(toward), mixK * f);
@@ -136,9 +164,13 @@ public partial class WorldShell : Node3D
 		Sun.LookAt(_center, Math.Abs(d.Y) > 0.99f ? Vector3.Forward : Vector3.Up);
 		// The hemisphere light, into the sky's radiance pass.
 		var hemiK = (0.35f + 0.45f * k) * th.HemiK / MathF.PI;
-		var hemiSky = L("#8a7ab8").Lerp(L(th.HemiSky), k);
+		// (At night the sky light is the world's own moonlit one, not the dusk's grey-violet.)
+		var hemiSky = L(th.Night ? th.HemiSky : "#8a7ab8").Lerp(L(th.HemiSky), k);
 		_sky.SetShaderParameter("hemi_sky", V(hemiSky) * hemiK);
 		_sky.SetShaderParameter("hemi_ground", V(L(th.HemiGround)) * hemiK);
-		SetHaze(0.5625f);
+		SetHaze(_hazeSetting);
+		// The world's own bloom (a night world's lights stand out against the dark: less of it).
+		Post.BloomStrength = 0.75f * th.BloomK;
+		Post.BloomThreshold = th.BloomThreshold;
 	}
 }

@@ -12,21 +12,128 @@ namespace Driftlings.World;
 public partial class Decor : Node3D
 {
 	readonly List<(Node3D crown, float seed)> _crowns = [];
-	readonly List<Node3D> _sails = [];
 	public Grass? Grass { get; private set; }
 	/** What stands where (x, z, room), for whatever's placed next to keep clear of. */
 	public readonly List<(string name, float x, float z, float r)> Placed = [];
 
+	public WorldTheme Theme { get; private set; } = WorldTheme.Meadow;
+	Props.Movers? _movers;
+	readonly List<StandardMaterial3D> _mushGlow = [];
+
 	public static Decor Build(Node parent, LevelWorld w, WorldTheme theme, Vector3 sunDir, IReadOnlyList<Vector3> homes, IReadOnlyList<Vector3> portals)
 	{
-		var d = new Decor { Name = "Decor" };
+		var d = new Decor { Name = "Decor", Theme = theme };
 		parent.AddChild(d);
-		d.Trees(w);
-		d.Rocks(w);
-		d.Scatter(w, homes, portals);
-		d.Grass = Grass.Build(d, w, w.GrassPlan ?? PlanGrass(w), 1 / 1.5f, sunDir);
+		if (theme.Trees == TreeKind.Oak) d.Trees(w);
+		else d.Bigs(w, theme);
+		d.Rocks(w, theme);
+		d.Mushrooms(w);
+		d.Scatter(w, theme, homes, portals);
+		var props = Props.OfLevel(w.Spec.Raw);
+		if (props.Count > 0)
+		{
+			d.AddChild(Props.Place(props, w.GroundAt));
+			foreach (var p in props) d.Placed.Add((p.Part, p.X, p.Z, (PropRoom.TryGetValue(p.Part, out var r) ? r : 0.8f) * p.Scale));
+		}
+		// Grass is scattered at the densest setting; the world says how much of it grows.
+		d.Grass = Grass.Build(d, w, w.GrassPlan ?? PlanGrass(w), theme.GrassK / 1.5f, sunDir);
 		d.Flowers(w, theme, d.Grass.Roots);
+		d._movers = new Props.Movers(d);
 		return d;
+	}
+
+	/** Ground a level's placed props cover (radius at scale 1), for the homesteads to keep clear of. */
+	static readonly Dictionary<string, float> PropRoom = new()
+	{
+		["cottage"] = 2.7f, ["windmill_body"] = 2.4f, ["pine_a"] = 1.0f, ["pine_b"] = 1.2f, ["fence"] = 1.05f, ["picket_fence"] = 1.05f, ["lantern_post"] = 0.5f, ["boulder_a"] = 0.7f, ["boulder_b"] = 1.0f,
+		["sheep"] = 0.6f, ["beehive_skep"] = 0.5f, ["beehive_box"] = 0.5f, ["well"] = 1.0f, ["garden_patch"] = 1.3f, ["washing_line"] = 1.55f,
+		["crystal_spire"] = 1.6f, ["gem_arch"] = 2.3f, ["dwarf_door"] = 2.0f, ["miner_tent"] = 1.5f, ["light_fall"] = 1.6f, ["crystal_pool"] = 1.4f, ["campfire_kettle"] = 1.3f, ["lantern_line"] = 2.4f,
+		["bat_roost"] = 1.3f, ["geode_open"] = 1.2f, ["ore_vein_rock"] = 1.0f, ["mossy_stalagmite"] = 0.9f, ["crate_stack"] = 0.9f, ["barrels"] = 0.8f, ["pickaxe_rack"] = 0.9f,
+	};
+
+	/** What stands where the level's trees go, per world (world/themeDecor.ts BIGS): "kit:part" for another kit's. */
+	static readonly Dictionary<TreeKind, (string kit, string[] parts)> BigParts = new()
+	{
+		[TreeKind.Crystal] = ("crystal", ["crystal_giant", "caverns:crystal_spire", "crystal_giant", "stalagmite_b", "caverns:crystal_spire", "crystal_cluster_b"]),
+		[TreeKind.Ruin] = ("cloud", ["blossom_tree", "arch", "topiary_cypress", "pillar", "blossom_tree", "sail", "pillar_broken_a"]),
+		// The Mushroom forest's giants in a moonlit few colours.
+		[TreeKind.Mushroom] = ("mushroom", ["toadstool_indigo", "giant_mushroom_b", "hollow_tree", "toadstool_trio", "giant_mushroom_a", "toadstool_indigo", "mushroom_house", "giant_mushroom_b"]),
+		[TreeKind.Palm] = ("cove", ["palm_a", "palm_b", "palm_a", "palm_short", "palm_b"]),
+	};
+
+	/** The world's big props where the level's trees go: giant crystals, ruins, giant mushrooms, palms. */
+	void Bigs(LevelWorld w, WorldTheme theme)
+	{
+		var (kit, parts) = BigParts[theme.Trees];
+		var heights = new Dictionary<string, float>();
+		var trees = w.Scenery.Trees;
+		// A world with heroes: its tallest few stand full height, the rest smaller round them.
+		var heroes = new HashSet<int>();
+		if (theme.Heroes > 0)
+		{
+			var order = new List<int>();
+			for (var i = 0; i < trees.Count; i++) order.Add(i);
+			order.Sort((a, b) => trees[b].Height.CompareTo(trees[a].Height));
+			for (var i = 0; i < Math.Min(theme.Heroes, order.Count); i++) heroes.Add(order[i]);
+		}
+		var group = new Node3D { Name = "Bigs" };
+		AddChild(group);
+		for (var i = 0; i < trees.Count; i++)
+		{
+			var t = trees[i];
+			float x = (float)t.X, z = (float)t.Z;
+			var h = (float)t.Height * (theme.Heroes == 0 || heroes.Contains(i) ? 1 : theme.Understory);
+			var full = parts[t.Seed % parts.Length];
+			var (k, name) = full.Contains(':') ? (full.Split(':')[0], full.Split(':')[1]) : (kit, full);
+			var o = (k == kit ? Props.Assemble(k, name) : Kits.Part(k, name)) ?? Kits.Part(kit, parts[0]);
+			if (o == null) continue;
+			if (!heights.TryGetValue(full, out var nat)) heights[full] = nat = Kits.HeightOf(o);
+			// Trees want 4.8–9.3 tall; the big props keep closer to their own size.
+			var want = name == "mushroom_house" ? 3.6f : name.StartsWith("pillar") ? 3.5f : MathF.Min(h, nat * 1.5f);
+			o.Scale = Vector3.One * MathF.Max(0.6f, want / nat);
+			o.Position = new Vector3(x, w.GroundAt(x, z) - 0.1f, z);
+			o.Rotation = new Vector3(0, (float)t.Rot, 0);
+			group.AddChild(o);
+			Placed.Add((name, x, z, 1.6f));
+		}
+	}
+
+	/** Mushroom clusters (world/decor.ts makeMushrooms): their cream gills glow as the light falls. */
+	void Mushrooms(LevelWorld w)
+	{
+		var src = Kits.Load("mushrooms");
+		string[] names = ["mush_a", "mush_b", "mush_c"];
+		var at = new List<Transform3D>[] { [], [], [] };
+		foreach (var m in w.Scenery.Mushrooms)
+			for (var k = 0; k < m.Count; k++)
+			{
+				var a = k * 2.4f + (float)m.X;
+				var r = 0.4f + k % 3 * 0.35f;
+				float x = (float)m.X + MathF.Cos(a) * r, z = (float)m.Z + MathF.Sin(a) * r;
+				var s = 1.4f + k % 4 * 0.35f;
+				at[k % 3].Add(new Transform3D(new Basis(Vector3.Up, a).Scaled(Vector3.One * s), new Vector3(x, w.GroundAt(x, z) - 0.03f, z)));
+			}
+		for (var k = 0; k < 3; k++)
+		{
+			if (at[k].Count == 0 || !src.TryGetValue(names[k], out var proto)) continue;
+			foreach (var (mesh, _, _) in Kits.MeshesOf(proto))
+				for (var i = 0; i < mesh.GetSurfaceCount(); i++)
+					if (mesh.SurfaceGetMaterial(i) is StandardMaterial3D sm && sm.ResourceName == "mush_cream" && !_mushGlow.Contains(sm))
+					{
+						sm.EmissionEnabled = true;
+						sm.Emission = new Color("#ffd28a");
+						_mushGlow.Add(sm);
+					}
+			AddChild(Kits.Instance(proto, at[k], true));
+		}
+		SetDay(1);
+	}
+
+	/** The light (0 dusk … 1 day): mushrooms glow as it gets dark (a night world's as the world says). */
+	public void SetDay(float day)
+	{
+		var glow = Theme.Night ? Theme.MushroomGlow : MathF.Max((1 - day) * 1.6f, Theme.MushroomGlow);
+		foreach (var m in _mushGlow) m.EmissionEnergyMultiplier = glow;
 	}
 
 	/** Where the grass grows: everywhere grassy but the brooks, shorter along the trails (plain C#, off the main thread). */
@@ -77,11 +184,20 @@ public partial class Decor : Node3D
 		proto.Free();
 	}
 
-	void Rocks(LevelWorld w)
+	void Rocks(LevelWorld w, WorldTheme theme)
 	{
 		var src = Kits.Load("rocks");
 		var protos = new List<Node3D>(src.Values);
 		if (protos.Count == 0) return;
+		// Rocks take on the world's stone (a multiply tint on their materials).
+		var tint = new Color(theme.RockTint);
+		Material? Tinted(Material m)
+		{
+			if (theme.RockTint == "#ffffff" || m is not StandardMaterial3D sm) return null;
+			var c = (StandardMaterial3D)sm.Duplicate();
+			c.AlbedoColor = (sm.AlbedoColor.SrgbToLinear() * tint.SrgbToLinear()).LinearToSrgb();
+			return c;
+		}
 		long rs = 7;
 		float Rr() => (rs = rs * 16807 % 2147483647) / 2147483647f;
 		var byKind = new Dictionary<int, List<Transform3D>>();
@@ -94,31 +210,72 @@ public partial class Decor : Node3D
 			l.Add(new Transform3D(Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(Vector3.One * sc), new Vector3(x, w.GroundAt(x, z) - 0.08f, z)));
 			Placed.Add(("rock", x, z, sc * 0.9f));
 		}
-		foreach (var (k, at) in byKind) AddChild(Kits.Instance(protos[k], at, true));
+		foreach (var (k, at) in byKind) AddChild(Kits.Instance(protos[k], at, true, Tinted));
 	}
 
-	sealed record Rule(string[] Parts, float Per100, float Clear, float S0, float S1);
+	/**
+	 * Props scattered off the paths, per world: which parts, how many per 100 m² of land, how far
+	 * from any path. With `Reach`, the ground must be land and level (within `Flat`) that far round
+	 * (a fairy ring, a log). With a clump, each gathers a few smaller parts round it. `Light`: some
+	 * of them carry a lamp.
+	 */
+	sealed record Clump(string[] Parts, int N0, int N1, float S0, float S1);
+	sealed record Rule(string Kit, string[] Parts, float Per100, float Clear, float S0, float S1, string? Light = null, float Reach = 0, float Flat = 0.8f, Clump? Clump = null);
 
-	/** The Meadow's scatter (themeDecor.ts SCATTER.meadow). */
-	static readonly Rule[] Meadow =
-	[
-		new(["boulder_a", "boulder_b"], 0.9f, 2.2f, 0.8f, 1.3f),
-		new(["beehive_skep", "beehive_box", "sheep", "sheep"], 0.35f, 2.6f, 0.9f, 1.1f),
-		new(["reeds", "stepping_stones"], 0.3f, 2, 0.9f, 1.2f),
-		new(["windmill_body"], 0.06f, 4, 1, 1),
-	];
-
-	void Scatter(LevelWorld w, IReadOnlyList<Vector3> homes, IReadOnlyList<Vector3> portals)
+	/** themeDecor.ts SCATTER (the Crystal Caverns scatter their own). */
+	static readonly Dictionary<string, Rule[]> Rules = new()
 	{
+		["meadow"] =
+		[
+			new("meadow", ["boulder_a", "boulder_b"], 0.9f, 2.2f, 0.8f, 1.3f),
+			new("meadow", ["beehive_skep", "beehive_box", "sheep", "sheep"], 0.35f, 2.6f, 0.9f, 1.1f),
+			new("meadow", ["reeds", "stepping_stones"], 0.3f, 2, 0.9f, 1.2f),
+			new("meadow", ["windmill_body"], 0.06f, 4, 1, 1),
+		],
+		["crystal"] = [],
+		["cloud"] =
+		[
+			new("cloud", ["pillar_broken_a", "pillar_broken_b", "pillar", "nest_pillar"], 0.55f, 2.4f, 0.85f, 1.15f),
+			new("cloud", ["cloud_bush", "flower_bed", "cloud_bush", "flower_pots", "planter_urn", "topiary_ball", "planter_box"], 1.2f, 1.7f, 0.85f, 1.2f),
+			new("cloud", ["blossom_tree", "topiary_cypress", "blossom_tree", "hedge"], 0.4f, 2.4f, 0.85f, 1.2f),
+			new("cloud", ["banner", "bird_nest", "kite_post", "sundial"], 0.25f, 2.2f, 0.9f, 1.1f),
+			new("cloud", ["steps", "marble_stairs", "rune_pedestal", "mosaic_floor"], 0.15f, 2.6f, 1, 1),
+		],
+		// A calm night forest: a few fallen logs and old trunks, the undergrowth in little clumps.
+		["mushroom"] =
+		[
+			new("mushroom", ["fairy_ring"], 0.04f, 3, 0.9f, 1.1f, Reach: 1.6f, Flat: 0.35f),
+			new("mushroom", ["mossy_log", "shelf_trunk", "moss_curtain", "mossy_log"], 0.25f, 2.6f, 0.85f, 1.1f, Reach: 1.4f, Flat: 0.5f),
+			new("mushroom", ["moss_rock", "shelf_fungi", "moss_rock", "glow_plants"], 0.35f, 2.3f, 0.85f, 1.15f,
+				Clump: new(["cap_cluster", "puffballs", "cap_cluster", "glow_flowers", "puffballs", "coral_fungi"], 2, 3, 0.85f, 1.2f)),
+			new("mushroom", ["lantern_string"], 0.1f, 3.4f, 1, 1, Light: "#ffb45a"),
+			new("mushroom", ["spirit_post", "firefly_jar"], 0.08f, 2.4f, 1, 1.15f),
+		],
+		["cove"] =
+		[
+			new("cove", ["dune_grass", "dune_grass", "shells", "driftwood", "dune_grass"], 1.5f, 1.6f, 0.85f, 1.25f),
+			new("cove", ["coral_a", "coral_b", "coral_c", "tidepool_rocks", "starfish", "crab"], 0.7f, 1.8f, 0.8f, 1.2f),
+			new("cove", ["palm_short", "parasol", "sandcastle", "rowboat"], 0.3f, 2.4f, 0.9f, 1.1f),
+			new("cove", ["tiki_lantern"], 0.22f, 2, 1, 1, Light: "#ffb45a"),
+		],
+	};
+
+	/** Spots the world's own dressing keeps for itself (a village, the gardens): the scatter keeps clear. */
+	public readonly List<(float x, float z, float r)> Avoid = [];
+
+	void Scatter(LevelWorld w, WorldTheme theme, IReadOnlyList<Vector3> homes, IReadOnlyList<Vector3> portals)
+	{
+		var rules = Rules[theme.Id];
+		if (rules.Length == 0) return;
 		var isl = w.Scenery.Island;
 		float cx = (float)isl.Cx, cz = (float)isl.Cz, rx = (float)isl.Rx, rz = (float)isl.Rz;
 		var area = MathF.PI * rx * rz;
 		long seed = (long)MathF.Round(cx * 131 + cz * 71) + 7;
 		float Rnd() => (seed = seed * 16807 % 2147483647) / 2147483647f;
-		var placed = new List<(float x, float z, float r)>();
+		var placed = new List<(float x, float z, float r)>(Avoid);
 		foreach (var h in homes) placed.Add((h.X, h.Z, 4));
 		foreach (var e in portals) placed.Add((e.X, e.Z, 2.6f));
-		float? Fits(float x, float z, float clear, float room)
+		float? Fits(Rule s, float x, float z, float clear, float room)
 		{
 			if (!w.OnLand(x, z)) return null;
 			if (w.TrailDist(x, z) < clear) return null;
@@ -126,33 +283,76 @@ public partial class Decor : Node3D
 			var h = w.HeightAt(x, z);
 			foreach (var (dx, dz) in new[] { (1.2f, 0f), (-1.2f, 0f), (0f, 1.2f), (0f, -1.2f) })
 				if (MathF.Abs(w.HeightAt(x + dx, z + dz) - h) > 0.8f || float.IsNaN(w.HeightAt(x + dx, z + dz))) return null;
+			if (s.Reach > 0)
+			{
+				float r = s.Reach, rd = r * 0.7f;
+				// Clear of the giants' roots too.
+				foreach (var t in w.Scenery.Trees) if (MathF.Sqrt(((float)t.X - x) * ((float)t.X - x) + ((float)t.Z - z) * ((float)t.Z - z)) < r + 1.6f) return null;
+				foreach (var (dx, dz) in new[] { (r, 0f), (-r, 0f), (0f, r), (0f, -r), (rd, rd), (-rd, rd), (rd, -rd), (-rd, -rd) })
+					if (!w.OnLand(x + dx, z + dz) || MathF.Abs(w.HeightAt(x + dx, z + dz) - h) > s.Flat) return null;
+			}
 			return h;
 		}
-		foreach (var s in Meadow)
+		// Still parts batch by name; parts that move (a windmill's sails) stand on their own.
+		var still = new Dictionary<(string kit, string part), List<Transform3D>>();
+		void Put(string kit, string name, Transform3D t)
+		{
+			if (!still.TryGetValue((kit, name), out var l)) still[(kit, name)] = l = [];
+			l.Add(t);
+		}
+		var lights = 0;
+		foreach (var s in rules)
 		{
 			var want = Math.Max(s.Parts.Length > 3 ? 2 : 0, (int)MathF.Round(area / 100 * s.Per100));
 			for (int k = 0, tries = 0; k < want && tries < want * 60; tries++)
 			{
 				float x = cx + (Rnd() * 2 - 1) * rx, z = cz + (Rnd() * 2 - 1) * rz;
-				if (Fits(x, z, s.Clear, s.Clear * 0.6f) is not { } h) continue;
+				if (Fits(s, x, z, s.Clear, s.Clear * 0.6f) is not { } h) continue;
 				var name = s.Parts[(int)MathF.Floor(Rnd() * s.Parts.Length)];
-				if (Kits.Part("meadow", name) is not { } o) continue;
-				if (name == "windmill_body" && Kits.Load("meadow").TryGetValue("windmill_hub", out var hub) && Kits.Part("meadow", "windmill_blades") is { } blades)
-				{
-					blades.Position = hub.Position;
-					o.AddChild(blades);
-					_sails.Add(blades);
-				}
+				if (!Kits.Load(s.Kit).ContainsKey(name)) continue;
 				var sc = s.S0 + Rnd() * (s.S1 - s.S0);
-				o.Scale = Vector3.One * sc;
-				o.Position = new Vector3(x, h - 0.05f, z);
-				o.Rotation = new Vector3(0, Rnd() * MathF.PI * 2, 0);
-				AddChild(o);
-				placed.Add((x, z, s.Clear * 0.6f));
-				Placed.Add((name, x, z, s.Clear * 0.6f));
+				var t = new Transform3D(new Basis(Vector3.Up, Rnd() * MathF.PI * 2).Scaled(Vector3.One * sc), new Vector3(x, h - 0.05f, z));
+				if (name == "windmill_body" && Props.Assemble(s.Kit, name) is { } mill)
+				{
+					mill.Transform = t;
+					AddChild(mill);
+				}
+				else Put(s.Kit, name, t);
+				placed.Add((x, z, s.Clump != null ? 0.45f : s.Clear * 0.6f));
+				Placed.Add((name, x, z, s.Clump != null ? 0.45f : s.Clear * 0.6f));
+				if (s.Light != null && lights < 6 && Rnd() < 0.35f)
+				{
+					AddChild(new OmniLight3D { LightColor = new Color(s.Light), LightEnergy = 3 / MathF.PI, OmniRange = 7, OmniAttenuation = 1.8f, Position = new Vector3(x, h + 1.2f, z) });
+					lights++;
+				}
 				k++;
+				if (s.Clump is not { } c) continue;
+				// Its little ones round it, close in (but still clear of the paths), then room kept round the whole clump.
+				var n = c.N0 + (int)MathF.Floor(Rnd() * (c.N1 - c.N0 + 1));
+				for (var j = 0; j < n; j++)
+					for (var tr = 0; tr < 10; tr++)
+					{
+						var a = Rnd() * MathF.PI * 2;
+						var dd = 0.75f + Rnd() * 0.9f;
+						float mx = x + MathF.Cos(a) * dd, mz = z + MathF.Sin(a) * dd;
+						if (Fits(s, mx, mz, s.Clear * 0.85f, 0.3f) is not { } mh) continue;
+						var mn = c.Parts[(int)MathF.Floor(Rnd() * c.Parts.Length)];
+						if (!Kits.Load(s.Kit).ContainsKey(mn)) break;
+						var ms = c.S0 + Rnd() * (c.S1 - c.S0);
+						Put(s.Kit, mn, new Transform3D(new Basis(Vector3.Up, Rnd() * MathF.PI * 2).Scaled(Vector3.One * ms), new Vector3(mx, mh - 0.05f, mz)));
+						placed.Add((mx, mz, 0.4f));
+						Placed.Add((mn, mx, mz, 0.4f));
+						break;
+					}
+				placed.Add((x, z, 1.6f + s.Clear * 0.3f));
 			}
 		}
+		foreach (var ((kit, name), at) in still)
+			if (Props.Assemble(kit, name) is { } proto)
+			{
+				AddChild(Kits.Instance(proto, at, true));
+				proto.Free();
+			}
 	}
 
 	/** Value noise (packages/field/src/bake.ts), for where the flowers drift. */
@@ -210,7 +410,7 @@ public partial class Decor : Node3D
 			var rot = (p.X * 13.1f + p.Z * 7.3f) % 6.28f;
 			at[Kind(drift)].Add(new Transform3D(Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(Vector3.One * s), p));
 		}
-		var tint = new Dictionary<string, string> { ["bell_blue"] = "#f08cb4" };
+		var tint = theme.FlowerTint;
 		for (var k = 0; k < 3; k++)
 		{
 			if (at[k].Count == 0 || !src.TryGetValue(names[k], out var proto)) continue;
@@ -239,6 +439,6 @@ public partial class Decor : Node3D
 			var az = MathF.Cos(t * 0.7f + s * 1.3f) * 0.01f;
 			c.Rotation = new Vector3(ax, 0, az);
 		}
-		foreach (var b in _sails) b.RotateObjectLocal(Vector3.Back, (float)delta * 0.6f);
+		_movers?.Step((float)delta);
 	}
 }

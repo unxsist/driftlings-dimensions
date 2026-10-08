@@ -23,7 +23,9 @@ uniform int trampler_count = 0;
 uniform vec4 holes[32];
 uniform int hole_count = 0;
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
-uniform vec3 blade_glow : source_color = vec3(1.0, 0.706, 0.353);
+global uniform vec3 blade_glow;
+/** Tips glowing on their own (the cave moss, the night forest). */
+global uniform float grass_glow;
 
 varying float along;
 varying float hue;
@@ -73,5 +75,5 @@ void fragment() {
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.5;
 	float back = max(dot(normalize(vec3(-sun_dir.x, 0.2, -sun_dir.z)), vec3(0.5, 0.2, 0.5)), 0.0);
-	EMISSION = blade_glow * pow(along, 3.0) * (back * 0.35 + 0.05) * (hue * 0.6 + 0.4);
+	EMISSION = blade_glow * pow(along, 3.0) * (back * 0.35 + 0.05 + grass_glow) * (hue * 0.6 + 0.4);
 }

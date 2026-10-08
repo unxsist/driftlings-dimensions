@@ -17,6 +17,13 @@ uniform float scene_haze = 0.68;
 /** How lit the air is, for a far island's flattened colour. */
 uniform float far_flat = 0.9;
 uniform bool window = false;
+/** The world's recolours, per surface (rgb, w = how far toward it): world/farIsleLook.ts FAR_LOOK. */
+uniform vec4 tint_rock = vec4(0.0);
+uniform vec4 tint_grass = vec4(0.0);
+uniform vec4 tint_leaf = vec4(0.0);
+uniform vec4 tint_wall = vec4(0.0);
+uniform vec4 tint_roof = vec4(0.0);
+uniform vec4 tint_accent = vec4(0.0);
 uniform float window_glow = 0.0;
 varying vec3 wpos;
 varying vec3 isle;
@@ -48,7 +55,18 @@ void fragment() {
 		float below = clamp((isle.y - wpos.y) / (s * 4.0), 0.0, 1.0);
 		float rockish = 1.0 - smoothstep(0.08, 0.12, a);
 		float lip = rockish * (fade_between(0.25, 0.0, below) * 0.14 - below * 0.16);
-		vec3 albedo = vcol.rgb * (1.0 + (mottle + lip) * (1.0 - rec));
+		// The tint for what this surface is: rock 0, grass .2, foliage .4, walls .6, roofs .8, accents 1.
+		vec4 t = tint_rock;
+		t = mix(t, tint_grass, smoothstep(0.08, 0.12, a));
+		t = mix(t, tint_leaf, smoothstep(0.28, 0.32, a));
+		t = mix(t, tint_wall, smoothstep(0.48, 0.52, a));
+		t = mix(t, tint_roof, smoothstep(0.68, 0.72, a));
+		t = mix(t, tint_accent, smoothstep(0.88, 0.92, a));
+		float lum = dot(vcol.rgb, vec3(0.2126, 0.7152, 0.0722));
+		float tl = max(dot(t.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.02);
+		// The kit's light and shade kept under the new colour; far off only the big shapes remain.
+		float shade = mix(clamp(lum / (tl * 0.85 + 0.1), 0.35, 1.15), 0.9, rec * 0.8);
+		vec3 albedo = mix(vcol.rgb, t.rgb * shade, t.w) * (1.0 + (mottle + lip) * (1.0 - rec));
 		float grey = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
 		col = mix(albedo, vec3(grey), rec * 0.45);
 		// Far off, the light flattens: the island becomes a tinted shape, lit as the air is.

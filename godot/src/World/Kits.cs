@@ -30,7 +30,7 @@ public static class Kits
 			{
 				if (c is not Node3D n) continue;
 				root.RemoveChild(n);
-				Prepare(n);
+				Prepare(n, kit);
 				// Parts pivot at the origin; marker empties (a windmill's hub) keep where they are.
 				if (!keepPlaces && !n.Name.ToString().EndsWith("_hub")) n.Position = Vector3.Zero;
 				parts[n.Name] = n;
@@ -52,26 +52,47 @@ public static class Kits
 			foreach (var (_, p) in parts)
 				if (GodotObject.IsInstanceValid(p)) p.Free();
 		Cache.Clear();
+		Done.Clear();
+		KitLife.Release();
 	}
 
 	/** A fresh copy of a kit's part, or null if the kit hasn't one. */
 	public static Node3D? Part(string kit, string name) => Load(kit).TryGetValue(name, out var p) ? (Node3D)p.Duplicate() : null;
 
-	/** Shadows on, the baked AO in the vertex colours multiplied in, glowing bits a little hotter. */
-	static void Prepare(Node n)
+	/** Meshes already made over (a kit can use one mesh in several parts). */
+	static readonly HashSet<Mesh> Done = [];
+
+	/**
+	 * Shadows on, the baked AO in the vertex colours multiplied in, glowing bits a little hotter;
+	 * the living felt and glow put on (KitLife), and the Crystal Caverns' kits baked down to a few
+	 * shared materials (KitLife.BakeCavern).
+	 */
+	static void Prepare(Node n, string kit)
 	{
-		if (n is MeshInstance3D mi && mi.Mesh != null)
+		if (n is MeshInstance3D mi && mi.Mesh is ArrayMesh am)
 		{
 			mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
-			for (var s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+			if (Done.Add(am))
 			{
-				if (mi.Mesh.SurfaceGetMaterial(s) is not StandardMaterial3D m) continue;
-				var hasColour = mi.Mesh is ArrayMesh am && (am.SurfaceGetFormat(s) & Mesh.ArrayFormat.FormatColor) != 0;
-				if (hasColour) m.VertexColorUseAsAlbedo = true;
-				if (m.EmissionEnabled && m.Emission.R + m.Emission.G + m.Emission.B > 0.05f) m.EmissionEnergyMultiplier = MathF.Max(m.EmissionEnergyMultiplier, 2.2f);
+				if (kit is "crystal" or "caverns") KitLife.BakeCavern(am);
+				for (var s = 0; s < am.GetSurfaceCount(); s++)
+				{
+					if (am.SurfaceGetMaterial(s) is not StandardMaterial3D m) continue;
+					if (KitLife.Liven(m) is { } live)
+					{
+						am.SurfaceSetMaterial(s, live);
+						continue;
+					}
+					if ((am.SurfaceGetFormat(s) & Mesh.ArrayFormat.FormatColor) != 0) m.VertexColorUseAsAlbedo = true;
+					if (m.EmissionEnabled && m.Emission.R + m.Emission.G + m.Emission.B > 0.05f)
+					{
+						m.EmissionEnergyMultiplier = MathF.Max(m.EmissionEnergyMultiplier, 2.2f);
+						KitLife.NoteCap(m);
+					}
+				}
 			}
 		}
-		foreach (var c in n.GetChildren()) Prepare(c);
+		foreach (var c in n.GetChildren()) Prepare(c, kit);
 	}
 
 	/** Every mesh under a part, with its transform relative to the part. */
@@ -111,12 +132,22 @@ public static class Kits
 		if (count > 0) mm.Buffer = b;
 	}
 
-	/** Many copies of a part, one MultiMesh per mesh in it. */
-	public static Node3D Instance(Node3D proto, IReadOnlyList<Transform3D> at, bool shadows)
+	/**
+	 * Many copies of a part, one MultiMesh per mesh in it. `restyle` swaps a surface's material
+	 * (null keeps it): the meshes are copied for it, the kit's own stay as they are.
+	 */
+	public static Node3D Instance(Node3D proto, IReadOnlyList<Transform3D> at, bool shadows, Func<Material, Material?>? restyle = null)
 	{
 		var g = new Node3D { Name = proto.Name + "s" };
-		foreach (var (mesh, local, over) in MeshesOf(proto))
+		foreach (var (src, local, over) in MeshesOf(proto))
 		{
+			var mesh = src;
+			if (restyle != null)
+			{
+				mesh = (Mesh)src.Duplicate();
+				for (var s = 0; s < mesh.GetSurfaceCount(); s++)
+					if (mesh.SurfaceGetMaterial(s) is { } m && restyle(m) is { } to) mesh.SurfaceSetMaterial(s, to);
+			}
 			var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh };
 			Fill(mm, at.Count, i => at[i] * local);
 			g.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = over, CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });

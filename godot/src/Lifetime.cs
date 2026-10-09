@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -20,6 +21,33 @@ public partial class Lifetime : Node
 		// The player's language, from their settings (first guessed from the system's).
 		Ui.Words.SetLocale(Ui.Settings.Current.Gameplay.Language);
 		Ui.Settings.Changed += s => Ui.Words.SetLocale(s.Gameplay.Language);
+		// The interface is laid out in points, at the player's size (ui/kit.ts uiScale).
+		FitUi();
+		GetWindow().SizeChanged += FitUi;
+		Ui.Settings.Changed += _ => FitUi();
+	}
+
+	/**
+	 * The interface in points, as the web build's is in CSS pixels: the window's pixels over the
+	 * screen's own scale (2 on a retina iPad or Mac), times the interface size in use: the player's
+	 * choice, never below 0.8, and never more than the room allows (1 for every 1100 × 700 points,
+	 * though always at least 1). So an upright iPad is 820 points wide and lays out as narrow.
+	 */
+	void FitUi()
+	{
+		var w = GetWindow();
+		var px = (Vector2)w.Size;
+		if (px.X < 1 || px.Y < 1) return;
+		var dpi = MathF.Max(1, DisplayServer.ScreenGetScale(w.CurrentScreen));
+		var pts = px / dpi;
+		var room = MathF.Min(pts.X / 1100, pts.Y / 700);
+		var ui = MathF.Round(MathF.Max(0.8f, MathF.Min(Ui.Settings.Current.Access.UiScale, MathF.Max(1, room))) * 100) / 100;
+		var k = dpi * ui;
+		var size = new Vector2I((int)MathF.Round(px.X / k), (int)MathF.Round(px.Y / k));
+		if (w.ContentScaleSize == size) return;
+		w.ContentScaleMode = Window.ContentScaleModeEnum.CanvasItems;
+		w.ContentScaleAspect = Window.ContentScaleAspectEnum.Expand;
+		w.ContentScaleSize = size;
 	}
 
 	public override void _Notification(int what)

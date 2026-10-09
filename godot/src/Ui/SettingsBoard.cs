@@ -19,7 +19,7 @@ public partial class SettingsBoard : CanvasLayer
 	static readonly Tab[] Tabs =
 	[
 		new("graphics", "eye", "sky"), new("audio", "sound", "pink"), new("controls", "controller", "lilac"),
-		new("gameplay", "leaf", "moss"), new("access", "person", "butter"),
+		new("gameplay", "leaf", "moss"), new("access", "person", "butter"), new("account", "driftling", "teal"),
 	];
 	static readonly string[] Fill = ["moss", "rose", "sky", "butter", "lilac", "peach"];
 	static readonly string[] PlayKeys = ["pause", "speed", "rewind", "restart", "nuke", "rateDown", "rateUp", "menu"];
@@ -69,6 +69,8 @@ public partial class SettingsBoard : CanvasLayer
 	public override void _Input(InputEvent e)
 	{
 		if (_closing || e is not InputEventKey { Pressed: true, Echo: false } k) return;
+		// (Typing in a field: the keys are its.)
+		if (_listening == null && k.Keycode != Key.Escape && GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
 		GetViewport().SetInputAsHandled();
 		if (_listening != null)
 		{
@@ -204,7 +206,7 @@ public partial class SettingsBoard : CanvasLayer
 			Settings.Update(s => typeof(Settings).GetProperty(Pascal(_tab))!.SetValue(s, fresh));
 			Render();
 		};
-		foot.AddChild(reset);
+		if (_tab != "account") foot.AddChild(reset);
 		var peek = UiKit.PillButton(Words.T("settings.peek"), "stone", null, 40, fontSize: 15);
 		peek.Icon = LineIcons.Get("eye", 20, "#4a3526");
 		peek.ButtonDown += () => frame.Modulate = new Color(1, 1, 1, 0.08f);
@@ -492,6 +494,17 @@ public partial class SettingsBoard : CanvasLayer
 				Head(right, "keys", T("settings.p.keys"));
 				KeyRows(right, PlayKeys);
 				Note(right, T("settings.p.note"));
+				break;
+			case "account":
+				// Your account (the hub chip's pane) and the statistics' switch.
+				Head(left, "driftling", T("settings.acc.you"));
+				left.AddChild(Hub.AccountPane.ForSettings());
+				Head(left, "lock", T("settings.priv.title"));
+				ToggleRow(left, "eye", T("settings.priv.share"), "privacy.shareStats", T("settings.priv.shareSub"));
+				Note(left, T("settings.priv.note"));
+				Head(right, "planet", T("settings.acc.community"));
+				Note(right, T("settings.acc.note1"));
+				Note(right, T("settings.acc.note2"));
 				break;
 			case "access":
 				Head(left, "person", T("settings.x.comfort"));

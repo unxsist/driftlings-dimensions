@@ -95,6 +95,7 @@ public partial class ResultsCard : Node
 		// (Three stars, and everyone home, the card shows already: no words for them.)
 		var note = !score.Passed ? Words.T("results.needed", ("n", level.SaveQuota)) : score.Stars < 3 ? Words.T("results.threeAt", ("score", Words.Num(level.Stars[1]))) : "";
 		if (note != "") c.Line(note, 15, UiKit.Ink2);
+		if (main != null) Play.Ranking.Fill(c, main, score, ticks);
 		c.Button(Words.T("results.galaxy"), "sage", "map", () => r.Levels?.Invoke());
 		c.Button(Words.T("results.retry"), "sky", "restart", () => r.Again?.Invoke(), !(score.Passed && at >= 0 && at + 1 < order.Length));
 		if (score.Passed && campaign && at + 1 < order.Length && main != null)

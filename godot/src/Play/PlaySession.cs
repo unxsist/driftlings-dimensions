@@ -61,6 +61,7 @@ public partial class PlaySession : Node
 	readonly List<Skill> _shelf = [];
 	/** Everything the player did, for the replay (and a server check). */
 	readonly List<Input> _log = [];
+	public IReadOnlyList<Input> Log => _log;
 
 	/** The camera's controls (mouse, keys, touch), and what the pointer or finger is aimed at. */
 	FreeCam _cam = null!;
@@ -118,6 +119,7 @@ public partial class PlaySession : Node
 		s._cam = new FreeCam(main.Rig, w.GroundAt, new Rect2(2, 2, w.Size.X - 4, w.Size.Z - 4));
 		s._cam.Gesture += () => s._hot = null;
 		if (main.Stage.Homes.Count > 0) main.Driftlings.ExitHub = main.Stage.Homes[0].tree.Hub;
+		Net.LevelStats.Watch(s);
 		return s;
 	}
 
@@ -252,6 +254,7 @@ public partial class PlaySession : Node
 
 	public void Restart()
 	{
+		Net.LevelStats.Restarted(this);
 		Sim = new PathSim(_level);
 		_log.Clear();
 		_junctions.Clear();
@@ -724,7 +727,7 @@ public partial class PlaySession : Node
 	}
 	public Hud Hud => _hud;
 
-	void BackToLevels() => GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn");
+	void BackToLevels() => Hub.Island.Back(GetTree());
 
 	/** Play a level's own solution (for captures and checks): its inputs, as the server would. */
 	public void PlaySolution(IEnumerable<Input> inputs)

@@ -17,6 +17,7 @@ namespace Driftlings;
  *   --speed <1|2|4>     start at this speed
  *   --shot <png>        capture: save a frame and quit (--frames N, --at <seconds of play>)
  *   --galaxy            start at the galaxy (--world <id> flies to a world)
+ *   --hub               start at the community hub; --ugc <code> plays a community island (Hub/HubPage.cs)
  */
 public partial class Main : Node3D
 {
@@ -68,6 +69,7 @@ public partial class Main : Node3D
 			CallDeferred(MethodName.ToGalaxy);
 			return;
 		}
+		if (Hub.HubPage.Starts(this)) return;
 		// A plain launch starts at the level menu; scripts and captures name their level.
 		if (Picked == null && !Args.ContainsKey("level") && !Args.ContainsKey("shot") && !Args.ContainsKey("bot"))
 		{
@@ -234,6 +236,7 @@ public partial class Main : Node3D
 	/** "first-steps" → "First Steps", for the loading card (the file's own name comes with the file). */
 	static string Title(string file)
 	{
+		if (Hub.Island.TitleOf(file) is { } island) return island;
 		var words = file.Split('-');
 		for (var i = 0; i < words.Length; i++) if (words[i].Length > 0) words[i] = char.ToUpperInvariant(words[i][0]) + words[i][1..];
 		return string.Join(' ', words);
@@ -245,6 +248,7 @@ public partial class Main : Node3D
 	 */
 	static string LevelText(string name)
 	{
+		if (Hub.Island.TextOf(name) is { } island) return island;
 		var res = $"res://data/levels/{name}.level.json5";
 		if (Godot.FileAccess.FileExists(res)) return Godot.FileAccess.GetFileAsString(res);
 		var repo = System.IO.Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "packages", "levels3", "levels", $"{name}.level.json5");

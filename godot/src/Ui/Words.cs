@@ -30,6 +30,7 @@ public static partial class Words
 		public readonly Dictionary<string, JsonElement> Ui = [];
 		public readonly Dictionary<string, (string name, string hint)> Levels = [];
 		public readonly Dictionary<string, string> Problems = [];
+		public readonly Dictionary<string, string> Demos = [];
 	}
 
 	static Pack? _en, _pack;
@@ -52,6 +53,9 @@ public static partial class Words
 				p.Levels[e.Name] = (e.Value.GetProperty("name").GetString() ?? "", e.Value.TryGetProperty("hint", out var h) ? h.GetString() ?? "" : "");
 		if (root.TryGetProperty("problems", out var pr))
 			foreach (var e in pr.EnumerateObject()) p.Problems[e.Name] = e.Value.GetString() ?? "";
+		if (root.TryGetProperty("demos", out var dm))
+			foreach (var e in dm.EnumerateObject())
+				if (e.Value.ValueKind == JsonValueKind.Object && e.Value.TryGetProperty("caption", out var c)) p.Demos[e.Name] = c.GetString() ?? "";
 		return p;
 	}
 
@@ -91,6 +95,8 @@ public static partial class Words
 	/** A campaign level's name and hint in the player's language (`own`: the level file's, the English). */
 	public static string LevelName(string level, string own) => _pack?.Levels.TryGetValue(level, out var l) == true ? l.name : own;
 	public static string LevelHint(string level, string own) => _pack?.Levels.TryGetValue(level, out var l) == true && l.hint != "" ? l.hint : own;
+	/** A teaching demo's caption in the player's language (`own`: the demo file's, the English). */
+	public static string DemoCaption(string key, string own) => _pack?.Demos.TryGetValue(key, out var c) == true && c != "" ? c : own;
 
 	static string PickForm(JsonElement m, (string name, object value)[] vars)
 	{

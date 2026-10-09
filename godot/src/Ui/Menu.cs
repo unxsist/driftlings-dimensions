@@ -62,7 +62,7 @@ public partial class Menu : Control
 		var campaign = Driftlings.Levels.Campaign.CAMPAIGN3;
 		var firstUnstarred = campaign.FirstOrDefault(n => (Progress.BestOf(n)?.Stars ?? 0) == 0) ?? campaign[0];
 		var last = Progress.LastPlayed;
-		var items = new List<Wayfinder.Item> { new("play", Words.T("menu.play"), "play", "moss", () => Play(firstUnstarred)) };
+		var items = new List<Wayfinder.Item> { new("play", Words.T("menu.play"), "play", "moss", () => Play(Teaching.Prologue.Wanted ? Teaching.Prologue.File : firstUnstarred)) };
 		// Before the first level there's nothing to go back to (and Play starts it), so no plank yet.
 		if (last != null && campaign.Contains(last)) items.Add(new("continue", Words.T("menu.continue"), "head", "sky", () => Play(last)));
 		items.Add(new("galaxy", Words.T("menu.galaxy"), "planet", "lilac", () => GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn")));

@@ -187,6 +187,8 @@ public partial class Main : Node3D
 			Driftlings = Actors.DriftlingView.Create(this, World.Level.Driftlings, World.Spec.World, Gfx.Quality.Starting() == Gfx.Tier.Low ? 0 : 4, World.Level.Skills.Has(Sim.Skill.Prism));
 			Session = Play.PlaySession.Attach(this, World.Level, World.Spec.Name, World.Spec.Hint ?? "");
 			Session.ProcessMode = ProcessModeEnum.Disabled;
+			// The intro card's live demos, built and drawn once under the card (Teach/Teacher.cs).
+			await Teaching.Teacher.PrepareFor(this, name);
 			// Everything that can turn up in play, drawn once under the card.
 			// (`--warm 0`: not for captures, which don't mind a first-frame stall.)
 			if (Args.GetValueOrDefault("warm", "1") != "0") await Gfx.WarmUp.Run(this);
@@ -206,6 +208,8 @@ public partial class Main : Node3D
 			Quality = Gfx.QualityLadder.Attach(this, !scripted && !Ui.Settings.Current.Graphics.Chosen);
 			// (`--card pause|intro`: a card over the level, for captures.)
 			if (Args.TryGetValue("card", out var cardName) && !Title) ShowCard(cardName);
+			// The first lesson's islet: its coach, not an intro card (Teach/Coach.cs).
+			else if (name == Teaching.Prologue.File) Teaching.Coach.Attach(this);
 			// A level opens on its intro card (scripted runs, a test out of Create and the title island go straight in).
 			else if (!Title && !Ui.Settings.Scripted && !Args.ContainsKey("solve") && !Create.TestRun.Testing) Session.ShowIntro(IntroOf());
 			if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
@@ -244,6 +248,7 @@ public partial class Main : Node3D
 				GD.PrintErr($"[islands] {name}: no current bake");
 			}
 		}
+		missing += Teaching.DemoIslands.Bake(bake, ref count);
 		GD.Print(bake ? $"[islands] baked {count}" : $"[islands] {count - missing} of {count} current");
 		GetTree().Quit(missing > 0 ? 1 : 0);
 	}
@@ -261,7 +266,7 @@ public partial class Main : Node3D
 	 * A level file: from godot/data (scripts/port/sync-data.sh, what an export carries), else straight
 	 * from packages/levels3/levels in a checkout.
 	 */
-	static string LevelText(string name)
+	public static string LevelText(string name)
 	{
 		if (Hub.Island.TextOf(name) is { } island) return island;
 		// An island out of Create for a test plays from its spec in memory.
@@ -304,6 +309,11 @@ public partial class Main : Node3D
 			Ui.SettingsBoard.Open(this, null, which.Contains(':') ? which.Split(':')[1] : null);
 			return;
 		}
+		if (which == "how")
+		{
+			Session.ShowHow(Args.GetValueOrDefault("lesson"));
+			return;
+		}
 		if (which == "pause")
 		{
 			Ui.Cards.Pause(this, () => { }, () => { }, () => { }, () => { }, () => { });
@@ -315,7 +325,7 @@ public partial class Main : Node3D
 		var fresh = Ui.Lesson.OfLevel(spec);
 		var story = Ui.Words.Has($"world.{spec.World}.story") ? Ui.Words.T($"world.{spec.World}.story") : null;
 		Ui.Cards.Intro(this, world, Math.Max(1, inWorld.IndexOf(World.Name) + 1), Ui.Words.LevelName(World.Name, spec.Name), World.Level.Driftlings, World.Level.SaveQuota,
-			Ui.Words.T("intro.par", ("par", Ui.Words.Clock(par))), Ui.Words.LevelHint(World.Name, spec.Hint ?? ""), story, fresh, () => { }, () => { });
+			Ui.Words.T("intro.par", ("par", Ui.Words.Clock(par))), Ui.Words.LevelHint(World.Name, spec.Hint ?? ""), story, fresh, () => { }, () => { }, (c, rows) => Teaching.IntroDemos.Mount(c, rows, fresh, Teaching.Teacher.Of(this)));
 	}
 
 	/**

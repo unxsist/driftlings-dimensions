@@ -28,6 +28,9 @@ public partial class Card : CanvasLayer
 	bool _closing;
 	float _width;
 
+	/** How wide it is at most (a card with a live demo beside its words is wider). */
+	public float Width { get => _width; set => _width = value; }
+
 	/** Where the HUD's beam hangs its cards from, and the card's widest. */
 	const float Top = 96, Wide = 560;
 

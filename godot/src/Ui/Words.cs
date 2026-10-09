@@ -82,6 +82,9 @@ public static partial class Words
 		return Fill(PickForm(m, vars), vars);
 	}
 
+	/** A level problem's words by message (levels3's PROBLEM_TEXT), in the player's language where it has them. */
+	public static IReadOnlyDictionary<string, string> ProblemTexts => _pack?.Problems is { Count: > 0 } p ? p : En.Problems;
+
 	/** Whether there are words for a key made from data (a prop, a problem). */
 	public static bool Has(string key) => En.Ui.ContainsKey(key);
 

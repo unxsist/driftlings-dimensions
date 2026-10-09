@@ -73,5 +73,8 @@ public partial class Lifetime : Node
 		World.Critters.Kit.Release();
 		World.Critters.Features.Release();
 		Ui.Lesson.Release();
+		Create.Art.Release();
+		Create.Draw.Release();
+		Create.Thumbs.Release();
 	}
 }

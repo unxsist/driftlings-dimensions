@@ -109,6 +109,19 @@ public partial class WorldShell : Node3D
 		return s;
 	}
 
+	/**
+	 * The level's weather changed (Create's Sky tool): its sun's direction and its shares of haze,
+	 * fireflies and motes, live (unset: the world's own); then the time of day again.
+	 */
+	public void SetWeather(Js.JsObject? weather, float tod)
+	{
+		_sunAz = weather?["sunAz"]?.AsNumber is { } az ? (float)(az * Math.PI / 180) : 0.3f;
+		HazeShare = Share(weather?["haze"]?.AsNumber);
+		FireflyShare = Share(weather?["fireflies"]?.AsNumber);
+		MoteShare = Share(weather?["motes"]?.AsNumber);
+		SetTimeOfDay(tod);
+	}
+
 	/** The haze (world/shell.ts): the world's own × the grade's, as the range fog's strength. */
 	public void SetHaze(float k)
 	{

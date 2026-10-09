@@ -75,8 +75,14 @@ public partial class Main : Node3D
 			return;
 		}
 		if (Hub.HubPage.Starts(this)) return;
+		// `--create`: start in the island editor (Create/Editor.cs), unless an island is out for a test.
+		if (Args.ContainsKey("create") && !Create.TestRun.Testing)
+		{
+			CallDeferred(MethodName.ToCreate);
+			return;
+		}
 		// A plain launch opens on the main menu over the title island; scripts and captures name their level.
-		if ((Picked == null && !Args.ContainsKey("level") && !Args.ContainsKey("shot") && !Args.ContainsKey("bot")) || Args.ContainsKey("title"))
+		if ((Picked == null && !Args.ContainsKey("level") && !Args.ContainsKey("shot") && !Args.ContainsKey("bot") && !Create.TestRun.Testing) || Args.ContainsKey("title"))
 		{
 			Title = true;
 			Load("title-island");
@@ -99,7 +105,7 @@ public partial class Main : Node3D
 			var t0 = Time.GetTicksMsec();
 			// (The menu's Continue goes back to the last campaign level played; scripted runs leave it.)
 			if (!Ui.Settings.Scripted && Levels.Campaign.CAMPAIGN3.Contains(name)) Ui.Progress.MarkPlayed(name);
-			var card = Ui.LoadingCard.Show(this, Title ? Ui.Words.T("page.menu") : Ui.Words.LevelName(name, TitleOf(name)));
+			var card = Ui.LoadingCard.Show(this, Title ? Ui.Words.T("page.menu") : Create.TestRun.NameFor(name) ?? Ui.Words.LevelName(name, TitleOf(name)));
 			await Frame();
 			var text = LevelText(name);
 			var baked = BakedIslands.Find(name, text);
@@ -200,8 +206,8 @@ public partial class Main : Node3D
 			Quality = Gfx.QualityLadder.Attach(this, !scripted && !Ui.Settings.Current.Graphics.Chosen);
 			// (`--card pause|intro`: a card over the level, for captures.)
 			if (Args.TryGetValue("card", out var cardName) && !Title) ShowCard(cardName);
-			// A level opens on its intro card (scripted runs and the title island go straight in).
-			else if (!Title && !Ui.Settings.Scripted && !Args.ContainsKey("solve")) Session.ShowIntro(IntroOf());
+			// A level opens on its intro card (scripted runs, a test out of Create and the title island go straight in).
+			else if (!Title && !Ui.Settings.Scripted && !Args.ContainsKey("solve") && !Create.TestRun.Testing) Session.ShowIntro(IntroOf());
 			if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
 			// (Shown from the start in a level, for testers; over the menu only on F3.)
 			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches, Ladder = Quality, Visible = !Title });
@@ -258,6 +264,8 @@ public partial class Main : Node3D
 	static string LevelText(string name)
 	{
 		if (Hub.Island.TextOf(name) is { } island) return island;
+		// An island out of Create for a test plays from its spec in memory.
+		if (Create.TestRun.TextFor(name) is { } testing) return testing;
 		var res = $"res://data/levels/{name}.level.json5";
 		if (Godot.FileAccess.FileExists(res)) return Godot.FileAccess.GetFileAsString(res);
 		var repo = System.IO.Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "packages", "levels3", "levels", $"{name}.level.json5");
@@ -380,6 +388,8 @@ public partial class Main : Node3D
 	}
 
 	void ToGalaxy() => GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn");
+
+	void ToCreate() => GetTree().ChangeSceneToFile("res://scenes/create.tscn");
 
 	public static void ToggleFullscreen()
 	{

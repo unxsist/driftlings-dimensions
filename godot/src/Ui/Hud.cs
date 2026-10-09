@@ -45,6 +45,8 @@ public partial class Hud : CanvasLayer
 	PanelContainer _hintBox = null!;
 	Label _speedTag = null!, _rewindTag = null!;
 	float _hintUntil;
+	/** The level has a hint to show (an island from Create may have none). */
+	bool _hasHint;
 	public bool Hovering { get; private set; }
 	/** The HUD's pieces, for the opening view to keep clear of. */
 	readonly List<Control> _pieces = [];
@@ -383,6 +385,7 @@ public partial class Hud : CanvasLayer
 		_hintBox.OffsetTop = -10;
 		_hintBox.CustomMinimumSize = new Vector2(600, 0);
 		_hintBox.MouseFilter = Control.MouseFilterEnum.Ignore;
+		_hasHint = hint.Trim() != "";
 		_hint = UiKit.Text(hint, 15, UiKit.InkStrong, "body", 700);
 		_hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		_hint.HorizontalAlignment = HorizontalAlignment.Center;
@@ -476,6 +479,6 @@ public partial class Hud : CanvasLayer
 		}
 		if (s.Speed != _shownSpeed) _speedTag.Text = $"{_shownSpeed = s.Speed}x";
 		if (s.Rewinds != _shownRewinds) _rewindTag.Text = (_shownRewinds = s.Rewinds).ToString();
-		_hintBox.Visible = s.Waiting || now < _hintUntil;
+		_hintBox.Visible = (s.Waiting || now < _hintUntil) && _hasHint;
 	}
 }

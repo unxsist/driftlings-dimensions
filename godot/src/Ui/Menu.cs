@@ -23,13 +23,24 @@ public partial class Menu : Control
 	float _t, _logoTop;
 	int _frame;
 
+	/** Over the title island (Main's title mode); on its own, the menu scene is only the way there. */
+	public bool Overlay;
+
+	/** Where the menu leaves room for the island, laid out again (a resize): the logo's box, the signpost's, and whether they stand stacked. */
+	public event Action<Rect2, Rect2, bool>? Fitted;
+
 	public override void _Ready()
 	{
 		SetAnchorsPreset(LayoutPreset.FullRect);
+		if (!Overlay)
+		{
+			// The main menu stands over the title island, alive (Main's title mode).
+			Main.Picked = null;
+			Callable.From(() => GetTree().ChangeSceneToFile("res://scenes/main.tscn")).CallDeferred();
+			return;
+		}
 		Audio.Sound.Me?.SetWorld("title");
-		var grad = new TextureRect { Texture = new GradientTexture2D { Gradient = new Gradient { Colors = [new Color("#8a74c8"), new Color("#f2b48f"), new Color("#ffe2b0")], Offsets = [0, 0.65f, 1] }, FillFrom = new Vector2(0, 0), FillTo = new Vector2(0, 1) }, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore };
-		grad.SetAnchorsPreset(LayoutPreset.FullRect);
-		AddChild(grad);
+		MouseFilter = MouseFilterEnum.Ignore;
 		_logo = new TextureRect { Texture = GD.Load<Texture2D>("res://ui/logo_driftlings.webp"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
 		AddChild(_logo);
 		_way = new Wayfinder(Items());
@@ -103,7 +114,11 @@ public partial class Menu : Control
 			_way.Fit(new Rect2(x0, 14, size.X - right - x0, size.Y - bottom - 14));
 		}
 		_foot.Position = new Vector2(18, size.Y - 12 - 18);
+		Fitted?.Invoke(new Rect2(_logo.Position, _logo.Size), new Rect2(_way.Position, _way.Natural * _way.Scale), Stacked(size));
 	}
+
+	/** Lay out again now (the island's camera wants to know where the room is). */
+	public void Refit() => Fit();
 
 	public override void _Process(double delta)
 	{

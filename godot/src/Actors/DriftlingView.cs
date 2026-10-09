@@ -201,6 +201,18 @@ public partial class DriftlingView : Node3D
 	static MeshInstance3D Part(Mesh mesh, Material mat, Vector3 at, Vector3? rot = null) =>
 		new() { Mesh = mesh, MaterialOverride = mat, Position = at, Rotation = rot ?? Vector3.Zero, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
 
+	/** A Driftling of the same felt that isn't in play (a friend round the title island's fire), with its clips. */
+	public (Node3D root, AnimationPlayer player) Spare()
+	{
+		var root = _scene.Instantiate<Node3D>();
+		Restyle(root);
+		var player = root.FindChild("AnimationPlayer", true, false) as AnimationPlayer ?? new AnimationPlayer();
+		foreach (var name in player.GetAnimationList())
+			player.GetAnimation(name).LoopMode = name is "idle" or "walk" ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None;
+		if (_wardrobe != null) OnActorLayer(root);
+		return (root, player);
+	}
+
 	Actor ActorAt(int i)
 	{
 		while (_actors.Count <= i)

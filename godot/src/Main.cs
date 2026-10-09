@@ -54,11 +54,15 @@ public partial class Main : Node3D
 		return d;
 	}
 
+	/** The title island under the main menu: it plays itself (Play/TitleView.cs frames it). */
+	public static bool Title { get; private set; }
+
 	/** The level is built and warmed: play runs, the keys work. */
 	bool _live;
 
 	public override void _Ready()
 	{
+		Title = false;
 		// The release's tools: bake every island ahead, or check the bakes shipped are all current.
 		if (Args.ContainsKey("bake-islands") || Args.ContainsKey("check-islands"))
 		{
@@ -71,10 +75,11 @@ public partial class Main : Node3D
 			return;
 		}
 		if (Hub.HubPage.Starts(this)) return;
-		// A plain launch starts at the level menu; scripts and captures name their level.
-		if (Picked == null && !Args.ContainsKey("level") && !Args.ContainsKey("shot") && !Args.ContainsKey("bot"))
+		// A plain launch opens on the main menu over the title island; scripts and captures name their level.
+		if ((Picked == null && !Args.ContainsKey("level") && !Args.ContainsKey("shot") && !Args.ContainsKey("bot")) || Args.ContainsKey("title"))
 		{
-			CallDeferred(MethodName.ToMenu);
+			Title = true;
+			Load("title-island");
 			return;
 		}
 		Load(Args.GetValueOrDefault("level", Picked ?? "first-steps"));
@@ -94,7 +99,7 @@ public partial class Main : Node3D
 			var t0 = Time.GetTicksMsec();
 			// (The menu's Continue goes back to the last campaign level played; scripted runs leave it.)
 			if (!Ui.Settings.Scripted && Levels.Campaign.CAMPAIGN3.Contains(name)) Ui.Progress.MarkPlayed(name);
-			var card = Ui.LoadingCard.Show(this, Ui.Words.LevelName(name, Title(name)));
+			var card = Ui.LoadingCard.Show(this, Title ? Ui.Words.T("page.menu") : Ui.Words.LevelName(name, TitleOf(name)));
 			await Frame();
 			var text = LevelText(name);
 			var baked = BakedIslands.Find(name, text);
@@ -180,7 +185,8 @@ public partial class Main : Node3D
 			// (`--warm 0`: not for captures, which don't mind a first-frame stall.)
 			if (Args.GetValueOrDefault("warm", "1") != "0") await Gfx.WarmUp.Run(this);
 			// The opening view kept clear of the HUD at this window's size (`--frame 0` leaves the level's own).
-			if (!Args.ContainsKey("zoom") && Args.GetValueOrDefault("frame", "1") != "0") FrameOpening();
+			if (Title) StartTitle();
+			else if (!Args.ContainsKey("zoom") && Args.GetValueOrDefault("frame", "1") != "0") FrameOpening();
 			Session.ProcessMode = ProcessModeEnum.Inherit;
 			GD.Print($"[level] ready in {Time.GetTicksMsec() - t0} ms");
 			_live = true;
@@ -193,11 +199,12 @@ public partial class Main : Node3D
 			if (Args.TryGetValue("quality", out var qs)) Ui.Settings.ApplyPreset(Ui.Settings.Current.Graphics, qs.ToLowerInvariant());
 			Quality = Gfx.QualityLadder.Attach(this, !scripted && !Ui.Settings.Current.Graphics.Chosen);
 			// (`--card pause|intro`: a card over the level, for captures.)
-			if (Args.TryGetValue("card", out var cardName)) ShowCard(cardName);
-			// A level opens on its intro card (scripted runs go straight in).
-			else if (!Ui.Settings.Scripted && !Args.ContainsKey("solve")) Session.ShowIntro(IntroOf());
+			if (Args.TryGetValue("card", out var cardName) && !Title) ShowCard(cardName);
+			// A level opens on its intro card (scripted runs and the title island go straight in).
+			else if (!Title && !Ui.Settings.Scripted && !Args.ContainsKey("solve")) Session.ShowIntro(IntroOf());
 			if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
-			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches, Ladder = Quality });
+			// (Shown from the start in a level, for testers; over the menu only on F3.)
+			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches, Ladder = Quality, Visible = !Title });
 		}
 		catch (Exception e)
 		{
@@ -236,7 +243,7 @@ public partial class Main : Node3D
 	}
 
 	/** "first-steps" → "First Steps", for the loading card (the file's own name comes with the file). */
-	static string Title(string file)
+	static string TitleOf(string file)
 	{
 		if (Hub.Island.TitleOf(file) is { } island) return island;
 		var words = file.Split('-');
@@ -337,6 +344,40 @@ public partial class Main : Node3D
 	}
 
 	void ToMenu() => GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
+
+	/**
+	 * The main menu over the title island (menu.ts): Driftlings stroll from the portal over the
+	 * brook to the lantern-tree home, friends sit round a crackling campfire, the camera sways,
+	 * and the menu's logo and signpost stand over it, the island framed in the room they leave.
+	 */
+	void StartTitle()
+	{
+		Session.StartDemo();
+		// The campfire glade: by the portal, in the path's curve (the level's clearing).
+		var fireAt = new Vector3(29.3f, World.GroundAt(29.3f, 21.5f), 21.5f);
+		AddChild(new Campfire(fireAt) { Scale = Vector3.One * 1.5f });
+		// Friends round the fire, the camera's side left open so the flames show.
+		AddChild(new Actors.CampfireFriends(Driftlings, fireAt, World.GroundAt, 4, 1.7f, -0.6f));
+		var subjects = new List<Node3D>();
+		foreach (var (_, h) in Stage.Homes) subjects.Add(h);
+		if (Stage.Entrance is { } portal) subjects.Add(portal);
+		var view = new Play.TitleView(Rig, subjects, [new Aabb(fireAt + new Vector3(-2.1f, -0.1f, -2.1f), new Vector3(4.2f, 1.2f, 4.2f))], Shell.Post);
+		AddChild(view);
+		var menu = new Ui.Menu { Overlay = true };
+		menu.Fitted += (logo, way, stacked) =>
+		{
+			// The room the menu leaves the island: under the logo, or (if roomier) between the logo and
+			// the signpost; stacked, everywhere under the logo.
+			var size = GetViewport().GetVisibleRect().Size;
+			const float m = 16;
+			var under = new Rect2(m, logo.End.Y + m, (stacked ? size.X - m : way.Position.X - m) - m, size.Y - m - (logo.End.Y + m));
+			if (stacked) view.Fit(under);
+			else view.Fit(under, new Rect2(logo.End.X + m, m, way.Position.X - m - (logo.End.X + m), size.Y - 2 * m));
+		};
+		var layer = new CanvasLayer { Name = "Menu", Layer = 3 };
+		layer.AddChild(menu);
+		AddChild(layer);
+	}
 
 	void ToGalaxy() => GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn");
 

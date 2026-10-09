@@ -163,6 +163,16 @@ public partial class PlaySession : Node
 		Audio.Sound.Me?.Sfx(_paused ? "pause" : "unpause");
 	}
 
+	/** The title island: play runs by itself behind the menu, with no HUD and no input. */
+	public bool Demo { get; private set; }
+
+	public void StartDemo()
+	{
+		Demo = true;
+		_hud.Visible = false;
+		LetOut();
+	}
+
 	/** The card that's up (the intro or the pause menu), and whether the settings board is open. */
 	Card? _card;
 	bool _settingsOpen;
@@ -183,7 +193,7 @@ public partial class PlaySession : Node
 	/** Escape, or the window losing focus: pause, with a menu. */
 	public void ShowPause()
 	{
-		if (_card != null || _settingsOpen || Sim.Finished || _results != null) return;
+		if (Demo || _card != null || _settingsOpen || Sim.Finished || _results != null) return;
 		var was = _paused;
 		_paused = true;
 		Audio.Sound.Me?.Sfx("pause");
@@ -253,10 +263,13 @@ public partial class PlaySession : Node
 		Send(new Input(Sim.Tick, InputKind.Nuke));
 	}
 
-	public void Restart()
+	public void Restart() => Restart(1);
+
+	/** Start the level again; `seed`: the sim's (the title island's runs each go their own way). */
+	void Restart(long seed)
 	{
 		Net.LevelStats.Restarted(this);
-		Sim = new PathSim(_level);
+		Sim = new PathSim(_level, seed);
 		_log.Clear();
 		_junctions.Clear();
 		_main.Driftlings.Reset();
@@ -278,7 +291,7 @@ public partial class PlaySession : Node
 	/** The sim's events, as the world reacts to them (play/simEvents.ts): carves, planks, bursts. */
 	void Handle(List<SimEvent> events)
 	{
-		_sounds.Hear(events, Sim, _places ??= new Places(this));
+		if (!Demo) _sounds.Hear(events, Sim, _places ??= new Places(this));
 		var dirt = _main.Dirt;
 		_brushes.Clear();
 		foreach (var ev in events)
@@ -599,7 +612,7 @@ public partial class PlaySession : Node
 		_mech.Update(Sim, dt, _now, Ui.Settings.Current.Access.ReduceMotion, _poses);
 		var guide = _selected == Skill.Guide && Sim.Left(Skill.Guide) > 0;
 		_junctions.Update(_main.Rig.Camera, toward, guide || Sim.PostsWaiting() > 0, _hot, _now, dt);
-		_cam.Update(dt, _aim.TouchMode ? null : _aim.Pointer);
+		if (!Demo) _cam.Update(dt, _aim.TouchMode ? null : _aim.Pointer);
 
 		_state.Seconds = Sim.Tick / (float)PathSim.TPS;
 		_state.Saved = Sim.Stats.Saved;
@@ -612,7 +625,13 @@ public partial class PlaySession : Node
 		for (var k = 0; k < _shelf.Count; k++) _state.Skills[k] = (_state.Skills[k].skill, Sim.Left(_shelf[k]));
 		_hud.Refresh(_state, _now);
 
-		if (Sim.Finished && !_finishedShown)
+		// The title island starts again once nearly everyone's home (or it's over), a new run each time.
+		if (Demo && (Sim.Finished || Sim.Stats.Saved >= _level.Driftlings - 2))
+		{
+			Restart(1 + (long)GD.Randi() % 1000);
+			LetOut();
+		}
+		else if (Sim.Finished && !_finishedShown)
 		{
 			_finishedShown = true;
 			var score = Scoring.Score(_level, Sim.Stats, Sim.Tick, Sim.Skills);
@@ -661,6 +680,7 @@ public partial class PlaySession : Node
 
 	public override void _UnhandledInput(InputEvent e)
 	{
+		if (Demo) return;
 		// Two fingers: pinch, pan and twist (the camera's); one finger arrives as an emulated mouse.
 		if (_cam.Touch(e)) return;
 		if (e is InputEventMouseMotion mm)

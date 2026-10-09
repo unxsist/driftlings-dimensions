@@ -13,8 +13,16 @@ what's wanted.
   a lit shrine to play. The world tags hang on ropes.
 - **Sound:** every world's music and ambience, the Driftlings' voices, every sim event's sound,
   the win and lose stingers. Settings › Audio has the levels; **M** mutes.
-- **Every world's look:** the Crystal Caverns in their grotto, the Cloud Sea, the Mushroom
-  Forest at night, Coral Cove, each with its own dressing, critters and air.
+- **Every world, playable:** all 26 campaign levels, each world with its own look, dressing,
+  critters and air, and its mechanics drawn:
+  - **Crystal Caverns** in their grotto: light beams from lamps through prisms to receivers and
+    crystal doors, rune circles that warp, mine carts on their rails, miners' helmets with lamps;
+  - **Cloud Sea:** updraft vents with spiralling winds, gusts across the gaps, kites flown up;
+  - **Mushroom Forest** at night: spirit glass that wakes, bounce caps, lantern-bearers' light;
+  - **Coral Cove:** the tide filling and draining the lagoons over the sandbars, Driftlings
+    waiting on the shore, rafts and paddling, the lighthouse.
+- **Gear and outfits:** every world dresses its Driftlings; the kite, raft, paddle and carried
+  prism show.
 - **The cards:** a level opens on its intro (what's new is marked seen); **Esc** or switching away
   pauses with a menu; the gear opens the settings board.
 - **Tablets and touch** (this build runs on desktop, but plays on a touch screen):

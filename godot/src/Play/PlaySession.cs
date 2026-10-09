@@ -80,6 +80,7 @@ public partial class PlaySession : Node
 		var w = main.World;
 		s._hints = PathHints.Build(main, level, (x, y, z) => float.IsNaN(w.HeightAt(x, z)) ? y : w.HeightAt(x, z));
 		s._markers = LinkMarkers.Build(main, level, w.HeightAt, w.EdgeAt);
+		s._mech = Mechanics.Build(main, level, s.Lem);
 		s._junctions.Cues = s.HintMode == PathHintMode.Off;
 		s._state.Level = name;
 		s._state.Par = level.ParTime / (float)PathSim.TPS;
@@ -278,6 +279,7 @@ public partial class PlaySession : Node
 		_brushes.Clear();
 		foreach (var ev in events)
 		{
+			_mech.Handle(ev, Sim);
 			switch (ev)
 			{
 				case SpawnEvent:
@@ -370,6 +372,8 @@ public partial class PlaySession : Node
 	LinkProps _links = null!;
 	PathHints _hints = null!;
 	LinkMarkers _markers = null!;
+	/** The later worlds' mechanics: wind, spirit glass, bounce caps, tides (Mechanics.cs). */
+	Mechanics _mech = null!;
 	/** How the paths are hinted: subtle, as the web build starts (`--hints full|subtle|off`). */
 	public PathHintMode HintMode = Main.Args.GetValueOrDefault("hints", "subtle") switch { "full" => PathHintMode.Full, "off" => PathHintMode.Off, _ => PathHintMode.Subtle };
 
@@ -471,6 +475,7 @@ public partial class PlaySession : Node
 		_swayX[i] += (MathF.Cos(h) * want - _swayX[i]) * 0.08f;
 		_swayZ[i] += (-MathF.Sin(h) * want - _swayZ[i]) * 0.08f;
 		p += new Vector3(_swayX[i], 0, _swayZ[i]);
+		p = _mech.Place(Sim, i, p, ref _heading[i]);
 		// Arriving: drifting out of the portal's core in a bubble, down onto the path.
 		if (st == LState.Arrive && _arriveFrom is { } f)
 		{
@@ -554,6 +559,7 @@ public partial class PlaySession : Node
 		var preview = Sim.Finished || _hud.Hovering ? -1 : _hot?.node ?? _junctions.Near(_main.Rig.Camera, toward);
 		_hints.Update(Sim, _paused ? 0 : dt, HintMode, _main.Driftlings.Still, preview, _hot?.edge ?? -1, armed, _main.Rig.Zoom);
 		_markers.Update(Sim, _main.Rig.Camera, dt, _main.Driftlings.Still, _now);
+		_mech.Update(Sim, dt, _now, Ui.Settings.Current.Access.ReduceMotion, _poses);
 		var guide = _selected == Skill.Guide && Sim.Left(Skill.Guide) > 0;
 		_junctions.Update(_main.Rig.Camera, toward, guide || Sim.PostsWaiting() > 0, _hot, _now, dt);
 		_cam.Update(dt, _aim.TouchMode ? null : _aim.Pointer);

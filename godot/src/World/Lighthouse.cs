@@ -36,9 +36,10 @@ public partial class Lighthouse : Node3D
 		return l;
 	}
 
+	/** The beams sweep round (and stand still with reduced motion). */
 	public override void _Process(double delta)
 	{
 		using var probe = new Tools.AllocProbe("Lighthouse");
-		_turn.RotateY(MathF.Min((float)delta, 0.1f) * 0.45f);
+		if (!Ui.Settings.Current.Access.ReduceMotion) _turn.RotateY(MathF.Min((float)delta, 0.1f) * 0.45f);
 	}
 }

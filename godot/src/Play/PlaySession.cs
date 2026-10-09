@@ -106,7 +106,12 @@ public partial class PlaySession : Node
 		s._hud.Faster += s.CycleSpeed;
 		s._hud.Restart += s.Restart;
 		s._hud.Nuke += s.Nuke;
-		s._hud.Home += () => s.GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
+		s._hud.Home += () =>
+		{
+			// (An island out of Create for a test goes back to the editor.)
+			if (Create.TestRun.Testing) Create.TestRun.Leave(s.GetTree());
+			else s.GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
+		};
 		s._hud.Map += s.BackToLevels;
 		s._hud.OpenSettings += s.ShowSettings;
 		s._hud.Slower += () => s.SetRate(s.Sim.Rate - 10);
@@ -614,6 +619,7 @@ public partial class PlaySession : Node
 			_finishedShown = true;
 			var score = Scoring.Score(_level, Sim.Stats, Sim.Tick, Sim.Skills);
 			GD.Print($"[play] finished at tick {Sim.Tick}: {Sim.Stats.Saved} home, score {score.Total}, {score.Stars} stars, hash {Sim.Hash()}");
+			Create.TestRun.Finished(_level, Sim, _log, score);
 			_results = ResultsCard.Show(_main, score, _level, Sim.Tick);
 			_results.Again += Restart;
 			_results.Levels += BackToLevels;
@@ -765,7 +771,11 @@ public partial class PlaySession : Node
 	}
 	public Hud Hud => _hud;
 
-	void BackToLevels() => GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn");
+	void BackToLevels()
+	{
+		if (Create.TestRun.Testing) Create.TestRun.Leave(GetTree());
+		else GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn");
+	}
 
 	/** Play a level's own solution (for captures and checks): its inputs, as the server would. */
 	public void PlaySolution(IEnumerable<Input> inputs)

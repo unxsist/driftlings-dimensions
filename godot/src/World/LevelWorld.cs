@@ -62,9 +62,19 @@ public sealed class LevelWorld
 	/** A level from its file; `baked`: its field as baked ahead (BakedIslands), to skip the bake. */
 	public static LevelWorld Generate(string name, string text, byte[]? baked = null)
 	{
-		var w = new LevelWorld { Name = name };
 		var sw = Stopwatch.StartNew();
-		w.Gen = LevelGen.Generate(text);
+		var gen = LevelGen.Generate(text);
+		return From(name, gen, baked, sw);
+	}
+
+	/**
+	 * A level already generated (Create grows half-made levels loosely: Create/Loose.cs), its
+	 * island baked (or `baked`) and meshed.
+	 */
+	public static LevelWorld From(string name, Generated gen, byte[]? baked = null, Stopwatch? sw = null)
+	{
+		var w = new LevelWorld { Name = name, Gen = gen };
+		sw ??= Stopwatch.StartNew();
 		var tGen = sw.ElapsedMilliseconds;
 		DensityField field;
 		if (baked != null) field = FieldBytes.Deserialize(baked);

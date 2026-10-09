@@ -69,6 +69,12 @@ public partial class Main : Node3D
 			CallDeferred(MethodName.ToGalaxy);
 			return;
 		}
+		// `--create`: start in the island editor (Create/Editor.cs), unless an island is out for a test.
+		if (Args.ContainsKey("create") && !Create.TestRun.Testing)
+		{
+			CallDeferred(MethodName.ToCreate);
+			return;
+		}
 		// A plain launch starts at the level menu; scripts and captures name their level.
 		if (Picked == null && !Args.ContainsKey("level") && !Args.ContainsKey("shot") && !Args.ContainsKey("bot"))
 		{
@@ -92,7 +98,7 @@ public partial class Main : Node3D
 			var t0 = Time.GetTicksMsec();
 			// (The menu's Continue goes back to the last campaign level played; scripted runs leave it.)
 			if (!Ui.Settings.Scripted && Levels.Campaign.CAMPAIGN3.Contains(name)) Ui.Progress.MarkPlayed(name);
-			var card = Ui.LoadingCard.Show(this, Ui.Words.LevelName(name, Title(name)));
+			var card = Ui.LoadingCard.Show(this, Create.TestRun.NameFor(name) ?? Ui.Words.LevelName(name, Title(name)));
 			await Frame();
 			var text = LevelText(name);
 			var baked = BakedIslands.Find(name, text);
@@ -193,7 +199,7 @@ public partial class Main : Node3D
 			// (`--card pause|intro`: a card over the level, for captures.)
 			if (Args.TryGetValue("card", out var cardName)) ShowCard(cardName);
 			// A level opens on its intro card (scripted runs go straight in).
-			else if (!Ui.Settings.Scripted && !Args.ContainsKey("solve")) Session.ShowIntro(IntroOf());
+			else if (!Ui.Settings.Scripted && !Args.ContainsKey("solve") && !Create.TestRun.Testing) Session.ShowIntro(IntroOf());
 			if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
 			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches, Ladder = Quality });
 		}
@@ -247,6 +253,8 @@ public partial class Main : Node3D
 	 */
 	static string LevelText(string name)
 	{
+		// An island out of Create for a test plays from its spec in memory.
+		if (Create.TestRun.TextFor(name) is { } testing) return testing;
 		var res = $"res://data/levels/{name}.level.json5";
 		if (Godot.FileAccess.FileExists(res)) return Godot.FileAccess.GetFileAsString(res);
 		var repo = System.IO.Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "packages", "levels3", "levels", $"{name}.level.json5");
@@ -335,6 +343,8 @@ public partial class Main : Node3D
 	void ToMenu() => GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
 
 	void ToGalaxy() => GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn");
+
+	void ToCreate() => GetTree().ChangeSceneToFile("res://scenes/create.tscn");
 
 	public static void ToggleFullscreen()
 	{

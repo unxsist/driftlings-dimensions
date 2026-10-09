@@ -9,8 +9,8 @@ namespace Driftlings.Ui;
  * The main menu (apps/game/src/v2/menu.ts): the logo standing free over the sky, and the menu as a
  * wayfinder, a signpost on a little floating islet of its own with a plank for every way you can go
  * (Ui/Wayfinder.cs). Side by side on a wide screen (the logo top left, the signpost right); stacked
- * on an upright one (the logo across the top, the signpost under it). Create and Community show as
- * "soon" until they're ported. (The web's live title island behind it comes with the next pass.)
+ * on an upright one (the logo across the top, the signpost under it). Community shows as
+ * "soon" until it's ported. (The web's live title island behind it comes with the next pass.)
  */
 public partial class Menu : Control
 {
@@ -56,7 +56,7 @@ public partial class Menu : Control
 		// Before the first level there's nothing to go back to (and Play starts it), so no plank yet.
 		if (last != null && campaign.Contains(last)) items.Add(new("continue", Words.T("menu.continue"), "head", "sky", () => Play(last)));
 		items.Add(new("galaxy", Words.T("menu.galaxy"), "planet", "lilac", () => GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn")));
-		items.Add(new("create", Words.T("menu.create"), "hammer", "butter", null, Soon: true));
+		items.Add(new("create", Words.T("menu.create"), "hammer", "butter", () => GetTree().ChangeSceneToFile("res://scenes/create.tscn")));
 		items.Add(new("community", Words.T("menu.community"), "heads", "pink", null, Soon: true));
 		items.Add(new("settings", Words.T("menu.settings"), "gear", "teal", () => SettingsBoard.Open(this, Rebuild)));
 		items.Add(new("credits", Words.T("menu.credits"), "book", "coral", Credits));

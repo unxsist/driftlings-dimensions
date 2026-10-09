@@ -9,9 +9,11 @@ namespace Driftlings.World;
  * Homesteads and lush rims (apps/game/src/v2/world/homestead.ts, the clutter kit): a yard by the
  * home, a mailbox by the path home, a seat by a junction, a garden, a well or hay out in the open,
  * and felt shrubs, ferns, lupins and ivy round the island's rim, on the cliffs, at the trees' feet
- * and along the paths. Everything keeps off every way the Driftlings go; it's seeded by the island,
- * so it's the same every visit (and the same as the web build's placer). Plants are one MultiMesh
- * per part, each carrying its colour drift.
+ * and along the paths. Crystal levels get a small mining camp instead, the Cloud Sea urns and potted
+ * shrubs; each world grows its own share of plants, the caverns' turned teal (the Mushroom forest
+ * and the Cove have none). Everything keeps off every way the Driftlings go; it's seeded by the
+ * island, so it's the same every visit (and the same as the web build's placer). Plants are one
+ * MultiMesh per part, each carrying its colour drift.
  */
 public partial class Homestead : Node3D
 {
@@ -21,13 +23,17 @@ public partial class Homestead : Node3D
 	{
 		["barrel"] = 0.42f, ["crate"] = 0.42f, ["crates_stack"] = 0.95f, ["woodpile"] = 1.0f, ["log_bench"] = 0.8f, ["stump_axe"] = 0.55f, ["flower_pot"] = 0.28f, ["flower_pot_b"] = 0.3f,
 		["planter"] = 0.6f, ["bucket"] = 0.3f, ["cart"] = 0.95f, ["hay_bale"] = 0.55f, ["hay_bales"] = 1.1f, ["well"] = 1.0f, ["mailbox"] = 0.32f, ["washing_line"] = 1.55f, ["garden_patch"] = 1.3f,
-		["picket_fence"] = 1.0f, ["urn"] = 0.48f, ["potted_shrub"] = 0.42f, ["lupins"] = 0.35f, ["fern"] = 0.5f,
+		["picket_fence"] = 1.0f, ["urn"] = 0.48f, ["potted_shrub"] = 0.42f, ["pick_stump"] = 0.55f, ["crystal_crate"] = 0.42f, ["lupins"] = 0.35f, ["fern"] = 0.5f,
 	};
 	static readonly Item[] Yard = [new("woodpile", 0, -0.7f), new("crates_stack", -2.1f, -0.3f, 0.35f), new("barrel", 1.5f, -0.25f), new("barrel", 2.05f, 0.45f, 0, 0.9f), new("stump_axe", 0.45f, 1.25f, 2.2f), new("bucket", 1.35f, 1.2f), new("flower_pot", -1.15f, 0.95f)];
+	static readonly Item[] Porch = [new("planter", 0, 0), new("flower_pot", -0.95f, 0.2f), new("flower_pot_b", 0.95f, 0.15f), new("barrel", 1.75f, -0.35f, 0, 0.95f), new("bucket", -1.65f, -0.2f)];
 	static readonly Item[] Rest = [new("log_bench", 0, 0), new("planter", 1.5f, -0.55f, -0.35f), new("lupins", -1.25f, -0.25f), new("flower_pot_b", -1.0f, 0.55f)];
 	static readonly Item[] Garden = [new("garden_patch", 0, 0), new("picket_fence", 0, -1.0f), new("washing_line", 0.4f, -2.6f, 0.12f), new("bucket", 1.7f, 0.75f), new("hay_bale", -2.0f, -0.6f, 1.2f)];
 	static readonly Item[] Well = [new("well", 0, 0), new("bucket", 1.05f, 0.65f), new("flower_pot", -1.0f, 0.6f), new("lupins", 0.95f, -0.75f), new("log_bench", -0.3f, 1.6f, 0.2f, 0.9f)];
 	static readonly Item[] Farm = [new("hay_bales", 0, 0), new("cart", 2.4f, 0.5f, 0.5f), new("hay_bale", -1.75f, 0.65f, 0.8f), new("crate", 1.35f, -1.15f, 0.3f)];
+	static readonly Item[] Camp = [new("crates_stack", 0, -0.3f), new("crystal_crate", 1.45f, 0.25f, 0.4f), new("barrel", -1.4f, 0.2f), new("pick_stump", 0.55f, 1.35f), new("woodpile", -0.4f, -1.75f, 0, 0.9f), new("bucket", 2.05f, -0.5f)];
+	static readonly Item[] Terrace = [new("urn", -1.3f, 0), new("potted_shrub", 0, -0.2f), new("urn", 1.3f, 0)];
+	static readonly Item[] Dock = [new("crates_stack", 0, -0.2f), new("barrel", 1.55f, 0.2f), new("crate", -1.35f, 0.3f, 0.4f), new("potted_shrub", 0.8f, 1.25f), new("urn", -0.7f, 1.3f, 0, 0.9f)];
 
 	sealed record Plant(float S0, float S1, bool Shadow, float Room);
 	static readonly Dictionary<string, Plant> Plants = new()
@@ -35,29 +41,43 @@ public partial class Homestead : Node3D
 		["bush_a"] = new(0.95f, 1.5f, true, 0.62f), ["bush_b"] = new(0.9f, 1.4f, true, 0.55f), ["bush_c"] = new(0.9f, 1.4f, true, 0.68f),
 		["fern"] = new(0.9f, 1.35f, false, 0.45f), ["lupins"] = new(0.9f, 1.3f, false, 0.3f), ["ivy_hang"] = new(0.8f, 1.1f, false, 1.0f), ["ivy_short"] = new(0.8f, 1.1f, false, 0.6f),
 	};
-	static readonly string[] Meadow = ["bush_a", "bush_c", "bush_b", "fern", "lupins"];
+	/**
+	 * How lush each world's islands grow (shares of the Meadow's), and which plants. `Recolour` (0…1)
+	 * turns the kit's greens into the world's own colour (the Crystal caverns' teal ferns and ivy).
+	 */
+	sealed record Green(float Rim, float Trees, float Paths, float Ivy, string[] Plants, string Tint, float Recolour);
+	static readonly Dictionary<string, Green> Greens = new()
+	{
+		["meadow"] = new(1, 1, 1, 1, ["bush_a", "bush_c", "bush_b", "fern", "lupins"], "#ffffff", 0),
+		["cloud"] = new(0.45f, 0.4f, 0.5f, 0.9f, ["bush_b", "bush_a", "lupins", "fern"], "#ffffff", 0),
+		["crystal"] = new(0.4f, 0.6f, 0.4f, 0.6f, ["fern"], "#5fe0d8", 0.85f),
+	};
 
 	readonly Dictionary<string, List<(Transform3D t, Color c)>> _plants = [];
 	public int Things { get; private set; }
 
-	public static Homestead Build(Node parent, LevelWorld w, Sim.PathLevel level, List<(string name, float x, float z, float r)> standing, IReadOnlyList<Vector3> homes, IReadOnlyList<Vector3> entrances)
+	/** The homesteads of the level's world (null: a world without, the Mushroom forest's or the Cove's). */
+	public static Homestead? Build(Node parent, LevelWorld w, Sim.PathLevel level, List<(string name, float x, float z, float r)> standing, IReadOnlyList<Vector3> homes, IReadOnlyList<Vector3> entrances)
 	{
+		if (!Greens.TryGetValue(w.Spec.World, out var green)) return null;
 		var hs = new Homestead { Name = "Homestead" };
 		parent.AddChild(hs);
-		hs.Place(w, level, standing, homes, entrances);
+		hs.Place(w, level, standing, homes, entrances, green, w.Spec.World);
 		return hs;
 	}
 
 	static float Fbm(float x, float y, float z, int oct) => Decor.Fbm(x, y, z, oct);
 
-	void Place(LevelWorld w, Sim.PathLevel level, List<(string name, float x, float z, float r)> standing, IReadOnlyList<Vector3> homes, IReadOnlyList<Vector3> entrances)
+	void Place(LevelWorld w, Sim.PathLevel level, List<(string name, float x, float z, float r)> standing, IReadOnlyList<Vector3> homes, IReadOnlyList<Vector3> entrances, Green green, string world)
 	{
+		var plantList = green.Plants;
+		bool meadow = world == "meadow", crystal = world == "crystal", cloud = world == "cloud";
 		var parts = Kits.Load("clutter");
 		if (parts.Count == 0) return;
 		var isl = w.Scenery.Island;
 		float cx = (float)isl.Cx, cz = (float)isl.Cz, rx = (float)isl.Rx, rz = (float)isl.Rz;
 		float W = w.Size.X, D = w.Size.Z;
-		long seed = (long)MathF.Round(cx * 113 + cz * 59) + 23;
+		long seed = (long)Grotto.JsRound(cx * 113 + cz * 59) + 23;
 		float Rnd() => (seed = seed * 16807 % 2147483647) / 2147483647f;
 		static float Lerp(float a, float b, float t) => a + (b - a) * t;
 		float Slow(float x, float z, float k, float off) => MathF.Min(1, Fbm(x * k, off, z * k, 2) / 0.75f);
@@ -181,6 +201,12 @@ public partial class Homestead : Node3D
 		// ─── Homesteads ─────────────────────────────────────────────────────────────────────────
 		foreach (var hm in homes.Take(2))
 		{
+			if (!meadow)
+			{
+				if (crystal) Cluster(Camp, hm.X, hm.Z, 4.2f, 8, 1.9f, 6);
+				else if (cloud) Cluster(Dock, hm.X, hm.Z, 4.2f, 8, 1.9f, 6);
+				continue;
+			}
 			Cluster(Yard, hm.X, hm.Z, 4.2f, 8, 1.9f, 6);
 			for (var tries = 0; tries < 120; tries++)
 			{
@@ -194,17 +220,20 @@ public partial class Homestead : Node3D
 				break;
 			}
 		}
+		// By the level's cottages: pots, a planter and a barrel.
+		if (meadow) foreach (var s in standing.Where(s => s.name == "cottage").Take(2)) Cluster(Porch, s.x, s.z, s.r + 0.9f, s.r + 2.6f, 1.6f, 6);
 		var junctions = nodes.Where(n => !homes.Any(m => m.DistanceTo(n) < 1) && !entrances.Any(m => m.DistanceTo(n) < 1)).ToList();
 		junctions.Sort((a, b) => MathF.Sqrt((a.X - cx) * (a.X - cx) + (a.Z - cz) * (a.Z - cz)).CompareTo(MathF.Sqrt((b.X - cx) * (b.X - cx) + (b.Z - cz) * (b.Z - cz))));
 		var rests = 0;
 		foreach (var j in junctions)
 		{
 			if (rests >= (area > 900 ? 2 : 1)) break;
-			if (Cluster(Rest, j.X, j.Z, 2.6f, 4.5f, 1.7f, 4) != null) rests++;
+			if (Cluster(meadow ? Rest : crystal ? Camp : Terrace, j.X, j.Z, 2.6f, 4.5f, 1.7f, 4) != null) rests++;
 		}
 		// Hay and a cart by the windmill.
-		foreach (var s in standing.Where(s => s.name == "windmill_body").Take(1)) Cluster(Farm, s.x, s.z, s.r + 1.5f, s.r + 4.5f, 2, 8);
-		foreach (var recipe in new[] { Garden, Well, Farm }.Take(Math.Max(1, Math.Min(3, (int)MathF.Round(area / 380)))))
+		if (meadow) foreach (var s in standing.Where(s => s.name == "windmill_body").Take(1)) Cluster(Farm, s.x, s.z, s.r + 1.5f, s.r + 4.5f, 2, 8);
+		// Out in the open meadow: a vegetable patch and its washing line, a well, more hay.
+		if (meadow) foreach (var recipe in new[] { Garden, Well, Farm }.Take(Math.Max(1, Math.Min(3, (int)MathF.Round(area / 380)))))
 			for (var tries = 0; tries < 6; tries++)
 			{
 				float x = cx + (Rnd() * 2 - 1) * rx * 0.8f, z = cz + (Rnd() * 2 - 1) * rz * 0.8f;
@@ -228,8 +257,8 @@ public partial class Homestead : Node3D
 		string KindAt(float x, float z)
 		{
 			var n = Slow(x, z, 0.21f, 11.3f);
-			var k = (int)MathF.Floor(Math.Clamp((n - 0.2f) * 1.6f, 0, 0.999f) * Meadow.Length);
-			return Rnd() < 0.2f ? Meadow[(int)MathF.Floor(Rnd() * Meadow.Length)] : Meadow[k];
+			var k = (int)MathF.Floor(Math.Clamp((n - 0.2f) * 1.6f, 0, 0.999f) * plantList.Length);
+			return Rnd() < 0.2f ? plantList[(int)MathF.Floor(Rnd() * plantList.Length)] : plantList[k];
 		}
 		float ScaleOf(string part, float x, float z)
 		{
@@ -280,7 +309,7 @@ public partial class Homestead : Node3D
 				}
 			}
 		float Thick(float x, float z) => Slow(x, z, 0.11f, 5.1f);
-		var ivyKept = Spread(lips.Where(c => Thick(c.x + 40, c.z) > 0.3f).ToList(), c => (c.x, c.z), 1.7f, 80);
+		var ivyKept = Spread(lips.Where(c => Thick(c.x + 40, c.z) > 0.3f).ToList(), c => (c.x, c.z), 1.7f, (int)Grotto.JsRound(80 * green.Ivy));
 		foreach (var c in ivyKept)
 		{
 			if (Brook(c.x, c.z) || NearWay(c.x, c.z, 1.6f) || Pd(c.x, c.z) < 1.1f || !Free(c.x, c.z, 0.5f)) continue;
@@ -290,8 +319,8 @@ public partial class Homestead : Node3D
 			PlantStretched(part, c.x, c.z, s, yaw, 0.16f, 0.35f, () => s * Lerp(0.8f, 1.25f, Rnd()));
 		}
 		bool OkRim(float x, float z, float r) => Edge(x, z) < -0.45f && !Brook(x, z) && Pd(x, z) > r + 0.85f && !NearWay(x, z, r + 0.55f) && !NearNode(x, z, 2) && Free(x, z, r * 0.45f);
-		var rimKept = Spread(rim.Where(c => Thick(c.x, c.z) > 0.28f).ToList(), c => (c.x, c.z), 1.5f, 200);
-		var shrubs = Meadow.Where(p => p.StartsWith("bush")).ToArray();
+		var rimKept = Spread(rim.Where(c => Thick(c.x, c.z) > 0.28f).ToList(), c => (c.x, c.z), 1.5f, (int)Grotto.JsRound(200 * green.Rim));
+		var shrubs = plantList.Where(p => p.StartsWith("bush")).ToArray();
 		foreach (var c in rimKept)
 		{
 			var part = KindAt(c.x, c.z);
@@ -303,7 +332,7 @@ public partial class Homestead : Node3D
 			{
 				float a = Rnd() * MathF.PI * 2, d = Lerp(0.75f, 1.15f, Rnd()) * s;
 				float x = c.x + MathF.Cos(a) * d, z = c.z + MathF.Sin(a) * d;
-				var sat = Rnd() < 0.35f ? "lupins" : Rnd() < 0.5f ? "fern" : Meadow[(int)MathF.Floor(Rnd() * Meadow.Length)];
+				var sat = Rnd() < 0.35f ? "lupins" : Rnd() < 0.5f ? "fern" : plantList[(int)MathF.Floor(Rnd() * plantList.Length)];
 				var ss = ScaleOf(sat, x, z) * 0.75f;
 				if (OkRim(x, z, RoomOf(sat) * ss * 0.8f)) PlantAt(sat, x, z, ss, null, 0.08f);
 			}
@@ -333,7 +362,7 @@ public partial class Homestead : Node3D
 				}
 				if (best is { } b && b.face <= 0.75f && b.drop > 0.9f && b.drop < 6) cliffs.Add((x, z, b.nx, b.nz, b.drop));
 			}
-		var cliffKept = Spread(cliffs, c => (c.x, c.z), 1.7f, 60);
+		var cliffKept = Spread(cliffs, c => (c.x, c.z), 1.7f, (int)Grotto.JsRound(60 * green.Ivy));
 		foreach (var c in cliffKept)
 		{
 			if (Brook(c.x, c.z) || NearWay(c.x, c.z, 1.5f) || Pd(c.x, c.z) < 1.2f || NearNode(c.x, c.z, 2.2f) || !Free(c.x, c.z, 0.45f)) continue;
@@ -346,7 +375,7 @@ public partial class Homestead : Node3D
 			}
 			else if (Rnd() < 0.6f)
 			{
-				var part = Rnd() < 0.5f ? "fern" : Meadow[0];
+				var part = Rnd() < 0.5f ? "fern" : plantList[0];
 				float bx = c.x - c.nx * 0.5f, bz = c.z - c.nz * 0.5f;
 				var s = ScaleOf(part, bx, bz) * 0.8f;
 				if (OkPlant(bx, bz, RoomOf(part) * s)) PlantAt(part, bx, bz, s);
@@ -356,7 +385,7 @@ public partial class Homestead : Node3D
 		foreach (var t in w.Scenery.Trees)
 		{
 			float x = (float)t.X, z = (float)t.Z;
-			var n = (int)MathF.Round(2 + Rnd() * 3);
+			var n = (int)Grotto.JsRound((2 + Rnd() * 3) * green.Trees);
 			for (int k = 0, tries = 0; k < n && tries < 16; tries++)
 			{
 				float a = Rnd() * MathF.PI * 2, d = Lerp(1.0f, 2.2f, Rnd());
@@ -372,7 +401,7 @@ public partial class Homestead : Node3D
 		foreach (var line in w.Trails)
 			for (var i = 3; i + 3 < line.Count; i += 3)
 			{
-				if (Rnd() > 0.5f) continue;
+				if (Rnd() > 0.5f * green.Paths) continue;
 				Vector3 p = line[i], q = line[i + 3];
 				float tx = q.X - p.X, tz = q.Z - p.Z, l = MathF.Sqrt(tx * tx + tz * tz);
 				if (l == 0) l = 1;
@@ -386,6 +415,9 @@ public partial class Homestead : Node3D
 
 		// The plants: one MultiMesh per part and mesh, with their colour drift (greenery shader).
 		var greenery = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/kit/greenery.gdshader") };
+		// (Some of the kit's greens turned the world's own colour.)
+		greenery.SetShaderParameter("tint", new Color(green.Tint));
+		greenery.SetShaderParameter("recolour", green.Recolour);
 		var count = 0;
 		foreach (var (part, list) in _plants)
 		{

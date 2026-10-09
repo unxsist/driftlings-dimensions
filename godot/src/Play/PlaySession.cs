@@ -106,6 +106,7 @@ public partial class PlaySession : Node
 		s._hud.Nuke += s.Nuke;
 		s._hud.Home += () => s.GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
 		s._hud.Map += s.BackToLevels;
+		s._hud.OpenSettings += s.ShowSettings;
 		s._hud.Slower += () => s.SetRate(s.Sim.Rate - 10);
 		s._hud.Quicker += () => s.SetRate(s.Sim.Rate + 10);
 		s._hud.PickSkill += sk =>
@@ -156,6 +157,74 @@ public partial class PlaySession : Node
 		}
 		_paused = !_paused;
 		Audio.Sound.Me?.Sfx(_paused ? "pause" : "unpause");
+	}
+
+	/** The card that's up (the intro or the pause menu), and whether the settings board is open. */
+	Card? _card;
+	bool _settingsOpen;
+
+	/** The level's intro card: the Driftlings wait until it's closed. */
+	public void ShowIntro(Cards.IntroWords words)
+	{
+		_card = Cards.Intro(_main, words, () =>
+		{
+			_card = null;
+			Progress.MarkSeen(words.Keys);
+			Audio.Sound.Me?.Sfx("uiClick");
+			// "Start levels: now" lets them out as the card closes (Settings › Gameplay).
+			if (Settings.Current.Gameplay.StartLevels == "now") LetOut();
+		});
+	}
+
+	/** Escape, or the window losing focus: pause, with a menu. */
+	public void ShowPause()
+	{
+		if (_card != null || _settingsOpen || Sim.Finished || _results != null) return;
+		var was = _paused;
+		_paused = true;
+		Audio.Sound.Me?.Sfx("pause");
+		void Done(bool resume)
+		{
+			_card = null;
+			_paused = resume ? false : was;
+		}
+		_card = Cards.Pause(_main,
+			resume: () =>
+			{
+				Done(true);
+				Audio.Sound.Me?.Sfx("unpause");
+			},
+			restart: () =>
+			{
+				Done(false);
+				Restart();
+			},
+			settings: () =>
+			{
+				Done(false);
+				ShowSettings();
+			},
+			galaxy: BackToLevels);
+	}
+
+	/** The settings board, over a paused game. */
+	public void ShowSettings()
+	{
+		if (_settingsOpen) return;
+		var was = _paused;
+		_paused = true;
+		_settingsOpen = true;
+		SettingsBoard.Open(_main, () =>
+		{
+			_settingsOpen = false;
+			_paused = was;
+		});
+	}
+
+	public override void _Notification(int what)
+	{
+		// The window losing focus pauses with the menu (Settings › Gameplay › Auto-pause).
+		if (what == NotificationApplicationFocusOut && Settings.Current.Gameplay.AutoPause && !Settings.Scripted && !_paused && !_waiting) ShowPause();
 	}
 
 	public void CycleSpeed()

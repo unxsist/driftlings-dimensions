@@ -34,6 +34,12 @@ public static class Cards
 		return c;
 	}
 
+	/** What a level's intro card says, and the lessons it marks as seen when it closes. */
+	public sealed record IntroWords(string World, int N, string Name, int Total, int Quota, string Par, string? Hint, string? Story, List<Lesson> Fresh, List<string> Keys);
+
+	public static Card Intro(Node parent, IntroWords w, Action go, Action? how = null) =>
+		Intro(parent, w.World, w.N, w.Name, w.Total, w.Quota, w.Par, w.Hint, w.Story, w.Fresh, go, how);
+
 	/** At most this many "New here" lines (more point to How it works). */
 	const int MaxNew = 4;
 

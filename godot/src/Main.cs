@@ -190,6 +190,8 @@ public partial class Main : Node3D
 			Quality = Gfx.QualityLadder.Attach(this, !scripted && !Ui.Settings.Current.Graphics.Chosen);
 			// (`--card pause|intro`: a card over the level, for captures.)
 			if (Args.TryGetValue("card", out var cardName)) ShowCard(cardName);
+			// A level opens on its intro card (scripted runs go straight in).
+			else if (!Ui.Settings.Scripted && !Args.ContainsKey("solve")) Session.ShowIntro(IntroOf());
 			if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
 			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches, Ladder = Quality });
 		}
@@ -295,6 +297,24 @@ public partial class Main : Node3D
 			Ui.Words.T("intro.par", ("par", Ui.Words.Clock(par))), Ui.Words.LevelHint(World.Name, spec.Hint ?? ""), story, fresh, () => { }, () => { });
 	}
 
+	/**
+	 * The level's intro card (play/cards.ts showIntro): its world and number in it, the world's
+	 * story the first time, the goal and par, the hint, and what's new to the player.
+	 */
+	Ui.Cards.IntroWords IntroOf()
+	{
+		var spec = World.Spec;
+		var inWorld = new List<string>();
+		foreach (var n in Levels.Campaign.CAMPAIGN3) if (n == World.Name || WorldOfLevel(n) == spec.World) inWorld.Add(n);
+		var par = (int)MathF.Round(World.Level.ParTime / 60f);
+		var fresh = Ui.Lesson.OfLevel(spec).FindAll(l => !Ui.Progress.HasSeen(l.Id));
+		var keys = fresh.ConvertAll(l => l.Id);
+		var story = !Ui.Progress.HasSeen($"world:{spec.World}") && Ui.Words.Has($"world.{spec.World}.story") ? Ui.Words.T($"world.{spec.World}.story") : null;
+		keys.Add($"world:{spec.World}");
+		return new(Ui.Words.T($"world.{Shell.Theme.Id}.name"), Math.Max(1, inWorld.IndexOf(World.Name) + 1), Ui.Words.LevelName(World.Name, spec.Name), World.Level.Driftlings, World.Level.SaveQuota,
+			Ui.Words.T("intro.par", ("par", Ui.Words.Clock(par))), Ui.Words.LevelHint(World.Name, spec.Hint ?? ""), story, fresh, keys);
+	}
+
 	/** Which world a level file is in (read from its text). */
 	static string WorldOfLevel(string name)
 	{
@@ -329,7 +349,8 @@ public partial class Main : Node3D
 			case Key.F3 when _stats != null: _stats.Visible = !_stats.Visible; break;
 			case Key.F4: Quality.Cycle(); break;
 			case Key.F11: ToggleFullscreen(); break;
-			case Key.Escape when !Args.ContainsKey("level"): GetTree().ChangeSceneToFile("res://scenes/menu.tscn"); break;
+			// Escape: the pause menu (the cards and the settings board take their own Escape first).
+			case Key.Escape: Session.ShowPause(); break;
 		}
 	}
 

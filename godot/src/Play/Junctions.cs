@@ -32,11 +32,14 @@ public partial class Junctions : Node3D
 	/** The default ways' cues shown (when the path hints are off). */
 	public bool Cues { set => _cues.Visible = value; }
 
-	/** The junction the pointer is near (within its arrows' reach on screen), or -1. */
-	public int Near(Camera3D cam, Vector2 mouse)
+	/** Where a junction is on screen (null: behind the camera). */
+	public Vector2? ScreenOf(Camera3D cam, int node) => _pos.TryGetValue(node, out var p) && !cam.IsPositionBehind(p) ? cam.UnprojectPosition(p) : null;
+
+	/** The junction the pointer is near (within `reach` points on screen: its arrows' reach), or -1. */
+	public int Near(Camera3D cam, Vector2 mouse, float reach = 180)
 	{
 		var best = -1;
-		var bestD = 180f;
+		var bestD = reach;
 		foreach (var (n, p) in _pos)
 		{
 			if (cam.IsPositionBehind(p)) continue;

@@ -77,10 +77,67 @@ public partial class Hud : CanvasLayer
 		h.RatePanel(bottom, s);
 		h.SkillShelf(bottom, s);
 		h.ControlsPanel(bottom);
+		h._bottom = bottom;
+		// On an upright tablet the release and play controls sit on a row above the skills.
+		h._stack = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.End, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+		h._stack.AddThemeConstantOverride("separation", 6);
+		h._stack.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+		h._stack.GrowVertical = Control.GrowDirection.Begin;
+		h._stack.OffsetBottom = -12;
+		h._stack.OffsetLeft = 8;
+		h._stack.OffsetRight = -8;
+		root.AddChild(h._stack);
+		h._stackTop = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+		h._stack.AddChild(h._stackTop);
 		h.Hint(root, hint);
 		h.LetOutButton(root);
 		h.Refresh(s);
+		h.Fit();
+		h.GetViewport().SizeChanged += h.Fit;
 		return h;
+	}
+
+	HBoxContainer _bottom = null!, _stackTop = null!;
+	VBoxContainer _stack = null!;
+	Control _ratePanel = null!, _skillPanel = null!, _controlsPanel = null!, _sign = null!, _lantern2 = null!;
+	readonly List<TextureButton> _topDiscs = [];
+	bool? _narrow;
+
+	public override void _ExitTree() => GetViewport().SizeChanged -= Fit;
+
+	/**
+	 * Fit the screen (hud/lanternHud.css): on a smaller window (a tablet on its side) smaller corner
+	 * discs; on an upright tablet the release and play controls on a row above the skill shelf, the
+	 * sign further left and the middle lantern gone.
+	 */
+	void Fit()
+	{
+		var w = GetViewport().GetVisibleRect().Size.X;
+		var kd = w <= 1000 ? 72f : w <= 1100 ? 84f : 88f;
+		foreach (var d in _topDiscs) d.CustomMinimumSize = new Vector2(kd, kd);
+		_lantern2.Visible = w > 960;
+		_sign.Position = new Vector2(w <= 1000 ? 40 : 68, _sign.Position.Y);
+		var narrow = w <= 1000;
+		if (_narrow == narrow) return;
+		_narrow = narrow;
+		foreach (var c in new[] { _ratePanel, _skillPanel, _controlsPanel }) c.GetParent()?.RemoveChild(c);
+		if (narrow)
+		{
+			_stackTop.AddChild(_ratePanel);
+			_stackTop.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+			_stackTop.AddChild(_controlsPanel);
+			_skillPanel.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+			_stack.AddChild(_skillPanel);
+		}
+		else
+		{
+			foreach (var c in _stackTop.GetChildren()) if (c is Control { SizeFlagsHorizontal: Control.SizeFlags.ExpandFill } gap) gap.QueueFree();
+			_bottom.AddChild(_ratePanel);
+			_bottom.AddChild(_skillPanel);
+			_bottom.AddChild(_controlsPanel);
+		}
+		_stack.Visible = narrow;
+		_bottom.Visible = !narrow;
 	}
 
 	Control _beam = null!;
@@ -95,7 +152,7 @@ public partial class Hud : CanvasLayer
 		_beam = beam;
 		// Three lanterns on their own ropes from the beam.
 		Hang.Lantern(root, beam, 16, 22, 44);
-		Hang.Lantern(root, beam, 520, 46, 38);
+		_lantern2 = Hang.Lantern(root, beam, 520, 46, 38);
 		Hang.Lantern(root, beam, -12, 128, 42);
 	}
 
@@ -103,6 +160,7 @@ public partial class Hud : CanvasLayer
 	{
 		var sign = UiKit.Panel(UiKit.Sign(20, 14));
 		sign.Position = new Vector2(68, 36);
+		_sign = sign;
 		sign.CustomMinimumSize = new Vector2(294, 140);
 		root.AddChild(sign);
 		var v = new VBoxContainer();
@@ -195,6 +253,7 @@ public partial class Hud : CanvasLayer
 		home.TooltipText = "Back to the levels (Esc)";
 		home.Pressed += () => Home?.Invoke();
 		row.AddChild(home);
+		_topDiscs.AddRange([gear, map, _play, home]);
 		Hover(shelf);
 	}
 
@@ -214,6 +273,7 @@ public partial class Hud : CanvasLayer
 		var shelf = UiKit.Panel(UiKit.Sign(16, 12));
 		shelf.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
 		root.AddChild(shelf);
+		_skillPanel = shelf;
 		// One skill gets the big disc; more share the shelf.
 		var big = s.Skills.Count <= 2;
 		float ringSize = big ? 112 : 84, discSize = big ? 92 : 70;
@@ -251,6 +311,7 @@ public partial class Hud : CanvasLayer
 		var p = UiKit.Panel(UiKit.Sign(14, 10));
 		p.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
 		root.AddChild(p);
+		_ratePanel = p;
 		var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
 		row.AddThemeConstantOverride("separation", 4);
 		p.AddChild(row);
@@ -281,6 +342,7 @@ public partial class Hud : CanvasLayer
 		var p = UiKit.Panel(UiKit.Sign(12, 10));
 		p.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
 		root.AddChild(p);
+		_controlsPanel = p;
 		var grid = new GridContainer { Columns = 2 };
 		grid.AddThemeConstantOverride("h_separation", 6);
 		grid.AddThemeConstantOverride("v_separation", 4);

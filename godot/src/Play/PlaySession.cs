@@ -155,9 +155,14 @@ public partial class PlaySession : Node
 			return;
 		}
 		_paused = !_paused;
+		Audio.Sound.Me?.Sfx(_paused ? "pause" : "unpause");
 	}
 
-	public void CycleSpeed() => _speed = _speed == 1 ? 2 : _speed == 2 ? 4 : 1;
+	public void CycleSpeed()
+	{
+		_speed = _speed == 1 ? 2 : _speed == 2 ? 4 : 1;
+		Audio.Sound.Me?.Sfx("uiClick", null, _speed / 2f + 0.5f);
+	}
 
 	public void SetRate(int r) => Send(new Input(Sim.Tick, InputKind.Rate, Rate: Math.Clamp(r, 1, 99)));
 
@@ -171,6 +176,7 @@ public partial class PlaySession : Node
 			return;
 		}
 		_nukeArmed = false;
+		Audio.Sound.Me?.Sfx("nuke");
 		Send(new Input(Sim.Tick, InputKind.Nuke));
 	}
 
@@ -198,6 +204,7 @@ public partial class PlaySession : Node
 	/** The sim's events, as the world reacts to them (play/simEvents.ts): carves, planks, bursts. */
 	void Handle(List<SimEvent> events)
 	{
+		_sounds.Hear(events, Sim, _places ??= new Places(this));
 		var dirt = _main.Dirt;
 		_brushes.Clear();
 		foreach (var ev in events)
@@ -276,6 +283,19 @@ public partial class PlaySession : Node
 	}
 
 	static Vector3 V(QVec p) => new(p.X / Q, p.Y / Q, p.Z / Q);
+
+	/** What play sounds like (Play/SimSounds.cs), and where things are for it. */
+	readonly SimSounds _sounds = new();
+	Places? _places;
+
+	sealed class Places(PlaySession s) : SimSounds.IPlaces
+	{
+		public Vector3 Driftling(int id) => s.Lem(id);
+		public Vector3 EdgeMiddle(int edge) => s.Middle(edge);
+		public Vector3 EdgeStart(int edge) => V(s.Sim.Level.Edges[edge].Pts[0]);
+		public Vector3? Home => s._main.Stage.Homes.Count > 0 ? s._main.Stage.Homes[0].tree.Hub : null;
+		public Vector3 At(QVec p) => V(p);
+	}
 
 	World.Planks _planks = null!;
 	LinkProps _links = null!;

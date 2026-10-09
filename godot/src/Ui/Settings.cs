@@ -147,7 +147,13 @@ public sealed class Settings
 		var text = Godot.FileAccess.FileExists(File) ? Godot.FileAccess.GetFileAsString(File) : null;
 		HadSaved = !string.IsNullOrEmpty(text);
 		var s = new Settings();
-		if (!HadSaved) return s;
+		if (!HadSaved)
+		{
+			// First launch (gfx/autoQuality.ts): a touch screen (a tablet) starts on medium, anything
+			// else on high; the ladder then steps down until it holds its frame rate.
+			if (OS.HasFeature("mobile") || DisplayServer.IsTouchscreenAvailable()) ApplyPreset(s.Graphics, "medium");
+			return s;
+		}
 		try
 		{
 			// Over the defaults, part by part: a newer build's settings keep what the file doesn't say.

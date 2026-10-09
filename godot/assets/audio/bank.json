@@ -1,0 +1,287 @@
+{
+ "music": {
+  "meadow": "music_meadow",
+  "crystal": "music_crystal",
+  "cloud": "music_cloud",
+  "mushroom": "music_mushroom",
+  "cove": "music_cove",
+  "title": "music_title",
+  "constellation": "music_constellation"
+ },
+ "ambience": {
+  "meadow": "amb_meadow",
+  "crystal": "amb_crystal",
+  "cloud": "amb_cloud",
+  "mushroom": "amb_mushroom",
+  "cove": "amb_cove",
+  "title": "amb_title",
+  "constellation": "amb_constellation"
+ },
+ "sfx": {
+  "assign": [
+   "sfx_assign_0",
+   "sfx_assign_1",
+   "sfx_assign_2"
+  ],
+  "bash": [
+   "sfx_bash_0",
+   "sfx_bash_1",
+   "sfx_bash_2"
+  ],
+  "blockerPlant": [
+   "sfx_blockerPlant_0",
+   "sfx_blockerPlant_1",
+   "sfx_blockerPlant_2"
+  ],
+  "brick:meadow": [
+   "sfx_brick_meadow_0",
+   "sfx_brick_meadow_1",
+   "sfx_brick_meadow_2"
+  ],
+  "brick:crystal": [
+   "sfx_brick_crystal_0",
+   "sfx_brick_crystal_1",
+   "sfx_brick_crystal_2"
+  ],
+  "brick:cloud": [
+   "sfx_brick_cloud_0",
+   "sfx_brick_cloud_1",
+   "sfx_brick_cloud_2"
+  ],
+  "brick:mushroom": [
+   "sfx_brick_mushroom_0",
+   "sfx_brick_mushroom_1",
+   "sfx_brick_mushroom_2"
+  ],
+  "brick:cove": [
+   "sfx_brick_cove_0",
+   "sfx_brick_cove_1",
+   "sfx_brick_cove_2"
+  ],
+  "collectGem": [
+   "sfx_collectGem_0",
+   "sfx_collectGem_1",
+   "sfx_collectGem_2"
+  ],
+  "collectGolden": [
+   "sfx_collectGolden_0",
+   "sfx_collectGolden_1",
+   "sfx_collectGolden_2"
+  ],
+  "dig": [
+   "sfx_dig_0",
+   "sfx_dig_1",
+   "sfx_dig_2"
+  ],
+  "exitSaved:meadow": [
+   "sfx_exitSaved_meadow_0",
+   "sfx_exitSaved_meadow_1",
+   "sfx_exitSaved_meadow_2"
+  ],
+  "exitSaved:crystal": [
+   "sfx_exitSaved_crystal_0",
+   "sfx_exitSaved_crystal_1",
+   "sfx_exitSaved_crystal_2"
+  ],
+  "exitSaved:cloud": [
+   "sfx_exitSaved_cloud_0",
+   "sfx_exitSaved_cloud_1",
+   "sfx_exitSaved_cloud_2"
+  ],
+  "exitSaved:mushroom": [
+   "sfx_exitSaved_mushroom_0",
+   "sfx_exitSaved_mushroom_1",
+   "sfx_exitSaved_mushroom_2"
+  ],
+  "exitSaved:cove": [
+   "sfx_exitSaved_cove_0",
+   "sfx_exitSaved_cove_1",
+   "sfx_exitSaved_cove_2"
+  ],
+  "explode": [
+   "sfx_explode_0",
+   "sfx_explode_1",
+   "sfx_explode_2"
+  ],
+  "gravityFlip": [
+   "sfx_gravityFlip_0",
+   "sfx_gravityFlip_1",
+   "sfx_gravityFlip_2"
+  ],
+  "land": [
+   "sfx_land_0",
+   "sfx_land_1",
+   "sfx_land_2"
+  ],
+  "nuke": [
+   "sfx_nuke_0",
+   "sfx_nuke_1",
+   "sfx_nuke_2"
+  ],
+  "paddle": [
+   "sfx_paddle_0",
+   "sfx_paddle_1",
+   "sfx_paddle_2"
+  ],
+  "pause": [
+   "sfx_pause_0",
+   "sfx_pause_1",
+   "sfx_pause_2"
+  ],
+  "perspectiveAlign": [
+   "sfx_perspectiveAlign_0",
+   "sfx_perspectiveAlign_1",
+   "sfx_perspectiveAlign_2"
+  ],
+  "raft": [
+   "sfx_raft_0",
+   "sfx_raft_1",
+   "sfx_raft_2"
+  ],
+  "rewind": [
+   "sfx_rewind_0",
+   "sfx_rewind_1",
+   "sfx_rewind_2"
+  ],
+  "shift": [
+   "sfx_shift_0",
+   "sfx_shift_1",
+   "sfx_shift_2"
+  ],
+  "signpost": [
+   "sfx_signpost_0",
+   "sfx_signpost_1",
+   "sfx_signpost_2"
+  ],
+  "spawnDoor": [
+   "sfx_spawnDoor_0",
+   "sfx_spawnDoor_1",
+   "sfx_spawnDoor_2"
+  ],
+  "splash": [
+   "sfx_splash_0",
+   "sfx_splash_1",
+   "sfx_splash_2"
+  ],
+  "splatPoof": [
+   "sfx_splatPoof_0",
+   "sfx_splatPoof_1",
+   "sfx_splatPoof_2"
+  ],
+  "teleport": [
+   "sfx_teleport_0",
+   "sfx_teleport_1",
+   "sfx_teleport_2"
+  ],
+  "uiBack": [
+   "sfx_uiBack_0",
+   "sfx_uiBack_1",
+   "sfx_uiBack_2"
+  ],
+  "uiClick": [
+   "sfx_uiClick_0",
+   "sfx_uiClick_1",
+   "sfx_uiClick_2"
+  ],
+  "uiHover": [
+   "sfx_uiHover_0",
+   "sfx_uiHover_1",
+   "sfx_uiHover_2"
+  ],
+  "unpause": [
+   "sfx_unpause_0",
+   "sfx_unpause_1",
+   "sfx_unpause_2"
+  ],
+  "tideIn": [
+   "sfx_tideIn_0",
+   "sfx_tideIn_1",
+   "sfx_tideIn_2"
+  ],
+  "tideOut": [
+   "sfx_tideOut_0",
+   "sfx_tideOut_1",
+   "sfx_tideOut_2"
+  ]
+ },
+ "voice": {
+  "hup": [
+   "voice_hup_0",
+   "voice_hup_1",
+   "voice_hup_2",
+   "voice_hup_3",
+   "voice_hup_4",
+   "voice_hup_5"
+  ],
+  "wheee": [
+   "voice_wheee_0",
+   "voice_wheee_1",
+   "voice_wheee_2",
+   "voice_wheee_3",
+   "voice_wheee_4",
+   "voice_wheee_5"
+  ],
+  "ohno": [
+   "voice_ohno_0",
+   "voice_ohno_1",
+   "voice_ohno_2",
+   "voice_ohno_3",
+   "voice_ohno_4",
+   "voice_ohno_5"
+  ],
+  "yay": [
+   "voice_yay_0",
+   "voice_yay_1",
+   "voice_yay_2",
+   "voice_yay_3",
+   "voice_yay_4",
+   "voice_yay_5"
+  ],
+  "letsgo": [
+   "voice_letsgo_0",
+   "voice_letsgo_1",
+   "voice_letsgo_2",
+   "voice_letsgo_3",
+   "voice_letsgo_4",
+   "voice_letsgo_5"
+  ],
+  "hmm": [
+   "voice_hmm_0",
+   "voice_hmm_1",
+   "voice_hmm_2",
+   "voice_hmm_3",
+   "voice_hmm_4",
+   "voice_hmm_5"
+  ],
+  "yawn": [
+   "voice_yawn_0",
+   "voice_yawn_1",
+   "voice_yawn_2",
+   "voice_yawn_3",
+   "voice_yawn_4",
+   "voice_yawn_5"
+  ]
+ },
+ "stinger": {
+  "win:meadow": "stinger_win_meadow",
+  "win:crystal": "stinger_win_crystal",
+  "win:cloud": "stinger_win_cloud",
+  "win:mushroom": "stinger_win_mushroom",
+  "win:cove": "stinger_win_cove",
+  "lose:meadow": "stinger_lose_meadow",
+  "lose:crystal": "stinger_lose_crystal",
+  "lose:cloud": "stinger_lose_cloud",
+  "lose:mushroom": "stinger_lose_mushroom",
+  "lose:cove": "stinger_lose_cove",
+  "secret:meadow": "stinger_secret_meadow",
+  "secret:crystal": "stinger_secret_crystal",
+  "secret:cloud": "stinger_secret_cloud",
+  "secret:mushroom": "stinger_secret_mushroom",
+  "secret:cove": "stinger_secret_cove",
+  "star:meadow": "stinger_star_meadow",
+  "star:crystal": "stinger_star_crystal",
+  "star:cloud": "stinger_star_cloud",
+  "star:mushroom": "stinger_star_mushroom",
+  "star:cove": "stinger_star_cove"
+ }
+}

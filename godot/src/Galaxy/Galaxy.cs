@@ -45,6 +45,8 @@ public partial class Galaxy : Node3D
 	const float BobSpeed = 0.55f, BobHeight = 0.22f;
 	/** How long one drift from golden to rose and back takes (seconds). */
 	const float Day = 210;
+	static readonly StringName Rim = "rim", Flight = "flight";
+	static readonly StringName LookTop = "look_top", LookLit = "look_lit", LookMid = "look_mid", LookShade = "look_shade", LookRim = "look_rim", LookHaze = "look_haze";
 	static readonly StringName CloudBright = "cloud_bright", CloudLit = "cloud_lit", CloudShade = "cloud_shade", Fog = "fog";
 
 	sealed class Shrine
@@ -77,10 +79,26 @@ public partial class Galaxy : Node3D
 	readonly List<Node3D> _spinners = [], _falls = [];
 	/** Where each waterfall thins out (spray), and how wide it is. */
 	readonly List<(Vector3 at, float w)> _sprays = [];
+	readonly Life.Spots _lifeSpots = new();
+	Life? _life;
 	Billows? _clouds;
+	ShaderMaterial? _cloudLook, _shaftLook, _wispLook;
+	MultiMeshInstance3D? _wisps;
+	float _flight;
+	int _wispFrames;
+	Vector3 _lastEye;
+	/** The neighbours' boxes (scenery: in the overview's frame, kept clear by tags and clouds). */
+	List<Aabb> _neighbours = [];
+	/** The mystery: a castle on a crag at dusk turning slowly inside a violet vortex, far off at the edge. */
+	Node3D _mystery = null!;
+	MeshInstance3D _vortex = null!;
+	Vector3[] _mysteryOutline = [];
+	PanelContainer _mysteryTag = null!;
+	static readonly (Vector3 wide, Vector3 tall) MysteryAt = (new Vector3(-98, -38, -50), new Vector3(36, -8, -104));
+	const float MysteryScale = 2.4f;
 	Camera3D _camera = null!;
 	DirectionalLight3D _sun = null!;
-	ShaderMaterial _sky = null!, _sea = null!;
+	ShaderMaterial _sky = null!;
 	Gfx.PostChain _post = null!;
 	float _clock;
 	// The camera: where it is, and where it's easing to.
@@ -97,6 +115,9 @@ public partial class Galaxy : Node3D
 	Label _hint = null!;
 	Tags _tags = null!;
 	PanelContainer? _hintPill;
+	TextureButton[] _discs = [];
+	Control? _lantern;
+	Sprite2D? _bloom;
 	Shrine? _hover, _carded;
 	// Pointer.
 	bool _drag;
@@ -105,8 +126,14 @@ public partial class Galaxy : Node3D
 	bool _framed;
 	readonly Dictionary<long, Vector2> _touches = [];
 
+	LoadingCard? _loading;
+	int _drawn;
+
 	public override void _Ready()
 	{
+		// The loading card stays up over the first frames, while every shader compiles.
+		_loading = LoadingCard.Show(this, Words.T("galaxy.title"));
+		_loading.Stage(Words.T("load.galaxy"));
 		Audio.Sound.Me?.SetWorld("constellation");
 		BuildSky();
 		var campaign = Driftlings.Levels.Campaign.CAMPAIGN3;
@@ -122,6 +149,11 @@ public partial class Galaxy : Node3D
 		Build("cloud", new Vector3(4, 14, -40), 17, byWorld);
 		Build("mushroom", new Vector3(28, 3, -8), 23, byWorld);
 		Build("cove", new Vector3(30, -4, 28), 29, byWorld);
+		// Scenery by the worlds: a castle village, a temple… and rock shards everywhere.
+		_neighbours = Neighbours.Add(_worlds.Select(w => (w.Id, w.Group)), this, MathF.Atan2(MathF.Cos(SlantYaw), MathF.Sin(SlantYaw)));
+		BuildMystery();
+		if (Main.Args.GetValueOrDefault("life") != "0")
+			_life = Life.Build(this, _worlds.Select(w => new Life.World(w.Id, w.Centre, w.Group, w.Shrines.Select(x => (x.Pos, x.Lit)).ToList(), Palettes[w.Id].Glow, Palettes[w.Id].Accent)).ToList(), _lifeSpots, Settings.Current.Graphics.Preset == "low");
 		// Threads between the worlds (dim until they open).
 		for (var k = 0; k + 1 < _worlds.Count; k++)
 			AddChild(Thread(_worlds[k].Shrines[^1].Pos, _worlds[k + 1].Shrines[0].Pos, "#c9b6ff", 0.35f, 5, 0.04f));
@@ -138,6 +170,7 @@ public partial class Galaxy : Node3D
 		_camera = new Camera3D { Fov = 38, Near = 0.1f, Far = 3000, Current = true };
 		AddChild(_camera);
 		LayClouds();
+		if (Main.Args.GetValueOrDefault("shafts") != "0") Shafts(Settings.Current.Graphics.Preset == "low" ? 4 : 7);
 		BuildHud();
 		Lens();
 		if (Main.Args.ContainsKey("shot")) AddChild(new Tools.Capture());
@@ -151,7 +184,7 @@ public partial class Galaxy : Node3D
 		var env = new Environment
 		{
 			BackgroundMode = Environment.BGMode.Sky,
-			Sky = new Sky { SkyMaterial = _sky, ProcessMode = Sky.ProcessModeEnum.Realtime, RadianceSize = Sky.RadianceSizeEnum.Size64 },
+			Sky = new Sky { SkyMaterial = _sky, ProcessMode = Sky.ProcessModeEnum.Realtime, RadianceSize = Sky.RadianceSizeEnum.Size256 },
 			AmbientLightSource = Environment.AmbientSource.Sky,
 			ReflectedLightSource = Environment.ReflectionSource.Sky,
 			TonemapMode = Environment.ToneMapper.Linear,
@@ -162,8 +195,6 @@ public partial class Galaxy : Node3D
 		AddChild(_sun);
 		_sun.LookAt(Vector3.Zero);
 		foreach (var s in Motes.Stars(0.9f, 700)) AddChild(s);
-		_sea = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/galaxy/sea.gdshader"), RenderPriority = -9 };
-		AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(3000, 3000) }, MaterialOverride = _sea, Position = new Vector3(0, -14, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 		DriftDay(0);
 	}
 
@@ -173,9 +204,8 @@ public partial class Galaxy : Node3D
 		var w = 0.5f - 0.5f * MathF.Cos(t / Day * MathF.PI * 2);
 		Color L(string a, string b) => new Color(a).Lerp(new Color(b), w);
 		for (var i = 0; i < 4; i++) _sky.SetShaderParameter($"sky{i}", L(SkyDay[i], SkyDusk[i]));
-		for (var i = 0; i < 3; i++) _sea.SetShaderParameter($"sea{i}", L(SeaDay[i], SeaDusk[i]));
-		_sea.SetShaderParameter("sky0", L(SkyDay[0], SkyDusk[0]));
-		_sea.SetShaderParameter("sky3", L(SkyDay[3], SkyDusk[3]));
+		// (The cloud sea is drawn by the sky: shaders/galaxy/sea.gdshaderinc.)
+		for (var i = 0; i < 3; i++) _sky.SetShaderParameter($"sea{i}", L(SeaDay[i], SeaDusk[i]));
 		_sun.LightColor = L("#ffc890", "#ffb47c");
 		// The billows' colours (globals: a level sets its own world's when it opens).
 		Vector3 G(string a, string b)
@@ -188,6 +218,16 @@ public partial class Galaxy : Node3D
 		RenderingServer.GlobalShaderParameterSet(CloudShade, G("#7f62dc", "#8a6ae0"));
 		var haze = L(SkyDay[0], SkyDusk[0]).Lerp(L("#f088bc", "#ee8cbc"), 0.55f).SrgbToLinear();
 		RenderingServer.GlobalShaderParameterSet(Fog, new Vector3(haze.R, haze.G, haze.B));
+		_shaftLook?.SetShaderParameter(Rim, L("#ffd08a", "#ffc488"));
+		if (_cloudLook is { } cl)
+		{
+			cl.SetShaderParameter(LookTop, G("#fff2dc", "#ffeadc"));
+			cl.SetShaderParameter(LookLit, G("#ffc29a", "#ffbca4"));
+			cl.SetShaderParameter(LookMid, G("#f088bc", "#ee8cbc"));
+			cl.SetShaderParameter(LookShade, G("#7f62dc", "#8a6ae0"));
+			cl.SetShaderParameter(LookRim, G("#ffd08a", "#ffc488"));
+			cl.SetShaderParameter(LookHaze, new Vector3(haze.R, haze.G, haze.B));
+		}
 		_sun.LightEnergy = (2.9f + (2.6f - 2.9f) * w) / MathF.PI;
 		var hemiK = (1.15f + (1.05f - 1.15f) * w) / MathF.PI;
 		var hs = L("#ffd8c8", "#ffc8c0").SrgbToLinear();
@@ -335,6 +375,14 @@ public partial class Galaxy : Node3D
 					_spinners.Add(blades);
 				}
 				holder.AddChild(fromKit);
+				// Smoke from a cottage's chimney; glints on the crystals (Galaxy/Life.cs).
+				if (kitName == "cottage" && kit.TryGetValue("cottage_hub", out var chimney))
+					_lifeSpots.Chimneys.Add((id, fromKit.Position + (chimney.Position * fromKit.Scale.X).Rotated(Vector3.Up, fromKit.Rotation.Y)));
+				if (kitName.StartsWith("crystal_"))
+				{
+					var b = BoxOf(fromKit, holder.Position, []);
+					_lifeSpots.Glints.Add((id, new Vector3(b.GetCenter().X, b.Position.Y + b.Size.Y * 0.7f, b.GetCenter().Z), MathF.Max(0.4f, b.Size.Y * 0.45f)));
+				}
 				if ((kitName.StartsWith("mushroom_house_") || kitName.StartsWith("beach_hut") || kitName is "lighthouse" or "cottage") && Kits.Part(id, kitName + "_window") is { } win)
 				{
 					win.Transform = fromKit.Transform;
@@ -410,6 +458,29 @@ public partial class Galaxy : Node3D
 		}, (0.12f, 0.26f), [p.Glow, p.Accent, "#fff4dc"], Motes.Motion.Fall, 1.4f, 7, 0.8f, Seed: dustSeed)));
 		Ambience(id, group, p);
 		_worlds.Add(w);
+	}
+
+	void BuildMystery()
+	{
+		_mystery = new Node3D { Name = "Mystery", Position = MysteryAt.wide };
+		AddChild(_mystery);
+		var stone = Shaded("mystery");
+		var castle = Place("castle", stone, Vector3.Zero, MysteryScale);
+		_mystery.AddChild(castle);
+		_mysteryOutline = Corners(BoxOf(castle, MysteryAt.wide, []));
+		var vm = Shaded("vortex");
+		vm.RenderPriority = 4;
+		_vortex = new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(70, 70) }, MaterialOverride = vm, Position = new Vector3(0, 2, -11), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+		_mystery.AddChild(_vortex);
+	}
+
+	/** Moves the mystery (and its outline) to the edge with room for it: left on a wide window, far right on a tall one. */
+	void PlaceMystery(bool tall)
+	{
+		var to = tall ? MysteryAt.tall : MysteryAt.wide;
+		var by = to - _mystery.Position;
+		for (var i = 0; i < _mysteryOutline.Length; i++) _mysteryOutline[i] += by;
+		_mystery.Position = to;
 	}
 
 	/** What floats round each world. */
@@ -495,6 +566,32 @@ public partial class Galaxy : Node3D
 		return new MeshInstance3D { Mesh = Shapes.Tube(pts, 48, radius, 6), MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 	}
 
+	/** Shafts of sun slanting down through the gaps in the clouds, from high over the open sky between the worlds. */
+	void Shafts(int n)
+	{
+		var down = -new Vector3(-40, 60, 30).Normalized();
+		long seed = 61;
+		float Rnd() => (seed = seed * 16807 % 2147483647) / 2147483647f;
+		var middle = new Vector3(-3, 0, -6);
+		var tops = new List<(Vector3 at, float width)>();
+		for (var tries = 0; tops.Count < n && tries < 300; tries++)
+		{
+			float a = Rnd() * MathF.PI * 2, d = 10 + Rnd() * 70;
+			var at = new Vector3(middle.X + MathF.Cos(a) * d, 34 + Rnd() * 12, middle.Z + MathF.Sin(a) * d);
+			// Its foot (where it meets the cloud sea) clear of every world's middle.
+			var foot = at + down * 60;
+			if (_worlds.Any(w => new Vector2(w.Centre.X - foot.X, w.Centre.Z - foot.Z).Length() < 12)) continue;
+			if (tops.Any(o => o.at.DistanceTo(at) < 18)) continue;
+			tops.Add((at, 3 + Rnd() * 3.5f));
+		}
+		var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new QuadMesh { Size = Vector2.One, SubdivideDepth = 5 }, InstanceCount = tops.Count };
+		for (var i = 0; i < tops.Count; i++) mm.SetInstanceTransform(i, new Transform3D(new Basis(new Vector3(tops[i].width, 0, 0), Vector3.Zero, Vector3.Zero), tops[i].at));
+		_shaftLook = Shaded("shaft");
+		_shaftLook.SetShaderParameter("down", down);
+		_shaftLook.RenderPriority = 6;
+		AddChild(new MultiMeshInstance3D { Name = "Shafts", Multimesh = mm, MaterialOverride = _shaftLook, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(new Vector3(-1e4f, -1e4f, -1e4f), new Vector3(2e4f, 2e4f, 2e4f)) });
+	}
+
 	/** The clouds: round the islands' feet, under each world, a cloud sea (Galaxy/Clouds.cs). */
 	async void LayClouds()
 	{
@@ -502,6 +599,9 @@ public partial class Galaxy : Node3D
 		var mystery = (wide: new Vector3(-98, -38, -50), tall: new Vector3(36, -8, -104));
 		var eye = (wide: new Vector3(38, 46, 110), tall: new Vector3(26, 51, 75));
 		var beds = _worlds.Select(w => new Clouds.WorldBed(w.Centre, w.Rocks, w.Id == "cloud" ? 2 : 1)).ToList();
+		// The neighbours rise out of the clouds too.
+		if (_neighbours.Count > 0)
+			beds.Add(new Clouds.WorldBed(Vector3.Zero, _neighbours.Select(b => new Clouds.Isle(b.GetCenter().X, b.GetCenter().Z, MathF.Max(b.Size.X, b.Size.Z) / 2, b.Position.Y + b.Size.Y * 0.45f, b.Position.Y)).ToList()));
 		var low = Settings.Current.Graphics.Preset == "low";
 		var billows = Clouds.Lay(beds, _sprays, new Vector3(-3, 0, -16), [new(eye.wide, mystery.wide, 30), new(eye.tall, mystery.tall, 30)], low);
 		var atlas = await Billows.Atlas(this);
@@ -511,8 +611,29 @@ public partial class Galaxy : Node3D
 		m.SetShaderParameter("far_k", new Vector3(120, 300, 0.5f));
 		m.SetShaderParameter("near_k", new Vector2(4, 16));
 		m.SetShaderParameter("lift", 0f);
+		// The galaxy's cloud sea is crisp cumulus in its own sunset colours, soft where it meets an island.
+		m.SetShaderParameter("feather", 0f);
+		m.SetShaderParameter("own_look", true);
+		m.SetShaderParameter("soft", true);
+		_cloudLook = m;
+		DriftDay(_clock);
 		AddChild(_clouds);
 		_clouds.Reset(billows);
+		// Wisps of mist streaming past the camera as it flies.
+		var n = low ? 6 : 12;
+		long seed = 91;
+		float Rnd() => (seed = seed * 16807 % 2147483647) / 2147483647f;
+		var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new QuadMesh { Size = Vector2.One }, InstanceCount = n };
+		for (var i = 0; i < n; i++)
+		{
+			float x = Rnd() * 46, y = Rnd() * 23, z = Rnd() * 46, tile = MathF.Floor(Rnd() * 32);
+			mm.SetInstanceTransform(i, new Transform3D(new Basis(new Vector3(tile, 0, 0), Vector3.Zero, Vector3.Zero), new Vector3(x, y, z)));
+		}
+		_wispLook = Shaded("wisp");
+		_wispLook.SetShaderParameter("shapes", atlas);
+		_wispLook.RenderPriority = 6;
+		_wisps = new MultiMeshInstance3D { Name = "Wisps", Multimesh = mm, MaterialOverride = _wispLook, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(new Vector3(-1e4f, -1e4f, -1e4f), new Vector3(2e4f, 2e4f, 2e4f)) };
+		AddChild(_wisps);
 	}
 
 	// ─── HUD ───
@@ -529,19 +650,39 @@ public partial class Galaxy : Node3D
 		beam.OffsetTop = -18;
 		beam.OffsetBottom = 44;
 		_ui.AddChild(beam);
-		var sign = UiKit.Panel(UiKit.Sign(26, 8));
-		sign.Position = new Vector2(28, 52);
-		var title = UiKit.Text(Words.T("galaxy.title"), 28, UiKit.InkStrong, "title", 600);
+		var signBox = UiKit.Sign(24, 12);
+		(signBox.ContentMarginTop, signBox.ContentMarginRight) = (20, 26);
+		var sign = UiKit.Panel(signBox);
+		sign.Position = new Vector2(64, 40);
+		var title = UiKit.Text(Words.T("galaxy.title"), 32, UiKit.InkStrong, "title", 600);
 		sign.AddChild(title);
 		_ui.AddChild(sign);
 		_sign = sign;
-		var perch = UiKit.Panel(UiKit.Shelf(20, 8));
+		// Flowers tucked under its corner, a sprig over the other (sprites, so the panel leaves them be).
+		var bloom = new Sprite2D { Texture = UiKit.Sprite("bloom", 0.5f), ZIndex = 1 };
+		bloom.Scale = Vector2.One * (96f / bloom.Texture.GetWidth());
+		var sprig = new Sprite2D { Texture = UiKit.Sprite("sprig", 0.5f), ZIndex = 1, RotationDegrees = -16 };
+		sprig.Scale = Vector2.One * (56f / sprig.Texture.GetWidth());
+		sign.AddChild(bloom);
+		sign.AddChild(sprig);
+		void Tuck()
+		{
+			bloom.Position = new Vector2((Narrow ? -36 : -58) + 48, sign.Size.Y + 52 - 96 / 1.42f / 2);
+			sprig.Position = new Vector2(sign.Size.X + 42 - 28, 4 + 56 / 1.6f / 2);
+		}
+		sign.Resized += Tuck;
+		Tuck();
+		_bloom = bloom;
+		// The log runs on 44 px past the discs at each end, and the ropes are tied round those bare ends.
+		var perchBox = UiKit.Shelf(44, 8);
+		(perchBox.ContentMarginTop, perchBox.ContentMarginBottom) = (6, 14);
+		var perch = UiKit.Panel(perchBox);
 		perch.SetAnchorsPreset(Control.LayoutPreset.TopRight);
 		perch.GrowHorizontal = Control.GrowDirection.Begin;
-		perch.OffsetRight = -40;
-		perch.OffsetTop = 50;
+		perch.OffsetRight = -64;
+		perch.OffsetTop = 110;
 		var row = new HBoxContainer();
-		row.AddThemeConstantOverride("separation", 4);
+		row.AddThemeConstantOverride("separation", 8);
 		perch.AddChild(row);
 		var set = UiKit.Disc("cream", "gear", 76);
 		set.TooltipText = Words.T("galaxy.settings");
@@ -555,8 +696,14 @@ public partial class Galaxy : Node3D
 		row.AddChild(set);
 		row.AddChild(all);
 		row.AddChild(home);
+		_discs = [set, all, home];
 		_ui.AddChild(perch);
 		_perch = perch;
+		// The sign and the perch hang from the beam on ropes; two lanterns hang from it too.
+		Hang.On(sign, beam, "38,-38", "18", 18, 0.35f);
+		Hang.On(perch, beam, "27,-27", "50%", 78, 0.3f, endKnot: true);
+		_lantern = Hang.Lantern(_ui, beam, 16, 22, 44);
+		Hang.Lantern(_ui, beam, -12, 128, 42);
 		var labels = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
 		labels.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		_ui.AddChild(labels);
@@ -592,6 +739,15 @@ public partial class Galaxy : Node3D
 			var tied = w;
 			_tags.Add(tag, below => tied.Group.Position + tied.Isles[0].g.Position + tied.HomeAt + new Vector3(0, (below ? -2.2f : 0.3f) * tied.HomeSize, 0));
 		}
+		_mysteryTag = UiKit.Panel(UiKit.Pill("lilac", 44, 18, 4));
+		var q = UiKit.Text("???", 20, new Color("#ffffff"), "title", 600);
+		q.AddThemeColorOverride("font_shadow_color", new Color(40 / 255f, 20 / 255f, 60 / 255f, 0.6f));
+		q.AddThemeConstantOverride("shadow_offset_y", 1);
+		q.HorizontalAlignment = HorizontalAlignment.Center;
+		_mysteryTag.AddChild(q);
+		_mysteryTag.TooltipText = Words.T("galaxy.mystery");
+		_mysteryTag.MouseFilter = Control.MouseFilterEnum.Stop;
+		_tags.Add(_mysteryTag, below => new Vector3(_mystery.Position.X, _mysteryOutline.Select(p => p.Y).Aggregate(below ? float.MaxValue : float.MinValue, (a, y) => below ? MathF.Min(a, y) : MathF.Max(a, y)), _mystery.Position.Z));
 		_card = UiKit.Panel(UiKit.Nine("panel", new(92, 92), new(36, 36), new(16, 12)));
 		_card.Visible = false;
 		_card.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -640,6 +796,33 @@ public partial class Galaxy : Node3D
 		v.AddChild(go);
 	}
 
+	/** A narrow window (an upright tablet): smaller discs, the sign further left, the left lantern small at the edge. */
+	bool Narrow => GetViewport().GetVisibleRect().Size.X <= 960;
+
+	/** The window changed (a tablet turned): the HUD fits again, and the view frames anew. */
+	void Resized()
+	{
+		FitHud();
+		_tags.Measure();
+		FrameHome();
+	}
+
+	public override void _ExitTree() => GetViewport().SizeChanged -= Resized;
+
+	void FitHud()
+	{
+		var kd = Narrow ? 64f : 76f;
+		foreach (var d in _discs) d.CustomMinimumSize = new Vector2(kd, kd);
+		_perch.OffsetRight = Narrow ? -68 : -64;
+		_perch.ResetSize();
+		_sign.Position = new Vector2(Narrow ? 40 : 64, _sign.Position.Y);
+		if (_lantern != null)
+		{
+			Hang.Slide(_lantern, Narrow ? 4 : 16);
+		}
+		_sign.EmitSignal(Control.SignalName.Resized);
+	}
+
 	/** Every island's box on screen, and whose it is (the tags keep off them). */
 	List<Tags.Isle> IsleBoxes()
 	{
@@ -661,6 +844,21 @@ public partial class Galaxy : Node3D
 				}
 				if (seen) o.Add(new Tags.Isle(new Rect2(l, t, r - l, b - t), w.Tag));
 			}
+		foreach (var (pts, owner) in _neighbours.Select(b => (Corners(b), (Control?)null)).Append((_mysteryOutline, _mysteryTag)))
+		{
+			float l = float.MaxValue, t = float.MaxValue, r = float.MinValue, b = float.MinValue;
+			var seen = true;
+			foreach (var p in pts)
+			{
+				if (_camera.IsPositionBehind(p)) seen = false;
+				var sp = _camera.UnprojectPosition(p);
+				l = MathF.Min(l, sp.X);
+				t = MathF.Min(t, sp.Y);
+				r = MathF.Max(r, sp.X);
+				b = MathF.Max(b, sp.Y);
+			}
+			if (seen) o.Add(new Tags.Isle(new Rect2(l, t, r - l, b - t), owner));
+		}
 		return o;
 	}
 
@@ -778,7 +976,10 @@ public partial class Galaxy : Node3D
 	void FrameHome()
 	{
 		Lens();
-		var (dist, focus) = FrameShot(SlantYaw, _home.pitch, _home.dist, new Vector3(5, 0, 3), _worlds.SelectMany(w => w.Outline).ToList(), 0.05f);
+		var size = GetViewport().GetVisibleRect().Size;
+		PlaceMystery(size.X / size.Y < 1);
+		var solids = _worlds.SelectMany(w => w.Outline).Append(_mysteryOutline).Concat(_neighbours.Select(Corners)).ToList();
+		var (dist, focus) = FrameShot(SlantYaw, _home.pitch, _home.dist, new Vector3(5, 0, 3), solids, 0.05f);
 		_home = (_home.pitch, dist, focus);
 		if (_focused != null) FlyTo(_focused);
 		else if (!_moved)
@@ -885,7 +1086,8 @@ public partial class Galaxy : Node3D
 				}
 				else
 				{
-					if (_drag && _dragMoved < 6) Click(b.Position);
+					// (A finger wobbles more than a mouse: touches pretend to be the mouse, as emulation.)
+					if (_drag && _dragMoved < (b.Device == InputEvent.DeviceIdEmulation ? 12 : 6)) Click(b.Position);
 					_drag = false;
 				}
 				break;
@@ -919,6 +1121,8 @@ public partial class Galaxy : Node3D
 				var k1 = (now - other).Length();
 				if (k0 > 1 && k1 > 1) _gDist = Math.Clamp(_gDist * k0 / k1, 16, MathF.Max(170, _home.dist * 1.5f));
 				_gYaw += Mathf.AngleDifference((before - other).Angle(), (now - other).Angle()) * rot;
+				// Both sliding up or down tilts (each finger moves the middle half as far).
+				_gPitch = Math.Clamp(_gPitch + (now.Y - before.Y) / 2 * 0.003f, 0.08f, 1.2f);
 				_touches[sd.Index] = now;
 				_drag = false;
 				_moved = true;
@@ -936,6 +1140,11 @@ public partial class Galaxy : Node3D
 	{
 		var dt = MathF.Min((float)delta, 0.1f);
 		var still = Settings.Current.Access.ReduceMotion;
+		if (_loading != null && ++_drawn > 3)
+		{
+			_loading.Close();
+			_loading = null;
+		}
 		if (!still) _clock += dt;
 		RenderingServer.GlobalShaderParameterSet("life_clock", _clock);
 		if (!_framed)
@@ -958,6 +1167,17 @@ public partial class Galaxy : Node3D
 		_focus = _focus.Lerp(_gFocus, k);
 		_camera.GlobalTransform = OrbitAt(_yaw, _pitch, _dist, _focus);
 		_clouds?.Step(_camera, _sun.GlobalPosition, _clock);
+		// How much the camera is flying: the wisps rush by only then (none for reduced motion).
+		var eye = _camera.GlobalPosition;
+		var v = dt > 0 ? eye.DistanceTo(_lastEye) / dt : 0;
+		_lastEye = eye;
+		_flight += ((still ? 0 : Math.Clamp((v - 6) / 40, 0, 1)) - _flight) * (1 - MathF.Exp(-dt * 4));
+		if (_wisps != null)
+		{
+			_wispLook!.SetShaderParameter(Flight, _flight);
+			// (Drawn on the first frames too, so their shader compiles with everything else.)
+			_wisps.Visible = ++_wispFrames < 4 || _flight > 0.01f;
+		}
 		DriftDay(_clock);
 		for (var i = 0; i < _worlds.Count; i++)
 		{
@@ -967,6 +1187,9 @@ public partial class Galaxy : Node3D
 				foreach (var (g, ph) in w.Isles) g.Position = new Vector3(0, MathF.Sin(_clock * BobSpeed + ph) * BobHeight, 0);
 		}
 		if (!still) foreach (var b in _spinners) b.RotateObjectLocal(Vector3.Back, dt * 0.5f);
+		_mystery.Rotation = new Vector3(0, MathF.Sin(_clock * 0.05f) * 0.2f, 0);
+		_life?.Update(_clock, still ? 0 : dt, still);
+		_vortex.LookAt(_camera.GlobalPosition, Vector3.Up, true);
 		// Waterfalls turn to face the camera (round their own upright).
 		foreach (var f in _falls)
 		{

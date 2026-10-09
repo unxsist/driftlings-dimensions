@@ -1,18 +1,27 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Driftlings.Ui;
 
 /**
- * The test build's front page, until the galaxy comes: every campaign level, world by world, each
- * with the stars the player has won on it, and a settings button. (The web build's title island
- * and galaxy come later.)
+ * The main menu (apps/game/src/v2/menu.ts): the logo standing free over the sky, and the menu as a
+ * wayfinder, a signpost on a little floating islet of its own with a plank for every way you can go
+ * (Ui/Wayfinder.cs). Side by side on a wide screen (the logo top left, the signpost right); stacked
+ * on an upright one (the logo across the top, the signpost under it). Create and Community show as
+ * "soon" until they're ported. (The web's live title island behind it comes with the next pass.)
  */
 public partial class Menu : Control
 {
-	/** The worlds in campaign order, each with its felt. */
-	static readonly (string id, string felt)[] Worlds = [("meadow", "moss"), ("crystal", "lilac"), ("cloud", "sky"), ("mushroom", "pink"), ("cove", "coral")];
+	/** The logo's shape (1160 × 870). */
+	const float LogoAspect = 870f / 1160f;
+
+	Wayfinder _way = null!;
+	TextureRect _logo = null!;
+	Label _foot = null!;
+	float _t, _logoTop;
+	int _frame;
 
 	public override void _Ready()
 	{
@@ -21,84 +30,103 @@ public partial class Menu : Control
 		var grad = new TextureRect { Texture = new GradientTexture2D { Gradient = new Gradient { Colors = [new Color("#8a74c8"), new Color("#f2b48f"), new Color("#ffe2b0")], Offsets = [0, 0.65f, 1] }, FillFrom = new Vector2(0, 0), FillTo = new Vector2(0, 1) }, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore };
 		grad.SetAnchorsPreset(LayoutPreset.FullRect);
 		AddChild(grad);
-		var col = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-		col.SetAnchorsPreset(LayoutPreset.FullRect);
-		col.OffsetTop = 16;
-		col.OffsetBottom = -12;
-		col.AddThemeConstantOverride("separation", 10);
-		AddChild(col);
-		var top = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-		top.AddThemeConstantOverride("separation", 24);
-		var logo = new TextureRect { Texture = GD.Load<Texture2D>("res://ui/logo_driftlings.webp"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(320, 110) };
-		top.AddChild(logo);
-		var gear = UiKit.Disc("cream", "gear", 72);
-		gear.TooltipText = Words.T("settings.title");
-		gear.Pressed += () => SettingsBoard.Open(this, Rebuild);
-		top.AddChild(gear);
-		var map = UiKit.Disc("lilac", "planet", 72);
-		map.TooltipText = Words.T("menu.galaxy");
-		map.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn");
-		top.AddChild(map);
-		col.AddChild(top);
-
-		var board = UiKit.Panel(UiKit.Nine("panel", new(92, 92), new(36, 36), new(26, 20)));
-		board.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-		board.SizeFlagsVertical = SizeFlags.ExpandFill;
-		board.CustomMinimumSize = new Vector2(MathF.Min(1100, GetViewportRect().Size.X - 24), 0);
-		col.AddChild(board);
-		var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-		board.AddChild(scroll);
-		var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-		list.AddThemeConstantOverride("separation", 8);
-		scroll.AddChild(list);
-		var campaign = Driftlings.Levels.Campaign.CAMPAIGN3;
-		var first = true;
-		foreach (var (world, felt) in Worlds)
-		{
-			var head = UiKit.Panel(UiKit.Pill(felt, 40, 18, 2));
-			head.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-			var hl = UiKit.Text(Words.T($"world.{world}.name"), 20, new Color("#fffaf0"), "title", 600);
-			hl.AddThemeColorOverride("font_outline_color", new Color(70 / 255f, 32 / 255f, 14 / 255f, 0.55f));
-			hl.AddThemeConstantOverride("outline_size", 4);
-			head.AddChild(hl);
-			list.AddChild(head);
-			var flow = new HFlowContainer();
-			flow.AddThemeConstantOverride("h_separation", 8);
-			flow.AddThemeConstantOverride("v_separation", 8);
-			list.AddChild(flow);
-			var n = 0;
-			foreach (var file in campaign)
-			{
-				if (WorldOf(file) != world) continue;
-				n++;
-				var stars = Progress.BestOf(file)?.Stars ?? 0;
-				var name = Words.LevelName(file, Title(file));
-				var b = UiKit.PillButton($"{n}. {name}  {new string('★', stars)}{new string('☆', 3 - stars)}", first ? "gold" : "cream", null, 46, first, 17);
-				b.CustomMinimumSize = new Vector2(250, 46);
-				b.Alignment = HorizontalAlignment.Left;
-				b.FocusMode = FocusModeEnum.All;
-				b.Pressed += () => Play(file);
-				flow.AddChild(b);
-				if (first) b.CallDeferred(Control.MethodName.GrabFocus);
-				first = false;
-			}
-		}
-		var keys = UiKit.Text("Space let out / pause · 1–9 skills · F speed · R restart · N N nuke · drag orbit · right-drag pan · wheel zoom\nH path hints · F3 stats · F4 quality · F11 fullscreen · M mute · Esc back here", 14, UiKit.InkStrong, "body", 800);
-		keys.HorizontalAlignment = HorizontalAlignment.Center;
-		col.AddChild(keys);
-		var ver = UiKit.Text($"{ProjectSettings.GetSetting("application/config/version")} · Godot {Engine.GetVersionInfo()["string"]} · {RenderingServer.GetCurrentRenderingMethod()} · {RenderingServer.GetVideoAdapterName()}", 12, UiKit.Ink2, "body", 700);
-		ver.HorizontalAlignment = HorizontalAlignment.Center;
-		col.AddChild(ver);
+		_logo = new TextureRect { Texture = GD.Load<Texture2D>("res://ui/logo_driftlings.webp"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
+		AddChild(_logo);
+		_way = new Wayfinder(Items());
+		AddChild(_way);
+		var last = Progress.LastPlayed;
+		var lastName = last != null && Driftlings.Levels.Campaign.CAMPAIGN3.Contains(last) ? Words.LevelName(last, last) : "";
+		_foot = UiKit.Text(Words.T("menu.foot") + (lastName != "" ? " · " + Words.T("menu.lastPlayed", ("name", lastName)) : ""), 13, new Color(1, 0.98f, 0.94f, 0.85f), "body", 700);
+		_foot.AddThemeColorOverride("font_shadow_color", new Color(60 / 255f, 35 / 255f, 60 / 255f, 0.6f));
+		_foot.AddThemeConstantOverride("shadow_offset_y", 1);
+		AddChild(_foot);
+		Fit();
+		GetViewport().SizeChanged += Fit;
+		_way.CallDeferred(Wayfinder.MethodName.FocusFirst);
 	}
 
-	/** The menu again (after the language changes, say). */
-	void Rebuild()
+	public override void _ExitTree() => GetViewport().SizeChanged -= Fit;
+
+	/** The menu's planks, top to bottom. */
+	List<Wayfinder.Item> Items()
 	{
-		foreach (var c in GetChildren()) c.QueueFree();
-		CallDeferred(MethodName._Ready);
+		var campaign = Driftlings.Levels.Campaign.CAMPAIGN3;
+		var firstUnstarred = campaign.FirstOrDefault(n => (Progress.BestOf(n)?.Stars ?? 0) == 0) ?? campaign[0];
+		var last = Progress.LastPlayed;
+		var items = new List<Wayfinder.Item> { new("play", Words.T("menu.play"), "play", "moss", () => Play(firstUnstarred)) };
+		// Before the first level there's nothing to go back to (and Play starts it), so no plank yet.
+		if (last != null && campaign.Contains(last)) items.Add(new("continue", Words.T("menu.continue"), "head", "sky", () => Play(last)));
+		items.Add(new("galaxy", Words.T("menu.galaxy"), "planet", "lilac", () => GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn")));
+		items.Add(new("create", Words.T("menu.create"), "hammer", "butter", null, Soon: true));
+		items.Add(new("community", Words.T("menu.community"), "heads", "pink", null, Soon: true));
+		items.Add(new("settings", Words.T("menu.settings"), "gear", "teal", () => SettingsBoard.Open(this, Rebuild)));
+		items.Add(new("credits", Words.T("menu.credits"), "book", "coral", Credits));
+		return items;
 	}
 
-	static readonly System.Text.RegularExpressions.Regex WorldLine = new("world:\\s*['\"](\\w+)['\"]");
+	static bool Stacked(Vector2 size) => size.X <= 900 && size.Y > size.X;
+
+	/** The logo and the signpost fit the screen: side by side, or stacked on an upright, narrow one. */
+	void Fit()
+	{
+		var size = GetViewportRect().Size;
+		float logoW, left;
+		if (Stacked(size))
+		{
+			logoW = MathF.Min(MathF.Min(size.X * 0.86f, 460), size.Y * 0.44f);
+			_logoTop = 8;
+			left = (size.X - logoW) / 2;
+		}
+		else
+		{
+			logoW = MathF.Min(MathF.Min(size.X * 0.34f, 540), size.Y * 0.76f);
+			_logoTop = Math.Clamp(size.Y * 0.03f, 8, 40);
+			left = Math.Clamp(size.X * 0.03f, 12, 64);
+		}
+		var logoH = logoW * LogoAspect;
+		_logo.Position = new Vector2(left, _logoTop);
+		_logo.Size = new Vector2(logoW, logoH);
+		_logo.PivotOffset = _logo.Size / 2;
+		var bottom = Math.Clamp(size.Y * 0.02f, 4, 28);
+		if (Stacked(size))
+		{
+			var below = _logoTop + logoH + 12;
+			var room = new Rect2(12, below, size.X - 24, size.Y - 16 - below);
+			_way.Fit(room);
+			// Centred under the logo.
+			_way.Position = new Vector2((size.X - _way.Natural.X * _way.Scale.X) / 2, room.End.Y - _way.Natural.Y * _way.Scale.Y);
+		}
+		else
+		{
+			var right = Math.Clamp(size.X * 0.03f, 8, 64);
+			var gap = MathF.Min(64, MathF.Max(8, size.X * 0.03f));
+			var x0 = left + logoW + 16 + gap;
+			_way.Fit(new Rect2(x0, 14, size.X - right - x0, size.Y - bottom - 14));
+		}
+		_foot.Position = new Vector2(18, size.Y - 12 - 18);
+	}
+
+	public override void _Process(double delta)
+	{
+		// The logo drifts a little.
+		if (!Settings.Current.Access.ReduceMotion) _t += (float)delta;
+		var w = 0.5f - 0.5f * MathF.Cos(_t / 7 * MathF.PI);
+		_logo.Position = new Vector2(_logo.Position.X, _logoTop - 8 * w);
+		_logo.RotationDegrees = -0.6f + 1.1f * w;
+		// `--menu-shot <png>`: a picture of the menu, then quit (for the review).
+		if (!Main.Args.TryGetValue("menu-shot", out var path) || ++_frame < 20) return;
+		GetViewport().GetTexture().GetImage().SavePng(path);
+		GetTree().Quit();
+	}
+
+	void Credits()
+	{
+		var c = Card.Open(this, Words.T("credits.title"), 520);
+		c.Rich(Words.T("credits.about"));
+		c.Rich(Words.T("credits.people"));
+		c.Rich(Words.T("credits.built"));
+		c.Button(Words.T("credits.ok"), "moss", "check", () => c.Close(), true);
+	}
 
 	/** Which world a level is in (its file's `world`). */
 	public static string WorldOf(string file)
@@ -109,7 +137,7 @@ public partial class Menu : Control
 		return m.Success ? m.Groups[1].Value : "meadow";
 	}
 
-	static string Title(string file) => string.Join(' ', Array.ConvertAll(file.Split('-'), w => w.Length > 0 ? char.ToUpperInvariant(w[0]) + w[1..] : w));
+	static readonly System.Text.RegularExpressions.Regex WorldLine = new("world:\\s*['\"](\\w+)['\"]");
 
 	void Play(string file)
 	{
@@ -118,14 +146,12 @@ public partial class Menu : Control
 		GetTree().ChangeSceneToFile("res://scenes/main.tscn");
 	}
 
-	int _frame;
-
-	/** `--menu-shot <png>`: a picture of the menu, then quit (for the review). */
-	public override void _Process(double delta)
+	/** The menu again (after the language changes, say). */
+	void Rebuild()
 	{
-		if (!Main.Args.TryGetValue("menu-shot", out var path) || ++_frame < 20) return;
-		GetViewport().GetTexture().GetImage().SavePng(path);
-		GetTree().Quit();
+		GetViewport().SizeChanged -= Fit;
+		foreach (var c in GetChildren()) c.QueueFree();
+		CallDeferred(MethodName._Ready);
 	}
 
 	public override void _UnhandledInput(InputEvent e)

@@ -49,8 +49,13 @@ vec3 colour(vec3 d) {
 	return sky + (galaxy + nebula + vec3(specks)) * nebula_k;
 }
 
+#include "res://shaders/galaxy/sea.gdshaderinc"
+
 void sky() {
 	vec3 d = normalize(EYEDIR);
 	if (AT_CUBEMAP_PASS) COLOR = mix(hemi_ground, hemi_sky, d.y * 0.5 + 0.5);
-	else COLOR = colour(d);
+	else if (d.y < -1e-4 && POSITION.y > sea_level) {
+		float t = (sea_level - POSITION.y) / d.y;
+		COLOR = sea_at(POSITION.xz + d.xz * t);
+	} else COLOR = colour(d);
 }

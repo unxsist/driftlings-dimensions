@@ -89,6 +89,8 @@ public partial class Main : Node3D
 		try
 		{
 			var t0 = Time.GetTicksMsec();
+			// (The menu's Continue goes back to the last campaign level played; scripted runs leave it.)
+			if (!Ui.Settings.Scripted && Levels.Campaign.CAMPAIGN3.Contains(name)) Ui.Progress.MarkPlayed(name);
 			var card = Ui.LoadingCard.Show(this, Ui.Words.LevelName(name, Title(name)));
 			await Frame();
 			var text = LevelText(name);

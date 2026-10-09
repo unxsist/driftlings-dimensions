@@ -52,7 +52,8 @@ public partial class Backdrop : Node3D
 		(0.8f, -0.5f, 150, -22, 1.3f, 3), (0.8f, 0.42f, 175, -20, 1.35f, 2),
 	];
 
-	sealed class Kind
+	/** One kind of far isle in the kit: its meshes, size, waterfalls, and every place it's put. */
+	public sealed class Kind
 	{
 		public Mesh Solid = null!;
 		public Mesh? Window;
@@ -82,25 +83,15 @@ public partial class Backdrop : Node3D
 		return m;
 	}
 
-	public static Backdrop Build(Node parent, string world, Vector3 center, Vector3 size, float sceneHaze, float day)
+	/** A world's far-isle materials (solid, windows): its tints, how hazy, how lit the windows. */
+	public static (ShaderMaterial solid, ShaderMaterial window) Materials(string world, float sceneHaze, float day, float windowGlow)
 	{
-		var b = new Backdrop { Name = "Backdrop" };
-		parent.AddChild(b);
-		var sea = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(2200, 2200) }, Position = new Vector3(center.X, -30, center.Z), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-		var seaMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/cloud_sea.gdshader"), RenderPriority = -5 };
-		seaMat.SetShaderParameter("centre", new Vector2(center.X, center.Z));
-		sea.MaterialOverride = seaMat;
-		b.AddChild(sea);
-
-		// The cave floats no far isles.
-		if (!Pools.TryGetValue(world, out var pool)) return b;
-		var (Heroes, Small) = pool;
 		var look = Looks[world];
 		var shader = GD.Load<Shader>("res://shaders/far_isle.gdshader");
-		b._solid = new ShaderMaterial { Shader = shader };
-		b._window = new ShaderMaterial { Shader = shader };
-		b._window.SetShaderParameter("window", true);
-		foreach (var m in new[] { b._solid, b._window })
+		var solid = new ShaderMaterial { Shader = shader };
+		var window = new ShaderMaterial { Shader = shader };
+		window.SetShaderParameter("window", true);
+		foreach (var m in new[] { solid, window })
 		{
 			m.SetShaderParameter("scene_haze", sceneHaze);
 			m.SetShaderParameter("far_flat", 0.45f + 0.5f * day);
@@ -111,9 +102,13 @@ public partial class Backdrop : Node3D
 				m.SetShaderParameter(Surfaces[i], new Vector4(c.R, c.G, c.B, look.tints[i].Item2));
 			}
 		}
-		var wg = Mathf.SmoothStep(0.3f, 0.9f, day);
-		b._window.SetShaderParameter("window_glow", 1 - wg);
+		window.SetShaderParameter("window_glow", windowGlow);
+		return (solid, window);
+	}
 
+	/** The far-isle kit's kinds by name (fresh lists of places each call). */
+	public static Dictionary<string, Kind> Kinds()
+	{
 		var kinds = new Dictionary<string, Kind>();
 		var kit = Kits.Load("farisles", true);
 		foreach (var (name, node) in kit)
@@ -138,6 +133,54 @@ public partial class Backdrop : Node3D
 				if (fn.StartsWith(name + "_fall")) k.Falls.Add((f.Position, f.Scale.X));
 			kinds[name] = k;
 		}
+		return kinds;
+	}
+
+	/** Every kind's places as MultiMeshes (solid, windows) under `parent`. */
+	public static void Draw(Node parent, Dictionary<string, Kind> kinds, ShaderMaterial solid, ShaderMaterial window)
+	{
+		foreach (var (_, kind) in kinds)
+		{
+			if (kind.At.Count == 0) continue;
+			foreach (var (mesh, mat) in new[] { (kind.Solid, solid), (kind.Window, window) })
+			{
+				if (mesh == null) continue;
+				var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh };
+				Kits.Fill(mm, kind.At.Count, i => kind.At[i].t, i => kind.At[i].custom);
+				parent.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+			}
+		}
+	}
+
+	/** Waterfalls (transform, custom) as one MultiMesh under `parent`. */
+	public static void DrawFalls(Node parent, List<(Transform3D t, Color custom)> falls, float sceneHaze, float hazeMax, float day)
+	{
+		if (falls.Count == 0) return;
+		var fallMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/far_fall.gdshader"), RenderPriority = 3 };
+		fallMat.SetShaderParameter("scene_haze", sceneHaze);
+		fallMat.SetShaderParameter("haze_max", hazeMax);
+		fallMat.SetShaderParameter("far_day", day);
+		var fm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = FallMesh() };
+		Kits.Fill(fm, falls.Count, i => falls[i].t, i => falls[i].custom);
+		parent.AddChild(new MultiMeshInstance3D { Name = "Falls", Multimesh = fm, MaterialOverride = fallMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f)) });
+	}
+
+	public static Backdrop Build(Node parent, string world, Vector3 center, Vector3 size, float sceneHaze, float day)
+	{
+		var b = new Backdrop { Name = "Backdrop" };
+		parent.AddChild(b);
+		var sea = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(2200, 2200) }, Position = new Vector3(center.X, -30, center.Z), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+		var seaMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/cloud_sea.gdshader"), RenderPriority = -5 };
+		seaMat.SetShaderParameter("centre", new Vector2(center.X, center.Z));
+		sea.MaterialOverride = seaMat;
+		b.AddChild(sea);
+
+		// The cave floats no far isles.
+		if (!Pools.TryGetValue(world, out var pool)) return b;
+		var (Heroes, Small) = pool;
+		var look = Looks[world];
+		(b._solid, b._window) = Materials(world, sceneHaze, day, 1 - Mathf.SmoothStep(0.3f, 0.9f, day));
+		var kinds = Kinds();
 		var reach = MathF.Sqrt(size.X * size.X + size.Z * size.Z) / 2;
 		var ctr = new Vector3(center.X, 2, center.Z);
 		uint s1 = 91, s2 = 313;
@@ -200,27 +243,8 @@ public partial class Backdrop : Node3D
 				Place(kind, a, d, y, s, li);
 			}
 		}
-		foreach (var (_, kind) in kinds)
-		{
-			if (kind.At.Count == 0) continue;
-			foreach (var (mesh, mat) in new[] { (kind.Solid, b._solid), (kind.Window, b._window) })
-			{
-				if (mesh == null) continue;
-				var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh };
-				Kits.Fill(mm, kind.At.Count, i => kind.At[i].t, i => kind.At[i].custom);
-				b.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-			}
-		}
-		if (falls.Count > 0)
-		{
-			var fallMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/far_fall.gdshader"), RenderPriority = 3 };
-			fallMat.SetShaderParameter("scene_haze", sceneHaze);
-			fallMat.SetShaderParameter("haze_max", look.haze);
-			fallMat.SetShaderParameter("far_day", day);
-			var fm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = FallMesh() };
-			Kits.Fill(fm, falls.Count, i => falls[i].t, i => falls[i].custom);
-			b.AddChild(new MultiMeshInstance3D { Name = "Falls", Multimesh = fm, MaterialOverride = fallMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f)) });
-		}
+		Draw(b, kinds, b._solid, b._window);
+		DrawFalls(b, falls, sceneHaze, look.haze, day);
 		return b;
 	}
 }

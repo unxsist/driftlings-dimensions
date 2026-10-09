@@ -83,6 +83,8 @@ public partial class Hud : CanvasLayer
 		return h;
 	}
 
+	Control _beam = null!;
+
 	void Beam(Control root)
 	{
 		var beam = new NinePatchRect { Texture = UiKit.Sprite("beam", 62f / 190f), PatchMarginLeft = 32, PatchMarginRight = 32, MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -90,22 +92,11 @@ public partial class Hud : CanvasLayer
 		beam.OffsetTop = -18;
 		beam.OffsetBottom = 44;
 		root.AddChild(beam);
-		foreach (var (x, y, right) in new[] { (20f, 40f, false), (645f, 60f, false), (24f, 140f, true) })
-		{
-			var l = UiKit.Picture("lantern", 64);
-			l.Size = new Vector2(40, 66);
-			l.CustomMinimumSize = new Vector2(40, 66);
-			l.Texture = UiKit.Sprite("lantern", 66f / 390f);
-			if (right)
-			{
-				l.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-				l.OffsetLeft = -x - 40;
-				l.OffsetRight = -x;
-			}
-			else l.Position = new Vector2(x, y - 30);
-			l.OffsetTop = y - 30;
-			root.AddChild(l);
-		}
+		_beam = beam;
+		// Three lanterns on their own ropes from the beam.
+		Hang.Lantern(root, beam, 16, 22, 44);
+		Hang.Lantern(root, beam, 520, 46, 38);
+		Hang.Lantern(root, beam, -12, 128, 42);
 	}
 
 	void SignBoard(Control root, HudState s)
@@ -157,6 +148,21 @@ public partial class Hud : CanvasLayer
 		foot.AddChild(_out);
 		v.AddChild(foot);
 		Hover(sign);
+		// It hangs from the beam, flowers tucked under one corner and a sprig over the other.
+		Hang.On(sign, _beam, "42,-42", "20", 18, 0.35f);
+		var bloom = new Sprite2D { Texture = UiKit.Sprite("bloom", 0.5f), ZIndex = 1 };
+		bloom.Scale = Vector2.One * (96f / bloom.Texture.GetWidth());
+		var sprig = new Sprite2D { Texture = UiKit.Sprite("sprig", 0.5f), ZIndex = 1, RotationDegrees = -16 };
+		sprig.Scale = Vector2.One * (56f / sprig.Texture.GetWidth());
+		sign.AddChild(bloom);
+		sign.AddChild(sprig);
+		void Tuck()
+		{
+			bloom.Position = new Vector2(-58 + 48, sign.Size.Y + 52 - 96 / 1.42f / 2);
+			sprig.Position = new Vector2(sign.Size.X + 42 - 28, 4 + 56 / 1.6f / 2);
+		}
+		sign.Resized += Tuck;
+		Tuck();
 	}
 
 	void TopShelf(Control root)
@@ -167,6 +173,7 @@ public partial class Hud : CanvasLayer
 		shelf.OffsetRight = -75;
 		shelf.OffsetTop = 50;
 		root.AddChild(shelf);
+		Hang.On(shelf, _beam, "27,-27", "50%", 78, 0.3f, endKnot: true);
 		var row = new HBoxContainer();
 		row.AddThemeConstantOverride("separation", 4);
 		shelf.AddChild(row);

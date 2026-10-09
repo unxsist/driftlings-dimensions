@@ -109,11 +109,27 @@ public partial class CreateCapture : Node
 				// Off to play: Main takes over (its own capture saves the frame).
 				Step(600, () => Ed.Ui.Test());
 				break;
+			case "share":
+				// The level left alone kept as its clear, then shared (point it at a local server: `--api`).
+				Step(0.6f, () =>
+				{
+					if (LeftAlone() is not { } r || Ed.Compiled is not { } comp) return;
+					Ed.Record.Clear = new KeptClear { Replay = r.Replay, Saved = r.Saved, Total = r.Total, Score = r.Score, Stars = r.Stars, Ticks = r.Ticks, Key = comp.key, At = Drafts.Now };
+					_ = Shared();
+				});
+				Step(8, () => { });
+				break;
 			case "keep":
 				// Back from a test with a winning run (the level left alone wins it): the keep-the-clear card.
 				Step(0.6f, () => Ed.Ui.BackFromTest(LeftAlone()));
 				break;
 		}
+	}
+
+	async System.Threading.Tasks.Task Shared()
+	{
+		var o = await Publish.Run(Ed);
+		GD.Print($"[create] shared: ok {o.Ok}, code {o.Code}, url {o.Url}, why {o.Why}: {o.Message} {string.Join("; ", o.Problems ?? [])}");
 	}
 
 	/** The level played left alone, as a finished run. */

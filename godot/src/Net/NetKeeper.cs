@@ -25,6 +25,8 @@ public partial class NetKeeper : Node
 	public override void _Ready()
 	{
 		ProcessMode = ProcessModeEnum.Always;
+		// The island editor shares through this client.
+		Create.Publish.Publisher = new IslandPublisher();
 		GetTree().SceneChanged += () => Seen(GetTree().CurrentScene);
 		Every(FlushSeconds, Telemetry.Flush);
 		Every(FpsSeconds, SampleFps);

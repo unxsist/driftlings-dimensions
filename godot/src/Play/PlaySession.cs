@@ -141,15 +141,16 @@ public partial class PlaySession : Node
 		Sim.Push(inp);
 		_log.Add(inp);
 		// Planned while nothing runs: it takes effect now (pause and plan).
-		if (_waiting || _paused) Handle(Sim.Settle());
+		if (_waiting || _paused || Coach?.Holding == true) Handle(Sim.Settle());
 	}
 
 	public void LetOut()
 	{
-		if (!_waiting) return;
+		if (!_waiting || Coach?.MayLetOut() == false) return;
 		_waiting = false;
 		_hud.ShowHint(_now, 0);
 		_hud.HideHint();
+		Coach?.LetOut();
 	}
 
 	public void TogglePause()
@@ -187,13 +188,13 @@ public partial class PlaySession : Node
 			Audio.Sound.Me?.Sfx("uiClick");
 			// "Start levels: now" lets them out as the card closes (Settings › Gameplay).
 			if (Settings.Current.Gameplay.StartLevels == "now") LetOut();
-		});
+		}, how: () => ShowHow(_introAt?.Invoke(), null, _card), slot: (c, rows) => _introAt = Teaching.IntroDemos.Mount(c, rows, words.Fresh, Teaching.Teacher.Of(_main)));
 	}
 
 	/** Escape, or the window losing focus: pause, with a menu. */
 	public void ShowPause()
 	{
-		if (Demo || _card != null || _settingsOpen || Sim.Finished || _results != null) return;
+		if (Demo || _card != null || _settingsOpen || _howOpen || Sim.Finished || _results != null) return;
 		var was = _paused;
 		_paused = true;
 		Audio.Sound.Me?.Sfx("pause");
@@ -218,7 +219,41 @@ public partial class PlaySession : Node
 				Done(false);
 				ShowSettings();
 			},
-			galaxy: BackToLevels);
+			galaxy: BackToLevels,
+			how: () =>
+			{
+				Done(false);
+				ShowHow(null, ShowPause);
+			});
+	}
+
+	// ─── Teaching (Teach/): How it works, and the first lesson's coach ───
+	/** "How it works" is open; the intro card's demo on show (its lesson, for How it works to open at). */
+	bool _howOpen;
+	Func<string?>? _introAt;
+	/** A layer that teaches over the session (the first lesson's coach), and how fast play runs under it. */
+	public Teaching.ISessionCoach? Coach;
+	public float Pace = 1;
+	public bool Waiting => _waiting;
+	public bool Paused { get => _paused; set => _paused = value; }
+	public Skill? Selected { get => _selected; set => _selected = value; }
+	public FreeCam Cam => _cam;
+	public Aim Aim => _aim;
+	public Main Host => _main;
+
+	/** "How it works", over whatever is open (the game pauses under it); `after`: what follows its closing. */
+	public void ShowHow(string? at = null, Action? after = null, Card? under = null)
+	{
+		if (_howOpen || _settingsOpen) return;
+		var was = _paused;
+		_paused = _howOpen = true;
+		Audio.Sound.Me?.Sfx("uiClick");
+		Teaching.Library.Open(_main, Teaching.Teacher.Of(_main), at, Lesson.OfLevel(_main.World.Spec).ConvertAll(l => l.Id), () =>
+		{
+			_howOpen = false;
+			_paused = was;
+			after?.Invoke();
+		}, under);
 	}
 
 	/** The settings board, over a paused game. */
@@ -549,7 +584,7 @@ public partial class PlaySession : Node
 		var dt = (float)delta;
 		_now += dt;
 		if (_nukeArmed && _now > _nukeArmedUntil) _nukeArmed = false;
-		var stepping = !_waiting && !_paused && !Sim.Finished;
+		var stepping = !_waiting && !_paused && !Sim.Finished && Coach?.Holding != true;
 		if (stepping)
 		{
 			// Aiming at a Driftling that can take the skill in hand slows play a little (the
@@ -561,7 +596,7 @@ public partial class PlaySession : Node
 			}
 			var aiming = Settings.Current.Gameplay.AimSlowmo && _selected is { } held && _hoverDriftling >= 0 && _now - _hoverSince > 0.25f && Sim.CanAssign(_hoverDriftling, held);
 			_focus += ((aiming ? 0.7f : 1) - _focus) * MathF.Min(1, dt * 5);
-			_acc += dt * _speed * _focus;
+			_acc += dt * _speed * _focus * Pace;
 			var steps = 0;
 			while (_acc >= 1f / PathSim.TPS && steps < 12 * _speed)
 			{
@@ -611,7 +646,7 @@ public partial class PlaySession : Node
 		_markers.Update(Sim, _main.Rig.Camera, dt, _main.Driftlings.Still, _now);
 		_mech.Update(Sim, dt, _now, Ui.Settings.Current.Access.ReduceMotion, _poses);
 		var guide = _selected == Skill.Guide && Sim.Left(Skill.Guide) > 0;
-		_junctions.Update(_main.Rig.Camera, toward, guide || Sim.PostsWaiting() > 0, _hot, _now, dt);
+		_junctions.Update(_main.Rig.Camera, toward, guide || Sim.PostsWaiting() > 0, _hot ?? Coach?.HotArrow, _now, dt);
 		if (!Demo) _cam.Update(dt, _aim.TouchMode ? null : _aim.Pointer);
 
 		_state.Seconds = Sim.Tick / (float)PathSim.TPS;
@@ -624,6 +659,7 @@ public partial class PlaySession : Node
 		_state.Picked = _selected is { } picked ? SkillNames[(int)picked] : "";
 		for (var k = 0; k < _shelf.Count; k++) _state.Skills[k] = (_state.Skills[k].skill, Sim.Left(_shelf[k]));
 		_hud.Refresh(_state, _now);
+		Coach?.Frame(_now, dt);
 
 		// The title island starts again once nearly everyone's home (or it's over), a new run each time.
 		if (Demo && (Sim.Finished || Sim.Stats.Saved >= _level.Driftlings - 2))
@@ -634,6 +670,7 @@ public partial class PlaySession : Node
 		else if (Sim.Finished && !_finishedShown)
 		{
 			_finishedShown = true;
+			if (Coach?.Finish(Sim.Stats.Saved >= _level.SaveQuota) == true) return;
 			var score = Scoring.Score(_level, Sim.Stats, Sim.Tick, Sim.Skills);
 			GD.Print($"[play] finished at tick {Sim.Tick}: {Sim.Stats.Saved} home, score {score.Total}, {score.Stars} stars, hash {Sim.Hash()}");
 			_results = ResultsCard.Show(_main, score, _level, Sim.Tick);
@@ -757,12 +794,13 @@ public partial class PlaySession : Node
 		var guide = (_selected == Skill.Guide && Sim.Left(Skill.Guide) > 0) || Sim.PostsWaiting() > 0;
 		if (_junctions.Pick(_main.Rig.Camera, at, guide) is { } t)
 		{
+			if (Coach?.Allow(new(t.edge < 0 ? Teaching.TargetKind.Post : Teaching.TargetKind.Arrow, t.node, t.edge)) == false) return;
 			Send(t.edge < 0 ? new Input(Sim.Tick, InputKind.Unpost, Node: t.node) : Input.Post(Sim.Tick, t.node, t.edge));
 			return;
 		}
 		_aim.Pointer = at;
 		var i = _aim.Pick(Sim, _poses, _main.Rig.Camera, _selected, _hoverDriftling);
-		if (i < 0) return;
+		if (i < 0 || Coach?.Allow(new(Teaching.TargetKind.Driftling, Driftling: i)) == false) return;
 		if (Sim.Lem.State[i] == (byte)LState.Guide && (_selected == Skill.Guide || _selected == null))
 		{
 			Send(Input.Release(Sim.Tick, i));

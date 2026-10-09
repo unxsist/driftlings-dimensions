@@ -119,9 +119,13 @@ public partial class WorldShell : Node3D
 	/** The haze as it stands: the world's own × the level's share × the player's setting. */
 	public float Haze => 0.85f * Theme.Haze * HazeShare * _hazeSetting;
 
+	/** The time of day it was last set to. */
+	public float Tod { get; private set; }
+
 	/** The time of day (0 dusk … 1 noon): the sun's height, the sky's tones, the light. */
 	public void SetTimeOfDay(float t)
 	{
+		Tod = t;
 		var th = Theme;
 		var el = -0.06f + t * 0.9f;
 		// A night world is lit by its moon, high up from where the moon hangs, not by a sun under

@@ -18,9 +18,13 @@ public partial class Lifetime : Node
 		var a = Main.Args;
 		Ui.Settings.Scripted = a.ContainsKey("shot") || a.ContainsKey("bot") || a.ContainsKey("quality") || a.ContainsKey("bake-islands") || a.ContainsKey("check-islands") || a.ContainsKey("menu-shot");
 		if (Ui.Settings.Scripted) Ui.Settings.Current.Gameplay.Language = a.GetValueOrDefault("lang", "en");
+		// (`--still`: with reduced motion, for captures.)
+		if (Ui.Settings.Scripted && a.ContainsKey("still")) Ui.Settings.Current.Access.ReduceMotion = true;
 		// The player's language, from their settings (first guessed from the system's).
 		Ui.Words.SetLocale(Ui.Settings.Current.Gameplay.Language);
 		Ui.Settings.Changed += s => Ui.Words.SetLocale(s.Gameplay.Language);
+		// A touch screen with no mouse (a tablet; `--touch` to see its words): help says "tap" and "pinch".
+		Ui.Words.Touch = OS.HasFeature("mobile") || a.ContainsKey("touch");
 		// The interface is laid out in points, at the player's size (ui/kit.ts uiScale).
 		FitUi();
 		GetWindow().SizeChanged += FitUi;

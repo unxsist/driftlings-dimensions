@@ -30,11 +30,13 @@ public partial class Mechanics : Node3D
 	Wading? _wading;
 
 	/** `lem`: where the session draws Driftling i (made once). */
-	public static Mechanics Build(Main main, PathLevel level, Func<int, Vector3> lem)
+	public static Mechanics Build(Main main, PathLevel level, Func<int, Vector3> lem) => Build(main, main.Dirt, main.World.HeightAt, level, lem);
+
+	/** The same, under any node (a teaching demo's little world, Teach/DemoIsland.cs). */
+	public static Mechanics Build(Node parent, Dirt dirt, Func<float, float, float> ground, PathLevel level, Func<int, Vector3> lem)
 	{
-		var m = new Mechanics { Name = "Mechanics", _level = level, _dirt = main.Dirt, _lem = lem };
-		main.AddChild(m);
-		Func<float, float, float> ground = main.World.HeightAt;
+		var m = new Mechanics { Name = "Mechanics", _level = level, _dirt = dirt, _lem = lem };
+		parent.AddChild(m);
 		m._winds = Winds.Build(m, level, ground);
 		m._forest = ForestLinks.Build(m, level);
 		m._tides = Tides.Build(m, level, ground);

@@ -17,6 +17,8 @@ public sealed class Aim
 	public bool TouchMode;
 	/** On a touch screen, the junction a tap opened stays open for the next tap (-1: none). */
 	public int TouchJunction = -1;
+	/** A junction held open whatever the pointer does (the first lesson's coach; -1: none). */
+	public int HoldJunction = -1;
 	/** Where the pointer is (points). */
 	public Vector2 Pointer = new(-100, -100);
 	ulong _lastTap;
@@ -31,6 +33,8 @@ public sealed class Aim
 	 */
 	public Vector2 ArrowsToward(Junctions j, Camera3D cam)
 	{
+		// (A junction held open by the first lesson's coach: its arrows stay out whatever the pointer does.)
+		if (HoldJunction >= 0 && j.ScreenOf(cam, HoldJunction) is { } held) return held;
 		if (!TouchMode) return Pointer;
 		if (TouchJunction >= 0 && j.ScreenOf(cam, TouchJunction) is { } at) return at;
 		return new Vector2(-1e5f, -1e5f);

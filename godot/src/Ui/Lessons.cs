@@ -49,6 +49,25 @@ public sealed record Lesson(string Thing, string Id, string? Skill, string Felt,
 	/** What a level asks the player to understand, in teaching order. */
 	public static List<Lesson> OfLevel(LevelSpec spec) => Teach.ThingsOf(spec).Select(Of).ToList();
 
+	static List<string>? _order;
+
+	/** Every lesson, in the order the campaign first shows them (then any it doesn't yet): How it works' list. */
+	public static List<Lesson> All()
+	{
+		if (_order == null)
+		{
+			_order = [];
+			foreach (var name in Campaign.CAMPAIGN3)
+				foreach (var t in Teach.ThingsOf(LevelSpec.Parse(Main.LevelText(name))))
+					if (!_order.Contains(t)) _order.Add(t);
+			foreach (var t in Teach.THINGS) if (!_order.Contains(t)) _order.Add(t);
+		}
+		return _order.Select(Of).ToList();
+	}
+
+	/** Whether the player has met it yet. */
+	public bool Seen => Progress.HasSeen(Id);
+
 	static readonly Dictionary<string, Texture2D> Icons = [];
 
 	/** Let go of the icons drawn (when the game closes). */

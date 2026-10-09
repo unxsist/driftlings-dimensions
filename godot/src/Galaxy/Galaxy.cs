@@ -173,6 +173,8 @@ public partial class Galaxy : Node3D
 		if (Main.Args.GetValueOrDefault("shafts") != "0") Shafts(Settings.Current.Graphics.Preset == "low" ? 4 : 7);
 		BuildHud();
 		Lens();
+		// (`--offer`: the first lesson's offer over the map, for captures.)
+		if (Main.Args.ContainsKey("offer")) Teaching.LessonOffer.Show(this, Levels.Campaign.CAMPAIGN3[0]);
 		if (Main.Args.ContainsKey("shot")) AddChild(new Tools.Capture());
 	}
 
@@ -1017,6 +1019,8 @@ public partial class Galaxy : Node3D
 
 	void Enter(string level)
 	{
+		// (Someone new, on the way into the first level: the first lesson is offered first, Teach/LessonOffer.cs.)
+		if (Teaching.LessonOffer.Offer(this, level)) return;
 		Main.Picked = level;
 		Main.Args.Remove("level");
 		GetTree().ChangeSceneToFile("res://scenes/main.tscn");

@@ -489,6 +489,15 @@ public partial class SettingsBoard : CanvasLayer
 				ToggleRow(left, "book", T("settings.p.tips"), "gameplay.hints", T("settings.p.tipsSub"));
 				ToggleRow(left, "pause", T("settings.p.away"), "gameplay.autoPause", T("settings.p.awaySub"));
 				ToggleRow(left, "ff", T("settings.p.fast"), "gameplay.fastStart");
+				// The first lesson again (the settings as they are now are kept).
+				var lesson = UiKit.PillButton(T("settings.p.lessonGo"), "sky", null, 40, fontSize: 16);
+				lesson.Pressed += () =>
+				{
+					var tree = GetTree();
+					Close(true);
+					Teaching.Prologue.Go(tree);
+				};
+				Row(left, "book", T("settings.p.lesson"), T("settings.p.lessonSub"), lesson);
 				Head(right, "voice", T("settings.p.language"));
 				ChoiceRow(right, "voice", T("settings.p.languageRow"), "gameplay.language", Words.Locales.Select(l => (l, Words.LocaleNames[l])).ToArray());
 				Head(right, "keys", T("settings.p.keys"));

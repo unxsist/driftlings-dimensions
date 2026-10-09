@@ -46,6 +46,10 @@ public partial class Hud : CanvasLayer
 	Label _speedTag = null!, _rewindTag = null!;
 	float _hintUntil;
 	public bool Hovering { get; private set; }
+	/** The first lesson's coach speaks here: the let-out button waits for its word, and the hint keeps quiet. */
+	public bool HoldLetOut, Quiet;
+	/** Where the let-out button is (the coach points at it). */
+	public Rect2 LetOutRect => _letOut.GetGlobalRect();
 	/** The HUD's pieces, for the opening view to keep clear of. */
 	readonly List<Control> _pieces = [];
 
@@ -465,7 +469,7 @@ public partial class Hud : CanvasLayer
 				e.b.Modulate = left > 0 ? Colors.White : new Color(1, 1, 1, 0.55f);
 			}
 		Waiting = s.Waiting;
-		_letOut.Visible = s.Waiting;
+		_letOut.Visible = s.Waiting && !HoldLetOut;
 		var play = s.Waiting || s.Paused;
 		if (_shownPlay != play)
 		{
@@ -476,6 +480,6 @@ public partial class Hud : CanvasLayer
 		}
 		if (s.Speed != _shownSpeed) _speedTag.Text = $"{_shownSpeed = s.Speed}x";
 		if (s.Rewinds != _shownRewinds) _rewindTag.Text = (_shownRewinds = s.Rewinds).ToString();
-		_hintBox.Visible = s.Waiting || now < _hintUntil;
+		_hintBox.Visible = !Quiet && (s.Waiting || now < _hintUntil);
 	}
 }

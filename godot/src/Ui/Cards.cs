@@ -37,8 +37,8 @@ public static class Cards
 	/** What a level's intro card says, and the lessons it marks as seen when it closes. */
 	public sealed record IntroWords(string World, int N, string Name, int Total, int Quota, string Par, string? Hint, string? Story, List<Lesson> Fresh, List<string> Keys);
 
-	public static Card Intro(Node parent, IntroWords w, Action go, Action? how = null) =>
-		Intro(parent, w.World, w.N, w.Name, w.Total, w.Quota, w.Par, w.Hint, w.Story, w.Fresh, go, how);
+	public static Card Intro(Node parent, IntroWords w, Action go, Action? how = null, Action<Card, List<Control>>? slot = null) =>
+		Intro(parent, w.World, w.N, w.Name, w.Total, w.Quota, w.Par, w.Hint, w.Story, w.Fresh, go, how, slot);
 
 	/** At most this many "New here" lines (more point to How it works). */
 	const int MaxNew = 4;
@@ -47,8 +47,10 @@ public static class Cards
 	 * The level's intro: its world and number, the world's story the first time, the goal and par,
 	 * the hint, and what's new to the player. The Driftlings wait until it's closed (`go`).
 	 */
-	public static Card Intro(Node parent, string world, int n, string name, int total, int quota, string par, string? hint, string? story, List<Lesson> fresh, Action go, Action? how = null)
+	public static Card Intro(Node parent, string world, int n, string name, int total, int quota, string par, string? hint, string? story, List<Lesson> fresh, Action go, Action? how = null, Action<Card, List<Control>>? slot = null)
 	{
+		// (Its "New here" lines, for the live demo beside them: Teach/IntroDemos.cs.)
+		var rows = new List<Control>();
 		var c = Card.Open(parent, name, 560);
 		c.Line(Words.T("intro.sub", ("world", world), ("n", n)), 15, UiKit.Ink2);
 		if (story != null) c.Rich(story, 16, UiKit.Ink2, italic: true);
@@ -79,6 +81,7 @@ public static class Cards
 				words.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 				row.AddChild(words);
 				c.Body.AddChild(row);
+				rows.Add(row);
 			}
 			if (more > 0)
 			{
@@ -88,6 +91,7 @@ public static class Cards
 			}
 		}
 		Play.IntroBoard.Mount(c, parent);
+		slot?.Invoke(c, rows);
 		c.Button(Words.T("intro.go"), "gold", "play", go, true);
 		c.OnKey(Key.Enter, go);
 		c.OnKey(Key.Space, go);

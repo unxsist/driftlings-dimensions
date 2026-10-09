@@ -76,8 +76,9 @@ public partial class PlaySession : Node
 		s._start = s.Sim.Snapshot();
 		s._junctions = Junctions.Build(main, level);
 		main.AddChild(s._planks = new World.Planks());
-		s._links = LinkProps.Build(main, level);
 		var w = main.World;
+		s._links = LinkProps.Build(main, level, w.HeightAt, Gfx.Quality.Starting() == Gfx.Tier.Low);
+		s._posOf = main.Driftlings.PositionOf;
 		s._hints = PathHints.Build(main, level, (x, y, z) => float.IsNaN(w.HeightAt(x, z)) ? y : w.HeightAt(x, z));
 		s._markers = LinkMarkers.Build(main, level, w.HeightAt, w.EdgeAt);
 		s._mech = Mechanics.Build(main, level, s.Lem);
@@ -335,6 +336,27 @@ public partial class PlaySession : Node
 				case LiftEvent l:
 					dirt.Burst(Lem(l.Id), 20, 0.7f, new Color(0.75f, 0.9f, 1.0f));
 					break;
+				case PrismEvent pe:
+					// A prism set down: it pops in with a sparkle, and the light shifts.
+					Tools.HitchLog.Note("prism");
+					_links.Light.PrismPlaced(pe.Node);
+					break;
+				case DoorEvent de:
+					// Power streams to a crystal door from its lamp, and it sinks open (or rises shut).
+					Tools.HitchLog.Note("door");
+					_links.Light.DoorChanged(de.Edge, de.Open);
+					break;
+				case WarpEvent we:
+					Tools.HitchLog.Note("warp");
+					_links.Runes.Warped(we.Edge, Lem(we.Id));
+					break;
+				case RideEvent:
+					Tools.HitchLog.Note("ride");
+					break;
+				case SoarEvent so:
+					Tools.HitchLog.Note("soar");
+					dirt.Burst(Lem(so.Id), 14, 0.5f, new Color(0.85f, 0.95f, 1.0f));
+					break;
 			}
 		}
 		// Everything carved this step, at once (the web applies a step's brushes together).
@@ -370,6 +392,8 @@ public partial class PlaySession : Node
 
 	World.Planks _planks = null!;
 	LinkProps _links = null!;
+	/** Where Driftling i is drawn (made once: a delegate a frame is garbage). */
+	Func<int, Vector3?> _posOf = null!;
 	PathHints _hints = null!;
 	LinkMarkers _markers = null!;
 	/** The later worlds' mechanics: wind, spirit glass, bounce caps, tides (Mechanics.cs). */
@@ -467,6 +491,13 @@ public partial class PlaySession : Node
 				_heading[i] = MathF.Atan2(d.X, d.Z);
 			}
 		}
+		// Warping: sinking into the near rune, then (hidden) across, then rising from the far one. It
+		// stands at whichever end it's at rather than drifting over the gap.
+		if (st == LState.Warp)
+		{
+			var far = L.Timer[i] <= PathSim.WARP_TICKS / 2;
+			return V(E.Pts[far == (L.Dir[i] > 0) ? E.Pts.Length - 1 : 0]);
+		}
 		// Loose single file: a personal offset to one side of the line, drifting slowly as they go
 		// (eased in the world, so a walker turning round drifts across the path).
 		var walking = st is LState.Walk or LState.Guide;
@@ -546,14 +577,17 @@ public partial class PlaySession : Node
 				Planks = st == LState.Build ? L.WorkN[i] - L.Work[i] : 0,
 				Fear = Fear(i),
 				Bubble = st == LState.Arrive,
+				Prism = L.Kit[i] == (byte)Kit.Prism,
+				Tick = Sim.Tick,
 			});
 			if (st is LState.Walk or LState.Guide) feet.Add(pos);
 		}
 		AimNow();
 		_main.Driftlings.Hovered = _hoverDriftling;
+		_main.Driftlings.Eye = _main.Rig.Camera.GlobalPosition;
 		_main.Driftlings.Update(_poses, _now, dt, stepping ? _speed : 0);
 		_main.Decor.Grass?.SetTramplers(feet);
-		_links.Update(Sim, dt, _now, _main.Driftlings.Still);
+		_links.Update(Sim, dt, _now, _main.Driftlings.Still, _posOf);
 		var armed = (_selected == Skill.Guide && Sim.Left(Skill.Guide) > 0) || Sim.PostsWaiting() > 0;
 		var toward = _aim.ArrowsToward(_junctions, _main.Rig.Camera);
 		var preview = Sim.Finished || _hud.Hovering ? -1 : _hot?.node ?? _junctions.Near(_main.Rig.Camera, toward);
@@ -721,6 +755,13 @@ public partial class PlaySession : Node
 	{
 		foreach (var n in _junctions.WarmModels()) yield return n;
 		if (World.Kits.Part("bridge", "plank") is { } plank) yield return plank;
+		foreach (var n in _links.WarmModels()) yield return n;
+		// A sparkle (the glimmer draws nothing until the first one).
+		var spark = new World.GlowParticles(1);
+		spark.Pos[3] = 0.3f;
+		spark.Col[0] = spark.Col[1] = spark.Col[2] = spark.Col[3] = 1;
+		spark.Commit();
+		yield return spark;
 	}
 	public Hud Hud => _hud;
 

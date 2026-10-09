@@ -7,7 +7,8 @@ namespace Driftlings.Tools;
 /**
  * The capture director (PLAN §4.13), in its first form: waits `--frames` frames (90 unset), saves
  * the viewport to `--shot`, prints the frame time it saw and quits. `--at <s>` waits for the sim
- * to reach that second of play first (with `--speed 4` to get there sooner).
+ * to reach that second of play first (with `--speed 4` to get there sooner). `--follow <i>` keeps
+ * the camera on Driftling i.
  */
 public partial class Capture : Node
 {
@@ -70,6 +71,12 @@ public partial class Capture : Node
 	{
 		_frame++;
 		if (Main.Args.ContainsKey("bot")) Bot(GetParent<Main>());
+		// `--follow <i>`: the camera keeps Driftling i in the middle (to look at what it carries).
+		if (Main.Args.TryGetValue("follow", out var fi) && GetParent<Main>().Driftlings.PositionOf(int.Parse(fi)) is { } fp)
+		{
+			var rig = GetParent<Main>().Rig;
+			rig.Goal = rig.Target = fp + new Vector3(0, 0.6f, 0);
+		}
 		if (_frame > 5) _times.Add(delta);
 		if (!Main.Args.ContainsKey("shot") || _frame < _frames) return;
 		// `--at <seconds>`: wait for the sim to get there (play time, not frames).

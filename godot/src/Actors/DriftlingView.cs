@@ -28,6 +28,10 @@ public struct ActorPose
 	public bool Fear;
 	/** Drifting down from the portal in a bubble. */
 	public bool Bubble;
+	/** Carrying a prism to a prism spot. */
+	public bool Prism;
+	/** The sim's tick (the waiting crowd's idles turn on it). */
+	public int Tick;
 }
 
 /**
@@ -35,7 +39,9 @@ public struct ActorPose
  * from the sim, the yaw eased toward its heading, a clip per state with the walk's rate tied to
  * the stride so the feet stay planted, the tools of the work in hand (shovel, pickaxe, umbrella),
  * the kit that says what each can do (an umbrella furled on the back, a rope coil, a stack of
- * planks, a sparking fuse, a signpost held up), and the whisk-up into the home's door.
+ * planks, a sparking fuse, a signpost held up), the newer skills' gear (Gear: a kite, a prism, a
+ * raft) and the rune warp's sink-and-rise, each world's outfit (Wardrobe), and the whisk-up into
+ * the home's door.
  */
 public partial class DriftlingView : Node3D
 {
@@ -61,7 +67,21 @@ public partial class DriftlingView : Node3D
 		public MeshInstance3D Spark = null!;
 		public MeshInstance3D[] Planks = [];
 		public MeshInstance3D Bubble = null!;
+		public GearSet Gear = null!;
+		/** Its bones' attachments, by bone. */
+		public readonly Dictionary<string, Node3D> Bones = [];
 	}
+
+	/** The newer skills' gear, hung on each actor. */
+	Gear _gear = null!;
+	/** The world's outfit (null: the Meadow's go without). */
+	Wardrobe? _wardrobe;
+	string? _world;
+	/** The outfit lamps that spill real light (the first few actors). */
+	readonly List<OmniLight3D?> _lamps = [];
+	int _lampCount;
+	/** Where the camera is (a flown kite turns to face it). */
+	public Vector3? Eye;
 
 	PackedScene _scene = null!;
 	readonly List<Actor> _actors = [];
@@ -85,12 +105,20 @@ public partial class DriftlingView : Node3D
 	{
 		foreach (var p in _patterns) if (IsInstanceValid(p)) p.Free();
 		_patterns.Clear();
+		foreach (var p in _gear.Patterns) if (IsInstanceValid(p)) p.Free();
+		_gear.Patterns.Clear();
 	}
 
-	/** The view, with every Driftling the level will release built ahead (one built mid-play is a hitch). */
-	public static DriftlingView Create(Node parent, int count)
+	/**
+	 * The view, with every Driftling the level will release built ahead (one built mid-play is a
+	 * hitch), dressed for `world`; `lamps`: how many outfit lamps spill real light; `prisms`: the
+	 * level gives prisms to carry.
+	 */
+	public static DriftlingView Create(Node parent, int count, string? world = null, int lamps = 4, bool prisms = false)
 	{
-		var v = new DriftlingView { Name = "Driftlings" };
+		var v = new DriftlingView { Name = "Driftlings", _world = world, _lampCount = lamps };
+		v._gear = new Gear(prisms);
+		if (Wardrobe.Worn(world)) v._wardrobe = new Wardrobe();
 		v._scene = GD.Load<PackedScene>("res://assets/models/driftling.glb");
 		var ringMat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1, 0.92f, 0.6f, 0.85f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, NoDepthTest = false, EmissionEnabled = true, Emission = new Color(1, 0.8f, 0.4f) };
 		v._ring = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.36f, OuterRadius = 0.44f, Rings = 32, RingSegments = 6 }, MaterialOverride = ringMat, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
@@ -189,22 +217,47 @@ public partial class DriftlingView : Node3D
 			AddChild(root);
 			var actor = new Actor { Root = root, Player = player };
 			Equip(actor);
+			if (_wardrobe != null) OnActorLayer(root);
 			Play(actor, "walk", 0);
 			_actors.Add(actor);
 		}
 		return _actors[i];
 	}
 
-	/** The tools on the hand's prop bone, the kit on the back. */
+	/**
+	 * The render layer the Driftlings are drawn on, which their outfits' lamps leave out: point-blank,
+	 * a lamp would blow out its own wearer's helmet (Godot's falloff isn't capped close up, as
+	 * three's is). Their light still falls on the ground round them.
+	 */
+	public const uint ActorLayer = 1u << 1;
+
+	static void OnActorLayer(Node n)
+	{
+		if (n is GeometryInstance3D g) g.Layers = ActorLayer;
+		foreach (var c in n.GetChildren()) OnActorLayer(c);
+	}
+
+	/** The attachment that follows one of an actor's bones (made the first time it's asked for; the root without the bone). */
+	static Node3D Bone(Actor a, Skeleton3D? sk, string name)
+	{
+		if (a.Bones.TryGetValue(name, out var had)) return had;
+		Node3D at = a.Root;
+		if (sk != null && sk.FindBone(name) >= 0)
+		{
+			var bone = new BoneAttachment3D { Name = $"at_{name}", BoneName = name };
+			sk.AddChild(bone);
+			at = bone;
+		}
+		return a.Bones[name] = at;
+	}
+
+	/** The tools on the hand's prop bone, the kit on the back, the gear, the world's outfit. */
 	void Equip(Actor a)
 	{
-		Node3D hand = a.Root;
-		if (a.Root.FindChild("Skeleton3D", true, false) is Skeleton3D sk && sk.FindBone("prop") >= 0)
-		{
-			var bone = new BoneAttachment3D { BoneName = "prop" };
-			sk.AddChild(bone);
-			hand = bone;
-		}
+		var sk = a.Root.FindChild("Skeleton3D", true, false) as Skeleton3D;
+		var hand = Bone(a, sk, "prop");
+		a.Gear = _gear.Dress(a.Root, sk, Bone(a, sk, "chest"), hand);
+		if (_wardrobe != null) _lamps.Add(_wardrobe.Dress(_world, b => Bone(a, sk, b), _actors.Count < _lampCount));
 		Node3D Copy(Node3D? proto, Node3D parent)
 		{
 			var n = proto != null ? (Node3D)proto.Duplicate() : new Node3D();
@@ -320,6 +373,7 @@ public partial class DriftlingView : Node3D
 
 	public void Update(IReadOnlyList<ActorPose> poses, float now, float dt, float speedMul)
 	{
+		_wardrobe?.Update(_world, _lamps, now, Still);
 		for (var i = 0; i < poses.Count; i++)
 		{
 			var p = poses[i];
@@ -329,6 +383,7 @@ public partial class DriftlingView : Node3D
 				a.Root.Visible = false;
 				a.Bubble.Visible = false;
 				a.Shown = false;
+				a.Gear.Reach.Active = false;
 				continue;
 			}
 			if (!a.Shown) a.Yaw = p.Heading;
@@ -348,6 +403,11 @@ public partial class DriftlingView : Node3D
 				LState.Dig => "dig",
 				LState.Guide => "wave",
 				LState.Exiting => "cheer",
+				// Coral Cove: waiting for the tide (looking about, the odd yawn), bobbing back on the
+				// water with its arms up, and paddling a raft.
+				LState.Wait => (i + p.Tick / 240) % 4 == 0 ? "idle_look" : (i + p.Tick / 420) % 7 == 3 ? "idle_yawn" : "idle",
+				LState.Wash => "float",
+				LState.Paddle => "dig",
 				_ => "walk",
 			};
 			if (clip == "walk" && now < a.LandUntil) clip = "land";
@@ -359,8 +419,8 @@ public partial class DriftlingView : Node3D
 
 			var pos = p.Pos;
 			var basis = new Basis(Vector3.Up, a.Yaw);
-			// Under an umbrella: a gentle swing on the way down.
-			if (!Still && clip == "float")
+			// Under an umbrella or a kite: a gentle swing on the way.
+			if (!Still && clip == "float" && p.State != LState.Wash)
 			{
 				var sw = MathF.Sin(now * 1.7f + i * 2.1f);
 				pos += new Vector3(MathF.Cos(a.Yaw), 0, -MathF.Sin(a.Yaw)) * sw * 0.07f;
@@ -369,6 +429,12 @@ public partial class DriftlingView : Node3D
 			// At the lip of a deadly drop: a nervous side-to-side wobble.
 			a.Fear += ((p.Fear ? 1 : 0) - a.Fear) * MathF.Min(1, dt * 6);
 			if (a.Fear > 0.01f && !Still) basis *= new Basis(Vector3.Back, MathF.Sin(now * 19 + i) * 0.14f * a.Fear);
+			// On the water: bobbing on the swell (a raft rocks itself: Gear).
+			if (p.State is LState.Wash or LState.Paddle && !Still)
+			{
+				pos.Y += MathF.Sin(now * 2.4f + i * 1.3f) * (p.State == LState.Wash ? 0.05f : 0.025f);
+				if (p.State == LState.Wash) basis *= new Basis(Vector3.Back, MathF.Sin(now * 1.9f + i) * 0.18f);
+			}
 			// Off a fall: a quick squash on landing, and back.
 			var squash = 1f;
 			var since = now - a.LandAt;
@@ -381,7 +447,7 @@ public partial class DriftlingView : Node3D
 			// The tools of the work in hand, and the kit that says what it can do.
 			a.Shovel.Visible = p.State == LState.Dig;
 			a.Pickaxe.Visible = p.State == LState.Bash;
-			a.Umbrella.Visible = clip == "float" && p.State != LState.Soar;
+			a.Umbrella.Visible = clip == "float" && p.State is not (LState.Soar or LState.Wash);
 			a.UmbrellaBack.Visible = floater && !a.Umbrella.Visible;
 			a.Rope.Visible = (p.Flags & PathSim.FLAG_CLIMBER) != 0;
 			a.Lantern.Visible = (p.Flags & PathSim.FLAG_LANTERN) != 0;
@@ -404,8 +470,18 @@ public partial class DriftlingView : Node3D
 				a.Bubble.Scale = new Vector3(wob, 2 - wob, wob);
 			}
 
+			// The newer skills' gear; a warp shrinks it into the rune, spinning, and grows it out of the far one.
+			var target = _gear.Show(a.Gear, p, now, i, Still, out var spin);
+			if (spin != 0) basis *= new Basis(Vector3.Up, spin);
+			if (p.State == LState.Soar)
+			{
+				var r = a.Gear.Reach;
+				r.Eye = Eye;
+				r.Now = now;
+				r.Index = i;
+				r.Still = Still;
+			}
 			// Home: whisked up in a spiral into the door, shrinking as it goes.
-			var target = 1f;
 			if (p.State == LState.Exiting && ExitHub is { } hub)
 			{
 				a.ExitFrom ??= p.Pos;

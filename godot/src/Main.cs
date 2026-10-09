@@ -15,7 +15,8 @@ namespace Driftlings;
  *   --warm 0            skip the warm-up (captures); --alloc-check, --hitch-ms <ms>: the hitch log
  *   --solve             play the level's own solution; --bot plays it through the pointer
  *   --speed <1|2|4>     start at this speed
- *   --shot <png>        capture: save a frame and quit (--frames N, --at <seconds of play>)
+ *   --shot <png>        capture: save a frame and quit (--frames N, --at <seconds of play>,
+ *                       --follow <i> keeps the camera on Driftling i)
  *   --galaxy            start at the galaxy (--world <id> flies to a world)
  */
 public partial class Main : Node3D
@@ -169,7 +170,8 @@ public partial class Main : Node3D
 			// The island's creatures and drifting things, and swifts circling high over open-sky worlds.
 			if (!Args.ContainsKey("nocritters")) global::Driftlings.World.Critters.Critters.Build(this, World, theme, Decor.Features, Decor.FlowerSpots, homes, steads, Rig.Camera);
 			global::Driftlings.World.Critters.Swifts.Build(this, new Vector3(World.Size.X / 2, 12, World.Size.Z / 2), theme.Swifts);
-			Driftlings = Actors.DriftlingView.Create(this, World.Level.Driftlings);
+			// Dressed for their world; the first four outfit lamps spill light (none on the low tier).
+			Driftlings = Actors.DriftlingView.Create(this, World.Level.Driftlings, World.Spec.World, Gfx.Quality.Starting() == Gfx.Tier.Low ? 0 : 4, World.Level.Skills.Has(Sim.Skill.Prism));
 			Session = Play.PlaySession.Attach(this, World.Level, World.Spec.Name, World.Spec.Hint ?? "");
 			Session.ProcessMode = ProcessModeEnum.Disabled;
 			// Everything that can turn up in play, drawn once under the card.

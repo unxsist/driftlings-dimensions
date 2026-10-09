@@ -8,7 +8,7 @@ namespace Driftlings.Play;
 
 /**
  * What the links look like before (and after) anyone uses them, so a level reads at a glance
- * (apps/game/src/v2/path/linkProps.ts, the Meadow's share):
+ * (apps/game/src/v2/path/linkProps.ts):
  *   lifts: a column of light (faint for a wisp's, strong for a float-stone's, with its rune
  *     stone floating over a pedestal), motes drifting up it;
  *   climbs: two ropes with rungs and vines down the cliff face;
@@ -17,7 +17,10 @@ namespace Driftlings.Play;
  *   crumbling paths: a rickety plank bridge with a felt knot on its post for each crossing left;
  *     the planks loosen as it's used and tumble into the gap when it goes;
  *   gates: a garden gate that swings open while its switch stone (glowing) is held;
- *   treasures: a golden acorn turning over the path until someone takes it.
+ *   mine carts: rails along the ride; each rider gets a cart under it;
+ *   treasures: a golden acorn turning over the path until someone takes it;
+ * and, in their own modules, light and crystal doors (LightProps, LightBeams), teleport runes
+ * (Runes), with the sparkles they share and the clock their shimmer runs on (Glimmer).
  */
 public partial class LinkProps : Node3D
 {
@@ -82,10 +85,24 @@ public partial class LinkProps : Node3D
 		return new Basis(x, y, x.Cross(y));
 	}
 
-	public static LinkProps Build(Node parent, PathLevel level)
+	/** Sparkles, and the clock the mechanics' shimmer runs on. */
+	public Glimmer Glimmer { get; private set; } = null!;
+	/** Light, prisms and crystal doors (Crystal Caverns). */
+	public LightProps Light { get; private set; } = null!;
+	/** Teleport runes. */
+	public Runes Runes { get; private set; } = null!;
+	/** Mine carts: one under each rider, made ahead (one made mid-play is a hitch). */
+	readonly List<Node3D> _carts = [];
+
+	/** `ground`: the island's height under (x, z), NaN off it; `low`: the low graphics tier. */
+	public static LinkProps Build(Node parent, PathLevel level, Func<float, float, float> ground, bool low)
 	{
 		var lp = new LinkProps { Name = "LinkProps", _level = level };
 		parent.AddChild(lp);
+		lp.AddChild(lp.Glimmer = new Glimmer());
+		lp.Light = LightProps.Build(lp, level, lp.Glimmer, ground, low);
+		lp.Runes = Runes.Build(lp, level, lp.Glimmer, ground);
+		var carts = false;
 		var wood = lp.Flat("#6e4b31", 0.9f);
 		var rope = lp.Flat("#c9b38a", 1);
 		var vine = lp.Flat("#4f7d3a", 0.9f);
@@ -140,6 +157,10 @@ public partial class LinkProps : Node3D
 				case EdgeKind.Gate:
 					lp.GardenGate(e, E, dir, side, wood);
 					break;
+				case EdgeKind.Cart:
+					lp.Rails(E, wood);
+					carts = true;
+					break;
 				case EdgeKind.Bridge:
 				{
 					// Posts on each bank and a sagging rope: a bridge could go here.
@@ -154,6 +175,8 @@ public partial class LinkProps : Node3D
 			}
 		}
 		lp.Treasures(level, wood);
+		if (carts)
+			for (var k = 0; k < 4; k++) lp._carts.Add(lp.MakeCart());
 		if (lp._columns.Count > 0)
 		{
 			lp._motes = new GlowParticles(lp._columns.Count * 40);
@@ -162,6 +185,65 @@ public partial class LinkProps : Node3D
 			lp.AddChild(lp._motes);
 		}
 		return lp;
+	}
+
+	/** A mine cart's ride: iron rails on wooden sleepers along it (the sleepers one draw). */
+	void Rails(PathEdge E, Material wood)
+	{
+		var pts = new List<Vector3>();
+		foreach (var p in E.Pts) pts.Add(V(p));
+		var iron = Flat("#7c7f86", 0.5f, 0.6f);
+		foreach (var off in new[] { -0.34f, 0.34f })
+		{
+			var rail = new List<Vector3>();
+			for (var k = 0; k < pts.Count; k++)
+			{
+				Vector3 q = pts[Math.Min(pts.Count - 1, k + 1)], r = pts[Math.Max(0, k - 1)];
+				var d = new Vector3(q.X - r.X, 0, q.Z - r.Z).Normalized();
+				rail.Add(pts[k] + new Vector3(-d.Z, 0, d.X) * off + new Vector3(0, 0.08f, 0));
+			}
+			Add(Shapes.Tube(rail, Math.Max(8, pts.Count * 2), 0.04f, 5), iron, Vector3.Zero);
+		}
+		var len = E.Length / Q;
+		var at = new List<Transform3D>();
+		for (var d = 0.3f; d < len; d += 0.6f)
+		{
+			Vector3 p = V(PathSim.EdgePoint(E, (int)(d * Q))), q = V(PathSim.EdgePoint(E, (int)(MathF.Min(len, d + 0.2f) * Q)));
+			at.Add(new Transform3D(new Basis(Vector3.Up, MathF.Atan2(q.X - p.X, q.Z - p.Z) + MathF.PI / 2), p + new Vector3(0, 0.03f, 0)));
+		}
+		var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new BoxMesh { Size = new Vector3(1.0f, 0.07f, 0.18f) } };
+		Kits.Fill(mm, at.Count, i => at[i]);
+		AddChild(new MultiMeshInstance3D { Name = "Sleepers", Multimesh = mm, MaterialOverride = wood });
+	}
+
+	/** A mine cart (the crystal kit's), hidden until someone rides it. */
+	Node3D MakeCart()
+	{
+		var g = new Node3D { Name = "Cart", Visible = false };
+		if (Kits.Part("crystal", "mine_cart") is { } kit)
+		{
+			kit.Rotation = new Vector3(0, MathF.PI / 2, 0);
+			g.AddChild(kit);
+		}
+		else
+		{
+			// Without the kit: a plain box on four wheels.
+			g.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.8f, 0.5f, 1.1f) }, MaterialOverride = Flat("#8a5a36"), Position = new Vector3(0, 0.4f, 0) });
+			g.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.86f, 0.08f, 1.16f) }, MaterialOverride = Flat("#6d7078", 0.5f, 0.6f), Position = new Vector3(0, 0.66f, 0) });
+			var wheel = Shapes.Cylinder(0.16f, 0.16f, 0.08f, 10);
+			foreach (var x in new[] { -0.42f, 0.42f })
+				foreach (var z in new[] { -0.35f, 0.35f })
+					g.AddChild(new MeshInstance3D { Mesh = wheel, MaterialOverride = Flat("#4b4d52", 0.5f, 0.7f), Position = new Vector3(x, 0.16f, z), Rotation = new Vector3(0, 0, MathF.PI / 2) });
+		}
+		AddChild(g);
+		return g;
+	}
+
+	/** What can appear in play: a cart and a prism, for the warm-up (copies, shown). */
+	public IEnumerable<Node3D> WarmModels()
+	{
+		if (_carts.Count > 0 && Kits.Part("crystal", "mine_cart") is { } cart) yield return cart;
+		foreach (var n in Light.WarmModels()) yield return n;
 	}
 
 	/** A rope hanging between two posts' tops: `up` above each end, sagging `sag` in the middle. */
@@ -287,9 +369,35 @@ public partial class LinkProps : Node3D
 
 	static readonly StringName Strength = "strength";
 
-	/** Each frame, from the sim: columns lit, bridges crumbling, gates swinging, treasures taken. */
-	public void Update(PathSim sim, float dt, float t, bool still)
+	/** Carts: one under each rider, facing along the rails. */
+	void Carts(PathSim sim, Func<int, Vector3?> posOf)
 	{
+		var n = 0;
+		var L = sim.Lem;
+		for (var i = 0; i < sim.Stats.Spawned; i++)
+		{
+			if (L.State[i] != (byte)LState.Ride || posOf(i) is not { } p) continue;
+			if (n >= _carts.Count) _carts.Add(MakeCart());
+			var c = _carts[n++];
+			var ahead = V(PathSim.EdgePoint(_level.Edges[L.Edge[i]], L.S[i] + L.Dir[i] * 300));
+			c.Visible = true;
+			c.Position = p - new Vector3(0, 0.05f, 0);
+			c.Rotation = new Vector3(0, MathF.Atan2(ahead.X - p.X, ahead.Z - p.Z), 0);
+		}
+		for (var k = n; k < _carts.Count; k++) _carts[k].Visible = false;
+	}
+
+	/**
+	 * Each frame, from the sim: the light and what it powers, runes, columns lit, bridges crumbling,
+	 * gates swinging, treasures taken, a cart under each rider (`posOf`: where Driftling i is drawn).
+	 */
+	public void Update(PathSim sim, float dt, float t, bool still, Func<int, Vector3?> posOf)
+	{
+		Glimmer.Still = still;
+		Glimmer.Update(dt);
+		Light.Update(dt, sim, still);
+		Runes.Update(dt, sim, still, Light);
+		if (_carts.Count > 0) Carts(sim, posOf);
 		foreach (var c in _columns)
 		{
 			if (c.Power is not { } power) continue;

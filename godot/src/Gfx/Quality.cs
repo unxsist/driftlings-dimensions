@@ -37,6 +37,16 @@ public static class Quality
 
 	static readonly StringName Wind = "wind";
 
+	/** A capture or a script (`--shot`, `--bot`, `--quality`): its tier is fixed, never stepped down. */
+	public static bool Scripted => (Main.Args.ContainsKey("shot") || Main.Args.ContainsKey("bot") || Main.Args.ContainsKey("quality")) && !Main.Args.ContainsKey("auto-quality");
+
+	/**
+	 * The tier a level starts on: `--quality <tier>`, else the settings' preset (scripts play on the
+	 * defaults: high). What's made once for a level, like particle counts, is made for it.
+	 */
+	public static Tier Starting() =>
+		Main.Args.TryGetValue("quality", out var qs) && Enum.TryParse<Tier>(qs, true, out var qt) ? qt : TierOf(Settings.Current.Graphics.Preset);
+
 	/** Put the graphics settings into effect on a level in play. */
 	public static void Apply(Main main, Settings.GraphicsSet g)
 	{

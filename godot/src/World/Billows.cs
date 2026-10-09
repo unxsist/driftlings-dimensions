@@ -271,6 +271,7 @@ public partial class FarMist : Node3D
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Billows");
 		if (_camera == null) return;
 		_t += MathF.Min((float)delta, 0.1f);
 		var v = _camera.GlobalTransform.AffineInverse() * new Vector3(_clear.X, _clear.Y, _clear.Z);

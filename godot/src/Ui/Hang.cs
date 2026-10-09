@@ -16,8 +16,9 @@ public partial class Hang : Control
 {
 	Control _hanger = null!, _anchor = null!;
 	Control _front = null!;
-	string[] _eyes = [];
-	string _eyeY = "10";
+	/** Eyelet places along the top and down from it: a value, and whether it's a share of the size. */
+	(float v, bool share)[] _eyes = [];
+	(float v, bool share) _eyeY;
 	float? _drop;
 	float _sway, _tie, _period, _phase, _ropeW = 7;
 	bool _eyelets, _endKnot, _knots;
@@ -35,7 +36,7 @@ public partial class Hang : Control
 		var parent = hanger.GetParent();
 		var h = new Hang
 		{
-			_hanger = hanger, _anchor = anchor, _eyes = eyes.Split(','), _eyeY = eyeY, _drop = drop, _sway = sway, _eyelets = eyelets && !endKnot,
+			_hanger = hanger, _anchor = anchor, _eyes = Array.ConvertAll(eyes.Split(','), Spec), _eyeY = Spec(eyeY), _drop = drop, _sway = sway, _eyelets = eyelets && !endKnot,
 			_endKnot = endKnot, _tie = tie, _knots = knots, _ropeW = ropeWidth, MouseFilter = MouseFilterEnum.Ignore, Name = $"{hanger.Name}Ropes",
 		};
 		h._front = new Control { MouseFilter = MouseFilterEnum.Ignore, Name = $"{hanger.Name}Eyes" };
@@ -93,6 +94,15 @@ public partial class Hang : Control
 	}
 
 	float? _lanternLeft;
+	/** A layer takes the hanger's place and sway. */
+	void Follow(Control layer, float rot)
+	{
+		layer.Position = _hanger.Position;
+		layer.Size = _hanger.Size;
+		layer.PivotOffset = _hanger.PivotOffset;
+		layer.Rotation = rot;
+	}
+
 	static GradientTexture2D? _glow;
 	static GradientTexture2D Glow() => _glow ??= new GradientTexture2D
 	{
@@ -100,16 +110,20 @@ public partial class Hang : Control
 		Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(0.5f, 0), Width = 128, Height = 128,
 	};
 
-	static float At(string spec, float of)
+	/** "18%" (a share of the size), "24" (px from the start) or "-24" (px from the end). */
+	static (float v, bool share) Spec(string spec)
 	{
 		var t = spec.Trim();
-		if (t.EndsWith('%')) return float.Parse(t[..^1], System.Globalization.CultureInfo.InvariantCulture) / 100 * of;
+		if (t.EndsWith('%')) return (float.Parse(t[..^1], System.Globalization.CultureInfo.InvariantCulture) / 100, true);
 		var v = float.Parse(t, System.Globalization.CultureInfo.InvariantCulture);
-		return v < 0 || (v == 0 && t.StartsWith('-')) ? of + v : v;
+		return (v == 0 && t.StartsWith('-') ? -1e-6f : v, false);
 	}
+
+	static float At((float v, bool share) s, float of) => s.share ? s.v * of : s.v < 0 ? of + s.v : s.v;
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Hang");
 		if (!IsInstanceValid(_hanger) || !_hanger.IsInsideTree())
 		{
 			QueueFree();
@@ -173,12 +187,7 @@ public partial class Hang : Control
 		var rot = still ? 0 : Mathf.DegToRad(_sway) * -MathF.Cos(t / _period * MathF.PI);
 		_hanger.PivotOffset = new Vector2(ox, oy);
 		_hanger.Rotation = rot;
-		foreach (var layer in new Control[] { this, _front })
-		{
-			layer.Position = _hanger.Position;
-			layer.Size = _hanger.Size;
-			layer.PivotOffset = _hanger.PivotOffset;
-			layer.Rotation = rot;
-		}
+		Follow(this, rot);
+		Follow(_front, rot);
 	}
 }

@@ -339,6 +339,7 @@ public partial class Main : Node3D
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Main");
 		if (!_live) return;
 		// One clock for the world's life (the grass's wind, the kits' sway).
 		// (Everything that sways, drifts or glows in waves stands still while the player wants no motion.)

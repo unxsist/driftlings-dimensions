@@ -440,6 +440,7 @@ public partial class CloudGardens : Node3D
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("CloudGardens");
 		_clock += MathF.Min((float)delta, 0.1f);
 		Place(_clock);
 	}

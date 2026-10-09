@@ -26,6 +26,7 @@ public partial class StatsOverlay : CanvasLayer
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("StatsOverlay");
 		_acc += delta;
 		_frames++;
 		_worst = Math.Max(_worst, delta);

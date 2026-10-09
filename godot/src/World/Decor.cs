@@ -509,6 +509,7 @@ public partial class Decor : Node3D
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Decor");
 		var t = (float)Time.GetTicksMsec() / 1000f;
 		foreach (var (c, s) in _crowns)
 		{

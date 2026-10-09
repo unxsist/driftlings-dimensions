@@ -42,7 +42,11 @@ public partial class CameraRig : Node3D
 		_shake = MathF.Max(_shake, amount);
 	}
 
-	public override void _Process(double delta) => Step((float)delta);
+	public override void _Process(double delta)
+	{
+		using var probe = new Tools.AllocProbe("CameraRig");
+		Step((float)delta);
+	}
 
 	public void Step(float dt)
 	{

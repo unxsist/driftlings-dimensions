@@ -314,6 +314,7 @@ public partial class Critters : Node3D
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Critters");
 		var dt = MathF.Min((float)delta, 0.1f);
 		_t += dt;
 		_f.Driftlings = _grass?.Feet ?? [];
@@ -405,6 +406,7 @@ public partial class Swifts : Node3D
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Critters");
 		if (Ui.Settings.Current.Access.ReduceMotion) return;
 		Step(MathF.Min((float)delta, 0.1f));
 	}

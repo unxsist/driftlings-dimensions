@@ -78,14 +78,15 @@ public partial class Air : Node3D
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Air");
 		var dt = MathF.Min((float)delta, 0.1f);
 		_t += dt;
 		_fireflies.Attract = Pointer;
-		_fireflies.Update(_t, dt);
-		_motes.Update(_t);
+		using (new Tools.AllocProbe("Air.fireflies")) _fireflies.Update(_t, dt);
+		using (new Tools.AllocProbe("Air.motes")) _motes.Update(_t);
 		var feet = _decor.Grass?.Feet ?? [];
-		_butterflies?.Update(_t, dt, feet);
-		_buds?.Update(feet, dt);
+		using (new Tools.AllocProbe("Air.butterflies")) _butterflies?.Update(_t, dt, feet);
+		using (new Tools.AllocProbe("Air.buds")) _buds?.Update(feet, dt);
 	}
 }
 
@@ -378,12 +379,15 @@ public partial class Buds : Node3D
 		{
 			if (b.T < 0)
 			{
-				foreach (var w in walkers)
+				for (var wi = 0; wi < walkers.Count; wi++)
+				{
+					var w = walkers[wi];
 					if ((w.X - b.P.X) * (w.X - b.P.X) + (w.Z - b.P.Z) * (w.Z - b.P.Z) < 1.6f && MathF.Abs(w.Y - b.P.Y) < 1.5f)
 					{
 						b.T = 0;
 						break;
 					}
+				}
 				continue;
 			}
 			if (b.T >= 1) continue;

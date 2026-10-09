@@ -111,8 +111,9 @@ public sealed class Buzzers : ILife
 				}
 			}
 			// Keep clear of Driftlings' heads.
-			foreach (var p in _f.Driftlings)
+			for (var pi = 0; pi < _f.Driftlings.Count; pi++)
 			{
+				var p = _f.Driftlings[pi];
 				var d2 = (p.X - o.X) * (p.X - o.X) + (p.Z - o.Z) * (p.Z - o.Z);
 				if (d2 < 0.25f && MathF.Abs(p.Y + 0.5f - o.Y) < 0.6f) o.Y = MathF.Max(o.Y, p.Y + 1.0f);
 			}
@@ -478,8 +479,11 @@ public sealed class Bats : ILife
 			o.Z += MathF.Cos(o.Yaw) * v;
 			o.Y += Math.Clamp(dy, -1, 1) * 1.6f * dt;
 			// Not through a Driftling.
-			foreach (var p in f.Driftlings)
+			for (var pi = 0; pi < f.Driftlings.Count; pi++)
+			{
+				var p = f.Driftlings[pi];
 				if ((p.X - o.X) * (p.X - o.X) + (p.Z - o.Z) * (p.Z - o.Z) < 1 && o.Y < p.Y + 1.2f) o.Y = p.Y + 1.2f;
+			}
 			_h.Place(at, o.X, o.Y, o.Z, o.S, o.Yaw, 0, -o.Bank);
 			_h.Pose(at, 0, 0, MathF.Sin(t * 24 + o.Seed) * 0.95f, 0);
 			if (going && d < 0.25f)

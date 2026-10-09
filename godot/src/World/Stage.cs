@@ -114,6 +114,7 @@ public partial class Portal : Node3D
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Stage");
 		var dt = (float)delta;
 		var t = (float)Time.GetTicksMsec() / 1000f;
 		_kick *= MathF.Exp(-dt * 2.5f);
@@ -203,6 +204,7 @@ public partial class HomeTree : Node3D
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Stage");
 		var dt = (float)delta;
 		var t = (float)Time.GetTicksMsec() / 1000f;
 		_cheer *= MathF.Exp(-dt * 1.5f);

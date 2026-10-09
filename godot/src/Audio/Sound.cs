@@ -236,6 +236,7 @@ public partial class Sound : Node
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Sound");
 		if (_duck < 1 && Time.GetTicksMsec() / 1000.0 > _duckUntil)
 		{
 			_duck = MathF.Min(1, _duck + (float)delta * 0.9f);

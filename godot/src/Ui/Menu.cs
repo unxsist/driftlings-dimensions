@@ -45,7 +45,6 @@ public partial class Menu : Control
 		_way.CallDeferred(Wayfinder.MethodName.FocusFirst);
 	}
 
-	public override void _ExitTree() => GetViewport().SizeChanged -= Fit;
 
 	/** The menu's planks, top to bottom. */
 	List<Wayfinder.Item> Items()

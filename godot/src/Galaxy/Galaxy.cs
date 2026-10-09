@@ -807,7 +807,6 @@ public partial class Galaxy : Node3D
 		FrameHome();
 	}
 
-	public override void _ExitTree() => GetViewport().SizeChanged -= Resized;
 
 	void FitHud()
 	{

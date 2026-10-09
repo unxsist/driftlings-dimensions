@@ -103,7 +103,6 @@ public partial class Hud : CanvasLayer
 	readonly List<TextureButton> _topDiscs = [];
 	bool? _narrow;
 
-	public override void _ExitTree() => GetViewport().SizeChanged -= Fit;
 
 	/**
 	 * Fit the screen (hud/lanternHud.css): on a smaller window (a tablet on its side) smaller corner
@@ -158,7 +157,9 @@ public partial class Hud : CanvasLayer
 
 	void SignBoard(Control root, HudState s)
 	{
-		var sign = UiKit.Panel(UiKit.Sign(20, 14));
+		var signBox = UiKit.Sign(24, 12);
+		(signBox.ContentMarginTop, signBox.ContentMarginRight) = (20, 20);
+		var sign = UiKit.Panel(signBox);
 		sign.Position = new Vector2(68, 36);
 		_sign = sign;
 		sign.CustomMinimumSize = new Vector2(294, 140);
@@ -207,7 +208,8 @@ public partial class Hud : CanvasLayer
 		v.AddChild(foot);
 		Hover(sign);
 		// It hangs from the beam, flowers tucked under one corner and a sprig over the other.
-		Hang.On(sign, _beam, "42,-42", "20", 18, 0.35f);
+		// (Eyelets in the frame, clear of the words under them.)
+		Hang.On(sign, _beam, "42,-42", "12", 18, 0.35f);
 		var bloom = new Sprite2D { Texture = UiKit.Sprite("bloom", 0.5f), ZIndex = 1 };
 		bloom.Scale = Vector2.One * (96f / bloom.Texture.GetWidth());
 		var sprig = new Sprite2D { Texture = UiKit.Sprite("sprig", 0.5f), ZIndex = 1, RotationDegrees = -16 };

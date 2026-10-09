@@ -37,6 +37,7 @@ public partial class Planks : Node3D
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Planks");
 		var dt = MathF.Min((float)delta, 0.05f);
 		foreach (var it in _items)
 		{

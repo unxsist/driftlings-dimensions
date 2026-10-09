@@ -525,8 +525,9 @@ public sealed class Watchers : ILife
 		{
 			var o = _o[i];
 			float near = float.PositiveInfinity, nx = 0, ny = 0, nz = 0;
-			foreach (var p in _f.Driftlings)
+			for (var pi = 0; pi < _f.Driftlings.Count; pi++)
 			{
+				var p = _f.Driftlings[pi];
 				var d = (p.X - o.X) * (p.X - o.X) + (p.Z - o.Z) * (p.Z - o.Z);
 				if (d < near)
 				{

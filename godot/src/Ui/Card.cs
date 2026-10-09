@@ -206,6 +206,7 @@ public partial class Card : CanvasLayer
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Card");
 		Layout();
 		_t += (float)delta;
 		var still = Settings.Current.Access.ReduceMotion;

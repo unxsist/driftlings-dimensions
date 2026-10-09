@@ -137,6 +137,7 @@ public partial class HitchLog : Node
 		if (_sumT >= 5 && Main.Args.ContainsKey("alloc-check"))
 		{
 			GD.Print($"[hitch] {_sumFrames / _sumT:0} fps, worst {_sumWorst * 1000:0} ms, {_sumSlow} slow; {_sumBytes / Math.Max(1, _sumFrames) / 1024.0:0.0} KB a frame, {_sumGc} GCs, {_sumPipes} pipelines compiled");
+			GD.Print($"[hitch] garbage by node: {AllocProbe.Report(_sumFrames)}");
 			(_sumT, _sumWorst, _sumBytes, _sumFrames, _sumGc, _sumPipes, _sumSlow) = (0, 0, 0, 0, 0, 0, 0);
 		}
 	}

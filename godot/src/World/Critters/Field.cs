@@ -252,8 +252,9 @@ public sealed class Field
 	public (float d, float x, float z) Threat(float x, float y, float z)
 	{
 		float best = float.PositiveInfinity, bx = 0, bz = 0;
-		foreach (var p in Driftlings)
+		for (var pi = 0; pi < Driftlings.Count; pi++)
 		{
+			var p = Driftlings[pi];
 			if (MathF.Abs(p.Y - y) > 2.2f) continue;
 			var d = (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z);
 			if (d < best)

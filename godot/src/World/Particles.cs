@@ -102,6 +102,7 @@ public partial class Dirt : Node3D
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Particles");
 		if (_quiet) return;
 		var dt = MathF.Min((float)delta, 0.1f);
 		var live = false;
@@ -153,6 +154,7 @@ public partial class Mist : Node3D
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Particles");
 		var dt = MathF.Min((float)delta, 0.1f);
 		var P = _fx.Pos;
 		var C = _fx.Col;

@@ -30,6 +30,9 @@ public partial class PlaySession : Node
 	ResultsCard? _results;
 
 	float _acc;
+	/** How fast play runs while aiming (eases to 0.7 and back), and who's been aimed at since when. */
+	float _focus = 1, _hoverSince;
+	int _hoverWho = -1;
 	int _speed = 1;
 	bool _paused;
 	bool _waiting = true;
@@ -59,9 +62,11 @@ public partial class PlaySession : Node
 	/** Everything the player did, for the replay (and a server check). */
 	readonly List<Input> _log = [];
 
-	// Camera dragging.
-	bool _dragging, _panning, _dragMoved;
-	Vector2 _dragFrom;
+	/** The camera's controls (mouse, keys, touch), and what the pointer or finger is aimed at. */
+	FreeCam _cam = null!;
+	readonly Aim _aim = new();
+	/** Where the press that may become a click went down. */
+	Vector2 _pressedAt;
 
 	public static PlaySession Attach(Main main, PathLevel level, string name, string hint)
 	{
@@ -103,7 +108,13 @@ public partial class PlaySession : Node
 		s._hud.Map += s.BackToLevels;
 		s._hud.Slower += () => s.SetRate(s.Sim.Rate - 10);
 		s._hud.Quicker += () => s.SetRate(s.Sim.Rate + 10);
-		s._hud.PickSkill += sk => s._selected = Enum.TryParse<Skill>(sk, true, out var v) ? v : null;
+		s._hud.PickSkill += sk =>
+		{
+			s._selected = Enum.TryParse<Skill>(sk, true, out var v) ? v : null;
+			s._aim.SkillPicked();
+		};
+		s._cam = new FreeCam(main.Rig, w.GroundAt, new Rect2(2, 2, w.Size.X - 4, w.Size.Z - 4));
+		s._cam.Gesture += () => s._hot = null;
 		if (main.Stage.Homes.Count > 0) main.Driftlings.ExitHub = main.Stage.Homes[0].tree.Hub;
 		return s;
 	}
@@ -393,13 +404,23 @@ public partial class PlaySession : Node
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("PlaySession");
 		var dt = (float)delta;
 		_now += dt;
 		if (_nukeArmed && _now > _nukeArmedUntil) _nukeArmed = false;
 		var stepping = !_waiting && !_paused && !Sim.Finished;
 		if (stepping)
 		{
-			_acc += dt * _speed;
+			// Aiming at a Driftling that can take the skill in hand slows play a little (the
+			// player's choice, Settings › Gameplay), so a finger or a mouse catches it.
+			if (_hoverDriftling != _hoverWho)
+			{
+				_hoverWho = _hoverDriftling;
+				_hoverSince = _now;
+			}
+			var aiming = Settings.Current.Gameplay.AimSlowmo && _selected is { } held && _hoverDriftling >= 0 && _now - _hoverSince > 0.25f && Sim.CanAssign(_hoverDriftling, held);
+			_focus += ((aiming ? 0.7f : 1) - _focus) * MathF.Min(1, dt * 5);
+			_acc += dt * _speed * _focus;
 			var steps = 0;
 			while (_acc >= 1f / PathSim.TPS && steps < 12 * _speed)
 			{
@@ -434,17 +455,19 @@ public partial class PlaySession : Node
 			});
 			if (st is LState.Walk or LState.Guide) feet.Add(pos);
 		}
+		AimNow();
 		_main.Driftlings.Hovered = _hoverDriftling;
 		_main.Driftlings.Update(_poses, _now, dt, stepping ? _speed : 0);
 		_main.Decor.Grass?.SetTramplers(feet);
 		_links.Update(Sim, dt, _now, _main.Driftlings.Still);
 		var armed = (_selected == Skill.Guide && Sim.Left(Skill.Guide) > 0) || Sim.PostsWaiting() > 0;
-		var preview = Sim.Finished || _hud.Hovering ? -1 : _hot?.node ?? _junctions.Near(_main.Rig.Camera, GetViewport().GetMousePosition());
+		var toward = _aim.ArrowsToward(_junctions, _main.Rig.Camera);
+		var preview = Sim.Finished || _hud.Hovering ? -1 : _hot?.node ?? _junctions.Near(_main.Rig.Camera, toward);
 		_hints.Update(Sim, _paused ? 0 : dt, HintMode, _main.Driftlings.Still, preview, _hot?.edge ?? -1, armed, _main.Rig.Zoom);
 		_markers.Update(Sim, _main.Rig.Camera, dt, _main.Driftlings.Still, _now);
-		var mouse = GetViewport().GetMousePosition();
 		var guide = _selected == Skill.Guide && Sim.Left(Skill.Guide) > 0;
-		_junctions.Update(_main.Rig.Camera, mouse, guide || Sim.PostsWaiting() > 0, _hot, _now, dt);
+		_junctions.Update(_main.Rig.Camera, toward, guide || Sim.PostsWaiting() > 0, _hot, _now, dt);
+		_cam.Update(dt, _aim.TouchMode ? null : _aim.Pointer);
 
 		_state.Seconds = Sim.Tick / (float)PathSim.TPS;
 		_state.Saved = Sim.Stats.Saved;
@@ -468,82 +491,90 @@ public partial class PlaySession : Node
 		}
 	}
 
-	/** The Driftling nearest the pointer (within reach on screen), or -1. */
-	int DriftlingAt(Vector2 mouse)
+	/** Guide in hand (or posts waiting to be placed): junctions open their arrows. */
+	bool GuideArmed => (_selected == Skill.Guide && Sim.Left(Skill.Guide) > 0) || Sim.PostsWaiting() > 0;
+
+	/**
+	 * This frame's aim (play/aim.ts frame()): the junction arrow or Driftling a click would go to.
+	 * A finger only aims while it's down; a mouse wherever it hovers.
+	 */
+	void AimNow()
 	{
 		var cam = _main.Rig.Camera;
-		var best = -1;
-		var bestD = 34f;
-		for (var i = 0; i < _poses.Count; i++)
+		if (_hud.Hovering || _cam.Dragging || _cam.TwoFingers || (_aim.TouchMode && !Godot.Input.IsMouseButtonPressed(MouseButton.Left)))
 		{
-			if (!_poses[i].Shown) continue;
-			var p = _poses[i].Pos + new Vector3(0, 0.35f, 0);
-			if (cam.IsPositionBehind(p)) continue;
-			var d = cam.UnprojectPosition(p).DistanceTo(mouse);
-			if (d < bestD)
-			{
-				bestD = d;
-				best = i;
-			}
+			_hot = null;
+			_hoverDriftling = -1;
+			return;
 		}
-		return best;
+		_hot = _junctions.Pick(cam, _aim.Pointer, GuideArmed);
+		_hoverDriftling = _hot != null ? -1 : _aim.Pick(Sim, _poses, cam, _selected, _hoverDriftling);
 	}
+
+	/** Follow the Driftling under the pointer, or look at the spot on the ground (a double-click or double-tap). */
+	void LookThere()
+	{
+		var cam = _main.Rig.Camera;
+		var i = _aim.Pick(Sim, _poses, cam, null, -1);
+		if (i < 0)
+		{
+			if (_main.World.RayGround(cam.ProjectRayOrigin(_aim.Pointer), cam.ProjectRayNormal(_aim.Pointer)) is { } g) _cam.CentreOn(g);
+			return;
+		}
+		_cam.Follow = () => i < _poses.Count && _poses[i].Shown ? _poses[i].Pos + new Vector3(0, 0.4f, 0) : null;
+		_main.Rig.ZoomGoal = MathF.Max(_main.Rig.ZoomGoal, 0.7f);
+	}
+
+	Vector3? GroundUnder(Vector2 at) => _main.World.RayGround(_main.Rig.Camera.ProjectRayOrigin(at), _main.Rig.Camera.ProjectRayNormal(at));
 
 	public override void _UnhandledInput(InputEvent e)
 	{
-		var rig = _main.Rig;
+		// Two fingers: pinch, pan and twist (the camera's); one finger arrives as an emulated mouse.
+		if (_cam.Touch(e)) return;
 		if (e is InputEventMouseMotion mm)
 		{
-			if (_dragging || _panning)
-			{
-				var d = mm.Relative;
-				if (mm.Position.DistanceTo(_dragFrom) > 4) _dragMoved = true;
-				if (_dragging && _dragMoved)
-				{
-					rig.Yaw -= d.X * 0.006f;
-					rig.PitchBias = Math.Clamp(rig.PitchBias + d.Y * 0.003f, -0.4f, 0.6f);
-				}
-				if (_panning)
-				{
-					var k = Mathf.Lerp(0.09f, 0.008f, rig.Zoom);
-					var right = new Vector3(MathF.Cos(rig.Yaw), 0, -MathF.Sin(rig.Yaw));
-					var fwd = new Vector3(-MathF.Sin(rig.Yaw), 0, -MathF.Cos(rig.Yaw));
-					rig.Goal += (-right * d.X + fwd * d.Y) * k;
-				}
-			}
-			else
-			{
-				var guide = (_selected == Skill.Guide && Sim.Left(Skill.Guide) > 0) || Sim.PostsWaiting() > 0;
-				_hot = _hud.Hovering ? null : _junctions.Pick(rig.Camera, mm.Position, guide);
-				_hoverDriftling = _hud.Hovering || _hot != null ? -1 : DriftlingAt(mm.Position);
-			}
+			_aim.Pointer = mm.Position;
+			if (mm.Device != InputEvent.DeviceIdEmulation) _aim.TouchMode = false;
+			_cam.PointerMove(mm.Position, mm.ShiftPressed, mm.AltPressed);
 		}
 		else if (e is InputEventMouseButton mb)
 		{
-			if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed) rig.ZoomGoal = Math.Clamp(rig.ZoomGoal + 0.05f, 0, 1);
-			else if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed) rig.ZoomGoal = Math.Clamp(rig.ZoomGoal - 0.05f, 0, 1);
-			else if (mb.ButtonIndex == MouseButton.Left)
+			var touch = mb.Device == InputEvent.DeviceIdEmulation;
+			switch (mb.ButtonIndex)
 			{
-				if (mb.Pressed)
-				{
-					_dragging = !mb.ShiftPressed;
-					_panning = mb.ShiftPressed;
-					_dragMoved = false;
-					_dragFrom = mb.Position;
-				}
-				else
-				{
-					if (!_dragMoved) Click(mb.Position);
-					_dragging = _panning = false;
-				}
+				case MouseButton.WheelUp or MouseButton.WheelDown when mb.Pressed:
+					_cam.Wheel(0, (mb.ButtonIndex == MouseButton.WheelUp ? -100 : 100) * (mb.Factor > 0 ? mb.Factor : 1), GroundUnder(mb.Position));
+					return;
+				case MouseButton.WheelLeft or MouseButton.WheelRight when mb.Pressed:
+					_cam.Wheel((mb.ButtonIndex == MouseButton.WheelLeft ? -100 : 100) * (mb.Factor > 0 ? mb.Factor : 1), 0, null);
+					return;
+				case MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight:
+					return;
 			}
-			else if (mb.ButtonIndex == MouseButton.Right)
+			if (mb.Pressed)
 			{
-				_panning = mb.Pressed;
-				_dragMoved = false;
-				_dragFrom = mb.Position;
+				_aim.Pointer = mb.Position;
+				if (touch)
+				{
+					// No hover on a touch screen: aim where the finger lands; near a junction with the
+					// guide in hand, the first tap opens its arrows and the next picks a way.
+					if (_aim.FingerDown(mb.Position, _junctions, _main.Rig.Camera, _main.Rig.Zoom, GuideArmed)) Audio.Sound.Me?.Sfx("uiClick", null, 1.2f);
+					AimNow();
+				}
+				else _aim.TouchMode = false;
+				if (mb.DoubleClick && mb.ButtonIndex == MouseButton.Left && !touch) LookThere();
+				_cam.PointerDown(mb.Position, mb.ButtonIndex, touch);
+				_pressedAt = mb.Position;
+			}
+			else if (_cam.PointerUp() == MouseButton.Left)
+			{
+				Click(_pressedAt);
+				// Two quick taps in one spot: the same as a double-click.
+				if (touch && _aim.Tapped(mb.Position)) LookThere();
 			}
 		}
+		else if (e is InputEventMagnifyGesture mg) _cam.Magnify(mg.Factor, GroundUnder(mg.Position));
+		else if (e is InputEventPanGesture pg) _cam.Wheel(pg.Delta.X * 20, pg.Delta.Y * 20, GroundUnder(pg.Position));
 		else if (e is InputEventKey { Pressed: true, Echo: false } k)
 		{
 			switch (k.PhysicalKeycode)
@@ -577,7 +608,8 @@ public partial class PlaySession : Node
 			Send(t.edge < 0 ? new Input(Sim.Tick, InputKind.Unpost, Node: t.node) : Input.Post(Sim.Tick, t.node, t.edge));
 			return;
 		}
-		var i = DriftlingAt(at);
+		_aim.Pointer = at;
+		var i = _aim.Pick(Sim, _poses, _main.Rig.Camera, _selected, _hoverDriftling);
 		if (i < 0) return;
 		if (Sim.Lem.State[i] == (byte)LState.Guide && (_selected == Skill.Guide || _selected == null))
 		{

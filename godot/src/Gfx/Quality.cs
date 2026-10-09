@@ -125,6 +125,7 @@ public partial class QualityLadder : Node
 
 	public override void _Process(double delta)
 	{
+		using var probe = new Tools.AllocProbe("Quality");
 		if (!Auto || Tier == Tier.Low || _main.Hitches == null) return;
 		_clock += delta;
 		if (_clock < _nextLook) return;

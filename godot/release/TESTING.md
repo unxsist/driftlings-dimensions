@@ -30,6 +30,8 @@ what's wanted.
   touch play and the camera schemes.
 
 ## Starting it
+It needs a GPU with Vulkan (Windows, Linux) or Metal (macOS). Without one, Godot falls back to
+OpenGL, where the mist, glows and colour grading come out wrong.
 - **macOS** (Apple Silicon or Intel): unzip and open `Driftlings- Dimensions (Godot test build).app`. It isn't notarised: the first time, right-click it,
   choose Open, then Open again. (Or in a terminal: `xattr -dr com.apple.quarantine Driftlings*.app`.)
 - **Windows**: unzip and run `Driftlings.exe`. SmartScreen may ask: "More info", then "Run anyway".

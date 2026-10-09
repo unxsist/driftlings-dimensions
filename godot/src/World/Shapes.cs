@@ -12,13 +12,15 @@ public static class Shapes
 {
 	/**
 	 * A tube of radius `r` along a smooth curve through `pts` (three's TubeGeometry on a
-	 * centripetal Catmull-Rom): `segments` rings of `radial` sides, frames carried along the curve.
+	 * centripetal Catmull-Rom): `segments` rings of `radial` sides, frames carried along the curve;
+	 * uv.x runs along it (0..1), uv.y round it.
 	 */
 	public static ArrayMesh Tube(List<Vector3> pts, int segments, float r, int radial)
 	{
 		var curve = new CatmullRom(pts);
 		var pos = new List<Vector3>();
 		var nor = new List<Vector3>();
+		var uv = new List<Vector2>();
 		var idx = new List<int>();
 		var t0 = curve.TangentAt(0);
 		// A first normal at right angles to the tangent, then carried along (parallel transport).
@@ -39,6 +41,7 @@ public static class Shapes
 				var d = n * MathF.Cos(a) + b * MathF.Sin(a);
 				pos.Add(p + d * r);
 				nor.Add(d);
+				uv.Add(new Vector2(u, (float)j / radial));
 			}
 		}
 		for (var i = 0; i < segments; i++)
@@ -47,7 +50,7 @@ public static class Shapes
 				int a = i * (radial + 1) + j, c = a + radial + 1;
 				idx.AddRange([a, a + 1, c, c, a + 1, c + 1]);
 			}
-		return Build(pos.ToArray(), nor.ToArray(), null, idx.ToArray());
+		return Build(pos.ToArray(), nor.ToArray(), uv.ToArray(), idx.ToArray());
 	}
 
 	/** A flat ring in the XZ plane (three's RingGeometry laid down), uv planar across it. */

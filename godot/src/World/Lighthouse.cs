@@ -36,5 +36,9 @@ public partial class Lighthouse : Node3D
 		return l;
 	}
 
-	public override void _Process(double delta) => _turn.RotateY(MathF.Min((float)delta, 0.1f) * 0.45f);
+	/** The beams sweep round (and stand still with reduced motion). */
+	public override void _Process(double delta)
+	{
+		if (!Ui.Settings.Current.Access.ReduceMotion) _turn.RotateY(MathF.Min((float)delta, 0.1f) * 0.45f);
+	}
 }

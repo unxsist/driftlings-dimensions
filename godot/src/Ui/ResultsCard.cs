@@ -102,7 +102,10 @@ public partial class ResultsCard : Node
 		{
 			var next = order[at + 1];
 			var row2 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-			c.Body.GetParent().AddChild(row2);
+			// (On a row of its own just over the others, the way on.)
+			var actions = c.Actions;
+			actions.GetParent().AddChild(row2);
+			actions.GetParent().MoveChild(row2, actions.GetIndex());
 			c.Button(Words.T("results.next"), "gold", "play", () => main.Go(next), true, row2);
 			c.OnKey(Key.Enter, () => main.Go(next));
 		}

@@ -16,7 +16,7 @@ public partial class Lifetime : Node
 		// Scripted runs play on the defaults and keep nothing (Ui/Settings.cs), in English unless
 		// they ask (`--lang nl`).
 		var a = Main.Args;
-		Ui.Settings.Scripted = a.ContainsKey("shot") || a.ContainsKey("bot") || a.ContainsKey("quality") || a.ContainsKey("bake-islands") || a.ContainsKey("check-islands");
+		Ui.Settings.Scripted = a.ContainsKey("shot") || a.ContainsKey("bot") || a.ContainsKey("quality") || a.ContainsKey("bake-islands") || a.ContainsKey("check-islands") || a.ContainsKey("menu-shot");
 		if (Ui.Settings.Scripted) Ui.Settings.Current.Gameplay.Language = a.GetValueOrDefault("lang", "en");
 		// The player's language, from their settings (first guessed from the system's).
 		Ui.Words.SetLocale(Ui.Settings.Current.Gameplay.Language);

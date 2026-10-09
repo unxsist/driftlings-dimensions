@@ -22,6 +22,7 @@ config/icon="res://icon.png"
 
 Lifetime="*res://src/Lifetime.cs"
 Sound="*res://src/Audio/Sound.cs"
+NetKeeper="*res://src/Net/NetKeeper.cs"
 
 [display]
 

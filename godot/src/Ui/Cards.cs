@@ -87,6 +87,7 @@ public static class Cards
 				c.Rich(Words.T("intro.more", ("n", more + 1), ("list", Words.List(names))) + (how != null ? " " + Words.T("intro.seeHow") : ""), 15, UiKit.Ink2);
 			}
 		}
+		Play.IntroBoard.Mount(c, parent);
 		c.Button(Words.T("intro.go"), "gold", "play", go, true);
 		c.OnKey(Key.Enter, go);
 		c.OnKey(Key.Space, go);

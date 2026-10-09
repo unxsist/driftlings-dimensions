@@ -791,6 +791,7 @@ public partial class Galaxy : Node3D
 			b.HorizontalAlignment = HorizontalAlignment.Center;
 			v.AddChild(b);
 		}
+		if (s.Level != null) ShrineBoard.Fill(v, s.Level);
 		var go = UiKit.Text(s.Level == null ? Words.T("galaxy.soon") : s.Lit ? Words.T("galaxy.toPlay") : Words.T("galaxy.earn"), 14, s.Lit ? UiKit.Ok : UiKit.Ink2, "title", 600);
 		go.HorizontalAlignment = HorizontalAlignment.Center;
 		v.AddChild(go);

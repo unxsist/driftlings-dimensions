@@ -15,7 +15,8 @@ namespace Driftlings;
  *   --warm 0            skip the warm-up (captures); --alloc-check, --hitch-ms <ms>: the hitch log
  *   --solve             play the level's own solution; --bot plays it through the pointer
  *   --speed <1|2|4>     start at this speed
- *   --shot <png>        capture: save a frame and quit (--frames N, --at <seconds of play>)
+ *   --shot <png>        capture: save a frame and quit (--frames N, --at <seconds of play>,
+ *                       --follow <i> keeps the camera on Driftling i)
  */
 public partial class Main : Node3D
 {
@@ -143,7 +144,8 @@ public partial class Main : Node3D
 			Rig.SetOverview(new Vector3(focus.X, float.IsNaN(fy) ? 14 : fy, focus.Y));
 			Rig.Step(0);
 
-			Driftlings = Actors.DriftlingView.Create(this, World.Level.Driftlings);
+			// Dressed for their world; the first four outfit lamps spill light (none on the low tier).
+			Driftlings = Actors.DriftlingView.Create(this, World.Level.Driftlings, World.Spec.World, Gfx.Quality.Starting() == Gfx.Tier.Low ? 0 : 4, World.Level.Skills.Has(Sim.Skill.Prism));
 			Session = Play.PlaySession.Attach(this, World.Level, World.Spec.Name, World.Spec.Hint ?? "");
 			Session.ProcessMode = ProcessModeEnum.Disabled;
 			// Everything that can turn up in play, drawn once under the card.
@@ -159,9 +161,7 @@ public partial class Main : Node3D
 			Hitches = Tools.HitchLog.Attach(this, name);
 			Hitches.LoadMs = (long)(Time.GetTicksMsec() - t0);
 			// The graphics tier: this machine's own (`--quality <tier>` for captures, which never step down).
-			var scripted = (Args.ContainsKey("shot") || Args.ContainsKey("bot") || Args.ContainsKey("quality")) && !Args.ContainsKey("auto-quality");
-			var tier = Args.TryGetValue("quality", out var qs) && Enum.TryParse<Gfx.Tier>(qs, true, out var qt) ? qt : scripted ? Gfx.Tier.High : Gfx.Quality.Saved();
-			Quality = Gfx.QualityLadder.Attach(this, tier, !scripted && !Gfx.Quality.Chosen());
+			Quality = Gfx.QualityLadder.Attach(this, Gfx.Quality.Starting(), !Gfx.Quality.Scripted && !Gfx.Quality.Chosen());
 			if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
 			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches, Ladder = Quality });
 		}

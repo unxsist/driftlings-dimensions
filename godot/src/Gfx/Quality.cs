@@ -38,6 +38,16 @@ public static class Quality
 		cfg.Save(File);
 	}
 
+	/** A capture or a script (`--shot`, `--bot`, `--quality`): its tier is fixed, never stepped down. */
+	public static bool Scripted => (Main.Args.ContainsKey("shot") || Main.Args.ContainsKey("bot") || Main.Args.ContainsKey("quality")) && !Main.Args.ContainsKey("auto-quality");
+
+	/**
+	 * The tier a level starts on: `--quality <tier>`, else High for scripts, else this machine's own.
+	 * (What's made once for a level, like particle counts, is made for it.)
+	 */
+	public static Tier Starting() =>
+		Main.Args.TryGetValue("quality", out var qs) && Enum.TryParse<Tier>(qs, true, out var qt) ? qt : Scripted ? Tier.High : Saved();
+
 	public static bool Chosen()
 	{
 		var cfg = new ConfigFile();

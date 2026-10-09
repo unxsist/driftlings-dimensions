@@ -34,8 +34,7 @@ public partial class CameraRig : Node3D
 	float _shake;
 	float _shakeTime;
 
-	/** A jolt (a bomb going off): the camera shakes a moment, easing out. */
-	/** Shake the view (an explosion), unless the player has turned shaking or motion off. */
+	/** A jolt (a bomb going off): the camera shakes a moment, easing out, unless the player has turned shaking or motion off. */
 	public void Shake(float amount)
 	{
 		var a = Ui.Settings.Current.Access;

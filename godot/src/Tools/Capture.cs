@@ -73,10 +73,14 @@ public partial class Capture : Node
 		if (_frame > 5) _times.Add(delta);
 		if (!Main.Args.ContainsKey("shot") || _frame < _frames) return;
 		// `--at <seconds>`: wait for the sim to get there (play time, not frames).
-		var sim = GetParent<Main>().Session.Sim;
-		if (Main.Args.TryGetValue("at", out var at) && sim.Tick < float.Parse(at, System.Globalization.CultureInfo.InvariantCulture) * 60 && !sim.Finished) return;
-		// (A level that's over: a few frames for its results card to come up.)
-		if (sim.Finished && _over++ < 8) return;
+		// (Off a level, the galaxy say, there's no sim to wait on.)
+		if (GetParent() is Main main)
+		{
+			var sim = main.Session.Sim;
+			if (Main.Args.TryGetValue("at", out var at) && sim.Tick < float.Parse(at, System.Globalization.CultureInfo.InvariantCulture) * 60 && !sim.Finished) return;
+			// (A level that's over: a few frames for its results card to come up.)
+			if (sim.Finished && _over++ < 8) return;
+		}
 		var path = Main.Args["shot"];
 		var img = GetViewport().GetTexture().GetImage();
 		var err = path.EndsWith(".jpg") ? img.SaveJpg(path, 0.9f) : img.SavePng(path);

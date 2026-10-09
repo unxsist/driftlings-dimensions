@@ -118,8 +118,10 @@ public static class UiKit
 		ic.OffsetLeft = ic.OffsetTop = size * 0.19f;
 		ic.OffsetRight = ic.OffsetBottom = -size * 0.19f;
 		b.AddChild(ic);
-		// A press sinks it a little.
+		// A press sinks it a little (and clicks).
 		b.ButtonDown += () => b.Scale = Vector2.One * 0.94f;
+		b.Pressed += () => Audio.Sound.Me?.Sfx("uiClick");
+		b.MouseEntered += () => Audio.Sound.Me?.Sfx("uiHover");
 		b.ButtonUp += () => b.Scale = Vector2.One;
 		b.Resized += () => b.PivotOffset = b.Size / 2;
 		return b;
@@ -204,7 +206,12 @@ public static class UiKit
 		}
 		var lit = new Color(1.12f, 1.08f, 1.0f);
 		if (glow) b.SelfModulate = lit;
-		b.MouseEntered += () => b.SelfModulate = lit;
+		b.MouseEntered += () =>
+		{
+			b.SelfModulate = lit;
+			Audio.Sound.Me?.Sfx("uiHover");
+		};
+		b.Pressed += () => Audio.Sound.Me?.Sfx("uiClick");
 		b.MouseExited += () => b.SelfModulate = glow ? lit : Colors.White;
 		b.ButtonDown += () => b.Scale = Vector2.One * 0.96f;
 		b.ButtonUp += () => b.Scale = Vector2.One;

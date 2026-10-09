@@ -51,6 +51,9 @@ public sealed record Lesson(string Thing, string Id, string? Skill, string Felt,
 
 	static readonly Dictionary<string, Texture2D> Icons = [];
 
+	/** Let go of the icons drawn (when the game closes). */
+	public static void Release() => Icons.Clear();
+
 	/** A mechanic's line icon as a texture (cream strokes), `size` pixels square. */
 	public static Texture2D? IconTexture(string thing, int size)
 	{

@@ -175,9 +175,13 @@ public partial class Grass : MultiMeshInstance3D
 	/** Where the Driftlings walking are this frame (the buds and butterflies notice them too). */
 	public IReadOnlyList<Vector3> Feet { get; private set; } = [];
 
+	/** Others the grass bends round besides the Driftlings (the critters on the ground). */
+	public Func<IReadOnlyList<Vector3>, IReadOnlyList<Vector3>>? Also;
+
 	public void SetTramplers(IReadOnlyList<Vector3> feet)
 	{
 		Feet = feet;
+		if (Also != null) feet = Also(feet);
 		var n = Math.Min(MaxTramplers, feet.Count);
 		for (var i = 0; i < n; i++) _feetNow[i] = new Vector4(feet[i].X, feet[i].Y, feet[i].Z, 1);
 		if (n == 0 && _feetShown == 0) return;

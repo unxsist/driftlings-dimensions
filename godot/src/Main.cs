@@ -16,6 +16,7 @@ namespace Driftlings;
  *   --solve             play the level's own solution; --bot plays it through the pointer
  *   --speed <1|2|4>     start at this speed
  *   --shot <png>        capture: save a frame and quit (--frames N, --at <seconds of play>)
+ *   --galaxy            start at the galaxy (--world <id> flies to a world)
  */
 public partial class Main : Node3D
 {
@@ -62,6 +63,11 @@ public partial class Main : Node3D
 			BakeIslands(Args.ContainsKey("bake-islands"));
 			return;
 		}
+		if (Args.ContainsKey("galaxy"))
+		{
+			CallDeferred(MethodName.ToGalaxy);
+			return;
+		}
 		// A plain launch starts at the level menu; scripts and captures name their level.
 		if (Picked == null && !Args.ContainsKey("level") && !Args.ContainsKey("shot") && !Args.ContainsKey("bot"))
 		{
@@ -83,7 +89,7 @@ public partial class Main : Node3D
 		try
 		{
 			var t0 = Time.GetTicksMsec();
-			var card = Ui.LoadingCard.Show(this, Title(name));
+			var card = Ui.LoadingCard.Show(this, Ui.Words.LevelName(name, Title(name)));
 			await Frame();
 			var text = LevelText(name);
 			var baked = BakedIslands.Find(name, text);
@@ -98,7 +104,7 @@ public partial class Main : Node3D
 			if (World.FreshBake is { } fresh) BakedIslands.Save(name, text, fresh);
 			var (tg, tb, tm) = World.Timings;
 			GD.Print($"[level] {name}: generated {tg} ms, {(baked != null ? "came baked" : "baked")} {tb} ms, meshed {tm} ms ({World.Chunks.Count} chunks); fingerprint {World.Gen.Compiled.Fingerprint}");
-			card.Stage("Raising the sky…");
+			card.Stage(Ui.Words.T("load.growing"));
 			await Frame();
 			var theme = WorldTheme.Of(World.Spec.World);
 			var weather = World.Spec.Raw["weather"] as Js.JsObject;
@@ -110,6 +116,7 @@ public partial class Main : Node3D
 			if (Args.TryGetValue("tod", out var ts)) tod = float.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
 			Shell = WorldShell.Build(this, theme, World.Size, tod, weather);
 			KitLife.SetLook(theme);
+			Audio.Sound.Me?.SetWorld(theme.Id);
 			Terrain = TerrainView.Build(this, World);
 			Water.Build(this, World);
 			AddChild(Dirt = new Dirt());
@@ -119,7 +126,7 @@ public partial class Main : Node3D
 			var reach = MathF.Sqrt(World.Size.X * World.Size.X + World.Size.Z * World.Size.Z) / 2;
 			var mist = await FarMist.Build(this, theme.Id, backdrop.Isles, new Vector3(World.Size.X / 2, 2, World.Size.Z / 2), reach);
 			Stage = Stage.Build(this, World.Level);
-			card.Stage("Growing the meadow…");
+			card.Stage(Ui.Words.T("load.planting"));
 			await Frame();
 			// The level's landmarks (world/village.ts landmarksOf): its homes and its entrance, as nodes.
 			Vector3 NodeAt(int n) => new(World.Level.Nodes[n].Pos.X / 1024f, World.Level.Nodes[n].Pos.Y / 1024f, World.Level.Nodes[n].Pos.Z / 1024f);
@@ -129,12 +136,12 @@ public partial class Main : Node3D
 			Decor = Decor.Build(this, World, Shell.Theme, Shell.SunDir, homes, entrances);
 			await Frame();
 			var homestead = !Args.ContainsKey("nohomestead") && theme.Id != "mushroom";
-			if (homestead) Homestead.Build(this, World, World.Level, Decor.Placed, homes, entrances);
+			Node3D? steads = homestead ? Homestead.Build(this, World, World.Level, Decor.Placed, homes, entrances) : null;
 			// Roots and the world's own life under the island; ivy over the rim where no homestead hangs its own.
 			Hanging.Build(this, World, theme, !homestead);
 			Decor.SetDay(Shell.Day);
 			Air = Air.Build(this, World, Shell, Decor);
-			card.Stage("Waking the Driftlings…");
+			card.Stage(Ui.Words.T("load.waking"));
 			await Frame();
 
 			Rig = new CameraRig { Name = "Rig" };
@@ -157,6 +164,9 @@ public partial class Main : Node3D
 			mist.SetIsland(new Vector3(World.Size.X / 2, (12 + floor) / 2, World.Size.Z / 2), MathF.Max(reach * 0.72f, (12 - floor) / 2 + 8));
 			mist.Watch(Rig.Camera, () => Shell.SunDir);
 
+			// The island's creatures and drifting things, and swifts circling high over open-sky worlds.
+			if (!Args.ContainsKey("nocritters")) global::Driftlings.World.Critters.Critters.Build(this, World, theme, Decor.Features, Decor.FlowerSpots, homes, steads, Rig.Camera);
+			global::Driftlings.World.Critters.Swifts.Build(this, new Vector3(World.Size.X / 2, 12, World.Size.Z / 2), theme.Swifts);
 			Driftlings = Actors.DriftlingView.Create(this, World.Level.Driftlings);
 			Session = Play.PlaySession.Attach(this, World.Level, World.Spec.Name, World.Spec.Hint ?? "");
 			Session.ProcessMode = ProcessModeEnum.Disabled;
@@ -286,7 +296,7 @@ public partial class Main : Node3D
 	/** Which world a level file is in (read from its text). */
 	static string WorldOfLevel(string name)
 	{
-		var m = System.Text.RegularExpressions.Regex.Match(LevelText(name), "world:\\s*\"(\\w+)\"");
+		var m = System.Text.RegularExpressions.Regex.Match(LevelText(name), "world:\\s*['\"](\\w+)['\"]");
 		return m.Success ? m.Groups[1].Value : "meadow";
 	}
 
@@ -299,6 +309,8 @@ public partial class Main : Node3D
 	}
 
 	void ToMenu() => GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
+
+	void ToGalaxy() => GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn");
 
 	public static void ToggleFullscreen()
 	{

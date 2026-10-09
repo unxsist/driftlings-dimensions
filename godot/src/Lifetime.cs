@@ -41,5 +41,9 @@ public partial class Lifetime : Node
 		Ui.UiKit.Release();
 		Gfx.PostChain.ReleaseShared();
 		World.Billows.Release();
+		Ui.LineIcons.Release();
+		World.Critters.Kit.Release();
+		World.Critters.Features.Release();
+		Ui.Lesson.Release();
 	}
 }

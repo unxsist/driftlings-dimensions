@@ -26,6 +26,8 @@ public partial class Decor : Node3D
 	/** The Cloud Sea's temple gardens and sky life. */
 	public CloudGardens? Gardens { get; private set; }
 	readonly List<StandardMaterial3D> _mushGlow = [];
+	/** What the props offer the critters (perches, hives, chimneys, caps…), noted as they're placed. */
+	public readonly Critters.Features Features = new();
 
 	public static Decor Build(Node parent, LevelWorld w, WorldTheme theme, Vector3 sunDir, IReadOnlyList<Vector3> homes, IReadOnlyList<Vector3> portals)
 	{
@@ -49,6 +51,7 @@ public partial class Decor : Node3D
 			{
 				d.Gardens = gardens;
 				foreach (var g in gardens.Standing) d.Avoid.Add((g.x, g.z, g.r));
+				foreach (var g in gardens.Standing) d.Features.Obstacles.Add(new(g.x, g.z, g.r));
 			}
 		}
 		// The Mushroom forest's Driftlings live in villages: built before the grass, which keeps off
@@ -74,7 +77,12 @@ public partial class Decor : Node3D
 		if (life != null) ForestLife.Build(d, w, life);
 		if (props.Count > 0)
 		{
-			d.AddChild(Props.Place(props, w.GroundAt));
+			d.AddChild(Props.Place(props, w.GroundAt, (part, o) =>
+			{
+				var kit = Props.KitOf(props.Find(p => p.Part == part)?.Kit ?? "meadow") ?? "meadow";
+				Vector3? hub = Kits.Load(kit).TryGetValue($"{part}_hub", out var h) ? h.Position : null;
+				d.Features.Prop(part, o, o.Transform, hub);
+			}));
 			foreach (var p in props) d.Placed.Add((p.Part, p.X, p.Z, (PropRoom.TryGetValue(p.Part, out var r) ? r : 0.8f) * p.Scale));
 		}
 		// Grass is scattered at the densest setting; the world says how much of it grows (and the
@@ -138,6 +146,7 @@ public partial class Decor : Node3D
 			o.Rotation = new Vector3(0, (float)t.Rot, 0);
 			group.AddChild(o);
 			Placed.Add((name, x, z, 1.6f));
+			Features.Prop(name, o, o.Transform);
 		}
 	}
 
@@ -155,6 +164,7 @@ public partial class Decor : Node3D
 				float x = (float)m.X + MathF.Cos(a) * r, z = (float)m.Z + MathF.Sin(a) * r;
 				var s = 1.4f + k % 4 * 0.35f;
 				at[k % 3].Add(new Transform3D(new Basis(Vector3.Up, a).Scaled(Vector3.One * s), new Vector3(x, w.GroundAt(x, z) - 0.03f, z)));
+				Features.Obstacles.Add(new(x, z, 0.45f));
 			}
 		for (var k = 0; k < 3; k++)
 		{
@@ -222,6 +232,7 @@ public partial class Decor : Node3D
 			tree.Scale = Vector3.One * (h / treeH);
 			tree.Rotation = new Vector3(0, rot, 0);
 			AddChild(tree);
+			Features.Tree(tree);
 			foreach (var c in tree.GetChildren())
 				if (c is Node3D n && (n.Name.ToString().StartsWith("canopy") || n.Name.ToString().StartsWith("leaves"))) _crowns.Add((n, seed));
 		}
@@ -254,6 +265,7 @@ public partial class Decor : Node3D
 			if (!byKind.TryGetValue(k, out var l)) byKind[k] = l = [];
 			l.Add(new Transform3D(Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(Vector3.One * sc), new Vector3(x, w.GroundAt(x, z) - 0.08f, z)));
 			Placed.Add(("rock", x, z, sc * 0.9f));
+			Features.Obstacles.Add(new(x, z, 0.25f + sc * 0.5f));
 		}
 		foreach (var (k, at) in byKind) AddChild(Kits.Instance(protos[k], at, true, Tinted));
 	}
@@ -360,9 +372,11 @@ public partial class Decor : Node3D
 				if (name == "windmill_body" && Props.Assemble(s.Kit, name) is { } mill)
 				{
 					mill.Transform = t;
+					Features.Prop(name, mill, t);
 					AddChild(mill);
 				}
 				else Put(s.Kit, name, t);
+				if (Kits.Load(s.Kit).TryGetValue(name, out var surveyed)) Features.Prop(name, surveyed, t);
 				placed.Add((x, z, s.Clump != null ? 0.45f : s.Clear * 0.6f));
 				Placed.Add((name, x, z, s.Clump != null ? 0.45f : s.Clear * 0.6f));
 				if (s.Light != null && lights < 6 && Rnd() < 0.35f)
@@ -384,7 +398,9 @@ public partial class Decor : Node3D
 						var mn = c.Parts[(int)MathF.Floor(Rnd() * c.Parts.Length)];
 						if (!Kits.Load(s.Kit).ContainsKey(mn)) break;
 						var ms = c.S0 + Rnd() * (c.S1 - c.S0);
-						Put(s.Kit, mn, new Transform3D(new Basis(Vector3.Up, Rnd() * MathF.PI * 2).Scaled(Vector3.One * ms), new Vector3(mx, mh - 0.05f, mz)));
+						var mt = new Transform3D(new Basis(Vector3.Up, Rnd() * MathF.PI * 2).Scaled(Vector3.One * ms), new Vector3(mx, mh - 0.05f, mz));
+						Put(s.Kit, mn, mt);
+						if (Kits.Load(s.Kit).TryGetValue(mn, out var little)) Features.Prop(mn, little, mt);
 						placed.Add((mx, mz, 0.4f));
 						Placed.Add((mn, mx, mz, 0.4f));
 						break;

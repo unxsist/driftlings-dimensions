@@ -43,6 +43,7 @@ public partial class ResultsCard : Node
 		// The level's own solution played (`--solve`) doesn't count.
 		var counted = campaign && !Main.Args.ContainsKey("solve") && !Main.Args.ContainsKey("bot");
 		var best = counted && Progress.Record(key!, new Progress.Best(score.Passed ? score.Stars : 0, score.Total, score.Saved));
+		Audio.Sound.Me?.Stinger(score.Passed ? "win" : "lose");
 		var title = score.Passed ? (score.Saved == level.Driftlings ? Words.T("results.everyone") : Words.T("results.complete")) : Words.T("results.notQuite");
 		var c = Card.Open(r, title, 520);
 		var secs = (int)Math.Ceiling(ticks / (double)PathSim.TPS);

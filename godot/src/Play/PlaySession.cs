@@ -99,7 +99,8 @@ public partial class PlaySession : Node
 		s._hud.Faster += s.CycleSpeed;
 		s._hud.Restart += s.Restart;
 		s._hud.Nuke += s.Nuke;
-		s._hud.Home += s.BackToLevels;
+		s._hud.Home += () => s.GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
+		s._hud.Map += s.BackToLevels;
 		s._hud.Slower += () => s.SetRate(s.Sim.Rate - 10);
 		s._hud.Quicker += () => s.SetRate(s.Sim.Rate + 10);
 		s._hud.PickSkill += sk => s._selected = Enum.TryParse<Skill>(sk, true, out var v) ? v : null;
@@ -596,7 +597,7 @@ public partial class PlaySession : Node
 	}
 	public Hud Hud => _hud;
 
-	void BackToLevels() => GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
+	void BackToLevels() => GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn");
 
 	/** Play a level's own solution (for captures and checks): its inputs, as the server would. */
 	public void PlaySolution(IEnumerable<Input> inputs)

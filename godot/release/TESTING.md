@@ -1,39 +1,33 @@
-# Driftlings: Dimensions — Godot test build 0.4.0
+# Driftlings: Dimensions — Godot test build 0.5.0
 
 A trial of the game in Godot 4.7 (C#). The web build at https://driftlings.example stays
 the game for now. This build is the start of the full port: what works and what doesn't is exactly
 what's wanted.
 
-## New in 0.4: the whole map, sound, and the first of every world
-- **The main menu:** the logo and a signpost with a plank for every way (Create and Community
-  are still to come). Continue goes back to the last level you played.
-- **The galaxy:** all five worlds as islands with a lantern shrine per level and golden threads
-  between them, the neighbours' isles, the cloud sea with its spiral galaxy, the mystery castle in
-  its vortex, the slow sunset, birds, the sky whale, balloons. Tap or click a world to fly there,
-  a lit shrine to play. The world tags hang on ropes.
-- **Sound:** every world's music and ambience, the Driftlings' voices, every sim event's sound,
-  the win and lose stingers. Settings › Audio has the levels; **M** mutes.
-- **Every world, playable:** all 26 campaign levels, each world with its own look, dressing,
-  critters and air, and its mechanics drawn:
-  - **Crystal Caverns** in their grotto: light beams from lamps through prisms to receivers and
-    crystal doors, rune circles that warp, mine carts on their rails, miners' helmets with lamps;
-  - **Cloud Sea:** updraft vents with spiralling winds, gusts across the gaps, kites flown up;
-  - **Mushroom Forest** at night: spirit glass that wakes, bounce caps, lantern-bearers' light;
-  - **Coral Cove:** the tide filling and draining the lagoons over the sandbars, Driftlings
-    waiting on the shore, rafts and paddling, the lighthouse.
-- **Gear and outfits:** every world dresses its Driftlings; the kite, raft, paddle and carried
-  prism show.
-- **The cards:** a level opens on its intro (what's new is marked seen); **Esc** or switching away
-  pauses with a menu; the gear opens the settings board.
-- **Tablets and touch** (this build runs on desktop, but plays on a touch screen):
-  - the interface is laid out in points and fits an upright screen (the bottom controls stack);
-  - one finger orbits, a tap acts; two fingers pinch to zoom, drag to pan, twist to turn;
-  - with the guide in hand, the first tap near a fork opens its arrows, the next picks a way;
-  - double-tap (or double-click) to follow a Driftling, or to look at a spot on the ground;
-  - aiming at a Driftling that can take the skill in hand slows play a little (Settings ›
-    Gameplay).
-- **The camera:** three control schemes in Settings › Controls (orbit, strategy, glade), a flick
-  keeps the ground gliding, **WASD**/arrows pan, **Q**/**E** turn, a trackpad pinches and scrolls.
+## New in 0.5: every screen of the game
+- **The main menu over the living title island:** Driftlings walk from the portal to the
+  lantern-tree home, friends sit round a crackling campfire, the camera sways; the island is
+  framed in the room the logo and signpost leave, wide or upright.
+- **Create, the island editor:** all ten tools (paths, shape, links, ways, land and water, light,
+  dress, sky, rules, checklist), undo and redo, the island regrowing as you edit, a live check of
+  what a level left alone does, My islands (drafts kept on this machine), test play, and sharing
+  (it plays your kept clear again first). Made for a finger as much as a mouse: tap places, drag
+  moves, a long press opens the menu, two fingers move the camera.
+- **Community:** the islands hub (browse, search, worlds, an island's page: play, like, share,
+  report, its board), the campaign's leaderboards, your account (name, statistics on or off in
+  Settings › Account). Finished runs are sent and ranked; the intro, results and shrine cards
+  show the boards.
+- **How it works:** every skill and mechanic with a live demo of Driftlings doing it, from the
+  intro card's book and the pause menu. The intro card plays what's new beside its words.
+- **The first lesson:** someone new is taken to a little islet first, where a coach walks them
+  through looking round, letting the Driftlings out and showing them home (Settings › Gameplay
+  plays it again).
+- **The iPad build** is ready to try on a Mac: `scripts/port/ios.sh` (see
+  `docs/engine-port/IPAD.md` in the repo).
+
+## Already in 0.4
+- The galaxy, the sound, every world playable with its mechanics, gear and outfits, the cards,
+  touch play and the camera schemes.
 
 ## Starting it
 - **macOS** (Apple Silicon or Intel): unzip and open `Driftlings- Dimensions (Godot test build).app`. It isn't notarised: the first time, right-click it,

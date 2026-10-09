@@ -20,7 +20,7 @@ public partial class Sound : Node
 	const float Crossfade = 2.6f;
 	const int Pool3D = 20, Pool2D = 8, MaxVoices = 5;
 
-	sealed class Bank
+	internal sealed class Bank
 	{
 		public Dictionary<string, string> Music { get; set; } = [];
 		public Dictionary<string, string> Ambience { get; set; } = [];
@@ -59,7 +59,7 @@ public partial class Sound : Node
 		Me = this;
 		ProcessMode = ProcessModeEnum.Always;
 		var text = Godot.FileAccess.GetFileAsString("res://assets/audio/bank.json");
-		if (!string.IsNullOrEmpty(text)) _bank = JsonSerializer.Deserialize<Bank>(text, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new();
+		if (!string.IsNullOrEmpty(text)) _bank = JsonSerializer.Deserialize(text, Ui.BankJson.Default.Bank) ?? new();
 		_music_ = Bus("Music");
 		_amb_ = Bus("Ambience");
 		_sfx = Bus("Sfx");

@@ -127,7 +127,6 @@ public sealed class Settings
 	}
 
 	const string File = "user://settings.json";
-	static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
 	static Settings? _current;
 	/** Whether this player had settings saved before (no: a first launch). */
 	public static bool HadSaved { get; private set; }
@@ -158,9 +157,9 @@ public sealed class Settings
 		{
 			// Over the defaults, part by part: a newer build's settings keep what the file doesn't say.
 			var saved = JsonNode.Parse(text!) as JsonObject;
-			var merged = JsonSerializer.SerializeToNode(s, Json) as JsonObject;
+			var merged = JsonSerializer.SerializeToNode(s, SaveJson.Default.Settings) as JsonObject;
 			Merge(merged!, saved!);
-			s = merged.Deserialize<Settings>(Json) ?? new Settings();
+			s = merged.Deserialize(SaveJson.Default.Settings) ?? new Settings();
 		}
 		catch (Exception e)
 		{
@@ -180,7 +179,7 @@ public sealed class Settings
 	}
 
 	/** A copy of these settings (to put back later). */
-	public Settings Clone() => JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(this, Json), Json)!;
+	public Settings Clone() => JsonSerializer.Deserialize(JsonSerializer.Serialize(this, SaveJson.Default.Settings), SaveJson.Default.Settings)!;
 
 	/** Put these settings in place of the current ones (keep them, tell everyone). */
 	public static void Put(Settings s)
@@ -197,7 +196,7 @@ public sealed class Settings
 	{
 		change(Current);
 		if (!Scripted)
-			using (var f = Godot.FileAccess.Open(File, Godot.FileAccess.ModeFlags.Write)) f?.StoreString(JsonSerializer.Serialize(Current, Json));
+			using (var f = Godot.FileAccess.Open(File, Godot.FileAccess.ModeFlags.Write)) f?.StoreString(JsonSerializer.Serialize(Current, SaveJson.Default.Settings));
 		Changed?.Invoke(Current);
 	}
 

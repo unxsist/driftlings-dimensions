@@ -13,6 +13,13 @@
     <TieredPGO>true</TieredPGO>
   </PropertyGroup>
   <ItemGroup>
+    <!--
+      Kept whole when a build is trimmed (the iPad's, compiled ahead of time): the settings board
+      reaches the settings' parts by name, through reflection.
+    -->
+    <TrimmerRootAssembly Include="Driftlings" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- The rules (rules/): the same sim, compiler and generator the server verifies runs with. -->
     <ProjectReference Include="../rules/Driftlings.Sim/Driftlings.Sim.csproj" />
     <ProjectReference Include="../rules/Driftlings.Levels/Driftlings.Levels.csproj" />

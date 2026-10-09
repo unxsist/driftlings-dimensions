@@ -14,7 +14,7 @@ public static class Progress
 {
 	public sealed record Best(int Stars, long Score, int Saved);
 
-	sealed class Data
+	internal sealed class Data
 	{
 		public Dictionary<string, Best> Levels { get; set; } = [];
 		public string? Last { get; set; }
@@ -22,7 +22,6 @@ public static class Progress
 	}
 
 	const string File = "user://progress.json";
-	static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
 	static Data? _data;
 	/** Every level open (`--unlock-all`, the web's `?unlockAll`). */
 	public static bool UnlockAll => Main.Args.ContainsKey("unlock-all");
@@ -35,7 +34,7 @@ public static class Progress
 			try
 			{
 				var text = Godot.FileAccess.FileExists(File) ? Godot.FileAccess.GetFileAsString(File) : "";
-				_data = text != "" ? JsonSerializer.Deserialize<Data>(text, Json) ?? new() : new();
+				_data = text != "" ? JsonSerializer.Deserialize(text, SaveJson.Default.Data) ?? new() : new();
 			}
 			catch (Exception e)
 			{
@@ -49,7 +48,7 @@ public static class Progress
 	static void Save()
 	{
 		using var f = Godot.FileAccess.Open(File, Godot.FileAccess.ModeFlags.Write);
-		f?.StoreString(JsonSerializer.Serialize(D, Json));
+		f?.StoreString(JsonSerializer.Serialize(D, SaveJson.Default.Data));
 	}
 
 	public static Best? BestOf(string level) => D.Levels.TryGetValue(level, out var b) ? b : null;

@@ -17,7 +17,14 @@ public partial class Decor : Node3D
 	public readonly List<(string name, float x, float z, float r)> Placed = [];
 
 	public WorldTheme Theme { get; private set; } = WorldTheme.Meadow;
+	/** Where the wild flowers grow (butterflies sit on them), and the buds waiting along the way. */
+	public readonly List<Vector3> FlowerSpots = [];
+	public readonly List<(Vector3 p, float s, int kind)> BudSpots = [];
 	Props.Movers? _movers;
+	/** The Mushroom forest's village. */
+	public Village? Village { get; private set; }
+	/** The Cloud Sea's temple gardens and sky life. */
+	public CloudGardens? Gardens { get; private set; }
 	readonly List<StandardMaterial3D> _mushGlow = [];
 
 	public static Decor Build(Node parent, LevelWorld w, WorldTheme theme, Vector3 sunDir, IReadOnlyList<Vector3> homes, IReadOnlyList<Vector3> portals)
@@ -28,15 +35,51 @@ public partial class Decor : Node3D
 		else d.Bigs(w, theme);
 		d.Rocks(w, theme);
 		d.Mushrooms(w);
-		d.Scatter(w, theme, homes, portals);
 		var props = Props.OfLevel(w.Spec.Raw);
+		// Ground the level's own props cover, for what's placed round them to keep clear of.
+		var hand = new List<(float x, float z, float r)>();
+		foreach (var p in props) hand.Add((p.X, p.Z, (Catalog.Of(p.Kit, p.Part)?.Reach ?? 1.2f) * p.Scale));
+		// The Cloud Sea's temple gardens first (they need the most room), clear of what stands and
+		// of the level's own props; the scatter and the homesteads keep clear of them.
+		if (theme.Id == "cloud")
+		{
+			var around = new List<(float x, float z, float r)>(hand);
+			foreach (var s in d.Placed) if (s.name == "rock") around.Add((s.x, s.z, s.r));
+			if (CloudGardens.Build(d, w, Landmarks.Of(w.Level), around) is { } gardens)
+			{
+				d.Gardens = gardens;
+				foreach (var g in gardens.Standing) d.Avoid.Add((g.x, g.z, g.r));
+			}
+		}
+		// The Mushroom forest's Driftlings live in villages: built before the grass, which keeps off
+		// its ponds and tables, and before the scatter, which keeps off all of it. Its small life
+		// (frogs, snails) gets little clearings in the grass too.
+		var bare = new List<(float x, float z, float r, float k)>();
+		ForestLife.Plan? life = null;
+		if (theme.Id == "mushroom")
+		{
+			var marks = Landmarks.Of(w.Level);
+			d.Village = Village.Build(d, w, marks, hand);
+			var avoid = new List<(float x, float z, float r)>(d.Village?.Taken ?? []);
+			avoid.AddRange(hand);
+			life = ForestLife.PlanLife(w, d.Village?.FrogSpots ?? [], avoid);
+			foreach (var b in d.Village?.Bare ?? []) bare.Add((b.x, b.z, b.r, 0));
+			bare.AddRange(life.Clearings);
+			d.Avoid.AddRange(d.Village?.Taken ?? []);
+			foreach (var c in life.Clearings) d.Avoid.Add((c.x, c.z, c.r));
+		}
+		d.Avoid.AddRange(hand);
+		d.Scatter(w, theme, homes, portals);
+		if (d.Gardens != null) d.Placed.AddRange(d.Gardens.Standing);
+		if (life != null) ForestLife.Build(d, w, life);
 		if (props.Count > 0)
 		{
 			d.AddChild(Props.Place(props, w.GroundAt));
 			foreach (var p in props) d.Placed.Add((p.Part, p.X, p.Z, (PropRoom.TryGetValue(p.Part, out var r) ? r : 0.8f) * p.Scale));
 		}
-		// Grass is scattered at the densest setting; the world says how much of it grows.
-		d.Grass = Grass.Build(d, w, w.GrassPlan ?? PlanGrass(w), theme.GrassK / 1.5f, sunDir);
+		// Grass is scattered at the densest setting; the world says how much of it grows (and the
+		// player's setting how much of that is drawn: Gfx/Quality.cs).
+		d.Grass = Grass.Build(d, w, w.GrassPlan ?? PlanGrass(w), MathF.Min(1, theme.GrassK), sunDir, bare);
 		d.Flowers(w, theme, d.Grass.Roots);
 		d._movers = new Props.Movers(d);
 		return d;
@@ -143,7 +186,9 @@ public partial class Decor : Node3D
 		foreach (var b in w.Scenery.Brooks)
 			foreach (var p in b) brooks.Add(new Vector3((float)p.X, (float)p.Y, (float)p.Z));
 		var brookDist = LevelWorld.NearestOn(brooks);
-		bool Exclude(float x, float y, float z) => brookDist(x, z) < 1.5f;
+		// Coral Cove: nothing grows where the tide can reach.
+		var wet = TideWater.UnderWater(w.Level, w.GroundAt);
+		bool Exclude(float x, float y, float z) => brookDist(x, z) < 1.5f || wet(x, y, z);
 		float HeightScale(float x, float z) => Math.Clamp((w.TrailDist(x, z) - 0.6f) / 1.3f, 0, 1);
 		return Grass.Scatter(w, Grass.Densest * float.Parse(Main.Args.GetValueOrDefault("grass", "1"), System.Globalization.CultureInfo.InvariantCulture), Exclude, HeightScale);
 	}
@@ -406,9 +451,18 @@ public partial class Decor : Node3D
 			var near = w.TrailDist(p.X, p.Z);
 			var chance = near < 1.0f ? 0 : ((drift > 0.56f ? (drift - 0.56f) * 5 : 0) + (near < 2.1f ? 0.35f : 0)) * theme.FlowerK;
 			if (Frac(p.X * 928.37f + p.Z * 311.9f) >= chance) continue;
+			FlowerSpots.Add(p);
 			var s = (1.1f + Frac(p.X * 17.3f) * 0.9f) * theme.FlowerSize;
 			var rot = (p.X * 13.1f + p.Z * 7.3f) % 6.28f;
 			at[Kind(drift)].Add(new Transform3D(Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(Vector3.One * s), p));
+		}
+		// Along the Driftlings' way some flowers wait as buds and open as Driftlings pass (Air.cs).
+		for (var i = 0; i < roots.Count && BudSpots.Count < 140; i += 3)
+		{
+			var p = roots[i];
+			var d = w.TrailDist(p.X, p.Z);
+			if (d > 0.85f && d < 1.8f && Frac(p.X * 517.3f + p.Z * 91.7f) < 0.22f)
+				BudSpots.Add((p, 1.2f + Frac(p.X * 7.7f) * 0.7f, Kind(Frac(p.X * 3.1f + p.Z * 5.3f) / 97 + 0.5f / 97)));
 		}
 		var tint = theme.FlowerTint;
 		for (var k = 0; k < 3; k++)

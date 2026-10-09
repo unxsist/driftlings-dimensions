@@ -59,10 +59,28 @@ public partial class Backdrop : Node3D
 		public float Depth, Height, Half;
 		public float LipAngle;
 		public bool HasLip;
+		/** Its waterfalls: where each pours off the lip, and how wide. */
+		public readonly List<(Vector3 at, float width)> Falls = [];
 		public readonly List<(Transform3D t, Color custom)> At = [];
 	}
 
 	ShaderMaterial _solid = null!, _window = null!;
+	/** Every far isle placed, for the mist to gather round (FarMist). */
+	public readonly List<FarMist.Isle> Isles = [];
+
+	/** A waterfall: a unit sheet hanging from its lip (y 0) down to 1 below, u across, v 1 at the lip. */
+	static ArrayMesh FallMesh()
+	{
+		var a = new Godot.Collections.Array();
+		a.Resize((int)Mesh.ArrayType.Max);
+		a[(int)Mesh.ArrayType.Vertex] = new Vector3[] { new(-0.5f, 0, 0), new(0.5f, 0, 0), new(0.5f, -1, 0), new(-0.5f, -1, 0) };
+		a[(int)Mesh.ArrayType.Normal] = new Vector3[] { Vector3.Back, Vector3.Back, Vector3.Back, Vector3.Back };
+		a[(int)Mesh.ArrayType.TexUV] = new Vector2[] { new(0, 1), new(1, 1), new(1, 0), new(0, 0) };
+		a[(int)Mesh.ArrayType.Index] = new[] { 0, 1, 2, 0, 2, 3 };
+		var m = new ArrayMesh();
+		m.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
+		return m;
+	}
 
 	public static Backdrop Build(Node parent, string world, Vector3 center, Vector3 size, float sceneHaze, float day)
 	{
@@ -115,6 +133,9 @@ public partial class Backdrop : Node3D
 				k.HasLip = true;
 				k.LipAngle = MathF.Atan2(lip.Position.Z, lip.Position.X);
 			}
+			// (In the kit's order, as the web build reads them.)
+			foreach (var (fn, f) in kit)
+				if (fn.StartsWith(name + "_fall")) k.Falls.Add((f.Position, f.Scale.X));
 			kinds[name] = k;
 		}
 		var reach = MathF.Sqrt(size.X * size.X + size.Z * size.Z) / 2;
@@ -123,18 +144,34 @@ public partial class Backdrop : Node3D
 		float R() => (s1 = unchecked(s1 * 1664525 + 1013904223)) / 4294967296f;
 		float Rv() => (s2 = unchecked(s2 * 1664525 + 1013904223)) / 4294967296f;
 		float phase = 0;
-		void Place(Kind kind, float a, float d, float y, float s)
+		var falls = new List<(Transform3D t, Color custom)>();
+		void Place(Kind kind, float a, float d, float y, float s, int layer)
 		{
 			var at = new Vector3(ctr.X + MathF.Cos(a) * d, ctr.Y + y, ctr.Z + MathF.Sin(a) * d);
 			var facing = MathF.Atan2(-MathF.Sin(a), -MathF.Cos(a));
 			phase = (phase + 0.618034f) % 1;
 			var yaw = kind.HasLip ? kind.LipAngle - facing + (R() - 0.5f) * 0.9f : R() * MathF.PI * 2;
+			// Its waterfalls: white water down off the lip, square on to the viewer.
+			var lens = new List<float>();
+			foreach (var _ in kind.Falls) lens.Add(kind.Depth * (1.1f + R() * 0.6f));
 			float wide = 0.86f + Rv() * 0.32f, tall = 0.88f + Rv() * 0.28f, deep = 0.86f + Rv() * 0.32f;
 			var basis = Basis.FromEuler(new Vector3(0, yaw, 0)).Scaled(new Vector3(s * wide, s * tall, s * deep));
-			kind.At.Add((new Transform3D(basis, at), new Color(phase, at.Y, s, 0)));
+			var isle = new Transform3D(basis, at);
+			var custom = new Color(phase, at.Y, s, 0);
+			kind.At.Add((isle, custom));
+			var ends = new List<Vector3>();
+			for (var i = 0; i < kind.Falls.Count; i++)
+			{
+				var (fa, fw) = kind.Falls[i];
+				var turn = MathF.PI / 2 - yaw - facing;
+				var local = new Transform3D(Basis.FromEuler(new Vector3(0, turn, 0)).Scaled(new Vector3(fw * 0.75f, lens[i], 1)), fa);
+				falls.Add((isle * local, custom));
+				ends.Add(isle * new Vector3(fa.X, fa.Y - kind.Depth * 1.3f, fa.Z));
+			}
+			b.Isles.Add(new FarMist.Isle(at, kind.Half * s * wide, kind.Depth * s * tall, layer, ends, (kind.Falls.Count > 0 ? kind.Falls[0].width : 1) * s * 0.75f));
 		}
 		foreach (var f in Featured)
-			if (kinds.TryGetValue(Heroes[f.hero], out var kind)) Place(kind, MathF.Atan2(-MathF.Cos(f.yaw), -MathF.Sin(f.yaw)) + f.off, f.d, f.y, f.s);
+			if (kinds.TryGetValue(Heroes[f.hero], out var kind)) Place(kind, MathF.Atan2(-MathF.Cos(f.yaw), -MathF.Sin(f.yaw)) + f.off, f.d, f.y, f.s, -1);
 		for (var li = 0; li < Layers.Length; li++)
 		{
 			var L = Layers[li];
@@ -160,7 +197,7 @@ public partial class Backdrop : Node3D
 				var y = y0 + R() * (y1 - y0);
 				var s = hero ? L.H0 + R() * (L.H1 - L.H0) : L.S0 + R() * (L.S1 - L.S0);
 				if (li == 0 && name.StartsWith("fi_shard")) s *= 0.55f;
-				Place(kind, a, d, y, s);
+				Place(kind, a, d, y, s, li);
 			}
 		}
 		foreach (var (_, kind) in kinds)
@@ -173,6 +210,16 @@ public partial class Backdrop : Node3D
 				Kits.Fill(mm, kind.At.Count, i => kind.At[i].t, i => kind.At[i].custom);
 				b.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 			}
+		}
+		if (falls.Count > 0)
+		{
+			var fallMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/far_fall.gdshader"), RenderPriority = 3 };
+			fallMat.SetShaderParameter("scene_haze", sceneHaze);
+			fallMat.SetShaderParameter("haze_max", look.haze);
+			fallMat.SetShaderParameter("far_day", day);
+			var fm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = FallMesh() };
+			Kits.Fill(fm, falls.Count, i => falls[i].t, i => falls[i].custom);
+			b.AddChild(new MultiMeshInstance3D { Name = "Falls", Multimesh = fm, MaterialOverride = fallMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(new Vector3(-1e5f, -1e5f, -1e5f), new Vector3(2e5f, 2e5f, 2e5f)) });
 		}
 		return b;
 	}

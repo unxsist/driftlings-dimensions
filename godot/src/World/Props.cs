@@ -118,6 +118,8 @@ public static class Props
 			o.Scale = Vector3.One * p.Scale;
 			g.AddChild(o);
 			onPlace?.Invoke(p.Part, o);
+			// Coral Cove's lighthouse: its lamp lit, its beams sweeping round.
+			if (p.Part == "lighthouse" && Lighthouse.For(o) is { } lamp) g.AddChild(lamp);
 		}
 		return g;
 	}

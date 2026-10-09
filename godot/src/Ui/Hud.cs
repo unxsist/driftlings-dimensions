@@ -7,7 +7,7 @@ namespace Driftlings.Ui;
 /** What the HUD shows, refreshed every frame by the play session. */
 public sealed class HudState
 {
-	public string World = "THE MEADOW";
+	public string World = Words.T($"world.{Driftlings.World.WorldTheme.Current.Id}.name").ToUpperInvariant();
 	public string Level = "";
 	public float Seconds;
 	public float Par;
@@ -31,6 +31,8 @@ public sealed class HudState
 public partial class Hud : CanvasLayer
 {
 	public event Action? LetOut, Pause, Faster, Restart, Nuke, Slower, Quicker, Rewind, Home;
+	/** The gear (settings) and the map (the galaxy); unheard, the gear opens the settings board itself. */
+	public event Action? OpenSettings, Map;
 	public event Action<string>? PickSkill;
 
 	Label _title = null!, _clock = null!, _par = null!, _home = null!, _out = null!, _rate = null!, _hint = null!;
@@ -168,8 +170,17 @@ public partial class Hud : CanvasLayer
 		var row = new HBoxContainer();
 		row.AddThemeConstantOverride("separation", 4);
 		shelf.AddChild(row);
-		row.AddChild(UiKit.Disc("cream", "gear", 88));
-		row.AddChild(UiKit.Disc("moss", "map", 88));
+		var gear = UiKit.Disc("cream", "gear", 88);
+		gear.TooltipText = Words.T("settings.title");
+		gear.Pressed += () =>
+		{
+			if (OpenSettings != null) OpenSettings();
+			else SettingsBoard.Open(this);
+		};
+		row.AddChild(gear);
+		var map = UiKit.Disc("moss", "map", 88);
+		map.Pressed += () => (Map ?? Home)?.Invoke();
+		row.AddChild(map);
 		_play = UiKit.Disc("sky", "play", 88);
 		_play.Pressed += () => (Waiting ? LetOut : Pause)?.Invoke();
 		row.AddChild(_play);

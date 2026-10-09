@@ -34,6 +34,8 @@ public partial class Main : Node3D
 	public Actors.DriftlingView Driftlings { get; private set; } = null!;
 	/** Puffs and clumps thrown up by what happens in play. */
 	public Dirt Dirt { get; private set; } = null!;
+	/** Fireflies, motes, butterflies and buds. */
+	public Air Air { get; private set; } = null!;
 	public Play.PlaySession Session { get; private set; } = null!;
 
 	static Dictionary<string, string> ParseArgs()
@@ -112,7 +114,10 @@ public partial class Main : Node3D
 			Water.Build(this, World);
 			AddChild(Dirt = new Dirt());
 			await Frame();
-			Backdrop.Build(this, theme.Id, new Vector3(World.Size.X / 2, 12, World.Size.Z / 2), World.Size, Shell.Haze, Shell.Day);
+			var backdrop = Backdrop.Build(this, theme.Id, new Vector3(World.Size.X / 2, 12, World.Size.Z / 2), World.Size, Shell.Haze, Shell.Day);
+			// The mist between the island and the far isles (the cave: its own violet haze round the island).
+			var reach = MathF.Sqrt(World.Size.X * World.Size.X + World.Size.Z * World.Size.Z) / 2;
+			var mist = await FarMist.Build(this, theme.Id, backdrop.Isles, new Vector3(World.Size.X / 2, 2, World.Size.Z / 2), reach);
 			Stage = Stage.Build(this, World.Level);
 			card.Stage("Growing the meadow…");
 			await Frame();
@@ -123,7 +128,12 @@ public partial class Main : Node3D
 			List<Vector3> entrances = [NodeAt(World.Level.EntranceNode)];
 			Decor = Decor.Build(this, World, Shell.Theme, Shell.SunDir, homes, entrances);
 			await Frame();
-			if (!Args.ContainsKey("nohomestead")) Homestead.Build(this, World, World.Level, Decor.Placed, homes, entrances);
+			var homestead = !Args.ContainsKey("nohomestead") && theme.Id != "mushroom";
+			if (homestead) Homestead.Build(this, World, World.Level, Decor.Placed, homes, entrances);
+			// Roots and the world's own life under the island; ivy over the rim where no homestead hangs its own.
+			Hanging.Build(this, World, theme, !homestead);
+			Decor.SetDay(Shell.Day);
+			Air = Air.Build(this, World, Shell, Decor);
 			card.Stage("Waking the Driftlings…");
 			await Frame();
 
@@ -142,6 +152,10 @@ public partial class Main : Node3D
 			var fy = World.HeightAt(focus.X, focus.Y);
 			Rig.SetOverview(new Vector3(focus.X, float.IsNaN(fy) ? 14 : fy, focus.Y));
 			Rig.Step(0);
+			// (The island and its root kept clear of the mist: its middle and reach, from the root's tip up.)
+			var floor = World.RootBottom + 1;
+			mist.SetIsland(new Vector3(World.Size.X / 2, (12 + floor) / 2, World.Size.Z / 2), MathF.Max(reach * 0.72f, (12 - floor) / 2 + 8));
+			mist.Watch(Rig.Camera, () => Shell.SunDir);
 
 			Driftlings = Actors.DriftlingView.Create(this, World.Level.Driftlings);
 			Session = Play.PlaySession.Attach(this, World.Level, World.Spec.Name, World.Spec.Hint ?? "");
@@ -160,8 +174,10 @@ public partial class Main : Node3D
 			Hitches.LoadMs = (long)(Time.GetTicksMsec() - t0);
 			// The graphics tier: this machine's own (`--quality <tier>` for captures, which never step down).
 			var scripted = (Args.ContainsKey("shot") || Args.ContainsKey("bot") || Args.ContainsKey("quality")) && !Args.ContainsKey("auto-quality");
-			var tier = Args.TryGetValue("quality", out var qs) && Enum.TryParse<Gfx.Tier>(qs, true, out var qt) ? qt : scripted ? Gfx.Tier.High : Gfx.Quality.Saved();
-			Quality = Gfx.QualityLadder.Attach(this, tier, !scripted && !Gfx.Quality.Chosen());
+			if (Args.TryGetValue("quality", out var qs)) Ui.Settings.ApplyPreset(Ui.Settings.Current.Graphics, qs.ToLowerInvariant());
+			Quality = Gfx.QualityLadder.Attach(this, !scripted && !Ui.Settings.Current.Graphics.Chosen);
+			// (`--card pause|intro`: a card over the level, for captures.)
+			if (Args.TryGetValue("card", out var cardName)) ShowCard(cardName);
 			if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
 			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches, Ladder = Quality });
 		}
@@ -242,6 +258,46 @@ public partial class Main : Node3D
 		Rig.Step(0);
 	}
 
+	/** A card over the level (for now, as captures ask for it). */
+	void ShowCard(string which)
+	{
+		var spec = World.Spec;
+		var world = Ui.Words.T($"world.{Shell.Theme.Id}.name");
+		if (which.StartsWith("settings"))
+		{
+			// (`--card settings:audio`: open at a tab.)
+			Ui.SettingsBoard.Open(this, null, which.Contains(':') ? which.Split(':')[1] : null);
+			return;
+		}
+		if (which == "pause")
+		{
+			Ui.Cards.Pause(this, () => { }, () => { }, () => { }, () => { }, () => { });
+			return;
+		}
+		var inWorld = new List<string>();
+		foreach (var n in Levels.Campaign.CAMPAIGN3) if (n == World.Name || WorldOfLevel(n) == spec.World) inWorld.Add(n);
+		var par = (int)MathF.Round(World.Level.ParTime / 60f);
+		var fresh = Ui.Lesson.OfLevel(spec);
+		var story = Ui.Words.Has($"world.{spec.World}.story") ? Ui.Words.T($"world.{spec.World}.story") : null;
+		Ui.Cards.Intro(this, world, Math.Max(1, inWorld.IndexOf(World.Name) + 1), Ui.Words.LevelName(World.Name, spec.Name), World.Level.Driftlings, World.Level.SaveQuota,
+			Ui.Words.T("intro.par", ("par", Ui.Words.Clock(par))), Ui.Words.LevelHint(World.Name, spec.Hint ?? ""), story, fresh, () => { }, () => { });
+	}
+
+	/** Which world a level file is in (read from its text). */
+	static string WorldOfLevel(string name)
+	{
+		var m = System.Text.RegularExpressions.Regex.Match(LevelText(name), "world:\\s*\"(\\w+)\"");
+		return m.Success ? m.Groups[1].Value : "meadow";
+	}
+
+	/** Play another level: the scene starts again on it. */
+	public void Go(string level)
+	{
+		Picked = level;
+		Args.Remove("level");
+		GetTree().ReloadCurrentScene();
+	}
+
 	void ToMenu() => GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
 
 	public static void ToggleFullscreen()
@@ -264,18 +320,26 @@ public partial class Main : Node3D
 	}
 
 	float _life;
+	int _pointTick;
 	static readonly StringName LifeClock = "life_clock", CavernClock = "cavern_clock";
 
 	public override void _Process(double delta)
 	{
 		if (!_live) return;
 		// One clock for the world's life (the grass's wind, the kits' sway).
-		_life += MathF.Min((float)delta, 0.1f);
+		// (Everything that sways, drifts or glows in waves stands still while the player wants no motion.)
+		if (!Ui.Settings.Current.Access.ReduceMotion) _life += MathF.Min((float)delta, 0.1f);
 		RenderingServer.GlobalShaderParameterSet(LifeClock, _life);
 		RenderingServer.GlobalShaderParameterSet(CavernClock, _life);
 		// Close up, bright things fill the frame and heavy bloom would veil everything: ease it off.
 		var zc = Math.Clamp((Rig.Zoom - 0.6f) / 0.35f, 0, 1);
 		Shell.Post.Close = zc * zc * (3 - 2 * zc);
+		// The fireflies drift toward what the pointer is on (looked up every third frame).
+		if (++_pointTick % 3 == 0)
+		{
+			var m = GetViewport().GetMousePosition();
+			Air.Pointer = World.RayGround(Rig.Camera.ProjectRayOrigin(m), Rig.Camera.ProjectRayNormal(m));
+		}
 
 	}
 }

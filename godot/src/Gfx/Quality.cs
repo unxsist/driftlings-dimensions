@@ -1,14 +1,15 @@
 using System;
+using Driftlings.Ui;
 using Godot;
 
 namespace Driftlings.Gfx;
 
 /**
- * The graphics tiers, as a table of knobs (gfx/autoQuality.ts and the web's presets, plus what a
- * native build can do that the web can't): how many pixels the 3D is drawn at (then scaled up
- * with FSR 1 to the window), SSAO, shadows, bloom and tilt-shift, the grass's share, the
- * anti-aliasing. A tier is a ceiling: the ladder (QualityLadder) steps down from it on measured
- * frame times. The tier is kept per machine (user://graphics.cfg), never in a save.
+ * The graphics, put into effect (apps/game/src/v2/ui/applySettings.ts and the web's presets):
+ * how many pixels the 3D is drawn at (then scaled up with FSR 1 to the window), anti-aliasing,
+ * shadows, ambient occlusion, bloom, tilt-shift, the grade, grass, haze and wind. The settings'
+ * preset is a tier; the ladder (QualityLadder) steps it down on measured frame times until the
+ * player picks one. Everything applies live, as the settings board changes it.
  */
 public enum Tier { Low, Medium, High, Ultra }
 
@@ -16,86 +17,110 @@ public static class Quality
 {
 	/** Most pixels the 3D is drawn at, per tier (megapixels; Ultra: the window's own). */
 	static readonly float[] Megapixels = [1.5f, 2.6f, 4.2f, float.MaxValue];
-	const string File = "user://graphics.cfg";
+
+	/**
+	 * The game's own grade, under the player's colour settings (ui/applySettings.ts GRADE); haze
+	 * scales each world's own: 0.5625 keeps the Meadow's where it was.
+	 */
+	public const float GradeSaturation = 0.3f, GradeContrast = 1.1f, GradeVignette = 0.85f, GradeExposure = 1.02f, GradeHaze = 0.5625f, GradeTilt = 0.6f;
 
 	public static string Name(Tier t) => t.ToString().ToLowerInvariant();
 
-	/** The tier this machine last settled on (High the first time, as the web starts). */
-	public static Tier Saved()
+	/** The settings' preset as a tier (custom: as high). */
+	public static Tier TierOf(string preset) => preset switch
 	{
-		var cfg = new ConfigFile();
-		if (cfg.Load(File) != Error.Ok) return Tier.High;
-		return Enum.TryParse<Tier>((string)cfg.GetValue("graphics", "tier", "High"), out var t) ? t : Tier.High;
-	}
+		"low" => Tier.Low,
+		"medium" => Tier.Medium,
+		"ultra" => Tier.Ultra,
+		_ => Tier.High,
+	};
 
-	/** Keep the tier, and whether the player chose it (then the ladder leaves it alone). */
-	public static void Save(Tier t, bool chosen)
-	{
-		var cfg = new ConfigFile();
-		cfg.Load(File);
-		cfg.SetValue("graphics", "tier", t.ToString());
-		cfg.SetValue("graphics", "chosen", chosen);
-		cfg.Save(File);
-	}
+	static readonly StringName Wind = "wind";
 
-	public static bool Chosen()
-	{
-		var cfg = new ConfigFile();
-		return cfg.Load(File) == Error.Ok && (bool)cfg.GetValue("graphics", "chosen", false);
-	}
-
-	/** Put a tier into effect on a level in play. */
-	public static void Apply(Main main, Tier t)
+	/** Put the graphics settings into effect on a level in play. */
+	public static void Apply(Main main, Settings.GraphicsSet g)
 	{
 		var vp = main.GetViewport();
+		var tier = TierOf(g.Preset);
 		var px = DisplayServer.WindowGetSize();
 		var mp = px.X * (float)px.Y / 1e6f;
-		var scale = MathF.Min(1, MathF.Sqrt(Megapixels[(int)t] / MathF.Max(0.1f, mp)));
+		// The render scale under the tier's pixel budget (high-resolution screens draw fewer).
+		var scale = MathF.Min(g.RenderScale, MathF.Sqrt(Megapixels[(int)tier] / MathF.Max(0.1f, mp)));
+		scale = Math.Clamp(scale, 0.35f, 1);
 		// FSR 1 when drawing below the window's pixels: sharper than a plain stretch, nearly free.
 		vp.Scaling3DMode = scale < 0.999f ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
 		vp.Scaling3DScale = scale;
-		vp.ScreenSpaceAA = t >= Tier.Medium ? Viewport.ScreenSpaceAAEnum.Smaa : Viewport.ScreenSpaceAAEnum.Fxaa;
+		vp.ScreenSpaceAA = g.Antialias switch
+		{
+			"fxaa" => Viewport.ScreenSpaceAAEnum.Fxaa,
+			"smaa" => Viewport.ScreenSpaceAAEnum.Smaa,
+			_ => Viewport.ScreenSpaceAAEnum.Disabled,
+		};
+		vp.Msaa3D = g.Antialias == "msaa" ? Viewport.Msaa.Msaa4X : Viewport.Msaa.Disabled;
+		vp.UseTaa = g.Antialias == "taa";
 		var shell = main.Shell;
-		shell.Env.Environment.SsaoEnabled = t >= Tier.High;
-		shell.Sun.ShadowEnabled = t >= Tier.Medium;
-		shell.Sun.DirectionalShadowMaxDistance = t >= Tier.High ? 140 : 80;
-		shell.Post.Tilt = t >= Tier.Medium ? 0.6f : 0;
-		shell.Post.Bloom = t >= Tier.Medium && !Main.Args.ContainsKey("noglow");
+		shell.Env.Environment.SsaoEnabled = g.Ao;
+		shell.Sun.ShadowEnabled = g.Shadows != "off";
+		shell.Sun.DirectionalShadowMaxDistance = g.Shadows is "high" or "ultra" ? 140 : 80;
+		RenderingServer.DirectionalShadowAtlasSetSize(g.Shadows switch { "ultra" => 8192, "high" => 4096, "medium" => 2048, _ => 1024 }, true);
+		var post = shell.Post;
+		post.Tilt = g.Dof == "off" ? 0 : g.DofStrength * GradeTilt;
+		post.Bloom = g.Bloom > 0 && !Main.Args.ContainsKey("noglow");
+		post.BloomStrength = g.Bloom * shell.Theme.BloomK;
+		post.Vignette = g.Vignette * GradeVignette;
+		post.Vibrance = g.Saturation + GradeSaturation;
+		post.Contrast = g.Contrast * GradeContrast;
+		post.Warmth = g.Warmth;
+		post.Exposure = g.Exposure * GradeExposure;
+		shell.SetHaze(g.Haze * GradeHaze);
+		RenderingServer.GlobalShaderParameterSet(Wind, g.Wind);
+		// Grass: the setting's share of the world's own (the grass was scattered at the densest).
 		if (main.Decor.Grass?.Multimesh is { } grass)
-			grass.VisibleInstanceCount = t >= Tier.High ? -1 : (int)(grass.InstanceCount * (t == Tier.Medium ? 0.5f : 0.25f));
-		RenderingServer.DirectionalShadowAtlasSetSize(t == Tier.Ultra ? 8192 : t == Tier.High ? 4096 : 2048, true);
+			grass.VisibleInstanceCount = (int)(grass.InstanceCount * Math.Clamp(g.Grass / 1.5f, 0, 1));
+		Engine.MaxFps = g.FpsCap;
 	}
 }
 
 /**
- * Steps the tier down while the game can't hold its frames (gfx/autoQuality.ts): after the level
+ * Steps the preset down while the game can't hold its frames (gfx/autoQuality.ts): after the level
  * has settled, every few seconds, if the median frame is over 22 ms (under 45 fps) or the 99th
- * percentile over 40 ms, one tier down, and it's remembered. Never up, never below Low, and never
- * once the player has picked a tier with F4.
+ * percentile over 40 ms, one tier down, and it's remembered. Never up, never below low, and never
+ * once the player has picked graphics themselves.
  */
 public partial class QualityLadder : Node
 {
 	Main _main = null!;
 	double _clock;
 	double _nextLook = 4;
-	public Tier Tier { get; private set; }
+	public Tier Tier => Quality.TierOf(Settings.Current.Graphics.Preset);
 	public bool Auto { get; private set; }
 
-	public static QualityLadder Attach(Main main, Tier start, bool auto)
+	public static QualityLadder Attach(Main main, bool auto)
 	{
-		var q = new QualityLadder { Name = "Quality", _main = main, Tier = start, Auto = auto };
+		var q = new QualityLadder { Name = "Quality", _main = main, Auto = auto };
 		main.AddChild(q);
-		Quality.Apply(main, start);
+		Quality.Apply(main, Settings.Current.Graphics);
+		Settings.Changed += q.OnSettings;
 		return q;
 	}
 
-	/** F4: the next tier down, round to Ultra after Low; the player's choice from then on. */
+	public override void _ExitTree() => Settings.Changed -= OnSettings;
+
+	void OnSettings(Settings s)
+	{
+		if (s.Graphics.Chosen) Auto = false;
+		Quality.Apply(_main, s.Graphics);
+	}
+
+	/** F4: the next preset down, round to ultra after low; the player's choice from then on. */
 	public void Cycle()
 	{
-		Tier = Tier == Tier.Low ? Tier.Ultra : Tier - 1;
-		Auto = false;
-		Quality.Apply(_main, Tier);
-		Quality.Save(Tier, true);
+		var next = Tier == Tier.Low ? Tier.Ultra : Tier - 1;
+		Settings.Update(s =>
+		{
+			Settings.ApplyPreset(s.Graphics, Quality.Name(next));
+			s.Graphics.Chosen = true;
+		});
 	}
 
 	public override void _Process(double delta)
@@ -106,11 +131,10 @@ public partial class QualityLadder : Node
 		_nextLook = _clock + 3;
 		var h = _main.Hitches;
 		if (h.Percentile(0.5) <= 22.2f && h.Percentile(0.99) <= 40) return;
-		Tier--;
-		GD.Print($"[quality] stepping down to {Quality.Name(Tier)} (median {h.Percentile(0.5):0.0} ms, p99 {h.Percentile(0.99):0.0} ms)");
-		Tools.HitchLog.Note($"quality {Quality.Name(Tier)}");
-		Quality.Apply(_main, Tier);
-		Quality.Save(Tier, false);
+		var down = Tier - 1;
+		GD.Print($"[quality] stepping down to {Quality.Name(down)} (median {h.Percentile(0.5):0.0} ms, p99 {h.Percentile(0.99):0.0} ms)");
+		Tools.HitchLog.Note($"quality {Quality.Name(down)}");
+		Settings.Update(s => Settings.ApplyPreset(s.Graphics, Quality.Name(down)));
 		h.ResetWindow();
 		// Give the new tier a moment before judging it.
 		_nextLook = _clock + 4;

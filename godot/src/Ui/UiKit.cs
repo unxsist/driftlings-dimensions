@@ -72,13 +72,14 @@ public static class UiKit
 	/** A small tag (sp-tag): slices 50/54, drawn 13/15. */
 	public static StyleBoxTexture Tag() => Nine("tag", new(50, 54), new(13, 15), new(8, 3));
 
-	/** A font: "title" (Fredoka), "body" (Nunito), at a weight. */
-	public static FontVariation Font(string family, int weight)
+	/** A font: "title" (Fredoka), "body" (Nunito), at a weight (slanted for `italic`). */
+	public static FontVariation Font(string family, int weight, bool italic = false)
 	{
-		var key = $"{family}{weight}";
+		var key = $"{family}{weight}{(italic ? "i" : "")}";
 		if (Fonts.TryGetValue(key, out var f)) return f;
 		var file = GD.Load<FontFile>(family == "title" ? "res://ui/fonts/Fredoka.ttf" : "res://ui/fonts/Nunito.ttf");
 		var v = new FontVariation { BaseFont = file };
+		if (italic) v.VariationTransform = new Transform2D(new Vector2(1, 0), new Vector2(0.2f, 1), Vector2.Zero);
 		var axes = new Godot.Collections.Dictionary { [TextServerManager.GetPrimaryInterface().NameToTag("weight")] = weight };
 		v.VariationOpentype = axes;
 		return Fonts[key] = v;
@@ -143,6 +144,72 @@ public static class UiKit
 			CustomMinimumSize = new Vector2(size, size),
 			MouseFilter = Control.MouseFilterEnum.Ignore,
 		};
+	}
+
+	/** Words with a little BBCode markup ([b] bold in Fredoka, [i] slanted), wrapping to their width. */
+	public static RichTextLabel Rich(string bb, int size, Color colour, bool italic = false)
+	{
+		var r = new RichTextLabel
+		{
+			BbcodeEnabled = true,
+			Text = bb,
+			FitContent = true,
+			ScrollActive = false,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+		};
+		r.AddThemeFontOverride("normal_font", Font("body", 700, italic));
+		r.AddThemeFontOverride("bold_font", Font("title", 600, italic));
+		r.AddThemeFontOverride("italics_font", Font("body", 700, true));
+		foreach (var k in new[] { "normal_font_size", "bold_font_size", "italics_font_size" }) r.AddThemeFontSizeOverride(k, size);
+		r.AddThemeColorOverride("default_color", colour);
+		return r;
+	}
+
+	/** Felt colours whose words are dark ink (the rest take cream words with a dark edge). */
+	static readonly HashSet<string> LightFelt = ["cream", "gold", "butter", "peach", "stone"];
+
+	/**
+	 * A felt pill button (sp-pill in a card's actions): words in Fredoka on the felt, an icon before
+	 * them; it glows under the pointer and sinks when pressed. `glow`: it glows anyway
+	 * (the card's main button).
+	 */
+	public static Button PillButton(string text, string colour, string? icon, float height = 54, bool glow = false, int fontSize = 19)
+	{
+		var b = new Button
+		{
+			Text = text,
+			FocusMode = Control.FocusModeEnum.None,
+			CustomMinimumSize = new Vector2(0, height),
+			MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+			IconAlignment = HorizontalAlignment.Left,
+		};
+		var box = Pill(colour, height, 18, 6);
+		foreach (var k in new[] { "normal", "hover", "pressed", "focus", "disabled" }) b.AddThemeStyleboxOverride(k, box);
+		b.AddThemeFontOverride("font", Font("title", 600));
+		b.AddThemeFontSizeOverride("font_size", fontSize);
+		var light = LightFelt.Contains(colour);
+		var ink = light ? InkStrong : new Color("#fffaf0");
+		foreach (var k in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" }) b.AddThemeColorOverride(k, ink);
+		if (!light)
+		{
+			b.AddThemeColorOverride("font_outline_color", new Color(70 / 255f, 32 / 255f, 14 / 255f, 0.6f));
+			b.AddThemeConstantOverride("outline_size", 4);
+		}
+		if (icon != null)
+		{
+			b.Icon = Sprite($"icon_{icon}", 30f / 256f);
+			b.AddThemeConstantOverride("h_separation", 8);
+		}
+		var lit = new Color(1.12f, 1.08f, 1.0f);
+		if (glow) b.SelfModulate = lit;
+		b.MouseEntered += () => b.SelfModulate = lit;
+		b.MouseExited += () => b.SelfModulate = glow ? lit : Colors.White;
+		b.ButtonDown += () => b.Scale = Vector2.One * 0.96f;
+		b.ButtonUp += () => b.Scale = Vector2.One;
+		b.Resized += () => b.PivotOffset = b.Size / 2;
+		return b;
 	}
 
 	/** Drop shadow under a sprite-drawn panel (CSS filter: drop-shadow), as a soft dark copy below. */

@@ -113,15 +113,42 @@ public partial class Grass : MultiMeshInstance3D
 		return new Plan(blades.ToArray(), shapes.ToArray());
 	}
 
+	/**
+	 * The plan with the bare spots cleared (world/dressing.ts `unbare`): blades there shorter by how
+	 * much grows, and most of those that would be next to nothing left out.
+	 */
+	static Plan Unbare(Plan plan, IReadOnlyList<(float x, float z, float r, float k)> bare)
+	{
+		var blades = new List<float>(plan.Blades.Length);
+		var shapes = new List<float>(plan.Shapes.Length);
+		for (var i = 0; i < plan.Total; i++)
+		{
+			float x = plan.Blades[i * 4], z = plan.Blades[i * 4 + 2];
+			var k = 1f;
+			foreach (var b in bare) k = MathF.Min(k, MathF.Max(b.k, MathF.Min(1, (MathF.Sqrt((x - b.x) * (x - b.x) + (z - b.z) * (z - b.z)) - b.r) / 0.4f)));
+			if (k < 0.08f && (i * 2654435761u >> 16) % 10 < 7) continue;
+			for (var c = 0; c < 4; c++)
+			{
+				blades.Add(plan.Blades[i * 4 + c]);
+				shapes.Add(c == 0 && k < 1 ? plan.Shapes[i * 4] * MathF.Max(0.2f, k) : plan.Shapes[i * 4 + c]);
+			}
+		}
+		return new Plan(blades.ToArray(), shapes.ToArray());
+	}
+
 	/** Where every blade stands (x, y, z, turn) and its shape, four floats each. */
 	public sealed record Plan(float[] Blades, float[] Shapes)
 	{
 		public int Total => Blades.Length / 4;
 	}
 
-	/** The grass as drawn: `share` of the plan's blades. */
-	public static Grass Build(Node parent, LevelWorld w, Plan plan, float share, Vector3 sunDir)
+	/**
+	 * The grass as drawn: `share` of the plan's blades. `bare`: spots the grass keeps off (a village's
+	 * pond, a frog's clearing: x, z, radius, and how much still grows there), growing back over 0.4.
+	 */
+	public static Grass Build(Node parent, LevelWorld w, Plan plan, float share, Vector3 sunDir, IReadOnlyList<(float x, float z, float r, float k)>? bare = null)
 	{
+		if (bare is { Count: > 0 }) plan = Unbare(plan, bare);
 		var (blades, shapes, total) = (plan.Blades, plan.Shapes, plan.Total);
 		var count = Math.Min(total, (int)(total * share));
 		var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = BladeMesh() };
@@ -145,9 +172,12 @@ public partial class Grass : MultiMeshInstance3D
 		return g;
 	}
 
-	/** Where the Driftlings' feet are this frame (the first 32). */
+	/** Where the Driftlings walking are this frame (the buds and butterflies notice them too). */
+	public IReadOnlyList<Vector3> Feet { get; private set; } = [];
+
 	public void SetTramplers(IReadOnlyList<Vector3> feet)
 	{
+		Feet = feet;
 		var n = Math.Min(MaxTramplers, feet.Count);
 		for (var i = 0; i < n; i++) _feetNow[i] = new Vector4(feet[i].X, feet[i].Y, feet[i].Z, 1);
 		if (n == 0 && _feetShown == 0) return;

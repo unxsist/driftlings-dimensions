@@ -215,6 +215,35 @@ public sealed class LevelWorld
 	}
 
 	/** Distance to the island's edge (negative inside). */
+	/**
+	 * Where a ray first meets the island's ground (its height map), if it does within `reach`:
+	 * marched in half-unit steps, then narrowed down.
+	 */
+	public Vector3? RayGround(Vector3 from, Vector3 dir, float reach = 300)
+	{
+		dir = dir.Normalized();
+		var prev = from;
+		for (var t = 0.5f; t < reach; t += 0.5f)
+		{
+			var p = from + dir * t;
+			var h = HeightAt(p.X, p.Z);
+			if (!float.IsNaN(h) && p.Y <= h)
+			{
+				Vector3 lo = prev, hi = p;
+				for (var k = 0; k < 8; k++)
+				{
+					var mid = (lo + hi) / 2;
+					var hm = HeightAt(mid.X, mid.Z);
+					if (!float.IsNaN(hm) && mid.Y <= hm) hi = mid;
+					else lo = mid;
+				}
+				return hi;
+			}
+			prev = p;
+		}
+		return null;
+	}
+
 	public float EdgeAt(float x, float z) => (float)Gen.Terrain.EdgeAt(x, z);
 	public float PathDist(float x, float z) => (float)Gen.Terrain.PathDist(x, z);
 	public bool OnLand(float x, float z) => !float.IsNaN(HeightAt(x, z)) && EdgeAt(x, z) < -1.2f;

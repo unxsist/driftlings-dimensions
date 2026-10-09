@@ -136,6 +136,9 @@ public sealed record WorldTheme
 			"#3f6a2a", "#557c30", "#8cbc52", "#cfd47a", "#ead27e", "#ffb45a", "#1596b4", "#6aeedd", "#ffb49c", "#fff0dc", "#c88cc6", "#ffc4ae"),
 	};
 
+	/** The world on show (the shell sets it). */
+	public static WorldTheme Current { get; set; } = Meadow;
+
 	/** A level's world by its name (the Meadow for anything unknown). */
 	public static WorldTheme Of(string? id) => id switch
 	{
@@ -164,6 +167,7 @@ public sealed record WorldTheme
 	/** Push the palette, the terrain's and the kits' look into the global shader uniforms. */
 	public void Apply()
 	{
+		Current = this;
 		foreach (var (k, v) in Colors)
 		{
 			var c = Lin(v);

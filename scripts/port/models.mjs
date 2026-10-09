@@ -23,13 +23,14 @@ const apply = (m, v, w) => [0, 1, 2].map((r) => m[r] * v[0] + m[4 + r] * v[1] + 
 for (const name of names) {
   const doc = await io.read(`${SRC}/${name}.glb`);
   await doc.transform(dequantize());
+  // (Meshes may share an attribute, as a kit's three floating gems do: each is moved once.)
+  const done = new Set();
   for (const mesh of doc.getRoot().listMeshes()) {
     const d = mesh.getExtras()?.dequant;
     if (!d) continue;
     // Normals take the inverse transpose; the dequantization is a scale and an offset, so the
     // inverse of the scale does it (normalised after).
     const inv = [1 / Math.hypot(d[0], d[1], d[2]), 1 / Math.hypot(d[4], d[5], d[6]), 1 / Math.hypot(d[8], d[9], d[10])];
-    const done = new Set();
     for (const prim of mesh.listPrimitives()) {
       for (const [sem, isDir] of [["POSITION", false], ["NORMAL", true]]) {
         const a = prim.getAttribute(sem);

@@ -85,6 +85,13 @@ public partial class Decor : Node3D
 			}));
 			foreach (var p in props) d.Placed.Add((p.Part, p.X, p.Z, (PropRoom.TryGetValue(p.Part, out var r) ? r : 0.8f) * p.Scale));
 		}
+		// The Crystal Caverns lie in a grotto, and are lived in: clear of the rocks, the scatter and the
+		// level's props; the homesteads keep clear of what they put down in turn.
+		if (theme.Id == "crystal")
+		{
+			Grotto.Build(d, w);
+			if (Caverns.Build(d, w, Landmarks.Of(w.Level), d.Placed) is { } caverns) d.Placed.AddRange(caverns.Own);
+		}
 		// Grass is scattered at the densest setting; the world says how much of it grows (and the
 		// player's setting how much of that is drawn: Gfx/Quality.cs).
 		d.Grass = Grass.Build(d, w, w.GrassPlan ?? PlanGrass(w), MathF.Min(1, theme.GrassK), sunDir, bare);
@@ -145,7 +152,7 @@ public partial class Decor : Node3D
 			o.Position = new Vector3(x, w.GroundAt(x, z) - 0.1f, z);
 			o.Rotation = new Vector3(0, (float)t.Rot, 0);
 			group.AddChild(o);
-			Placed.Add((name, x, z, 1.6f));
+			// (The giants aren't counted as standing, as on the web; the critters still perch on them.)
 			Features.Prop(name, o, o.Transform);
 		}
 	}

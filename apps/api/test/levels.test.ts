@@ -336,7 +336,7 @@ describe("share page", () => {
     expect(r.text).not.toContain("<b>");
     expect(r.text).toMatch(new RegExp(`<meta property="og:image" content="http://api\\.test/api/thumbs/${code.toLowerCase()}-[0-9a-f]{16}\\.png">`));
     expect(r.text).toContain('name="twitter:card" content="summary_large_image"');
-    expect(r.text).toContain(`http://game.test/play.html?ugc=${code}`);
+    expect(r.text).toContain(`http://game.test/island?code=${code}`);
     expect((await h.call("GET", `/l/${code.toLowerCase()}`)).status).toBe(200);
   });
 

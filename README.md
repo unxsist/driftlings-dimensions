@@ -1,10 +1,14 @@
 # Driftlings: Dimensions
 
-A cozy 3D puzzle game in the browser, inspired by *Lemmings* (DMA Design, 1991). Little felt
-creatures — the Driftlings — pour out of a stone portal and walk the paths of floating islands;
-you guide them home to the lantern-tree with a handful of skills. Tilt-shift dioramas in a
-lantern-lit felt style (Tiny Glade / Ghibli), across four worlds: the Meadow, the Crystal
-Caverns, the Cloud Sea Ruins and the Mushroom Forest at night.
+A cozy 3D puzzle game, inspired by *Lemmings* (DMA Design, 1991). Little felt creatures — the
+Driftlings — pour out of a stone portal and walk the paths of floating islands; you guide them
+home to the lantern-tree with a handful of skills. Tilt-shift dioramas in a lantern-lit felt style
+(Tiny Glade / Ghibli), across five worlds: the Meadow, the Crystal Caverns, the Cloud Sea Ruins,
+the Mushroom Forest at night and Coral Cove.
+
+**The game is native** (Godot, C#: `godot/`), for Windows, macOS, Linux and iPad, coming soon.
+The browser game it was ported from (`apps/game/src/v2`) is retired, and
+https://driftlings.example is the game's website (`apps/game/index.html`, `src/site/`).
 
 - **Paths, not wandering:** Driftlings follow authored path lines; junctions split two, three or
   four ways with a default. Plant a **guide's signpost** at a junction to send everyone another way.
@@ -27,7 +31,7 @@ pnpm install
 cd apps/game && npx vite --port 5173
 ```
 
-- `http://localhost:5173/` — the main menu (a live title island)
+- `http://localhost:5173/` — the website; `/menu.html` — the retired browser game's main menu
 - `/galaxy.html` — the world map
 - `/play.html?level=1` … `?level=14` — the campaign levels, or `?level=<name>`; `?file=<name>` plays any level file
 - `/graph.html` — the level editor (saves back to `packages/levels3/levels/`)

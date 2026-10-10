@@ -91,7 +91,7 @@ logo.alt = "";
 brand.append(logo, el("div", "", ""));
 brand.lastElementChild!.append(el("h1", "", "Insights"), el("p", "", "Driftlings: Dimensions · players, campaign, devices, community and server"));
 const links = el("nav", "in-links");
-for (const [href, name] of [["/", "Game"], ["/community.html", "Community"], ["/mod.html", "Moderation"]] as const) {
+for (const [href, name] of [["/", "Website"], ["/mod.html", "Moderation"]] as const) {
   const a = el("a", "", name);
   a.href = href;
   links.append(a);
@@ -493,7 +493,7 @@ function problem(e: unknown) {
 
 function denied() {
   bar.hidden = true;
-  state("This page is for the game's owner.", "If you're looking for islands to play, they're all on the community board.", ["To the islands", () => (location.href = "/community.html")]);
+  state("This page is for the game's owner.", "If you're looking for islands to play, they're all on the community board.", ["To the islands", () => (location.href = "/#community")]);
 }
 
 let resizeTimer = 0;

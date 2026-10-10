@@ -7,7 +7,8 @@ import { pageLang, pageWords, type PageLang } from "../i18n";
 
 /**
  * `GET /l/:code`: the share link. A tiny page with OpenGraph and Twitter tags (so the link
- * unfurls with the island's title, author and picture in chats), which sends people on to play.
+ * unfurls with the island's title, author and picture in chats), which sends people on to the
+ * island's page on the website.
  * Its few words are in the visitor's language (`Accept-Language`; a chat app's unfurler, which
  * sends none, gets English).
  */
@@ -72,7 +73,8 @@ share.get("/l/:code", async (c) => {
       description: `${words.island(row.world)}${about}`,
       image: thumb ? `${publicUrl}${thumb}` : null,
       url: `${publicUrl}/l/${row.code}`,
-      go: `${appUrl}/play.html?ugc=${row.code}`,
+      // (The game is a download now: the island's page on the website, with its code to look up.)
+      go: `${appUrl}/island?code=${row.code}`,
     }),
   );
 });

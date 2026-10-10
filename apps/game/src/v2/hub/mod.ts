@@ -47,7 +47,7 @@ const tabBtns = TABS.map((t) => {
   return b;
 });
 const body = h("div.mod-body", { "aria-live": "polite" });
-const { root } = hubShell({ title: "Moderation", back: { label: "Islands", href: "/community.html", aria: "Back to the community islands" }, tabs, board: [body] });
+const { root } = hubShell({ title: "Moderation", back: { label: "Website", href: "/", aria: "Back to the website" }, tabs, board: [body] });
 root.classList.add("mod");
 
 function paintTabs() {
@@ -100,7 +100,7 @@ function problem(e: unknown) {
 
 function denied() {
   tabs.style.visibility = "hidden";
-  note("This page is for moderators.", "If you're looking for islands to play, they're all on the community board.", [button("button.sp-pill.moss", { onclick: () => (location.href = "/community.html") }, "To the islands")]);
+  note("This page is for moderators.", "If you're looking for islands to play, they're all on the community board.", [button("button.sp-pill.moss", { onclick: () => (location.href = "/#community") }, "To the islands")]);
 }
 
 // ─── The queue ──────────────────────────────────────────────────────────────
@@ -257,7 +257,7 @@ function showLog() {
 
 // ─── Go ─────────────────────────────────────────────────────────────────────
 addEventListener("keydown", (e: KeyboardEvent) => {
-  if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector(".hb-account")) location.href = "/community.html";
+  if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector(".hb-account")) location.href = "/";
 });
 paintTabs();
 load.begin("check", "Checking your lantern");

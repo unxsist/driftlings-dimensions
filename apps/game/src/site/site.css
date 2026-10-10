@@ -1,0 +1,153 @@
+/*
+ * The website (index.html, island.html) in the game's own look (docs/art/ART_DIRECTION.md): a
+ * sunset sky behind everything, felt boards and wood signs from the UI kit (sprites.css), honey
+ * and moss, warm brown ink. Laid out for a phone first, then wider.
+ */
+.site {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--lf-body);
+  color: var(--lf-ink);
+  user-select: text;
+  -webkit-user-select: text;
+  background:
+    linear-gradient(180deg, rgba(88, 52, 150, 0.28), rgba(255, 168, 140, 0.1) 40%, rgba(120, 70, 150, 0.32)),
+    url(/ui/hub_sky.webp) center top / cover fixed no-repeat,
+    radial-gradient(ellipse at 50% 30%, #ffd3a8 0%, #f59ac0 40%, #9a78f0 80%, #5a3fb0 100%);
+  background-color: #b08ae8;
+  overflow-x: hidden;
+}
+.site * { box-sizing: border-box; }
+/* (A short page, a sign-in's say: the foot at the bottom, the sky behind all of it.) */
+html:has(body.site) { background-color: #7d5cc4; }
+.site { display: flex; flex-direction: column; min-height: 100svh; }
+.site > main { flex: 1 0 auto; }
+.site > .foot { margin-top: auto; }
+.site img { max-width: 100%; display: block; }
+.site a { color: inherit; }
+
+/* ── The top bar: the logo and the way round the page ──────────────────── */
+.site .top { position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px clamp(12px, 3vw, 36px); }
+.site .brand img { width: clamp(84px, 9vw, 132px); height: auto; filter: drop-shadow(0 4px 6px rgba(50, 20, 60, 0.35)); }
+.site .top nav { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: flex-end; }
+.site .top nav a { font: 700 16px var(--lf-title); color: #fffaf0; text-decoration: none; padding: 6px 12px; border-radius: 99px; background: rgba(70, 32, 60, 0.32); text-shadow: 0 1px 2px rgba(40, 20, 30, 0.6); backdrop-filter: blur(4px); }
+.site .top nav a:hover, .site .top nav a:focus-visible { background: rgba(70, 32, 60, 0.55); outline: none; }
+.island-page .top { position: relative; }
+
+/* ── The hero: the title island, the logo, what the game is ─────────────── */
+.site .hero { position: relative; min-height: min(100svh, 980px); display: grid; align-items: end; justify-items: center; padding: 120px 16px 48px; overflow: hidden; }
+.site .hero-pic, .site .hero-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.site .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(60, 30, 80, 0.15) 0%, rgba(60, 30, 80, 0) 35%, rgba(60, 30, 80, 0.55) 100%); pointer-events: none; }
+.site .hero-in { position: relative; z-index: 1; display: grid; justify-items: center; gap: 14px; max-width: 760px; text-align: center; }
+.site .hero h1 { margin: 0; }
+.site .hero .logo { width: min(520px, 82vw); height: auto; filter: drop-shadow(0 10px 18px rgba(50, 20, 60, 0.45)); }
+.site .tagline { margin: 0; font: 700 clamp(22px, 3.4vw, 34px) var(--lf-title); color: #fffaf0; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 12px rgba(70, 32, 60, 0.6); }
+.site .hero .about { margin: 0; padding: 18px 26px; font: 700 clamp(15px, 1.8vw, 18px) / 1.5 var(--lf-body); color: var(--lf-ink-strong); }
+.site .soon { margin: 0; padding: 8px 22px 10px; font: 700 17px var(--lf-title); color: #fffaf0; text-shadow: 0 1px 2px rgba(30, 60, 20, 0.6); }
+
+/* ── Bands: one part of the story each ──────────────────────────────────── */
+.site .band { position: relative; max-width: 1120px; margin: 0 auto; padding: clamp(40px, 7vw, 84px) clamp(14px, 3vw, 28px) 0; display: grid; justify-items: center; gap: 20px; }
+.site .plaque { margin: 0; display: inline-block; padding: 10px 26px 12px; font: 700 clamp(24px, 3.4vw, 36px) var(--lf-title); color: #fffaf0; text-align: center; text-shadow: 0 2px 0 rgba(70, 32, 14, 0.5), 0 0 3px rgba(70, 32, 14, 0.7);
+  border: 12px solid transparent; border-image: url(/ui/kit/banner.webp) 60 90 fill / 26px 40px stretch; filter: drop-shadow(0 6px 8px rgba(50, 30, 15, 0.35)); }
+.site .plaque.small { font-size: clamp(21px, 2.6vw, 28px); }
+/* (On cream felt: white words on the pink of the sky didn't read.) */
+.site .lede { margin: 0; max-width: 720px; padding: 12px 20px; border-radius: 18px; text-align: center; font: 700 17px / 1.55 var(--lf-body); color: var(--lf-ink-strong); background: rgba(255, 246, 228, 0.88); box-shadow: 0 6px 14px rgba(60, 35, 20, 0.2); }
+.site .sub { display: inline-block; margin: 0 0 10px; padding: 4px 14px 6px; border-radius: 99px; font: 700 19px var(--lf-title); color: var(--lf-ink-strong); background: rgba(255, 246, 228, 0.88); }
+
+.site .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; width: 100%; }
+.site .card { padding: 26px 26px 22px; display: grid; gap: 6px; align-content: start; justify-items: start;
+  border: 22px solid transparent; border-image: url(/ui/kit/panel.webp) 92 fill / 36px stretch; }
+.site .card h3 { margin: 0; font: 700 21px var(--lf-title); color: var(--lf-ink-strong); }
+.site .card p { margin: 0; font: 700 15px / 1.5 var(--lf-body); color: var(--lf-ink-2); }
+.site .card-ic { width: 46px; height: 46px; }
+
+.site .shot { margin: 0; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 4px var(--lf-wood-lo), 0 0 0 7px var(--lf-wood-edge), 0 18px 34px rgba(50, 20, 60, 0.4); background: #d7b6e8; }
+.site .shot img { width: 100%; height: 100%; object-fit: cover; aspect-ratio: 16 / 9; }
+.site .shot.wide { width: 100%; max-width: 1000px; }
+
+/* ── The skills: felt discs in the shelf's order ────────────────────────── */
+.site .skills { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; width: 100%; }
+.site .skill { display: grid; grid-template-columns: 58px 1fr; column-gap: 12px; align-items: center; padding: 10px 14px; border-radius: 18px; background: rgba(255, 246, 228, 0.88); box-shadow: 0 4px 0 rgba(70, 45, 25, 0.16), 0 8px 16px rgba(60, 35, 20, 0.2); }
+.site .skill .disc { grid-row: span 2; width: 58px; height: 58px; position: relative; background: var(--disc) center / contain no-repeat; }
+.site .skill .disc .ic { position: absolute; inset: 12%; width: 76%; height: 76%; }
+.site .skill strong { font: 700 18px var(--lf-title); color: var(--lf-ink-strong); }
+.site .skill .what { font: 700 13.5px / 1.35 var(--lf-body); color: var(--lf-ink-2); }
+
+/* ── The worlds ─────────────────────────────────────────────────────────── */
+.site .worlds { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; width: 100%; }
+.site .world { padding: 12px 14px 18px; display: grid; gap: 6px; align-content: start; justify-items: start;
+  border: 22px solid transparent; border-image: url(/ui/kit/panel.webp) 92 fill / 36px stretch; }
+.site .world .shot { width: 100%; border-radius: 14px; box-shadow: 0 0 0 3px var(--lf-wood-lo), 0 8px 16px rgba(50, 20, 60, 0.3); }
+.site .world h3 { margin: 8px 0 0; font: 700 23px var(--lf-title); color: var(--lf-ink-strong); }
+.site .world .line { margin: 0; font: 800 14px var(--lf-body); color: var(--lf-ink-3); }
+.site .world .story { margin: 0; font: 700 14.5px / 1.5 var(--lf-body); color: var(--lf-ink-2); }
+.site .world .count { margin: 4px 0 0; padding: 4px 14px 6px; font: 700 14px var(--lf-title); color: #fffaf0; text-shadow: 0 1px 2px rgba(40, 30, 20, 0.5); }
+.site .sp-pill.cobalt { border-image-source: url(/ui/kit/pill_sky.webp); }
+
+/* ── Picture and words side by side ─────────────────────────────────────── */
+.site .split { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; gap: clamp(18px, 4vw, 44px); justify-items: stretch; }
+.site .split.flip .shot { order: 2; }
+.site .split .words { display: grid; gap: 14px; justify-items: start; }
+.site .split .words p { margin: 0; font: 700 17px / 1.6 var(--lf-body); color: var(--lf-ink-strong); padding: 18px 22px; border-radius: 18px; background: rgba(255, 246, 228, 0.9); box-shadow: 0 8px 18px rgba(60, 35, 20, 0.22); }
+
+/* ── The community ──────────────────────────────────────────────────────── */
+.site .community { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 22px; width: 100%; align-items: start; }
+.site .islands { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.site .isle { display: grid; gap: 2px; padding: 10px 10px 12px; text-decoration: none; border: 18px solid transparent; border-image: url(/ui/kit/panel.webp) 92 fill / 30px stretch; transition: transform 0.2s; }
+.site .isle:hover, .site .isle:focus-visible { transform: translateY(-3px); outline: none; }
+.site .isle .thumb { margin: 0 0 6px; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: radial-gradient(ellipse at 50% 60%, #f6d8b8, #d9b0e0); }
+.site .isle .thumb img { width: 100%; height: 100%; object-fit: cover; }
+.site .isle strong { font: 700 17px var(--lf-title); color: var(--lf-ink-strong); }
+.site .isle .by, .site .isle .stats { font: 700 13px var(--lf-body); color: var(--lf-ink-2); }
+.site .board { list-style: none; margin: 0; padding: 14px 16px; display: grid; gap: 4px; border: 22px solid transparent; border-image: url(/ui/kit/panel.webp) 92 fill / 36px stretch; }
+.site .board .row { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; padding: 6px 4px; border-bottom: 2px dashed rgba(160, 120, 80, 0.3); font: 700 15px var(--lf-body); color: var(--lf-ink-strong); }
+.site .board .row:last-child { border-bottom: 0; }
+.site .board .rank { font: 700 16px var(--lf-title); color: var(--lf-ink-3); }
+.site .board .stars { font: 700 15px var(--lf-title); color: #b07a10; }
+.site .note, .site .wait { margin: 0; font: 700 15px / 1.5 var(--lf-body); color: var(--lf-ink-2); padding: 10px 14px; border-radius: 14px; background: rgba(255, 246, 228, 0.85); }
+
+/* ── Coming soon ────────────────────────────────────────────────────────── */
+.site .soon-band { padding-bottom: 20px; }
+.site .soon-band .plush { width: 120px; height: auto; margin-bottom: -26px; position: relative; z-index: 1; filter: drop-shadow(0 6px 8px rgba(50, 20, 60, 0.35)); }
+.site .platforms { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.site .platforms li { padding: 6px 20px 8px; font: 700 17px var(--lf-title); color: #fffaf0; text-shadow: 0 1px 2px rgba(40, 30, 20, 0.55); }
+
+/* ── The foot ───────────────────────────────────────────────────────────── */
+.site .foot { margin-top: clamp(40px, 6vw, 72px); padding: 26px 16px max(26px, env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 8px; text-align: center; background: rgba(60, 28, 70, 0.45); color: #fffaf0; font: 700 15px var(--lf-body); }
+.site .foot p { margin: 0; }
+.site .foot .small { font-size: 13px; opacity: 0.85; }
+.site .foot select { font: 700 15px var(--lf-body); padding: 4px 8px; border-radius: 10px; border: 2px solid var(--lf-wood-edge); background: var(--lf-cream); color: var(--lf-ink-strong); }
+
+/* ── A community island's page ──────────────────────────────────────────── */
+.site .island { max-width: 820px; padding-top: 10px; }
+.site .island .kicker { margin: 0; font: 800 14px var(--lf-body); letter-spacing: 0.08em; text-transform: uppercase; color: #fffaf0; text-shadow: 0 1px 2px rgba(40, 20, 40, 0.8), 0 0 8px rgba(60, 30, 80, 0.6); }
+.site .island .by, .site .island .stats { margin: 0; padding: 6px 14px; border-radius: 99px; font: 700 16px var(--lf-body); color: var(--lf-ink-strong); background: rgba(255, 246, 228, 0.88); text-align: center; }
+.site .island .thumb { width: 100%; }
+.site .island .thumb img { aspect-ratio: 4 / 3; }
+.site .island .about { margin: 0; padding: 16px 24px; font: 700 16px / 1.5 var(--lf-body); color: var(--lf-ink-strong); }
+.site .island .cta { padding: 18px 22px; display: grid; justify-items: center; gap: 8px; text-align: center; border: 22px solid transparent; border-image: url(/ui/kit/panel.webp) 92 fill / 36px stretch; }
+.site .island .cta h2 { margin: 0; font: 700 22px var(--lf-title); color: var(--lf-ink-strong); }
+.site .island .cta p { margin: 0; font: 700 15px / 1.5 var(--lf-body); color: var(--lf-ink-2); }
+.site .island .code { padding: 6px 22px 8px; font: 700 26px var(--lf-title); letter-spacing: 0.12em; color: #3b1d10; text-shadow: 0 1px 0 rgba(255, 250, 230, 0.6); user-select: all; -webkit-user-select: all; }
+.site .back { padding: 6px 20px 8px; font: 700 16px var(--lf-title); text-decoration: none; color: var(--lf-ink-strong); }
+
+@media (max-width: 820px) {
+  .site .split, .site .community { grid-template-columns: minmax(0, 1fr); }
+  .site .split.flip .shot { order: 0; }
+  .site .top nav a { font-size: 14px; padding: 5px 10px; }
+}
+@media (max-width: 560px) {
+  .site .top nav { display: none; }
+  .site .hero { padding-top: 90px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site .isle { transition: none; }
+  .site { background-attachment: scroll; }
+}
+
+/* ── Keep your browser progress ─────────────────────────────────────────── */
+.site .keep .cta { max-width: 640px; padding: 18px 22px; display: grid; justify-items: center; gap: 8px; text-align: center; border: 22px solid transparent; border-image: url(/ui/kit/panel.webp) 92 fill / 36px stretch; }
+.site .keep h2 { margin: 0; font: 700 22px var(--lf-title); color: var(--lf-ink-strong); }
+.site .keep p { margin: 0; font: 700 15px / 1.5 var(--lf-body); color: var(--lf-ink-2); }
+.site .keep .small { font-size: 13px; }
+.site .keep-go { color: #fffaf0; text-shadow: 0 1px 2px rgba(30, 60, 20, 0.6); cursor: pointer; }

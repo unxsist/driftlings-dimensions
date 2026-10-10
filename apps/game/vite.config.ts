@@ -40,18 +40,37 @@ function i18nBoot(): Plugin {
   };
 }
 
+/**
+ * The game's old pages, now that the game is a download: each forwards to the website (a shared
+ * island's old link, `play.html?ugc=CODE`, to that island's page). Written into the build only;
+ * the dev server still serves the web game's pages for working on them.
+ */
+function retiredPages(): Plugin {
+  const page = (to: string) => `<!doctype html><meta charset="utf-8"><title>Driftlings: Dimensions</title><meta name="robots" content="noindex">
+<script>var q=new URLSearchParams(location.search),c=q.get("ugc");location.replace(c?"/island.html?code="+encodeURIComponent(c):${JSON.stringify(to)});</script>
+<p><a href="${to}">Driftlings: Dimensions</a></p>`;
+  return {
+    name: "driftlings-retired-pages",
+    apply: "build",
+    generateBundle() {
+      for (const [name, to] of [["play.html", "/"], ["galaxy.html", "/#worlds"], ["create.html", "/#create"], ["community.html", "/#community"], ["graph.html", "/"]] as const)
+        this.emitFile({ type: "asset", fileName: name, source: page(to) });
+    },
+  };
+}
+
 /** Where the dev server sends /api and /l: `pnpm dev:api` on 8787, or API_PORT / API_PROXY to point elsewhere. */
 const apiTarget = process.env.API_PROXY || `http://localhost:${process.env.API_PORT || 8787}`;
 
 export default defineConfig({
-  plugins: [levelSaver(), i18nBoot()],
+  plugins: [levelSaver(), i18nBoot(), retiredPages()],
   server: {
     port: 5173,
     // The community API (`pnpm dev:api`) on the same origin in dev.
     proxy: { "/api": apiTarget, "/l/": apiTarget },
   },
   resolve: { dedupe: ["three"] },
-  build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", galaxy: "galaxy.html", play: "play.html", graph: "graph.html", community: "community.html", mod: "mod.html", insights: "insights.html", create: "create.html" } } },
+  build: { target: "es2022", chunkSizeWarningLimit: 4000, rollupOptions: { input: { main: "index.html", island: "island.html", signIn: "app-sign-in.html", mod: "mod.html", insights: "insights.html" } } },
   worker: { format: "es" },
   // Changes with every build (and dev-server start): keys caches of things the code generates.
   define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },

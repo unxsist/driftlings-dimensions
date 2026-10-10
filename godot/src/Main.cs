@@ -18,7 +18,10 @@ namespace Driftlings;
  *   --shot <png>        capture: save a frame and quit (--frames N, --at <seconds of play>,
  *                       --follow <i> keeps the camera on Driftling i)
  *   --hints <full|subtle|off>   the path hints; --preview <node> traces a junction's ways
- *   --clean             no HUD (stills for the website)
+ *   --clean             no HUD (stills for the website); with --title, no menu (--room x,y,w,h frames it)
+ *   --clip <dir>        footage: once ready (--at, --frames), every frame to <dir>/f0000.png for
+ *                       --clip-frames N (run Godot with --fixed-fps 30); --orbit <rad/s> turns the
+ *                       camera meanwhile; --sway <k> speeds the title's sway
  *   --rewind-at <seconds>       rewind once, then (with --solve: the solution stops there)
  *   --galaxy            start at the galaxy (--world <id> flies to a world)
  *   --hub               start at the community hub; --ugc <code> plays a community island (Hub/HubPage.cs)
@@ -217,7 +220,7 @@ public partial class Main : Node3D
 			else if (!Title && !Ui.Settings.Scripted && !Args.ContainsKey("solve") && !Create.TestRun.Testing) Session.ShowIntro(IntroOf());
 			// (No intro card, and "Start levels: now": no waiting at the portal.)
 			else if (!Title && !Ui.Settings.Scripted && Ui.Settings.Current.Gameplay.StartLevels == "now") Session.LetOut();
-			if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
+			if (Args.ContainsKey("shot") || Args.ContainsKey("bot") || Args.ContainsKey("clip")) AddChild(new Tools.Capture());
 			// (Frame rate and costs as Settings › Graphics › Performance stats says; F3 steps through.)
 			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches, Ladder = Quality });
 		}
@@ -386,6 +389,19 @@ public partial class Main : Node3D
 		if (Stage.Entrance is { } portal) subjects.Add(portal);
 		var view = new Play.TitleView(Rig, subjects, [new Aabb(fireAt + new Vector3(-2.1f, -0.1f, -2.1f), new Vector3(4.2f, 1.2f, 4.2f))], Shell.Post);
 		AddChild(view);
+		// (`--clean`, for the website's footage: no menu, the island framed in `--room x,y,w,h`, shares
+		// of the screen; unset, its lower middle.)
+		if (Play.PlaySession.Clean)
+		{
+			var r = Args.TryGetValue("room", out var rs) ? Array.ConvertAll(rs.Split(','), v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)) : [0.12f, 0.3f, 0.76f, 0.64f];
+			void FitRoom()
+			{
+				var size = GetViewport().GetVisibleRect().Size;
+				view.Fit(new Rect2(r[0] * size.X, r[1] * size.Y, r[2] * size.X, r[3] * size.Y));
+			}
+			Callable.From(FitRoom).CallDeferred();
+			return;
+		}
 		var menu = new Ui.Menu { Overlay = true };
 		menu.Fitted += (logo, way, stacked) =>
 		{

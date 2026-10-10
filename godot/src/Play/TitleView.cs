@@ -25,6 +25,8 @@ public partial class TitleView : Node
 	Vector3 _heart;
 	float _yaw, _across, _up, _drift;
 	Gfx.PostChain? _post;
+	/** How fast the sway goes (`--sway <k>`, for footage). */
+	static readonly float SwayK = float.TryParse(Main.Args.GetValueOrDefault("sway"), System.Globalization.CultureInfo.InvariantCulture, out var k) ? k : 1;
 
 	public TitleView(CameraRig rig, IEnumerable<Node3D> subjects, IEnumerable<Aabb> boxes, Gfx.PostChain? post)
 	{
@@ -170,7 +172,7 @@ public partial class TitleView : Node
 	{
 		var dt = MathF.Min((float)delta, 0.1f);
 		// A slow sway to and fro (the pointer nudges it a little more), the home staying on the left.
-		if (!Ui.Settings.Current.Access.ReduceMotion) _drift += dt;
+		if (!Ui.Settings.Current.Access.ReduceMotion) _drift += dt * SwayK;
 		var size = _rig.Camera.GetViewport().GetVisibleRect().Size;
 		var m = _rig.Camera.GetViewport().GetMousePosition();
 		float mx = m.X / size.X - 0.5f, my = m.Y / size.Y - 0.5f;

@@ -260,6 +260,8 @@ public partial class PlaySession : Node
 	public Teaching.ISessionCoach? Coach;
 	public float Pace = 1;
 	public bool Waiting => _waiting;
+	/** How fast play runs (1, 2 or 4). */
+	public int Speed { get => _speed; set => _speed = value; }
 	public bool Paused { get => _paused; set => _paused = value; }
 	public Skill? Selected { get => _selected; set => _selected = value; }
 	public FreeCam Cam => _cam;

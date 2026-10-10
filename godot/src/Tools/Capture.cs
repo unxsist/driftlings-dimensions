@@ -90,9 +90,43 @@ public partial class Capture : Node
 		}
 	}
 
+	/** `--clip`: frames written so far (-1: not started). */
+	int _clipped = -1;
+
+	/**
+	 * `--clip <dir>`: footage for the website. Once the moment's come (`--frames`, `--at`), every
+	 * frame is written as a PNG (play back at its fixed rate: run Godot with `--fixed-fps 30`), for
+	 * `--clip-frames` frames, then it quits. Play at `--speed` gets there sooner, then runs at 1×.
+	 * `--orbit <rad/s>` turns the camera round all the while.
+	 */
+	bool Clip(double delta)
+	{
+		if (!Main.Args.TryGetValue("clip", out var dir)) return false;
+		var main = GetParent() as Main;
+		if (Main.Args.TryGetValue("orbit", out var os) && main != null)
+			main.Rig.Yaw += float.Parse(os, System.Globalization.CultureInfo.InvariantCulture) * (float)delta;
+		if (_clipped < 0)
+		{
+			if (_frame < _frames) return true;
+			if (main != null && Main.Args.TryGetValue("at", out var at) && main.Session.Sim.Tick < float.Parse(at, System.Globalization.CultureInfo.InvariantCulture) * 60) return true;
+			if (main != null) main.Session.Speed = 1;
+			DirAccess.MakeDirRecursiveAbsolute(dir);
+			_clipped = 0;
+		}
+		var total = int.Parse(Main.Args.GetValueOrDefault("clip-frames", "300"));
+		GetViewport().GetTexture().GetImage().SavePng($"{dir}/f{_clipped:0000}.png");
+		if (++_clipped >= total)
+		{
+			GD.Print($"[clip] {total} frames in {dir}");
+			GetTree().Quit();
+		}
+		return true;
+	}
+
 	public override void _Process(double delta)
 	{
 		_frame++;
+		if (Clip(delta)) return;
 		if (Main.Args.ContainsKey("bot")) Bot(GetParent<Main>());
 		// `--follow <i>`: the camera keeps Driftling i in the middle (to look at what it carries).
 		if (Main.Args.TryGetValue("follow", out var fi) && GetParent<Main>().Driftlings.PositionOf(int.Parse(fi)) is { } fp)

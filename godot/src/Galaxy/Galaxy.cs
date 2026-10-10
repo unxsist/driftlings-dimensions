@@ -185,7 +185,7 @@ public partial class Galaxy : Node3D
 		Lens();
 		// (`--offer`: the first lesson's offer over the map, for captures.)
 		if (Main.Args.ContainsKey("offer")) Teaching.LessonOffer.Show(this, Levels.Campaign.CAMPAIGN3[0]);
-		if (Main.Args.ContainsKey("shot")) AddChild(new Tools.Capture());
+		if (Main.Args.ContainsKey("shot") || Main.Args.ContainsKey("clip")) AddChild(new Tools.Capture());
 	}
 
 	// ─── Sky, light, cloud sea ───
@@ -654,7 +654,8 @@ public partial class Galaxy : Node3D
 
 	void BuildHud()
 	{
-		var layer = new CanvasLayer { Layer = 4 };
+		// (`--clean`: footage for the website, without the HUD.)
+		var layer = new CanvasLayer { Layer = 4, Visible = !Main.Args.ContainsKey("clean") };
 		AddChild(layer);
 		_ui = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
 		_ui.SetAnchorsPreset(Control.LayoutPreset.FullRect);

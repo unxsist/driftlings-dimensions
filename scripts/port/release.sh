@@ -5,6 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 V="${1:-0.3.0}"
+# A temp folder of its own: the .NET publish copies the game's assemblies through it, and a shared
+# /tmp that's full makes the export fail ("Disk quota exceeded").
+export TMPDIR="$HOME/.cache/godot-tmp"
+mkdir -p "$TMPDIR"
 scripts/port/sync-data.sh
 dotnet10 build godot/Driftlings.csproj -nologo -v quiet -warnaserror
 godot-net --headless --path godot --import >/dev/null 2>&1 || true

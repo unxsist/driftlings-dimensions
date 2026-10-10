@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#140c26" />
     <title>Driftlings: Dimensions</title>
     <meta name="description" content="A cozy puzzle game across floating islands, and a love letter to Lemmings. Guide a crowd of little felt Driftlings home. Coming soon to Windows, macOS, Linux and iPad." />
     <meta property="og:type" content="website" />
@@ -16,92 +17,123 @@
     <meta name="twitter:image" content="https://driftlings.example/site/og.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="image" href="/site/hero.jpg" />
   </head>
-  <body class="lf site">
-    <header class="top">
-      <a class="brand" href="/" aria-label="Driftlings: Dimensions"><img src="/ui/logo_driftlings.webp" alt="" width="132" height="94" /></a>
-      <nav>
+  <body class="site">
+    <header class="nav" id="nav">
+      <a class="nav-brand" href="#top" aria-label="Driftlings: Dimensions"><img src="/ui/logo_driftlings.webp" alt="" width="92" height="66" /></a>
+      <nav class="nav-links">
         <a href="#play" data-w="nav.play">How it plays</a>
         <a href="#worlds" data-w="nav.worlds">Worlds</a>
         <a href="#create" data-w="nav.create">Create</a>
         <a href="#community" data-w="nav.community">Community</a>
       </nav>
+      <a class="nav-cta" href="#soon" data-w="soon.short">Coming soon</a>
     </header>
 
-    <section class="hero">
-      <picture class="hero-pic">
-        <source srcset="/site/title-1600.webp 1600w, /site/title-960.webp 960w" type="image/webp" />
-        <img src="/site/title-1600.webp" alt="" />
-      </picture>
-      <div class="hero-in">
-        <h1><img class="logo" src="/ui/logo_driftlings.webp" alt="Driftlings: Dimensions" /></h1>
-        <p class="tagline" data-w="hero.tagline">Every Driftling needs a way home.</p>
-        <p class="about sp-sign" data-w="hero.about">A cozy puzzle game across floating islands, and a love letter to Lemmings.</p>
-        <p class="soon sp-pill moss"><span data-w="soon.badge">Coming soon to Windows, macOS, Linux and iPad</span></p>
-      </div>
-    </section>
-
-    <section id="play" class="band">
-      <h2 class="plaque" data-w="play.title">Guide them home</h2>
-      <div class="three">
-        <article class="card sp-panel"><img class="card-ic" src="/ui/kit/icon_pause.webp" alt="" /><h3 data-w="play.calm.title"></h3><p data-w="play.calm.text"></p></article>
-        <article class="card sp-panel"><img class="card-ic" src="/ui/kit/icon_builder.webp" alt="" /><h3 data-w="play.skills.title"></h3><p data-w="play.skills.text"></p></article>
-        <article class="card sp-panel"><img class="card-ic" src="/ui/kit/icon_home.webp" alt="" /><h3 data-w="play.home.title"></h3><p data-w="play.home.text"></p></article>
-      </div>
-      <figure class="shot wide"><img src="/site/meadow-1600.webp" srcset="/site/meadow-1600.webp 1600w, /site/meadow-960.webp 960w" sizes="(max-width: 1000px) 100vw, 1000px" alt="" loading="lazy" /></figure>
-      <h2 class="plaque small" data-w="skills.title">Twelve skills</h2>
-      <p class="lede" data-w="skills.text"></p>
-      <ul id="skills" class="skills"></ul>
-    </section>
-
-    <section id="worlds" class="band">
-      <h2 class="plaque" data-w="worlds.title">Five worlds to drift through</h2>
-      <div id="world-list" class="worlds"></div>
-    </section>
-
-    <section class="band split">
-      <figure class="shot"><img src="/site/galaxy-1600.webp" srcset="/site/galaxy-1600.webp 1600w, /site/galaxy-960.webp 960w" sizes="(max-width: 1000px) 100vw, 560px" alt="" loading="lazy" /></figure>
-      <div class="words">
-        <h2 class="plaque small" data-w="galaxy.title">A galaxy of floating islands</h2>
-        <p data-w="galaxy.text"></p>
-      </div>
-    </section>
-
-    <section id="create" class="band split flip">
-      <figure class="shot"><img src="/site/create-1600.webp" srcset="/site/create-1600.webp 1600w, /site/create-960.webp 960w" sizes="(max-width: 1000px) 100vw, 560px" alt="" loading="lazy" /></figure>
-      <div class="words">
-        <h2 class="plaque small" data-w="create.title">Make your own islands</h2>
-        <p data-w="create.text"></p>
-      </div>
-    </section>
-
-    <section id="community" class="band">
-      <h2 class="plaque" data-w="community.title">From the community</h2>
-      <p class="lede" data-w="community.text"></p>
-      <div class="community">
-        <div>
-          <h3 class="sub" data-w="community.islands">Favourite islands</h3>
-          <div id="islands" class="islands" aria-live="polite"></div>
+    <main id="top">
+      <section class="hero">
+        <video class="hero-video" autoplay muted loop playsinline preload="auto" poster="/site/hero.jpg" aria-hidden="true">
+          <source src="/site/hero.webm" type="video/webm" />
+          <source src="/site/hero.mp4" type="video/mp4" />
+        </video>
+        <div class="hero-shade" aria-hidden="true"></div>
+        <div class="hero-in">
+          <h1 class="hero-logo"><img src="/ui/logo_driftlings.webp" alt="Driftlings: Dimensions" /></h1>
+          <p class="hero-tagline" data-w="hero.tagline">Every Driftling needs a way home.</p>
+          <div class="hero-actions">
+            <a class="btn btn-glow" href="#worlds" data-w="hero.cta">Explore the worlds</a>
+            <span class="hero-soon" data-w="soon.badge">Coming soon to Windows, macOS, Linux and iPad</span>
+          </div>
         </div>
-        <div>
-          <h3 class="sub" data-w="community.board">Top guides</h3>
-          <ol id="board" class="board sp-panel" aria-live="polite"></ol>
-        </div>
-      </div>
-    </section>
+        <a class="hero-scroll" href="#intro" aria-label="Scroll"><span></span></a>
+      </section>
 
-    <section class="band soon-band">
-      <img class="plush" src="/ui/kit/plush_sit.webp" alt="" />
-      <h2 class="plaque" data-w="soon.title">Coming soon</h2>
-      <p class="lede" data-w="soon.text"></p>
-      <ul class="platforms">
-        <li class="sp-pill sky">Windows</li><li class="sp-pill lilac">macOS</li><li class="sp-pill peach">Linux</li><li class="sp-pill pink">iPad</li>
-      </ul>
-    </section>
+      <section id="intro" class="intro">
+        <p class="intro-big reveal" data-w="intro.big">A cozy puzzle game across floating islands, and a love letter to Lemmings.</p>
+        <p class="lead intro-more reveal" data-w="intro.more"></p>
+      </section>
+
+      <section id="play" class="pillars">
+        <h2 class="kicker reveal" data-w="play.title">Guide them home</h2>
+        <div class="pillar-grid">
+          <article class="pillar reveal"><img src="/ui/kit/icon_pause.webp" alt="" /><h3 data-w="play.calm.title"></h3><p data-w="play.calm.text"></p></article>
+          <article class="pillar reveal"><img src="/ui/kit/icon_builder.webp" alt="" /><h3 data-w="play.skills.title"></h3><p data-w="play.skills.text"></p></article>
+          <article class="pillar reveal"><img src="/ui/kit/icon_home.webp" alt="" /><h3 data-w="play.home.title"></h3><p data-w="play.home.text"></p></article>
+        </div>
+        <div class="skills-wrap reveal">
+          <div class="skills-head">
+            <h2 class="title" data-w="skills.title">Twelve skills</h2>
+            <p class="lead" data-w="skills.text"></p>
+          </div>
+          <ul id="skills" class="skills"></ul>
+        </div>
+      </section>
+
+      <section id="worlds" class="worlds">
+        <div class="section-head reveal">
+          <h2 class="kicker" data-w="nav.worlds">Worlds</h2>
+          <p class="title" data-w="worlds.title">Five worlds to drift through</p>
+        </div>
+        <div class="world-rail" id="world-rail" tabindex="0"></div>
+        <div class="world-dots" id="world-dots" role="tablist"></div>
+      </section>
+
+      <section class="galaxy">
+        <video class="band-video" muted loop playsinline preload="none" poster="/site/galaxy.jpg" data-src="/site/galaxy" aria-hidden="true"></video>
+        <div class="band-shade" aria-hidden="true"></div>
+        <div class="band-in reveal">
+          <h2 class="title" data-w="galaxy.title">A galaxy of floating islands</h2>
+          <p class="lead" data-w="galaxy.text"></p>
+        </div>
+      </section>
+
+      <section id="create" class="create">
+        <div class="create-words reveal">
+          <h2 class="kicker" data-w="nav.create">Create</h2>
+          <p class="title" data-w="create.title">Make your own islands</p>
+          <p class="lead" data-w="create.text"></p>
+        </div>
+        <figure class="tablet reveal" aria-hidden="true"><div class="tablet-screen"><img src="/site/create-1600.webp" alt="" loading="lazy" /></div></figure>
+      </section>
+
+      <section id="community" class="community">
+        <div class="section-head reveal">
+          <h2 class="kicker" data-w="nav.community">Community</h2>
+          <p class="title" data-w="community.title">From the community</p>
+          <p class="lead" data-w="community.text"></p>
+        </div>
+        <div class="community-grid">
+          <div class="reveal">
+            <h3 class="sub" data-w="community.islands">Favourite islands</h3>
+            <div id="islands" class="islands" aria-live="polite"></div>
+          </div>
+          <div class="reveal">
+            <h3 class="sub" data-w="community.board">Top guides</h3>
+            <ol id="board" class="board" aria-live="polite"></ol>
+          </div>
+        </div>
+      </section>
+
+      <section id="soon" class="soon">
+        <div class="soon-card reveal">
+          <img class="soon-plush" src="/ui/kit/plush_sit.webp" alt="" />
+          <h2 class="title" data-w="soon.title">Coming soon</h2>
+          <p class="lead" data-w="soon.text"></p>
+          <ul class="platforms">
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Windows</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="10" rx="2"/><path d="M2 19h20"/></svg>macOS</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Linux</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>iPad</li>
+          </ul>
+        </div>
+      </section>
+    </main>
 
     <footer class="foot">
+      <img class="foot-logo" src="/ui/logo_driftlings.webp" alt="Driftlings: Dimensions" width="120" height="86" />
       <p data-w="foot.made">Made with felt, wood and a lot of care.</p>
-      <label><span data-w="foot.lang">Language</span> <select id="lang"></select></label>
+      <label class="lang"><span data-w="foot.lang">Language</span><select id="lang"></select></label>
       <p class="small">© 2026 Driftlings: Dimensions</p>
     </footer>
     <script type="module" src="/src/site/site.ts"></script>

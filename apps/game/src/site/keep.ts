@@ -61,7 +61,7 @@ export async function lookForSaves(): Promise<void> {
 export function keepCard(): HTMLElement | null {
   if (!found) return null;
   const save = found;
-  const button = el("button", "back sp-pill moss keep-go", w("keep.button"));
+  const button = el("button", "btn btn-glow", w("keep.button"));
   button.onclick = () => {
     const file = { driftlings: "browser-save", v: 1, saved: new Date().toISOString(), storage: save.storage, drafts: save.drafts };
     const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: "application/json" }));
@@ -75,7 +75,7 @@ export function keepCard(): HTMLElement | null {
   };
   return el(
     "section",
-    "band keep",
-    el("div", "cta sp-panel", el("h2", "", w("keep.title")), el("p", "", w("keep.text")), ...(save.drafts.length ? [el("p", "small", w("keep.islands", { n: save.drafts.length }))] : []), button, el("p", "small", w("keep.private"))),
+    "keep",
+    el("div", "code-card reveal in", el("h2", "", w("keep.title")), el("p", "", w("keep.text")), ...(save.drafts.length ? [el("p", "small", w("keep.islands", { n: save.drafts.length }))] : []), button, el("p", "small", w("keep.private"))),
   );
 }

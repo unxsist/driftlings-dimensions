@@ -10,14 +10,16 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   </head>
-  <body class="lf site island-page">
-    <header class="top">
-      <a class="brand" href="/" aria-label="Driftlings: Dimensions"><img src="/ui/logo_driftlings.webp" alt="" width="132" height="94" /></a>
+  <body class="site page">
+    <header class="nav solid">
+      <a class="nav-brand" href="/" aria-label="Driftlings: Dimensions"><img src="/ui/logo_driftlings.webp" alt="" width="92" height="66" /></a>
+      <a class="nav-cta" href="/#soon" data-w="soon.short">Coming soon</a>
     </header>
-    <main id="signin" class="band island" aria-live="polite"></main>
+    <main><div id="signin" class="panel" aria-live="polite"></div></main>
     <footer class="foot">
+      <img class="foot-logo" src="/ui/logo_driftlings.webp" alt="Driftlings: Dimensions" width="120" height="86" />
       <p data-w="foot.made">Made with felt, wood and a lot of care.</p>
-      <label><span data-w="foot.lang">Language</span> <select id="lang"></select></label>
+      <label class="lang"><span data-w="foot.lang">Language</span><select id="lang"></select></label>
     </footer>
     <script type="module" src="/src/site/signIn.ts"></script>
   </body>

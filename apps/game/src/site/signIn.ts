@@ -16,13 +16,17 @@ history.replaceState(null, "", location.pathname);
 let here: "no" | "busy" | "done" | "failed" = "no";
 let copied = false;
 
+function home(): HTMLElement {
+  const a = el("a", "btn btn-ghost", w("island.home"));
+  a.href = "/";
+  return a;
+}
+
 function render() {
   const box = document.querySelector("#signin")!;
-  const home = el("a", "back sp-pill cream", w("island.home"));
-  home.href = "/";
-  if (!code || failed) return box.replaceChildren(el("h1", "plaque", w("signin.error.title")), el("p", "lede", w("signin.error.text")), home);
-  if (here === "done") return box.replaceChildren(el("h1", "plaque", w("signin.title")), el("p", "lede", w("signin.done")), home);
-  const copy = el("button", "back sp-pill butter", w(copied ? "signin.copied" : "signin.copy"));
+  if (!code || failed) return box.replaceChildren(el("h1", "title", w("signin.error.title")), el("p", "lead", w("signin.error.text")), home());
+  if (here === "done") return box.replaceChildren(el("h1", "title", w("signin.title")), el("p", "lead", w("signin.done")), home());
+  const copy = el("button", "btn btn-glow", w(copied ? "signin.copied" : "signin.copy"));
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(code);
@@ -32,7 +36,7 @@ function render() {
       // (No clipboard: the code is there to select.)
     }
   };
-  const use = el("button", "back sp-pill cream", w("signin.here"));
+  const use = el("button", "btn btn-ghost", w("signin.here"));
   use.disabled = here === "busy";
   use.onclick = async () => {
     here = "busy";
@@ -44,12 +48,11 @@ function render() {
     render();
   };
   box.replaceChildren(
-    el("h1", "plaque", w("signin.title")),
-    el("p", "lede", w("signin.text")),
-    el("div", "cta sp-panel", el("p", "code sp-pill butter", code), copy, el("p", "", w("signin.once"))),
-    ...(here === "failed" ? [el("p", "lede", w("signin.error.text"))] : []),
-    use,
-    home,
+    el("h1", "title", w("signin.title")),
+    el("p", "lead", w("signin.text")),
+    el("div", "code-card", el("p", "code", code), copy, el("p", "small", w("signin.once"))),
+    ...(here === "failed" ? [el("p", "lead", w("signin.error.text"))] : []),
+    el("div", "links", use, home()),
   );
 }
 

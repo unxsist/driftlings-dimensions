@@ -13,36 +13,39 @@ const code = (new URLSearchParams(location.search).get("code") ?? "").trim().toU
 /** The island, once asked for: null when it's gone, "offline" when the server didn't answer. */
 let got: LevelDetailResponse | null | "offline" | undefined;
 
+function home(): HTMLElement {
+  const a = el("a", "btn btn-ghost", w("island.home"));
+  a.href = "/";
+  return a;
+}
+
 function render() {
   const box = document.querySelector("#island")!;
-  const home = el("a", "back sp-pill cream", w("island.home"));
-  home.href = "/";
   if (got === undefined) return box.replaceChildren(el("p", "wait", "…"));
-  if (got === "offline") return box.replaceChildren(el("h1", "plaque", "Driftlings: Dimensions"), el("p", "lede", w("island.offline")), home);
+  if (got === "offline") return box.replaceChildren(el("h1", "title", "Driftlings: Dimensions"), el("p", "lead", w("island.offline")), home());
   if (!got) {
     document.title = `${w("island.gone.title")} · Driftlings: Dimensions`;
-    return box.replaceChildren(el("h1", "plaque", w("island.gone.title")), el("p", "lede", w("island.gone.text")), home);
+    return box.replaceChildren(el("p", "kicker", w("island.kicker")), el("h1", "title", w("island.gone.title")), el("p", "lead", w("island.gone.text")), home());
   }
   const lv = got.level;
   document.title = `${lv.title} · Driftlings: Dimensions`;
-  const pic = el("figure", "shot thumb");
+  const pic = el("figure", "shot");
   if (lv.thumb) {
     const img = el("img", "");
     img.src = `${apiBase()}${lv.thumb}`;
     img.alt = "";
     pic.append(img);
   }
-  const facts = [w("island.stats", { likes: num(lv.likes), plays: num(lv.plays) })];
-  if (lv.clearRate != null) facts.push(w("island.cleared", { pct: Math.round(lv.clearRate * 100) }));
+  const meta = [w("community.by", { name: lv.author.name }), t(`world.${lv.world}.name` as never), w("community.likes", { n: num(lv.likes) }), w("community.plays", { n: num(lv.plays) })];
+  if (lv.clearRate != null) meta.push(w("island.cleared", { pct: Math.round(lv.clearRate * 100) }));
   box.replaceChildren(
     el("p", "kicker", w("island.kicker")),
-    el("h1", "plaque", lv.title),
-    el("p", "by", w("community.by", { name: lv.author.name }), " · ", w("island.world", { world: t(`world.${lv.world}.name` as never) })),
+    el("h1", "title", lv.title),
+    el("div", "meta", ...meta.map((m) => el("span", "", m))),
     pic,
-    ...(lv.about ? [el("p", "about sp-sign", lv.about)] : []),
-    el("p", "stats", facts.join(" · ")),
-    el("div", "cta sp-panel", el("h2", "", w("island.cta.title")), el("p", "", w("island.cta.text")), el("p", "code sp-pill butter", lv.code)),
-    home,
+    ...(lv.about ? [el("p", "about", lv.about)] : []),
+    el("div", "code-card", el("h2", "", w("island.cta.title")), el("p", "", w("island.cta.text")), el("p", "code", lv.code)),
+    home(),
   );
 }
 

@@ -1,5 +1,3 @@
-import "../v2/ui/lantern.css";
-import "../v2/ui/sprites.css";
 import "./site.css";
 import { LOCALES, LOCALE_NAMES, detectLocale, isLocale, setLocale, type Locale } from "../v2/i18n";
 import { setSiteLang, w, type SiteKey } from "./words";
@@ -33,6 +31,9 @@ function sayAll() {
   for (const el of document.querySelectorAll<HTMLElement>("[data-w-aria]")) el.setAttribute("aria-label", w(el.dataset.wAria as SiteKey));
 }
 
+/** Whether the visitor wants things still (no footage playing, nothing gliding in). */
+export const stillness = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /** Numbers in the site's language. */
 export const num = (n: number) => new Intl.NumberFormat(lang).format(n);
 
@@ -43,7 +44,7 @@ export const num = (n: number) => new Intl.NumberFormat(lang).format(n);
 export async function startPage(render: () => void): Promise<void> {
   const fonts = document.createElement("link");
   fonts.rel = "stylesheet";
-  fonts.href = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap";
+  fonts.href = "https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap";
   document.head.append(fonts);
   lang = pickLang();
   setSiteLang(lang);

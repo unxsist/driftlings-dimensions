@@ -126,7 +126,6 @@ public partial class Capture : Node
 	public override void _Process(double delta)
 	{
 		_frame++;
-		if (Clip(delta)) return;
 		if (Main.Args.ContainsKey("bot")) Bot(GetParent<Main>());
 		// `--follow <i>`: the camera keeps Driftling i in the middle (to look at what it carries).
 		if (Main.Args.TryGetValue("follow", out var fi) && GetParent<Main>().Driftlings.PositionOf(int.Parse(fi)) is { } fp)
@@ -134,6 +133,7 @@ public partial class Capture : Node
 			var rig = GetParent<Main>().Rig;
 			rig.Goal = rig.Target = fp + new Vector3(0, 0.6f, 0);
 		}
+		if (Clip(delta)) return;
 		if (_frame > 5) _times.Add(delta);
 		if (GetParent() is Main play && _frame > 2) Aiming(play);
 		if (!Main.Args.ContainsKey("shot") || _frame < _frames || _frame < _holdUntil) return;

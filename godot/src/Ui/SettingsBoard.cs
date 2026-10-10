@@ -619,7 +619,7 @@ public partial class SettingsBoard : CanvasLayer
 				ToggleRow(left, "star", T("settings.x.colourSafe"), "access.colorSafe", T("settings.x.colourSafeSub"));
 				Head(right, "eye", T("settings.x.preview"));
 				var discs = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
-				foreach (var s in new[] { "guide", "builder", "basher", "digger", "floater", "bomber" }) discs.AddChild(UiKit.Picture($"disc_{Hud.Felt.GetValueOrDefault(s, "peach")}", 56));
+				foreach (var s in new[] { "guide", "builder", "basher", "digger", "floater", "bomber" }) discs.AddChild(UiKit.Picture($"disc_{Hud.FeltOf(s)}", 56));
 				right.AddChild(discs);
 				Note(right, T("settings.x.previewNote"));
 				break;

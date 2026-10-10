@@ -140,7 +140,7 @@ public partial class LinkMarkers : Node3D
 			var danger = key.EndsWith('!');
 			var thing = key.TrimEnd('!');
 			var skill = Skills.Contains(thing);
-			var felt = danger ? "coral" : skill ? Ui.Hud.Felt.GetValueOrDefault(thing, "peach") : MechFelt.GetValueOrDefault(thing, "sky");
+			var felt = danger ? "coral" : skill ? Ui.Hud.FeltOf(thing) : MechFelt.GetValueOrDefault(thing, "sky");
 			var at = new Vector2I(c % Row * Cell, c / Row * Cell);
 			if (Load($"res://ui/kit/disc_{felt}.webp") is { } disc)
 			{

@@ -27,10 +27,22 @@ public sealed class SimSounds
 	/** How many came home in a quick run just now (for the HUD's cheer). */
 	public int Chain => _chain;
 
+	/** One more home: a quick run goes on (play going back, a restart or a rewind, starts one afresh). */
+	void Count(SavedEvent e)
+	{
+		_chain = e.Tick >= _lastExit && e.Tick - _lastExit <= 40 ? _chain + 1 : 1;
+		_lastExit = e.Tick;
+	}
+
 	public void Hear(List<SimEvent> events, PathSim sim, IPlaces at)
 	{
 		var s = Sound.Me;
-		if (s == null) return;
+		if (s == null)
+		{
+			// (Silent, the run is still counted for the cheer.)
+			foreach (var ev in events) if (ev is SavedEvent saved) Count(saved);
+			return;
+		}
 		foreach (var ev in events)
 			switch (ev)
 			{
@@ -42,8 +54,7 @@ public sealed class SimSounds
 					s.Sfx("collectGem", at.Driftling(e.Id) + new Vector3(0, 0.5f, 0), 1.6f);
 					break;
 				case SavedEvent e:
-					_chain = e.Tick - _lastExit <= 40 ? _chain + 1 : 1;
-					_lastExit = e.Tick;
+					Count(e);
 					s.Sfx("exitSaved", at.Home, 1 + Math.Min(10, _chain - 1) * 0.06f);
 					if (e.Id % 3 == 0) s.Voice("yay", at.Home, e.Id);
 					break;

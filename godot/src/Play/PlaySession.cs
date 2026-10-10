@@ -92,13 +92,8 @@ public partial class PlaySession : Node
 		foreach (var e in level.Edges)
 			if (e.Kind == EdgeKind.Drop && (e.Drop ?? 0) > PathSim.SPLAT_HEIGHT) s._cliff[e.A] = true;
 		if (main.Stage.Entrance is { } portal) s._arriveFrom = portal.Core;
-		// The first of the level's skills in hand.
-		foreach (Skill k in Enum.GetValues<Skill>())
-			if (level.Skills.Has(k))
-			{
-				s._selected = k;
-				break;
-			}
+		// The first of the shelf's skills in hand.
+		if (s._shelf.Count > 0) s._selected = s._shelf[0];
 		if (Main.Args.TryGetValue("speed", out var sp)) s._speed = int.Parse(sp);
 		s._hud = Hud.Build(main, s._state, hint);
 		s._hud.LetOut += s.LetOut;
@@ -115,6 +110,7 @@ public partial class PlaySession : Node
 		};
 		s._hud.Map += s.BackToLevels;
 		s._hud.OpenSettings += s.ShowSettings;
+		s.SetUpHud(main.World.Name);
 		s._hud.Slower += () => s.SetRate(s.Sim.Rate - 10);
 		s._hud.Quicker += () => s.SetRate(s.Sim.Rate + 10);
 		s._hud.PickSkill += sk =>
@@ -133,7 +129,7 @@ public partial class PlaySession : Node
 	{
 		_state.Skills.Clear();
 		_shelf.Clear();
-		foreach (Skill k in Enum.GetValues<Skill>())
+		foreach (var k in ShelfOrder)
 			if (_level.Skills.Has(k))
 			{
 				_state.Skills.Add((SkillNames[(int)k], Sim.Left(k)));
@@ -291,11 +287,17 @@ public partial class PlaySession : Node
 
 	public void Nuke()
 	{
-		if (Sim.Nuked || _waiting) return;
+		if (Sim.Nuked) return;
+		if (_waiting)
+		{
+			_hud.Say(Words.T("ready.notYet"), _now, 1.6f);
+			return;
+		}
 		if (!_nukeArmed)
 		{
 			_nukeArmed = true;
 			_nukeArmedUntil = _now + 2;
+			_hud.Say(Words.T("play.nukeAgain"), _now, 1.8f);
 			return;
 		}
 		_nukeArmed = false;
@@ -325,6 +327,7 @@ public partial class PlaySession : Node
 		_waiting = true;
 		_paused = false;
 		_finishedShown = false;
+		_toldTide = false;
 		_results?.QueueFree();
 		_results = null;
 		FillSkills();
@@ -396,6 +399,7 @@ public partial class PlaySession : Node
 		foreach (var ev in events)
 		{
 			_mech.Handle(ev, Sim);
+			if (!Demo && !_replaying) Cheer(ev);
 			switch (ev)
 			{
 				case SpawnEvent:
@@ -736,6 +740,7 @@ public partial class PlaySession : Node
 		_state.Waiting = _waiting;
 		_state.Picked = _selected is { } picked ? SkillNames[(int)picked] : "";
 		for (var k = 0; k < _shelf.Count; k++) _state.Skills[k] = (_state.Skills[k].skill, Sim.Left(_shelf[k]));
+		FrameHud(dt);
 		_hud.Refresh(_state, _now);
 		Coach?.Frame(_now, dt);
 

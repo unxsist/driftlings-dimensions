@@ -66,6 +66,29 @@ public partial class Capture : Node
 		}
 	}
 	int _wait;
+	int _holdUntil;
+	bool _pressed;
+
+	/**
+	 * `--pick <skill>`: that skill in hand, as if just picked (its how-to on the shelf);
+	 * `--aim <i>`: the mouse on Driftling i (what a click would do, its badge and ring).
+	 */
+	void Aiming(Main main)
+	{
+		var s = main.Session;
+		if (s == null) return;
+		if (Main.Args.TryGetValue("pick", out var pick) && Enum.TryParse<Driftlings.Sim.Skill>(pick, true, out var skill))
+		{
+			s.Selected = skill;
+			s.Aim.SkillPicked();
+		}
+		if (Main.Args.TryGetValue("aim", out var who) && main.Driftlings.PositionOf(int.Parse(who)) is { } p)
+		{
+			var cam = main.Rig.Camera;
+			var px = cam.UnprojectPosition(p + new Vector3(0, 0.5f, 0));
+			Input.ParseInputEvent(new InputEventMouseMotion { Position = px, GlobalPosition = px });
+		}
+	}
 
 	public override void _Process(double delta)
 	{
@@ -78,7 +101,8 @@ public partial class Capture : Node
 			rig.Goal = rig.Target = fp + new Vector3(0, 0.6f, 0);
 		}
 		if (_frame > 5) _times.Add(delta);
-		if (!Main.Args.ContainsKey("shot") || _frame < _frames) return;
+		if (GetParent() is Main play && _frame > 2) Aiming(play);
+		if (!Main.Args.ContainsKey("shot") || _frame < _frames || _frame < _holdUntil) return;
 		// `--at <seconds>`: wait for the sim to get there (play time, not frames).
 		// (Off a level, the galaxy say, there's no sim to wait on.)
 		if (GetParent() is Main main)
@@ -89,6 +113,16 @@ public partial class Capture : Node
 			if (Main.Args.ContainsKey("rewind-at") && !main.Session.Rewound) return;
 			// (A level that's over: a few frames for its results card to come up.)
 			if (sim.Finished && _over++ < 8) return;
+			// `--nuke`: nuke pressed once, just before the shot (it lights, and says to press again).
+			// `--banner <key>`: a cheer in the middle of the screen, caught at its height.
+			if (!_pressed && (Main.Args.ContainsKey("nuke") || Main.Args.ContainsKey("banner")))
+			{
+				_pressed = true;
+				if (Main.Args.ContainsKey("nuke")) main.Session.Nuke();
+				if (Main.Args.TryGetValue("banner", out var key)) main.Session.Hud.Banner(Ui.Words.T(key));
+				_holdUntil = _frame + 3;
+				return;
+			}
 		}
 		var path = Main.Args["shot"];
 		var img = GetViewport().GetTexture().GetImage();

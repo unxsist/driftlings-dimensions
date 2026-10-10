@@ -78,8 +78,12 @@ public partial class Dirt : Node3D
 	static readonly Color Soil = new(0.45f, 0.3f, 0.2f);
 
 	/** `count` bits from `at`, thrown with `power`, in `colour` (soil unset). */
+	/** Nothing thrown up (play replayed quickly, for a rewind). */
+	public bool Muted;
+
 	public void Burst(Vector3 at, int count = 40, float power = 1, Color? colour = null)
 	{
+		if (Muted) return;
 		var c = colour ?? Soil;
 		for (var k = 0; k < count; k++)
 		{

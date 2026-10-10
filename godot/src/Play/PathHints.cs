@@ -17,7 +17,9 @@ public enum PathHintMode { Full, Subtle, Off }
  *   - with full hints, a running stitch along every path a Driftling can walk;
  *   - pointing at a junction (or one of its arrows, guide in hand): each way out traced to where
  *     it leads, the way under the pointer brightest.
- * Calm by design: thin thread on the ground, and nothing moves with reduced motion.
+ * Never two marks on one spot: a stretch walked there and back keeps each way to its own side (a
+ * lane each, like a two-way lane), and the crowd's route steps aside where a junction's ways are
+ * traced over it. Calm by design: thin thread on the ground, and nothing moves with reduced motion.
  */
 public partial class PathHints : Node3D
 {
@@ -75,7 +77,10 @@ public partial class PathHints : Node3D
 	public Flow Flow { get; private set; } = null!;
 	Stitches _route = null!, _network = null!, _ways = null!;
 	float _scale = 1;
-	string _routeKey = "", _waysKey = "";
+	string _routeKey = "";
+	/** What the ways were traced for: the junction, the way under the pointer, the route. */
+	int _waysAt = -1, _waysHot = -1;
+	string? _waysRoute = "";
 	int _lastTick = -999;
 	PathHintMode? _builtMode;
 
@@ -134,8 +139,11 @@ public partial class PathHints : Node3D
 		_network.End();
 	}
 
-	/** Marks every `step` units along a leg (from `start` in), each with its heading and distance. */
-	float Along(Leg leg, float start, float from, Action<Vector3, float, float> put, float step)
+	/**
+	 * Marks every `step` units along a leg (from `start` in), each with its heading and distance;
+	 * `lane` units to the right of the way it goes (a stretch walked both ways: one side each).
+	 */
+	float Along(Leg leg, float start, float from, Action<Vector3, float, float> put, float step, float lane = 0)
 	{
 		var E = _level.Edges[leg.Edge];
 		var len = E.Length / Q;
@@ -145,12 +153,28 @@ public partial class PathHints : Node3D
 			var s = leg.Dir > 0 ? d : len - d;
 			var p = PathSim.EdgePoint(E, (int)MathF.Round(s * Q));
 			var q = PathSim.EdgePoint(E, (int)MathF.Round(Math.Clamp(s + leg.Dir * 0.2f, 0, len) * Q));
-			float x = p.X / Q, z = p.Z / Q, py = p.Y / Q;
+			var yaw = MathF.Atan2(q.X - p.X, q.Z - p.Z);
+			// (Right of the heading (sin, cos) is (-cos, sin).)
+			float x = p.X / Q - MathF.Cos(yaw) * lane, z = p.Z / Q + MathF.Sin(yaw) * lane, py = p.Y / Q;
 			var y = (deck ? py : _ground(x, py, z)) + 0.035f;
-			put(new Vector3(x, y, z), MathF.Atan2(q.X - p.X, q.Z - p.Z), from + d);
+			put(new Vector3(x, y, z), yaw, from + d);
 		}
 		return from + len;
 	}
+
+	/** The edges a route walks both ways (out to a dead end and back, round a loop and back). */
+	static HashSet<int> BothWays(List<Leg> legs)
+	{
+		var both = new HashSet<int>();
+		for (var i = 0; i < legs.Count; i++)
+			for (var j = i + 1; j < legs.Count; j++)
+				if (legs[i].Edge == legs[j].Edge && legs[i].Dir != legs[j].Dir) both.Add(legs[i].Edge);
+		return both;
+	}
+
+	/** How far a lane sits off the path's middle, and how big its marks are. */
+	float Lane => 0.19f * MathF.Max(1, _scale * 0.8f);
+	const float LaneSize = 0.78f;
 
 	static readonly StringName OpacityName = "opacity", FlowSpeed = "flow_speed";
 
@@ -166,7 +190,8 @@ public partial class PathHints : Node3D
 		{
 			_scale = _route.Scale = _network.Scale = _ways.Scale = scale;
 			DrawNetwork();
-			_routeKey = _waysKey = "";
+			_routeKey = "";
+			_waysRoute = null;
 			_lastTick = -999;
 		}
 		Visible = mode != PathHintMode.Off;
@@ -189,6 +214,7 @@ public partial class PathHints : Node3D
 			foreach (var s in new[] { _route, _network, _ways }) s.Mat.SetShaderParameter(FlowSpeed, still ? 0 : 0.3f);
 		}
 		// The crowd's route: worked out again now and then (signposts, links opened).
+		var redraw = false;
 		if (sim.Tick - _lastTick >= 15 || sim.Tick < _lastTick || _builtMode != mode)
 		{
 			_lastTick = sim.Tick;
@@ -198,50 +224,78 @@ public partial class PathHints : Node3D
 			{
 				_routeKey = key;
 				_builtMode = mode;
-				DrawRoute(legs, end == RouteEnd.Fall, (mode == PathHintMode.Full ? 1.15f : 1.7f) * MathF.Max(1, _scale * 0.7f));
+				_routeLegs = legs;
+				_routeFalls = end == RouteEnd.Fall;
+				redraw = true;
 			}
 		}
 		// Where each way out of the junction under the pointer leads.
-		var wkey = preview < 0 ? "" : $"{preview}|{hot}|{_routeKey}";
-		if (wkey == _waysKey) return;
-		_waysKey = wkey;
+		if (preview < 0) hot = -1;
+		if (preview != _waysAt || hot != _waysHot || !ReferenceEquals(_routeKey, _waysRoute))
+		{
+			(_waysAt, _waysHot, _waysRoute) = (preview, hot, _routeKey);
+			var traced = DrawWays(sim, preview, hot);
+			// The route steps aside where the ways are traced (they say the same, and more).
+			if (!traced.SetEquals(_traced))
+			{
+				_traced = traced;
+				redraw = true;
+			}
+		}
+		if (redraw) DrawRoute((mode == PathHintMode.Full ? 1.15f : 1.7f) * MathF.Max(1, _scale * 0.7f));
+	}
+
+	List<Leg> _routeLegs = [];
+	bool _routeFalls;
+	/** The edges a junction's ways are traced along now (the route leaves them to the ways). */
+	HashSet<int> _traced = [];
+
+	/** Each way out of junction `at` (-1: none) traced to where it leads; the edges it traced. */
+	HashSet<int> DrawWays(PathSim sim, int at, int hot)
+	{
+		var traced = new HashSet<int>();
 		_ways.Begin();
-		if (preview >= 0)
-			foreach (var e in Flow.EdgesAt(preview))
+		if (at >= 0)
+			foreach (var e in Flow.EdgesAt(at))
 			{
 				var E = _level.Edges[e];
-				if (E.OneWay && E.A != preview) continue;
-				var (legs, end) = Flow.Route(sim, preview, e, true);
+				if (E.OneWay && E.A != at) continue;
+				var (legs, end) = Flow.Route(sim, at, e, true);
 				var glow = e == hot ? 1 : hot >= 0 ? 0.15f : 0.45f;
-				var at = 0f;
+				var d0 = 0f;
 				var total = 0f;
 				foreach (var l in legs) total += _level.Edges[l.Edge].Length / Q;
 				for (var li = 0; li < legs.Count; li++)
 				{
-					if (!Foot.Contains(_level.Edges[legs[li].Edge].Kind)) break;
-					at = Along(legs[li], li == 0 ? 1.6f : 0.3f, at, (p, yaw, d) => _ways.Put(p + new Vector3(0, 0.01f, 0), yaw, d, end == RouteEnd.Fall && total - d < 4 ? -glow : glow, 1.15f), 0.8f * MathF.Max(1, _scale * 0.7f));
+					// Traced out to where it turns back (the way back is plain to see).
+					if (!Foot.Contains(_level.Edges[legs[li].Edge].Kind) || !traced.Add(legs[li].Edge)) break;
+					d0 = Along(legs[li], li == 0 ? 1.6f : 0.3f, d0, (p, yaw, d) => _ways.Put(p + new Vector3(0, 0.01f, 0), yaw, d, end == RouteEnd.Fall && total - d < 4 ? -glow : glow, 1.15f), 0.8f * MathF.Max(1, _scale * 0.7f));
 				}
 			}
 		_ways.End();
+		return traced;
 	}
 
 	bool _still;
 
-	void DrawRoute(List<Leg> legs, bool falls, float step)
+	void DrawRoute(float step)
 	{
-		_route.Begin();
-		var at = 0f;
+		var legs = _routeLegs;
 		var total = 0f;
 		foreach (var l in legs) total += _level.Edges[l.Edge].Length / Q;
+		var both = BothWays(legs);
+		_route.Begin();
+		var at = 0f;
 		foreach (var leg in legs)
 		{
 			var E = _level.Edges[leg.Edge];
-			if (!Foot.Contains(E.Kind))
+			if (!Foot.Contains(E.Kind) || _traced.Contains(leg.Edge))
 			{
 				at += E.Length / Q;
 				continue;
 			}
-			at = Along(leg, 0.6f, at, (p, yaw, d) => _route.Put(p, yaw, d, falls && total - d < 5 ? -0.6f : 0), step);
+			var two = both.Contains(leg.Edge);
+			at = Along(leg, 0.6f, at, (p, yaw, d) => _route.Put(p, yaw, d, _routeFalls && total - d < 5 ? -0.6f : 0, two ? LaneSize : 1), step, two ? Lane : 0);
 		}
 		_route.End();
 	}

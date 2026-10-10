@@ -83,7 +83,6 @@ public partial class PlaySession : Node
 		s._hints = PathHints.Build(main, level, (x, y, z) => float.IsNaN(w.HeightAt(x, z)) ? y : w.HeightAt(x, z));
 		s._markers = LinkMarkers.Build(main, level, w.HeightAt, w.EdgeAt);
 		s._mech = Mechanics.Build(main, level, s.Lem);
-		s._junctions.Cues = s.HintMode == PathHintMode.Off;
 		s._state.Level = name;
 		s._state.Par = level.ParTime / (float)PathSim.TPS;
 		s._state.Quota = level.SaveQuota;
@@ -107,6 +106,7 @@ public partial class PlaySession : Node
 		s._hud.Faster += s.CycleSpeed;
 		s._hud.Restart += s.Restart;
 		s._hud.Nuke += s.Nuke;
+		s._hud.Rewind += s.Rewind;
 		s._hud.Home += () =>
 		{
 			// (An island out of Create for a test goes back to the editor.)
@@ -309,8 +309,10 @@ public partial class PlaySession : Node
 	void Restart(long seed)
 	{
 		Net.LevelStats.Restarted(this);
+		_seed = seed;
 		Sim = new PathSim(_level, seed);
 		_log.Clear();
+		_rewindsLeft = Rewinds;
 		_junctions.Clear();
 		_main.Driftlings.Reset();
 		_planks.Clear();
@@ -328,10 +330,67 @@ public partial class PlaySession : Node
 		FillSkills();
 	}
 
+	const int Rewinds = 3, RewindTicks = 5 * PathSim.TPS;
+	int _rewindsLeft = Rewinds;
+	/** Rewound at least once since the level (re)started. */
+	public bool Rewound => _rewindsLeft < Rewinds;
+	long _seed = 1;
+	/** Play being played again quickly (a rewind): no sounds, no bursts, the carves kept for the end. */
+	bool _replaying;
+	readonly List<(Vector3 at, float r, bool smash)> _replayed = [];
+
+	/**
+	 * Five seconds back (play/session.ts rewind): the sim started again and the inputs made before
+	 * then played into it (the sim is exact), the island carved as it was by then, in one go.
+	 */
+	public void Rewind()
+	{
+		if (Demo || Sim.Finished || _waiting) return;
+		if (_rewindsLeft <= 0)
+		{
+			Toast.Show(_main, Words.T("play.noRewinds"), true);
+			return;
+		}
+		if (Sim.Tick < 60)
+		{
+			Toast.Show(_main, Words.T("play.nothingToRewind"));
+			return;
+		}
+		var target = Math.Max(0, Sim.Tick - RewindTicks);
+		_log.RemoveAll(i => i.Tick >= target);
+		Sim = new PathSim(_level, _seed);
+		foreach (var i in _log) Sim.Push(i);
+		_junctions.Clear();
+		_main.Driftlings.Reset();
+		_planks.Clear();
+		_main.Decor.Grass?.ClearHoles();
+		var reset = _main.World.Reset();
+		_prev = [];
+		_cur = [];
+		_swayX = [];
+		_swayZ = [];
+		_replayed.Clear();
+		_replaying = _main.Dirt.Muted = true;
+		try
+		{
+			while (Sim.Tick < target) Tick();
+		}
+		finally
+		{
+			_replaying = _main.Dirt.Muted = false;
+		}
+		_main.Terrain.Update(reset);
+		if (_replayed.Count > 0) Carve(_replayed);
+		_acc = 0;
+		_rewindsLeft--;
+		Audio.Sound.Me?.Sfx("rewind");
+		Toast.Show(_main, Words.T("play.rewound", ("n", _rewindsLeft)));
+	}
+
 	/** The sim's events, as the world reacts to them (play/simEvents.ts): carves, planks, bursts. */
 	void Handle(List<SimEvent> events)
 	{
-		if (!Demo) _sounds.Hear(events, Sim, _places ??= new Places(this));
+		if (!Demo && !_replaying) _sounds.Hear(events, Sim, _places ??= new Places(this));
 		var dirt = _main.Dirt;
 		_brushes.Clear();
 		foreach (var ev in events)
@@ -381,7 +440,7 @@ public partial class PlaySession : Node
 					Tools.HitchLog.Note("explode");
 					Explode(x);
 					dirt.Burst(V(x.Pos), 90, 1.6f);
-					_main.Rig.Shake(0.3f);
+					if (!_replaying) _main.Rig.Shake(0.3f);
 					break;
 				case CollectEvent ce:
 					dirt.Burst(Lem(ce.Id) + new Vector3(0, 1, 0), 40, 1, new Color(1.0f, 0.85f, 0.4f));
@@ -416,7 +475,11 @@ public partial class PlaySession : Node
 			}
 		}
 		// Everything carved this step, at once (the web applies a step's brushes together).
-		if (_brushes.Count > 0) Carve(_brushes);
+		if (_brushes.Count > 0)
+		{
+			if (_replaying) _replayed.AddRange(_brushes);
+			else Carve(_brushes);
+		}
 	}
 
 	readonly List<(Vector3 at, float r, bool smash)> _brushes = [];
@@ -454,8 +517,12 @@ public partial class PlaySession : Node
 	LinkMarkers _markers = null!;
 	/** The later worlds' mechanics: wind, spirit glass, bounce caps, tides (Mechanics.cs). */
 	Mechanics _mech = null!;
-	/** How the paths are hinted: subtle, as the web build starts (`--hints full|subtle|off`). */
-	public PathHintMode HintMode = Main.Args.GetValueOrDefault("hints", "subtle") switch { "full" => PathHintMode.Full, "off" => PathHintMode.Off, _ => PathHintMode.Subtle };
+	/** How the paths are hinted: Settings › Gameplay › Path hints (`--hints full|subtle|off` for captures). */
+	public static PathHintMode HintMode => ModeOf(Main.Args.GetValueOrDefault("hints") ?? Settings.Current.Gameplay.PathHints);
+	static readonly int RewindAt = float.TryParse(Main.Args.GetValueOrDefault("rewind-at"), System.Globalization.CultureInfo.InvariantCulture, out var r) ? (int)(r * PathSim.TPS) : 0;
+	/** Captures: `--preview <node>` traces a junction's ways as if pointed at. */
+	static readonly int PreviewArg = int.TryParse(Main.Args.GetValueOrDefault("preview"), out var n) ? n : -1;
+	static PathHintMode ModeOf(string s) => s switch { "full" => PathHintMode.Full, "off" => PathHintMode.Off, _ => PathHintMode.Subtle };
 
 	/**
 	 * A builder's plank, a basher's bore, a digger's shaft (play/simEvents.ts terrainFor): planks
@@ -647,14 +714,20 @@ public partial class PlaySession : Node
 		var armed = (_selected == Skill.Guide && Sim.Left(Skill.Guide) > 0) || Sim.PostsWaiting() > 0;
 		var toward = _aim.ArrowsToward(_junctions, _main.Rig.Camera);
 		var preview = Sim.Finished || _hud.Hovering ? -1 : _hot?.node ?? _junctions.Near(_main.Rig.Camera, toward);
+		if (PreviewArg >= 0) preview = PreviewArg;
 		_hints.Update(Sim, _paused ? 0 : dt, HintMode, _main.Driftlings.Still, preview, _hot?.edge ?? -1, armed, _main.Rig.Zoom);
 		_markers.Update(Sim, _main.Rig.Camera, dt, _main.Driftlings.Still, _now);
 		_mech.Update(Sim, dt, _now, Ui.Settings.Current.Access.ReduceMotion, _poses);
 		var guide = _selected == Skill.Guide && Sim.Left(Skill.Guide) > 0;
+		// (The hints' chevrons show what the junctions' default cues do, and more: one or the other.)
+		_junctions.Cues = HintMode == PathHintMode.Off && Settings.Current.Gameplay.ShowDefaults;
 		_junctions.Update(_main.Rig.Camera, toward, guide || Sim.PostsWaiting() > 0, _hot ?? Coach?.HotArrow, _now, dt);
 		if (!Demo) _cam.Update(dt, _aim.TouchMode ? null : _aim.Pointer);
 
+		// (Captures: `--rewind-at <seconds>` rewinds once, then.)
+		if (RewindAt > 0 && Sim.Tick >= RewindAt && _rewindsLeft == Rewinds) Rewind();
 		_state.Seconds = Sim.Tick / (float)PathSim.TPS;
+		_state.Rewinds = _rewindsLeft;
 		_state.Saved = Sim.Stats.Saved;
 		_state.Out = Sim.Stats.Spawned;
 		_state.Rate = Sim.Rate;
@@ -772,23 +845,35 @@ public partial class PlaySession : Node
 		else if (e is InputEventPanGesture pg) _cam.Wheel(pg.Delta.X * 20, pg.Delta.Y * 20, GroundUnder(pg.Position));
 		else if (e is InputEventKey { Pressed: true, Echo: false } k)
 		{
-			switch (k.PhysicalKeycode)
+			// Space always pauses; H steps through the path hints; the rest as Settings › Controls has them.
+			if (k.Keycode == Key.Space)
 			{
-				case Key.Space or Key.P: TogglePause(); break;
-				case Key.F: CycleSpeed(); break;
-				case Key.R: Restart(); break;
-				case Key.N: Nuke(); break;
-				case Key.H:
-					// The path hints: subtle, full, off (the web build's Settings › Gameplay).
-					HintMode = HintMode switch { PathHintMode.Subtle => PathHintMode.Full, PathHintMode.Full => PathHintMode.Off, _ => PathHintMode.Subtle };
-					_junctions.Cues = HintMode == PathHintMode.Off;
+				TogglePause();
+				return;
+			}
+			if (k.Keycode == Key.H)
+			{
+				Settings.Update(s => s.Gameplay.PathHints = HintMode switch { PathHintMode.Subtle => "full", PathHintMode.Full => "off", _ => "subtle" });
+				return;
+			}
+			switch (Settings.ActionOf(k.Keycode))
+			{
+				case "pause": TogglePause(); break;
+				case "speed": CycleSpeed(); break;
+				case "restart": Restart(); break;
+				case "nuke": Nuke(); break;
+				case "rewind": Rewind(); break;
+				case "rateDown": SetRate(Sim.Rate - 10); break;
+				case "rateUp": SetRate(Sim.Rate + 10); break;
+				case { Length: 6 } a when a.StartsWith("skill", StringComparison.Ordinal):
+					var idx = a[5] - '1';
+					if (idx >= 0 && idx < _shelf.Count)
+					{
+						_selected = _shelf[idx];
+						_aim.SkillPicked();
+						Audio.Sound.Me?.Sfx("uiClick");
+					}
 					break;
-				case >= Key.Key1 and <= Key.Key9:
-					var idx = (int)(k.PhysicalKeycode - Key.Key1);
-					if (idx < _shelf.Count) _selected = _shelf[idx];
-					break;
-				case Key.Minus: SetRate(Sim.Rate - 10); break;
-				case Key.Equal: SetRate(Sim.Rate + 10); break;
 			}
 		}
 	}

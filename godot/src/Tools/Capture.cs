@@ -85,6 +85,8 @@ public partial class Capture : Node
 		{
 			var sim = main.Session.Sim;
 			if (Main.Args.TryGetValue("at", out var at) && sim.Tick < float.Parse(at, System.Globalization.CultureInfo.InvariantCulture) * 60 && !sim.Finished) return;
+			// (With `--rewind-at`, `--at` counts from after the rewind.)
+			if (Main.Args.ContainsKey("rewind-at") && !main.Session.Rewound) return;
 			// (A level that's over: a few frames for its results card to come up.)
 			if (sim.Finished && _over++ < 8) return;
 		}

@@ -17,6 +17,8 @@ namespace Driftlings;
  *   --speed <1|2|4>     start at this speed
  *   --shot <png>        capture: save a frame and quit (--frames N, --at <seconds of play>,
  *                       --follow <i> keeps the camera on Driftling i)
+ *   --hints <full|subtle|off>   the path hints; --preview <node> traces a junction's ways
+ *   --rewind-at <seconds>       rewind once, then (with --solve: the solution stops there)
  *   --galaxy            start at the galaxy (--world <id> flies to a world)
  *   --hub               start at the community hub; --ugc <code> plays a community island (Hub/HubPage.cs)
  */
@@ -416,9 +418,9 @@ public partial class Main : Node3D
 			case Key.F3 when _stats != null: _stats.Visible = !_stats.Visible; break;
 			case Key.F4: Quality.Cycle(); break;
 			case Key.F11: ToggleFullscreen(); break;
-			// Escape: the pause menu (the cards and the settings board take their own Escape first).
-			case Key.Escape: Session.ShowPause(); break;
 		}
+		// The menu key (Escape): the pause menu (the cards and the settings board take their own Escape first).
+		if (Ui.Settings.ActionOf(k.Keycode) == "menu") Session.ShowPause();
 	}
 
 	float _life;

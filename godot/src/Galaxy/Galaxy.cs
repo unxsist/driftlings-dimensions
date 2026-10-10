@@ -68,6 +68,8 @@ public partial class Galaxy : Node3D
 		public readonly List<(Node3D g, float ph)> Isles = [];
 		public Vector3 HomeAt;
 		public float HomeSize;
+		/** The home island's rock (the strollers' ground). */
+		public Node3D HomeIsle = null!;
 		public readonly List<Vector3[]> Outline = [];
 		/** Each island as the clouds see it (where its rock is: they gather round its foot). */
 		public readonly List<Clouds.Isle> Rocks = [];
@@ -110,9 +112,9 @@ public partial class Galaxy : Node3D
 	WorldIsles? _focused;
 	bool _moved;
 	// The HUD.
-	Control _ui = null!, _sign = null!, _perch = null!;
+	Control _ui = null!, _sign = null!, _perch = null!, _beam = null!;
 	PanelContainer _card = null!;
-	Label _hint = null!;
+	Label _hint = null!, _title = null!;
 	Tags _tags = null!;
 	PanelContainer? _hintPill;
 	TextureButton[] _discs = [];
@@ -129,7 +131,15 @@ public partial class Galaxy : Node3D
 	LoadingCard? _loading;
 	int _drawn;
 
-	public override void _ExitTree() => Settings.Changed -= Graphics;
+	public override void _ExitTree()
+	{
+		Settings.Changed -= Graphics;
+		Words.Changed -= Relabel;
+		GetViewport().SizeChanged -= Resized;
+	}
+
+	/** The low graphics preset: half the stars, the ring's dust and each world's ambience (galaxy.ts lowFx). */
+	static bool LowFx => Settings.Current.Graphics.Preset == "low";
 
 	/** The player's graphics settings, here: how it's drawn, the look (a gentle tilt-shift at most), the sun's shadows. */
 	void Graphics(Settings s)
@@ -163,12 +173,19 @@ public partial class Galaxy : Node3D
 		_neighbours = Neighbours.Add(_worlds.Select(w => (w.Id, w.Group)), this, MathF.Atan2(MathF.Cos(SlantYaw), MathF.Sin(SlantYaw)));
 		BuildMystery();
 		if (Main.Args.GetValueOrDefault("life") != "0")
-			_life = Life.Build(this, _worlds.Select(w => new Life.World(w.Id, w.Centre, w.Group, w.Shrines.Select(x => (x.Pos, x.Lit)).ToList(), Palettes[w.Id].Glow, Palettes[w.Id].Accent)).ToList(), _lifeSpots, Settings.Current.Graphics.Preset == "low");
+			_life = Life.Build(this, _worlds.Select(w => new Life.World(w.Id, w.Centre, w.Group, w.Shrines.Select(x => (x.Pos, x.Lit)).ToList(), Palettes[w.Id].Glow, Palettes[w.Id].Accent)).ToList(), _lifeSpots, LowFx);
+		// A few Driftlings strolling round each open world's home island.
+		if (Main.Args.GetValueOrDefault("strollers") != "0" && _worlds.Any(w => w.Open))
+		{
+			var kind = Actors.DriftlingView.Create(this, 0, null, 0);
+			foreach (var w in _worlds)
+				if (w.Open) w.Isles[0].g.AddChild(new Strollers(kind, w.Isles[0].g, w.HomeIsle, w.HomeAt, w.HomeSize));
+		}
 		// Threads between the worlds (dim until they open).
 		for (var k = 0; k + 1 < _worlds.Count; k++)
 			AddChild(Thread(_worlds[k].Shrines[^1].Pos, _worlds[k + 1].Shrines[0].Pos, "#c9b6ff", 0.35f, 5, 0.04f));
 		// The logo's orbit: a ribbon of sparkle dust round the whole galaxy, a comet head sweeping it.
-		const int n = 1400;
+		var n = LowFx ? 700 : 1400;
 		var ring = Motes.Make(new Motes.Set(n, (i, r) => new Vector3(i / (float)n * MathF.PI * 2, 62 + (r() - 0.5f) * 3.5f, (r() - 0.5f) * 1.6f), (0.25f, 0.7f), ["#b070ff", "#ff6ad8", "#5ae0ff", "#fff4dc"], Motes.Motion.Orbit, 1, 1, 0.9f, Seed: 77));
 		var rm = (ShaderMaterial)ring.MaterialOverride;
 		rm.SetShaderParameter("orbit_centre", new Vector3(-3, 4, -16));
@@ -180,9 +197,14 @@ public partial class Galaxy : Node3D
 		_camera = new Camera3D { Fov = 38, Near = 0.1f, Far = 3000, Current = true };
 		AddChild(_camera);
 		LayClouds();
-		if (Main.Args.GetValueOrDefault("shafts") != "0") Shafts(Settings.Current.Graphics.Preset == "low" ? 4 : 7);
+		if (Main.Args.GetValueOrDefault("shafts") != "0") Shafts(LowFx ? 4 : 7);
 		BuildHud();
 		Lens();
+		// The window changing (an iPad turning): the HUD fits again and the view frames anew; words
+		// follow the language.
+		FitHud();
+		GetViewport().SizeChanged += Resized;
+		Words.Changed += Relabel;
 		// (`--offer`: the first lesson's offer over the map, for captures.)
 		if (Main.Args.ContainsKey("offer")) Teaching.LessonOffer.Show(this, Levels.Campaign.CAMPAIGN3[0]);
 		if (Main.Args.ContainsKey("shot") || Main.Args.ContainsKey("clip")) AddChild(new Tools.Capture());
@@ -208,7 +230,7 @@ public partial class Galaxy : Node3D
 		_sun.LookAt(Vector3.Zero);
 		Graphics(Settings.Current);
 		Settings.Changed += Graphics;
-		foreach (var s in Motes.Stars(0.9f, 700)) AddChild(s);
+		foreach (var s in Motes.Stars(0.9f, LowFx ? 350 : 700)) AddChild(s);
 		DriftDay(0);
 	}
 
@@ -360,6 +382,7 @@ public partial class Galaxy : Node3D
 			{
 				w.HomeAt = top;
 				w.HomeSize = size;
+				w.HomeIsle = isleMesh;
 			}
 			holder.AddChild(Place($"roots_{v}", rootMat, s, size));
 			for (var j = 0; j < (k == 0 ? 14 : 6); j++) dust.Add((s, size));
@@ -497,7 +520,7 @@ public partial class Galaxy : Node3D
 		_mystery.Position = to;
 	}
 
-	/** What floats round each world. */
+	/** What floats round each world (half as much on the low preset), and the glow it spills on the clouds. */
 	static void Ambience(string id, Node3D group, Palette p)
 	{
 		Func<int, Func<float>, Vector3> CloudAt(float rx, float y0, float y1) => (_, r) =>
@@ -506,7 +529,14 @@ public partial class Galaxy : Node3D
 			var d = MathF.Sqrt(r()) * rx;
 			return new Vector3(MathF.Cos(a) * d, y0 + r() * (y1 - y0), MathF.Sin(a) * d * 0.8f);
 		};
-		void A(Motes.Set s) => group.AddChild(Motes.Make(s));
+		var k = LowFx ? 0.5f : 1;
+		void A(Motes.Set s) => group.AddChild(Motes.Make(s with { Count = (int)MathF.Round(s.Count * k) }));
+		// The world's light on the clouds: a soft glow under it, breathing slowly (atmosphere.ts aura).
+		var aura = Shaded("aura");
+		aura.SetShaderParameter("tint", new Color(p.Glow));
+		aura.SetShaderParameter("strength", id is "mushroom" or "crystal" ? 0.35f : 0.2f);
+		aura.RenderPriority = 6;
+		group.AddChild(new MeshInstance3D { Name = "Aura", Mesh = new QuadMesh { Size = new Vector2(40, 40) }, MaterialOverride = aura, Position = new Vector3(0, -5, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 		switch (id)
 		{
 			case "meadow":
@@ -616,7 +646,7 @@ public partial class Galaxy : Node3D
 		// The neighbours rise out of the clouds too.
 		if (_neighbours.Count > 0)
 			beds.Add(new Clouds.WorldBed(Vector3.Zero, _neighbours.Select(b => new Clouds.Isle(b.GetCenter().X, b.GetCenter().Z, MathF.Max(b.Size.X, b.Size.Z) / 2, b.Position.Y + b.Size.Y * 0.45f, b.Position.Y)).ToList()));
-		var low = Settings.Current.Graphics.Preset == "low";
+		var low = LowFx;
 		var billows = Clouds.Lay(beds, _sprays, new Vector3(-3, 0, -16), [new(eye.wide, mystery.wide, 30), new(eye.tall, mystery.tall, 30)], low);
 		var atlas = await Billows.Atlas(this);
 		if (!IsInsideTree()) return;
@@ -665,11 +695,12 @@ public partial class Galaxy : Node3D
 		beam.OffsetTop = -18;
 		beam.OffsetBottom = 44;
 		_ui.AddChild(beam);
+		_beam = beam;
 		var signBox = UiKit.Sign(24, 12);
 		(signBox.ContentMarginTop, signBox.ContentMarginRight) = (20, 26);
 		var sign = UiKit.Panel(signBox);
 		sign.Position = new Vector2(64, 40);
-		var title = UiKit.Text(Words.T("galaxy.title"), 32, UiKit.InkStrong, "title", 600);
+		var title = _title = UiKit.Text(Words.T("galaxy.title"), 32, UiKit.InkStrong, "title", 600);
 		sign.AddChild(title);
 		_ui.AddChild(sign);
 		_sign = sign;
@@ -727,22 +758,8 @@ public partial class Galaxy : Node3D
 		foreach (var w in _worlds)
 		{
 			var tag = UiKit.Panel(UiKit.Pill(w.Open ? WorldFelt.GetValueOrDefault(w.Id, "cream") : "stone", 48, 18, 4));
-			var v = new VBoxContainer();
-			v.AddThemeConstantOverride("separation", -4);
-			var light = !w.Open;
-			var name = UiKit.Text(Words.T($"world.{w.Id}.name"), 20, light ? UiKit.InkStrong : new Color("#fffaf0"), "title", 600);
-			if (!light)
-			{
-				name.AddThemeColorOverride("font_outline_color", new Color(70 / 255f, 32 / 255f, 14 / 255f, 0.55f));
-				name.AddThemeConstantOverride("outline_size", 4);
-			}
-			name.HorizontalAlignment = HorizontalAlignment.Center;
-			v.AddChild(name);
-			var stars = w.Shrines.Sum(s => s.Level != null ? Progress.BestOf(s.Level)?.Stars ?? 0 : 0);
-			var sub = UiKit.Text(w.Open ? Words.T("galaxy.stars", ("n", stars), ("max", w.Shrines.Count(s => s.Level != null) * 3)) : Words.T("galaxy.soon"), 13, light ? UiKit.Ink2 : new Color("#fffaf0"), "body", 800);
-			sub.HorizontalAlignment = HorizontalAlignment.Center;
-			v.AddChild(sub);
-			tag.AddChild(v);
+			w.Tag = tag;
+			SayTag(w);
 			tag.MouseFilter = Control.MouseFilterEnum.Stop;
 			tag.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
 			var target = w;
@@ -750,7 +767,6 @@ public partial class Galaxy : Node3D
 			{
 				if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) FlyTo(target);
 			};
-			w.Tag = tag;
 			var tied = w;
 			_tags.Add(tag, below => tied.Group.Position + tied.Isles[0].g.Position + tied.HomeAt + new Vector3(0, (below ? -2.2f : 0.3f) * tied.HomeSize, 0));
 		}
@@ -777,6 +793,42 @@ public partial class Galaxy : Node3D
 		hint.Visible = !Progress.HasSeen("tip:galaxy-nav");
 		hint.MouseFilter = Control.MouseFilterEnum.Ignore;
 		_ui.AddChild(hint);
+	}
+
+	/** A world's tag: its name, and its stars (or "coming soon"), in the player's language. */
+	static void SayTag(WorldIsles w)
+	{
+		foreach (var c in w.Tag.GetChildren()) c.QueueFree();
+		var v = new VBoxContainer();
+		v.AddThemeConstantOverride("separation", -4);
+		var light = !w.Open;
+		var name = UiKit.Text(Words.T($"world.{w.Id}.name"), 20, light ? UiKit.InkStrong : new Color("#fffaf0"), "title", 600);
+		if (!light)
+		{
+			name.AddThemeColorOverride("font_outline_color", new Color(70 / 255f, 32 / 255f, 14 / 255f, 0.55f));
+			name.AddThemeConstantOverride("outline_size", 4);
+		}
+		name.HorizontalAlignment = HorizontalAlignment.Center;
+		v.AddChild(name);
+		var stars = w.Shrines.Sum(s => s.Level != null ? Progress.BestOf(s.Level)?.Stars ?? 0 : 0);
+		var sub = UiKit.Text(w.Open ? Words.T("galaxy.stars", ("n", stars), ("max", w.Shrines.Count(s => s.Level != null) * 3)) : Words.T("galaxy.soon"), 13, light ? UiKit.Ink2 : new Color("#fffaf0"), "body", 800);
+		sub.HorizontalAlignment = HorizontalAlignment.Center;
+		v.AddChild(sub);
+		w.Tag.AddChild(v);
+	}
+
+	/** Every word on the map again, in the language now in use (galaxy.ts sayGalaxy). */
+	void Relabel()
+	{
+		_title.Text = Words.T("galaxy.title");
+		(_discs[0].TooltipText, _discs[1].TooltipText, _discs[2].TooltipText) = (Words.T("galaxy.settings"), Words.T("galaxy.all"), Words.T("galaxy.home"));
+		foreach (var w in _worlds) SayTag(w);
+		_mysteryTag.TooltipText = Words.T("galaxy.mystery");
+		_hint.Text = Words.T("galaxy.hint");
+		// (The shrine card is made again for the next shrine pointed at.)
+		_carded = null;
+		_card.Visible = false;
+		_tags.Measure();
 	}
 
 	void ShowCard(Shrine? s)
@@ -820,7 +872,8 @@ public partial class Galaxy : Node3D
 	{
 		FitHud();
 		_tags.Measure();
-		FrameHome();
+		// (Once the HUD has laid itself out at the new size: the shot keeps clear of it.)
+		if (_framed) CallDeferred(MethodName.FrameHome);
 	}
 
 
@@ -1124,6 +1177,11 @@ public partial class Galaxy : Node3D
 				_gDist = Math.Clamp(_gDist / g.Factor, 16, MathF.Max(170, _home.dist * 1.5f));
 				_moved = true;
 				break;
+			// A trackpad's two-finger scroll zooms, as the wheel does (in step with play's and Create's).
+			case InputEventPanGesture pg when MathF.Abs(pg.Delta.Y) > 0:
+				_gDist = Math.Clamp(_gDist * MathF.Exp(pg.Delta.Y * 0.024f * Settings.Current.Controls.Camera.Zoom), 16, MathF.Max(170, _home.dist * 1.5f));
+				_moved = true;
+				break;
 			case InputEventScreenTouch t:
 				if (t.Pressed) _touches[t.Index] = t.Position;
 				else _touches.Remove(t.Index);
@@ -1153,7 +1211,12 @@ public partial class Galaxy : Node3D
 
 	// ─── A frame ───
 
-	static readonly StringName LifeClock = "life_clock";
+	static readonly StringName LifeClock = "life_clock", CavernClock = "cavern_clock";
+	/** The first lesson's offer, while it's up over the map (Teach/LessonOffer.cs). */
+	static readonly NodePath OfferPath = "LessonOffer";
+
+	/** Whether a box on screen overlaps one of the HUD's pieces. */
+	static bool Over(Rect2 box, Control piece) => piece.Visible && box.Intersects(piece.GetGlobalRect());
 
 	public override void _Process(double delta)
 	{
@@ -1166,6 +1229,8 @@ public partial class Galaxy : Node3D
 		}
 		if (!still) _clock += dt;
 		RenderingServer.GlobalShaderParameterSet(LifeClock, _clock);
+		// (The crystal kits' glow pulses on the caverns' clock.)
+		RenderingServer.GlobalShaderParameterSet(CavernClock, _clock);
 		if (!_framed)
 		{
 			_framed = true;
@@ -1221,15 +1286,21 @@ public partial class Galaxy : Node3D
 		_tags.Place(_camera, IsleBoxes);
 		var mouse = GetViewport().GetMousePosition();
 		_hover = _drag && _dragMoved > 6 ? null : PickShrine(mouse);
-		ShowCard(_hover);
-		if (_hover != null)
+		// (Under the first lesson's offer, the shrine's card keeps out of the way.)
+		ShowCard(GetNodeOrNull(OfferPath) != null ? null : _hover);
+		if (_hover != null && _card.Visible)
 		{
 			var p = _camera.UnprojectPosition(_hover.Pos + new Vector3(0, 1.4f, 0));
 			var size = GetViewport().GetVisibleRect().Size;
 			var hw = _card.Size.X / 2;
+			var ch = _card.Size.Y;
 			var x = Math.Clamp(p.X, hw + 8, size.X - hw - 8);
-			var y = MathF.Max(p.Y, _card.Size.Y + 30);
-			_card.Position = new Vector2(x - hw, y - _card.Size.Y - 22);
+			// Over the shrine, whole on screen; never under the sign, the buttons or the beam: over
+			// them, the card goes below the shrine instead (where there's room).
+			var top = MathF.Max(p.Y - 22, ch + 8);
+			var at = new Rect2(x - hw, top - ch, hw * 2, ch);
+			if ((Over(at, _beam) || Over(at, _sign) || Over(at, _perch)) && p.Y + 30 + ch < size.Y - 8) at.Position = new Vector2(x - hw, p.Y + 30);
+			_card.Position = at.Position;
 		}
 		Input.SetDefaultCursorShape(_hover != null ? (_hover.Lit ? Input.CursorShape.PointingHand : Input.CursorShape.Help) : _drag && _dragMoved > 6 ? Input.CursorShape.Drag : Input.CursorShape.Arrow);
 	}

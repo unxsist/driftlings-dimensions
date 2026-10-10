@@ -70,7 +70,34 @@ public partial class Menu : Control
 		items.Add(new("community", Words.T("menu.community"), "heads", "pink", () => GetTree().ChangeSceneToFile("res://scenes/community.tscn")));
 		items.Add(new("settings", Words.T("menu.settings"), "gear", "teal", () => SettingsBoard.Open(this, Rebuild)));
 		items.Add(new("credits", Words.T("menu.credits"), "book", "coral", Credits));
+		// (A desktop game can be left from its menu; an iPad's app is left by its own gesture.)
+		if (Quits) items.Add(new("quit", Words.T("menu.quit"), "back", "cream", Quit));
 		return items;
+	}
+
+	/** On a desktop: a Quit plank, and Escape on the title asks to quit. */
+	static bool Quits => OS.HasFeature("pc");
+
+	Card? _asking;
+
+	/** "Off so soon?": a small card, Quit or Stay. */
+	void AskQuit()
+	{
+		if (_asking != null && IsInstanceValid(_asking)) return;
+		var c = _asking = Card.Open(this, Words.T("menu.quitTitle"), 440);
+		c.Line(Words.T("menu.quitAsk"), 16, UiKit.Ink2);
+		c.Button(Words.T("menu.quitStay"), "cream", "back", () => { });
+		c.Button(Words.T("menu.quit"), "coral", null, Quit, true);
+		c.OnKey(Key.Escape, () => { });
+		c.OnKey(Key.Enter, Quit);
+	}
+
+	/** Leave the game (as closing its window does: what's still to say is kept for next time). */
+	void Quit()
+	{
+		var tree = GetTree();
+		tree.Root.PropagateNotification((int)NotificationWMCloseRequest);
+		tree.Quit();
 	}
 
 	static bool Stacked(Vector2 size) => size.X <= 900 && size.Y > size.X;
@@ -169,6 +196,13 @@ public partial class Menu : Control
 
 	public override void _UnhandledInput(InputEvent e)
 	{
-		if (e is InputEventKey { Pressed: true, Keycode: Key.F11 }) Main.ToggleFullscreen();
+		if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
+		if (k.Keycode == Key.F11) Main.ToggleFullscreen();
+		// Escape on the title: leave the game? (The settings board and cards take their own Escape first.)
+		else if (k.Keycode == Key.Escape && Quits && Overlay)
+		{
+			GetViewport().SetInputAsHandled();
+			AskQuit();
+		}
 	}
 }

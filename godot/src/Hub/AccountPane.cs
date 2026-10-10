@@ -184,6 +184,7 @@ public partial class AccountPane : VBoxContainer
 		AddChild(linkHead);
 		AddChild(linkBox);
 		_ = Offer(linkHead, linkBox, player, ids);
+		CodeBox();
 
 		if (player?.Linked == true)
 		{
@@ -245,12 +246,8 @@ public partial class AccountPane : VBoxContainer
 				send.Disabled = true;
 				try
 				{
+					// (The pane fills again: it says the link is on its way, and opens the code field.)
 					await Account.StartEmail(mail.Text.Trim());
-					if (!IsInstanceValid(mail)) return;
-					mail.QueueFree();
-					send.QueueFree();
-					Say(note, Words.T("acct.sent"));
-					note.AddThemeColorOverride("font_color", UiKit.Ok);
 				}
 				catch (Exception e)
 				{
@@ -283,6 +280,83 @@ public partial class AccountPane : VBoxContainer
 		}
 		if (oauth.GetChildCount() > 0) box.AddChild(oauth);
 		else oauth.QueueFree();
+	}
+
+	/**
+	 * The code field was opened ("I have a code"; `--code-open` for captures): it stays open as the
+	 * pane fills again, with what it said last.
+	 */
+	bool _codeOpen = Main.Args.ContainsKey("code-open");
+	string? _codeSaid;
+
+	/**
+	 * Finishing a sign-in: it ends on the game's website, which shows a one-time code to enter here.
+	 * While one is under way, the pane says so and the field is open; otherwise "I have a code"
+	 * opens it.
+	 */
+	void CodeBox()
+	{
+		var waiting = Account.Awaiting;
+		var box = new VBoxContainer();
+		box.AddThemeConstantOverride("separation", 6);
+		AddChild(box);
+		var open = waiting != null || _codeOpen;
+		if (!open)
+		{
+			var have = Link(Words.T("acct.haveCode"));
+			have.Icon = LineIcons.Get("keys", 18, "#6e3a22", 2.4f);
+			have.Pressed += () =>
+			{
+				_codeOpen = true;
+				Fill();
+			};
+			box.AddChild(have);
+			return;
+		}
+		if (waiting != null)
+		{
+			var say = Look.Para(Words.T(waiting == "email" ? "acct.sent" : "acct.inBrowser"), 14, UiKit.Ok, "body", 800);
+			box.AddChild(say);
+		}
+		var row = new HBoxContainer();
+		row.AddThemeConstantOverride("separation", 6);
+		var field = Field(Words.T("acct.codePlaceholder"), 200);
+		field.SelectAllOnFocus = true;
+		var go = Pill(Words.T("acct.useCode"), "moss", "check");
+		row.AddChild(field);
+		row.AddChild(go);
+		box.AddChild(row);
+		var msg = Msg();
+		Say(msg, _codeSaid ?? "");
+		box.AddChild(msg);
+		async void Redeem()
+		{
+			var code = Account.CleanCode(field.Text);
+			if (code == "") return;
+			go.Disabled = true;
+			field.Editable = false;
+			var notice = await Account.Redeem(code);
+			if (!IsInsideTree()) return;
+			var linked = notice.Kind == "linked";
+			_codeOpen = !linked;
+			_codeSaid = linked ? null : notice.Code == "offline" ? Words.T("fail.offline") : Words.T("acct.authFailed");
+			// (In the hub the account chip tells; in the settings, the pane does.)
+			if (linked && !InChip) Tell(this, notice);
+			Fill();
+		}
+		go.Pressed += Redeem;
+		field.TextSubmitted += _ => Redeem();
+		if (_codeOpen && waiting == null) field.CallDeferred(Control.MethodName.GrabFocus);
+	}
+
+	/** Inside the hub's account chip (which tells of sign-ins itself). */
+	bool InChip
+	{
+		get
+		{
+			for (var n = GetParent(); n != null; n = n.GetParent()) if (n is AccountChip) return true;
+			return false;
+		}
 	}
 
 	static void Clear(Node n)

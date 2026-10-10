@@ -40,18 +40,21 @@ public static class Island
 		tree.ChangeSceneToFile("res://scenes/main.tscn");
 	}
 
-	/** Fetch an island by its code and play it (`--ugc <code>`); false if it can't come. */
-	public static async Task<bool> Fetch(SceneTree tree, string code)
+	/**
+	 * Fetch an island by its code and play it (`--ugc <code>`). Null if it comes; else why not, in
+	 * the player's words (play3.ts communityText): it's gone, or the community is out of reach.
+	 */
+	public static async Task<string?> Fetch(SceneTree tree, string code)
 	{
 		try
 		{
 			Play(tree, await Net.Islands.Get(Net.Islands.Clean(code)));
-			return true;
+			return null;
 		}
 		catch (Exception e)
 		{
 			GD.Print($"[hub] island {code} didn't come: {e.Message}");
-			return false;
+			return e is Net.ApiError { Status: 404 } or Net.ApiError { Code: "not_found" } ? Ui.Words.T("load.islandGone") : Ui.Words.T("load.islandAway");
 		}
 	}
 
@@ -66,10 +69,13 @@ public static class Island
 		tree.ChangeSceneToFile("res://scenes/community.tscn");
 	}
 
-	/** Where a level's "back to the levels" goes: the hub for an island, the galaxy otherwise. */
+	/**
+	 * Where a level's "back to the levels" goes: the hub for an island (or for a run watched from
+	 * its boards), the galaxy otherwise.
+	 */
 	public static void Back(SceneTree tree)
 	{
 		if (Now != null) Leave(tree);
-		else tree.ChangeSceneToFile("res://scenes/galaxy.tscn");
+		else if (!Driftlings.Play.Watch.Back(tree)) tree.ChangeSceneToFile("res://scenes/galaxy.tscn");
 	}
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Driftlings.Net;
 using Godot;
@@ -15,7 +16,8 @@ public static class BoardList
 	public static readonly Color Strip = new(1, 0.985f, 0.95f, 0.62f);
 	public static readonly Color Gold = new("#f8d77e");
 
-	public static VBoxContainer Make(IReadOnlyList<BoardRow> top, BoardRow? me = null, IReadOnlyList<BoardRow>? around = null, bool small = false)
+	/** `watch`: a level's board, whose rows each have a Watch button for their run (Play/Watch.cs). */
+	public static VBoxContainer Make(IReadOnlyList<BoardRow> top, BoardRow? me = null, IReadOnlyList<BoardRow>? around = null, bool small = false, Action<BoardRow>? watch = null)
 	{
 		var list = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
 		list.AddThemeConstantOverride("separation", small ? 3 : 4);
@@ -23,7 +25,7 @@ public static class BoardList
 		var shown = new HashSet<string>();
 		foreach (var e in top)
 		{
-			list.AddChild(Row(e, e.PlayerId == myId, small));
+			list.AddChild(Row(e, e.PlayerId == myId, small, watch));
 			shown.Add(e.PlayerId);
 		}
 		var rest = new List<BoardRow>();
@@ -33,13 +35,13 @@ public static class BoardList
 			var gap = UiKit.Text("· · ·", small ? 12 : 15, UiKit.Ink2, "body", 800);
 			gap.HorizontalAlignment = HorizontalAlignment.Center;
 			list.AddChild(gap);
-			foreach (var e in rest) list.AddChild(Row(e, e.PlayerId == myId, small));
+			foreach (var e in rest) list.AddChild(Row(e, e.PlayerId == myId, small, watch));
 		}
 		return list;
 	}
 
 	/** One strip: the number tag, the name, the stars (boards over many levels) and the score. */
-	public static Control Row(BoardRow e, bool mine, bool small = false)
+	public static Control Row(BoardRow e, bool mine, bool small = false, Action<BoardRow>? watch = null)
 	{
 		var strip = Patch.Make(mine ? Gold : Strip, small ? 15 : 20, 0, mine ? 0 : 2);
 		strip.Seam = Colors.Transparent;
@@ -80,6 +82,15 @@ public static class BoardList
 		score.CustomMinimumSize = new Vector2(small ? 0 : 66, 0);
 		score.VerticalAlignment = VerticalAlignment.Center;
 		row.AddChild(score);
+		if (watch != null)
+		{
+			// Watch the run that made this score.
+			var w = UiKit.Disc("sky", "play", small ? 26 : 34);
+			w.TooltipText = Words.T("board.watchTitle", ("name", e.Name));
+			w.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+			w.Pressed += () => watch(e);
+			row.AddChild(w);
+		}
 		return strip;
 	}
 

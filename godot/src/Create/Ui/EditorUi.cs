@@ -163,10 +163,13 @@ public partial class EditorUi : Node
 		_name.ClipText = true;
 		names.AddChild(_name);
 		row.AddChild(names);
-		_undo = ArtDisc("cream", "undo", 46, Words.T("create.undo") + " (Ctrl+Z)");
+		// (A Mac's shortcuts are on ⌘.)
+		var mod = OS.HasFeature("macos") ? "⌘" : "Ctrl+";
+		var shift = OS.HasFeature("macos") ? "⇧" : "Shift+";
+		_undo = ArtDisc("cream", "undo", 46, $"{Words.T("create.undo")} ({mod}Z)");
 		_undo.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 		_undo.Pressed += () => _ed.Doc.Undo();
-		_redo = ArtDisc("cream", "redo", 46, Words.T("create.redo") + " (Ctrl+Shift+Z)");
+		_redo = ArtDisc("cream", "redo", 46, $"{Words.T("create.redo")} ({mod}{shift}Z)");
 		_redo.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
 		_redo.Pressed += () => _ed.Doc.Redo();
 		row.AddChild(_undo);
@@ -192,10 +195,15 @@ public partial class EditorUi : Node
 		var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
 		row.AddThemeConstantOverride("separation", 10);
 		_acts.AddChild(row);
-		row.AddChild(Big(Words.T("isles.title"), "cream", "islands", () => IslandsCard.Open(_ed, this)));
+		var islands = Big(Words.T("isles.title"), "cream", "islands", () => IslandsCard.Open(_ed, this));
+		islands.TooltipText = Words.T("create.islandsTitle");
+		row.AddChild(islands);
 		_test = Big(Words.T("create.test"), "moss", "play", Test, true);
+		_test.TooltipText = Words.T("create.testTitle");
 		row.AddChild(_test);
-		row.AddChild(Big(Words.T("sheet.share"), "gold", "publish", Share));
+		var share = Big(Words.T("sheet.share"), "gold", "publish", Share);
+		share.TooltipText = Words.T("create.shareTitle");
+		row.AddChild(share);
 		if (Upright) Hang.On(_acts, _sign, "28,-28", "18", 22, 0.25f, tie: 0.86f);
 		else Hang.On(_acts, _beam, "28,-28", "18", 16, 0.25f);
 	}

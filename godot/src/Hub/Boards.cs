@@ -343,7 +343,11 @@ public partial class Boards : MarginContainer
 			if (top.Count == 0) _panel.AddChild(Look.Para(p.StartsWith("c:") ? Words.T("sheet.noScores") : Words.T("board.emptyMany"), 15, UiKit.Ink2));
 			else
 			{
-				var list = BoardList.Make(top, me, around);
+				// (A level's board: each row's run can be watched, and back from it is this board.)
+				var list = BoardList.Make(top, me, around, watch: p.StartsWith("c:") ? row => Driftlings.Play.Watch.Start(GetTree(), p, row, p, why =>
+				{
+					if (IsInstanceValid(this)) Toast.Show(this, why, true);
+				}) : null);
 				list.CustomMinimumSize = new Vector2(0, 0);
 				var cap = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
 				cap.AddThemeConstantOverride("margin_right", (int)MathF.Max(0, _panel.Size.X - 760));

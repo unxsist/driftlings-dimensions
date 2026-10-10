@@ -73,7 +73,8 @@ public partial class HubPage : Control
 	{
 		SetAnchorsPreset(LayoutPreset.FullRect);
 		Look.Icons();
-		Audio.Sound.Me?.SetWorld("title");
+		// (Quiet, as the web's hub: no title music here.)
+		Audio.Sound.Me?.SetWorld(Audio.Sound.Quiet);
 		var a = Main.Args;
 		// Where to start: what the last screen asked for, else the arguments (captures).
 		var board = a.GetValueOrDefault("board");
@@ -151,11 +152,13 @@ public partial class HubPage : Control
 	{
 		_card = LoadingCard.Show(this, Words.T("hub.title"));
 		_card.Stage(Words.T("load.rowing"));
-		// `--ugc <code>`: straight into an island (the hub only shows if it can't come).
+		// `--ugc <code>`: straight into an island (the hub only shows if it can't come, and says why).
+		string? missed = null;
 		if (_ugc is { } ugc)
 		{
 			_ugc = null;
-			if (await Island.Fetch(GetTree(), ugc)) return;
+			missed = await Island.Fetch(GetTree(), ugc);
+			if (missed == null) return;
 		}
 		Quietly(Account.MeIfAny());
 		var status = await Health.Status();
@@ -167,6 +170,7 @@ public partial class HubPage : Control
 		if (!IsInsideTree()) return;
 		_card.Close();
 		_card = null;
+		if (missed != null) Toast.Show(this, missed, true);
 		if (open != null && status == ServerStatus.Online)
 		{
 			try
@@ -595,10 +599,16 @@ public partial class HubPage : Control
 	{
 		foreach (var c in _grid.GetChildren()) c.QueueFree();
 		_more.Visible = false;
-		// (A native build updates through its store: "Reload" asks the server again.)
-		var reload = UiKit.PillButton(Words.T("hub.reload"), "moss", "restart", 56, fontSize: 19);
-		reload.Pressed += () => _ = Health.Status(true);
-		StateCard(UiKit.Picture("head_home", 96), Words.T("hub.outdatedTitle"), Words.T("hub.outdated"), reload);
+		// (A native game updates through its store or a download, not here: "Check again" asks the
+		// server once more, which says so if it's moved back or the game has been updated meanwhile.)
+		var again = UiKit.PillButton(Words.T("hub.reload"), "moss", "restart", 56, fontSize: 19);
+		again.Pressed += async () =>
+		{
+			again.Disabled = true;
+			var s = await Health.Status(true);
+			if (s == ServerStatus.Outdated && IsInstanceValid(again)) again.Disabled = false;
+		};
+		StateCard(UiKit.Picture("head_home", 96), Words.T("hub.outdatedTitle"), Words.T("hub.outdated"), again);
 	}
 
 	void ApplyStatus(ServerStatus s)

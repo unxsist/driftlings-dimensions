@@ -105,7 +105,7 @@ public partial class Teacher : Node
 			keys = [];
 			foreach (var l in Ui.Lesson.OfLevel(main.World.Spec)) foreach (var k in l.Demos) if (DemoIslands.Has(k) && !keys.Contains(k)) keys.Add(k);
 		}
-		else if (card != null || Ui.Settings.Scripted || Main.Args.ContainsKey("solve")) return;
+		else if (card != null || Ui.Settings.Scripted || Main.Args.ContainsKey("solve") || Driftlings.Play.Watch.Coming) return;
 		else keys = IntroDemos(main.World.Spec);
 		if (keys.Count == 0) return;
 		var t0 = Time.GetTicksMsec();

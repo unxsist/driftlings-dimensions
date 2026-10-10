@@ -108,6 +108,8 @@ public partial class Hud : CanvasLayer
 		h.LetOutButton(root);
 		h.Plaque(root);
 		h.BannerPill(root);
+		h.HowChip(root);
+		h.MarkerTipPill(root);
 		h.Relabel();
 		h.Refresh(s);
 		h.Fit();
@@ -750,7 +752,7 @@ public partial class Hud : CanvasLayer
 		var view = GetViewport().GetVisibleRect().Size;
 		var shelf = _skillPanel.GetGlobalRect();
 		var cx = shelf.GetCenter().X;
-		var half = MathF.Max(_letOut.Visible ? _letOut.Size.X : 0, _plaque.Visible ? _plaque.Size.X : 0) / 2;
+		var half = MathF.Max(MathF.Max(_letOut.Visible ? _letOut.Size.X : 0, _plaque.Visible ? _plaque.Size.X : 0), _howChip.Visible ? _howChip.Size.X : 0) / 2;
 		var top = shelf.Position.Y;
 		Span<Rect2> sides = [_ratePanel.GetGlobalRect(), _controlsPanel.GetGlobalRect()];
 		foreach (var r in sides)
@@ -761,6 +763,12 @@ public partial class Hud : CanvasLayer
 		{
 			var size = _letOut.Size;
 			_letOut.Position = new Vector2(X(size.X), top - size.Y);
+			top -= size.Y + 8;
+		}
+		if (_howChip.Visible)
+		{
+			var size = _howChip.Size;
+			_howChip.Position = new Vector2(X(size.X), top - size.Y);
 			top -= size.Y + 8;
 		}
 		if (_plaque.Visible)
@@ -831,6 +839,7 @@ public partial class Hud : CanvasLayer
 		_restart.TooltipText = WithKey(Words.T("hud.restart"), "restart", "R");
 		_nuke.TooltipText = WithKey(Words.T("hud.nuke"), "nuke", "N");
 		_releaseCap.Text = Words.T("hud.release").ToUpperInvariant();
+		_howText.Text = _howChip.TooltipText = Words.T("how.chip");
 		_letOutButton.Text = " " + Words.T("ready.go");
 		var i = 0;
 		foreach (var (skill, (b, _)) in _skills)

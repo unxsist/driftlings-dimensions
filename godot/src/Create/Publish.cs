@@ -51,7 +51,10 @@ public static class Publish
 		}
 		catch (Exception e)
 		{
-			return new(false, Why: "errors", Message: e.Message);
+			// (In the player's language, as the checklist says it: publish.ts problemText.)
+			var error = e.Message.Contains(": ") ? e.Message[(e.Message.IndexOf(": ", StringComparison.Ordinal) + 2)..] : e.Message;
+			var prms = new Js.JsObject().Set("error", error);
+			return new(false, Why: "errors", Message: Problems.Text("compile", "compile", prms, error));
 		}
 		Verified v;
 		try

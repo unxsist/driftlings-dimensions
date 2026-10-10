@@ -20,11 +20,14 @@ public static class Ranking
 		var key = Hub.Island.KeyOf(main.World?.Name);
 		var session = main.Session;
 		if (key == null || session == null) return;
-		var solved = Main.Args.ContainsKey("solve");
+		// (The level's own solution, or someone's run watched: not sent, not counted.)
+		var solved = Watch.Solving;
+		var send = score.Passed && !solved && session.Sim.Seed == 1 && Api.Writes;
 		if (!solved)
 		{
 			LevelStats.Finished(session, score.Passed, score.Stars, ticks);
-			if (key.StartsWith("u:") && Api.Writes) Quietly(Islands.RecordPlay(key[2..], score.Passed));
+			// (A run that's sent counts its island's play on the server: counted here only when it isn't.)
+			if (key.StartsWith("u:") && Api.Writes && !send) Quietly(Islands.RecordPlay(key[2..], score.Passed));
 		}
 		var slot = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
 		slot.AddThemeConstantOverride("separation", 8);
@@ -34,7 +37,6 @@ public static class Ranking
 		line.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		slot.AddChild(line);
 		c.Body.AddChild(slot);
-		var send = score.Passed && !solved && session.Sim.Seed == 1 && Api.Writes;
 		var run = send
 			? new Runs.Played(key, [.. session.Log], session.Sim.Seed, ticks, score.Saved, score.Total, main.World!.Gen.Compiled.Fingerprint)
 			: null;
@@ -61,7 +63,7 @@ public static class Ranking
 						? Words.T("rank.best", ("rank", rank), ("total", r.Total))
 						: Words.T("rank.placed", ("rank", rank), ("total", r.Total), ("best", r.Best?.Score ?? r.Score));
 			}
-			else if (Api.Writes) line.Text = solved ? Words.T("rank.solved") : Words.T("rank.notEnough");
+			else if (Api.Writes && Watch.Now == null) line.Text = solved ? Words.T("rank.solved") : Words.T("rank.notEnough");
 			else line.Visible = false;
 			LeaderboardResponse? board = null;
 			try

@@ -36,10 +36,19 @@ public static partial class IslandsCard
 	static void Fill(Editor ed, EditorUi ui, Card c)
 	{
 		Clear(c);
-		c.Body.AddChild(W.Actions(
-			W.Pill(Words.T("isles.new"), "moss", () => NewIsland(ed, ui, c), "plus"),
-			OS.HasFeature("pc") ? W.Pill(Words.T("isles.import"), "sky", () => Import(ed, ui, c)) : null));
+		var import = W.Pill(Words.T("isles.import"), "sky", () => Import(ed, ui, c));
+		import.TooltipText = Words.T("isles.importTitle");
+		c.Body.AddChild(W.Actions(W.Pill(Words.T("isles.new"), "moss", () => NewIsland(ed, ui, c), "plus"), import));
 		foreach (var rec in Drafts.List()) c.Body.AddChild(Row(ed, ui, c, rec));
+	}
+
+	/** A small tag on the island that's open now (in place of its Open button). */
+	static Control Here()
+	{
+		var tag = UiKit.Panel(UiKit.Tag());
+		tag.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+		tag.AddChild(UiKit.Text(Words.T("isles.openNow"), 14, UiKit.InkStrong, "title", 600));
+		return tag;
 	}
 
 	static Control Row(Editor ed, EditorUi ui, Card c, IslandRecord i)
@@ -73,18 +82,22 @@ public static partial class IslandsCard
 		var line = UiKit.Text($"{Words.T($"world.{world}.name")} · {date} · {status}", 12, UiKit.InkSoft, "body", 800);
 		line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		words.AddChild(line);
+		var copy = W.Pill(Words.T("create.copy"), "cream", () =>
+		{
+			Copy(i);
+			Fill(ed, ui, c);
+		}, null, 40);
+		copy.TooltipText = Words.T("isles.copyTitle");
+		var save = W.Pill(Words.T("isles.saveFile"), "cream", () => Export(ui, i), null, 40);
+		save.TooltipText = Words.T("isles.saveFileTitle");
 		var acts = W.Actions(
-			here ? null : W.Pill(Words.T("isles.open"), "moss", () =>
+			here ? Here() : W.Pill(Words.T("isles.open"), "moss", () =>
 			{
 				c.Close();
 				ed.Open(i);
 			}, null, 40),
-			W.Pill(Words.T("create.copy"), "cream", () =>
-			{
-				Copy(i);
-				Fill(ed, ui, c);
-			}, null, 40),
-			OS.HasFeature("pc") ? W.Pill(Words.T("isles.saveFile"), "cream", () => Export(ui, i), null, 40) : null,
+			copy,
+			save,
 			here ? null : W.Pill(Words.T("create.delete"), "rose", () => ConfirmDelete(ed, ui, c, i), null, 40));
 		words.AddChild(acts);
 		h.AddChild(words);
@@ -155,29 +168,27 @@ public static partial class IslandsCard
 		return t.Length > 40 ? t[..40] : t;
 	}
 
-	/** Take an island out as a .level.json5 file (into the game's folder, which then opens). */
+	/**
+	 * Take an island out as a .level.json5 file: into the game's folder, which then opens (on an
+	 * iPad, the Files app's On My iPad › Driftlings has it).
+	 */
 	static void Export(EditorUi ui, IslandRecord i)
 	{
 		var spec = i.Tree;
-		var dir = "user://create/files";
+		var dir = FilePick.OutDir;
 		DirAccess.MakeDirRecursiveAbsolute(dir);
 		var name = Slug(SP.Str(spec, "name")) is { Length: > 0 } sl ? sl : i.Id;
 		var path = $"{dir}/{name}.level.json5";
 		using (var f = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Write))
 			f?.StoreString($"// {SP.Str(spec, "name")}: made in Driftlings: Dimensions.\n{Js.JsonText.Write(spec, 2)}\n");
-		var full = ProjectSettings.GlobalizePath(path);
-		ui.Toast(full, "ok");
-		OS.ShellShowInFileManager(full);
+		FilePick.Show(path, said => ui.Toast(said, "ok"));
 	}
 
-	/** Bring an island in from a .level.json5 file. */
+	/** Bring an island in from a .level.json5 file (the system's dialog; on an iPad, the game's documents folder). */
 	static void Import(Editor ed, EditorUi ui, Card c)
 	{
-		var d = new FileDialog { FileMode = FileDialog.FileModeEnum.OpenFile, Access = FileDialog.AccessEnum.Filesystem, UseNativeDialog = true, Filters = ["*.json5, *.json ; Levels"] };
-		ed.AddChild(d);
-		d.FileSelected += path =>
+		FilePick.Open(ed, [".level.json5", ".json5", ".json"], "Levels", path =>
 		{
-			d.QueueFree();
 			try
 			{
 				var spec = SP.Parse(System.IO.File.ReadAllText(path));
@@ -198,8 +209,6 @@ public static partial class IslandsCard
 			{
 				ui.Toast(Words.T("isles.importFailed", ("error", e.Message)), "bad");
 			}
-		};
-		d.Canceled += d.QueueFree;
-		d.PopupCentered(new Vector2I(800, 600));
+		});
 	}
 }

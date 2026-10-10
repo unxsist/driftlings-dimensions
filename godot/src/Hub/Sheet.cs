@@ -27,7 +27,7 @@ public partial class Sheet : CanvasLayer
 	Control _root = null!, _panel = null!, _close = null!;
 	Label _likes = null!, _about = null!;
 	Button _like = null!, _play = null!;
-	VBoxContainer _report = null!, _board = null!;
+	VBoxContainer _report = null!, _board = null!, _delete = null!;
 	Button _reportLink = null!;
 
 	public static Sheet Open(Node parent, LevelCard card, LevelDetailResponse? detail = null)
@@ -212,10 +212,28 @@ public partial class Sheet : CanvasLayer
 		_reportLink.AddThemeFontSizeOverride("font_size", 15);
 		foreach (var k in new[] { "font_color", "font_hover_color", "font_pressed_color" }) _reportLink.AddThemeColorOverride(k, UiKit.Ink2);
 		_reportLink.Pressed += () => ToggleReport(!_report.Visible);
-		col.AddChild(_reportLink);
 		_report = new VBoxContainer { Visible = false };
 		_report.AddThemeConstantOverride("separation", 8);
-		col.AddChild(_report);
+		_delete = new VBoxContainer { Visible = false };
+		_delete.AddThemeConstantOverride("separation", 8);
+		// The maker's own island: Delete in place of Report.
+		if (Mine)
+		{
+			var del = new Button { Text = Words.T("create.delete"), Flat = true, FocusMode = Control.FocusModeEnum.None, Icon = LineIcons.Get("close", 16, "#c0405a", 2.4f), CustomMinimumSize = new Vector2(0, 44), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
+			del.AddThemeFontOverride("font", UiKit.Font("body", 800));
+			del.AddThemeFontSizeOverride("font_size", 15);
+			foreach (var k in new[] { "font_color", "font_hover_color", "font_pressed_color" }) del.AddThemeColorOverride(k, new Color("#b03a50"));
+			del.Pressed += AskDelete;
+			col.AddChild(del);
+			col.AddChild(_delete);
+			_reportLink.QueueFree();
+			_report.QueueFree();
+		}
+		else
+		{
+			col.AddChild(_reportLink);
+			col.AddChild(_report);
+		}
 		return col;
 	}
 
@@ -294,7 +312,7 @@ public partial class Sheet : CanvasLayer
 			return;
 		}
 		// Two columns side by side on a wide sheet, one on a narrow one.
-		var rows = BoardList.Make(b.Top, b.Me, b.Around ?? []);
+		var rows = BoardList.Make(b.Top, b.Me, b.Around ?? [], watch: WatchRun);
 		Control list = rows;
 		if (!Narrow)
 		{
@@ -393,6 +411,75 @@ public partial class Sheet : CanvasLayer
 			_play.Disabled = false;
 			Toast.Show(this, e is ApiError { Code: "not_found" } ? Words.T("load.islandGone") : Words.T("load.islandAway"), true);
 		}
+	}
+
+	/** Watch a row's run on this island (Play/Watch.cs); back from it, this sheet opens again. */
+	void WatchRun(BoardRow row) =>
+		Driftlings.Play.Watch.Start(GetTree(), $"u:{_card.Code}", row, null, why =>
+		{
+			if (IsInstanceValid(this)) Toast.Show(this, why, true);
+		});
+
+	/** The island is the player's own (its maker may take it down). */
+	bool Mine => Account.Player is { } me && me.Id == _card.Author.Id;
+
+	/** "Delete": asked once more, then the island taken down from the community. */
+	void AskDelete()
+	{
+		Swap(_delete);
+		_delete.Visible = true;
+		var box = Patch.Make(new Color(1, 0.965f, 0.91f, 0.75f), 18, 14, 0);
+		box.Seam = new Color(192 / 255f, 80 / 255f, 58 / 255f, 0.45f);
+		var v = new VBoxContainer();
+		v.AddThemeConstantOverride("separation", 8);
+		box.AddChild(v);
+		v.AddChild(Look.Para(Words.T("isles.confirmDelete", ("name", _card.Title)), 16, UiKit.InkStrong, "body", 800));
+		var row = new HBoxContainer();
+		row.AddThemeConstantOverride("separation", 12);
+		var yes = UiKit.PillButton(Words.T("create.delete"), "rose", null, 50, fontSize: 17);
+		row.AddChild(yes);
+		var no = new Button { Text = Words.T("sheet.neverMind"), Flat = true, FocusMode = Control.FocusModeEnum.None, MouseDefaultCursorShape = Control.CursorShape.PointingHand, CustomMinimumSize = new Vector2(0, 44) };
+		no.AddThemeFontOverride("font", UiKit.Font("body", 800));
+		no.AddThemeFontSizeOverride("font_size", 15);
+		foreach (var k in new[] { "font_color", "font_hover_color", "font_pressed_color" }) no.AddThemeColorOverride(k, UiKit.Ink2);
+		no.Pressed += () =>
+		{
+			Swap(_delete);
+			_delete.Visible = false;
+		};
+		row.AddChild(no);
+		v.AddChild(row);
+		var msg = Look.Para("", 14, Look.Warn, "body", 800);
+		msg.Visible = false;
+		v.AddChild(msg);
+		yes.Pressed += async () =>
+		{
+			yes.Disabled = true;
+			try
+			{
+				if (!Api.Writes) throw new OfflineError();
+				await Islands.Delete(_card.Code);
+				// (The island's draft in Create is no longer shared.)
+				foreach (var d in Create.Drafts.List())
+					if (d.Published?.Code == _card.Code)
+					{
+						d.Published = null;
+						Create.Drafts.Put(d);
+					}
+				if (!IsInstanceValid(this)) return;
+				Toast.Show(GetParent(), Words.T("sheet.deleted"));
+				Hidden?.Invoke(_card.Code);
+				Close();
+			}
+			catch (Exception e)
+			{
+				if (!IsInstanceValid(msg)) return;
+				msg.Text = Look.Fail(e, "delete");
+				msg.Visible = true;
+				yes.Disabled = false;
+			}
+		};
+		_delete.AddChild(box);
 	}
 
 	void ToggleReport(bool open)

@@ -82,6 +82,12 @@ public partial class Capture : Node
 			s.Selected = skill;
 			s.Aim.SkillPicked();
 		}
+		// `--tip <i>`: the mouse on link marker i (its name, by it).
+		if (Main.Args.TryGetValue("tip", out var tip) && s.MarkerTop(int.Parse(tip)) is { } top)
+		{
+			var px = main.Rig.Camera.UnprojectPosition(top - new Vector3(0, 0.25f, 0));
+			Input.ParseInputEvent(new InputEventMouseMotion { Position = px, GlobalPosition = px });
+		}
 		if (Main.Args.TryGetValue("aim", out var who) && main.Driftlings.PositionOf(int.Parse(who)) is { } p)
 		{
 			var cam = main.Rig.Camera;
@@ -123,9 +129,31 @@ public partial class Capture : Node
 		return true;
 	}
 
+	/** `--mouse x,y`: the pointer held there (window pixels), for what hovering shows. */
+	static readonly Vector2? MouseAt = Main.Args.TryGetValue("mouse", out var m) && m.Split(',') is [var mx, var my]
+		? new Vector2(float.Parse(mx, System.Globalization.CultureInfo.InvariantCulture), float.Parse(my, System.Globalization.CultureInfo.InvariantCulture))
+		: null;
+
+	/** `--key <name>[@<frame>]`: that key pressed once, at frame 40 or the one given (Escape on the title, say). */
+	void Keys()
+	{
+		if (!Main.Args.TryGetValue("key", out var arg)) return;
+		var (name, at) = arg.Split('@') is [var n, var f] ? (n, int.Parse(f)) : (arg, 40);
+		if (_frame != at) return;
+		var code = OS.FindKeycodeFromString(name);
+		Input.ParseInputEvent(new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = true });
+		Input.ParseInputEvent(new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = false });
+	}
+
 	public override void _Process(double delta)
 	{
 		_frame++;
+		Keys();
+		if (MouseAt is { } mouse && _frame > 2)
+		{
+			Input.WarpMouse(mouse);
+			Input.ParseInputEvent(new InputEventMouseMotion { Position = mouse, GlobalPosition = mouse });
+		}
 		if (Main.Args.ContainsKey("bot")) Bot(GetParent<Main>());
 		// `--follow <i>`: the camera keeps Driftling i in the middle (to look at what it carries).
 		if (Main.Args.TryGetValue("follow", out var fi) && GetParent<Main>().Driftlings.PositionOf(int.Parse(fi)) is { } fp)

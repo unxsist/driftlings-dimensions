@@ -41,8 +41,8 @@ public partial class ResultsCard : Node
 		var order = Driftlings.Levels.Campaign.CAMPAIGN3;
 		var at = key != null ? Array.IndexOf(order, key) : -1;
 		var campaign = at >= 0;
-		// The level's own solution played (`--solve`) doesn't count.
-		var counted = campaign && !Main.Args.ContainsKey("solve") && !Main.Args.ContainsKey("bot");
+		// The level's own solution played (`--solve`), or someone's run watched, doesn't count.
+		var counted = campaign && !Driftlings.Play.Watch.Solving && !Main.Args.ContainsKey("bot");
 		var best = counted && Progress.Record(key!, new Progress.Best(score.Passed ? score.Stars : 0, score.Total, score.Saved));
 		var title = score.Passed ? (score.Saved == level.Driftlings ? Words.T("results.everyone") : Words.T("results.complete")) : Words.T("results.notQuite");
 		var c = Card.Open(r, title, 520);

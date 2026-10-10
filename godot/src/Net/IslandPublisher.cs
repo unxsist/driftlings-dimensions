@@ -42,9 +42,16 @@ public sealed class IslandPublisher : IIslandPublisher
 		}
 		catch (ApiError e)
 		{
-			// (The server says what it found in its own words.)
-			var problems = (e.Body.Problems ?? []).Select(p => p.Text).ToList();
+			// What the server found, in the player's language where the rules have words for it.
+			var problems = (e.Body.Problems ?? []).Select(Said).ToList();
 			return new(false, Why: "refused", Message: Hub.Look.Fail(e, "share"), Problems: problems);
 		}
+	}
+
+	/** A problem the server found, as create/problems.ts problemText words it. */
+	static string Said(Problem p)
+	{
+		var prms = p.Params is { Count: > 0 } ps ? Js.Json5.Parse(System.Text.Json.JsonSerializer.Serialize(ps, NetJson.Default.DictionaryStringJsonElement)) as Js.JsObject : null;
+		return Create.Problems.Text(p.Code, p.Msg, prms, p.Text);
 	}
 }

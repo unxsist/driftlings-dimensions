@@ -352,7 +352,8 @@ public partial class EditorUi : Node
 			Remake();
 			return;
 		}
-		float w = view.X, h = view.Y;
+		// (Clear of a tablet's home gesture along the bottom.)
+		float w = view.X, h = view.Y - Lifetime.SafeBottom;
 		if (Upright)
 		{
 			_sign.Position = new Vector2(14, _sign.Position.Y);

@@ -37,6 +37,9 @@ public partial class Lifetime : Node
 	 * choice, never below 0.8, and never more than the room allows (1 for every 1100 × 700 points,
 	 * though always at least 1). So an upright iPad is 820 points wide and lays out as narrow.
 	 */
+	/** How far the screen's bottom edge is out of bounds for controls (an iPad's home gesture), in points. */
+	public static float SafeBottom { get; private set; }
+
 	void FitUi()
 	{
 		var w = GetWindow();
@@ -47,6 +50,12 @@ public partial class Lifetime : Node
 		var room = MathF.Min(pts.X / 1100, pts.Y / 700);
 		var ui = MathF.Round(MathF.Max(0.8f, MathF.Min(Ui.Settings.Current.Access.UiScale, MathF.Max(1, room))) * 100) / 100;
 		var k = dpi * ui;
+		// A tablet's bottom edge belongs to its home gesture (the safe area, in points).
+		if (OS.HasFeature("mobile"))
+		{
+			var safe = DisplayServer.GetDisplaySafeArea();
+			SafeBottom = Math.Clamp((px.Y - safe.End.Y) / k, 0, 60);
+		}
 		var size = new Vector2I((int)MathF.Round(px.X / k), (int)MathF.Round(px.Y / k));
 		if (w.ContentScaleSize == size) return;
 		w.ContentScaleMode = Window.ContentScaleModeEnum.CanvasItems;

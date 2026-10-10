@@ -26,6 +26,7 @@ public sealed class FreeCam
 		public float Moved, Slop;
 		public MouseButton Button;
 		public ulong T;
+		public bool Touch;
 	}
 
 	readonly CameraRig _rig;
@@ -113,7 +114,7 @@ public sealed class FreeCam
 	public void PointerDown(Vector2 at, MouseButton button, bool touch)
 	{
 		// A fingertip wobbles more than a mouse: it takes a longer move to turn a tap into a drag.
-		_drag = new Drag { At = at, Button = button, T = Time.GetTicksMsec(), Slop = touch ? 12 : 5 };
+		_drag = new Drag { At = at, Button = button, T = Time.GetTicksMsec(), Slop = touch ? 12 : 5, Touch = touch };
 		_vel = Vector2.Zero;
 	}
 
@@ -131,7 +132,8 @@ public sealed class FreeCam
 		if (d.Moved <= d.Slop) return false;
 		var space = Input.IsKeyPressed(Key.Space);
 		bool rotate, pan;
-		switch (Prefs.Scheme)
+		// (A finger turns the island whatever the mouse's scheme: two fingers pan, pinch and tilt.)
+		switch (d.Touch ? "orbit" : Prefs.Scheme)
 		{
 			case "strategy":
 				rotate = d.Button == MouseButton.Right || (d.Button == MouseButton.Middle && !shift) || (d.Button == MouseButton.Left && alt);

@@ -463,5 +463,6 @@ public sealed class NetSave
 [JsonSerializable(typeof(StandingsIndexResponse))]
 [JsonSerializable(typeof(EventBatch))]
 [JsonSerializable(typeof(NetSave))]
+[JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 [JsonSerializable(typeof(JsonElement))]
 public sealed partial class NetJson : JsonSerializerContext;

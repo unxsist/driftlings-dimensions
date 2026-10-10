@@ -78,7 +78,7 @@ public partial class Hud : CanvasLayer
 		bottom.AddThemeConstantOverride("separation", 22);
 		bottom.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
 		bottom.GrowVertical = Control.GrowDirection.Begin;
-		bottom.OffsetBottom = -14;
+		bottom.OffsetBottom = -14 - Lifetime.SafeBottom;
 		root.AddChild(bottom);
 		h.RatePanel(bottom, s);
 		h.SkillShelf(bottom, s);
@@ -89,7 +89,7 @@ public partial class Hud : CanvasLayer
 		h._stack.AddThemeConstantOverride("separation", 6);
 		h._stack.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
 		h._stack.GrowVertical = Control.GrowDirection.Begin;
-		h._stack.OffsetBottom = -12;
+		h._stack.OffsetBottom = -12 - Lifetime.SafeBottom;
 		h._stack.OffsetLeft = 8;
 		h._stack.OffsetRight = -8;
 		root.AddChild(h._stack);

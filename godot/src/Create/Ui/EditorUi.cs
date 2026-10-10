@@ -363,13 +363,16 @@ public partial class EditorUi : Node
 			_rail.Position = new Vector2(8, h - railH - 8);
 			_rail.Size = new Vector2(w - 16, railH);
 			_rail.CustomMinimumSize = _rail.Size;
-			var closed = 120f;
-			var open = MathF.Min(h * 0.52f, h - 360);
+			_scroll.Visible = _drawerOpen;
+			// Tucked away: as tall as its heading needs (measured afresh: a size kept as the
+			// minimum would never shrink again, and the drawer would cover the rail).
+			_panel.CustomMinimumSize = Vector2.Zero;
+			var closed = MathF.Max(120, _panel.GetCombinedMinimumSize().Y);
+			var open = MathF.Max(closed, MathF.Min(h * 0.52f, h - 360));
 			var ph = _drawerOpen ? open : closed;
 			_panel.Position = new Vector2(8, _rail.Position.Y - ph - 2);
-			_panel.Size = new Vector2(w - 16, ph);
-			_panel.CustomMinimumSize = _panel.Size;
-			_scroll.Visible = _drawerOpen;
+			_panel.CustomMinimumSize = new Vector2(w - 16, ph);
+			_panel.Size = _panel.CustomMinimumSize;
 			_status.Position = new Vector2(14, _panel.Position.Y - 92);
 			_status.Size = new Vector2(MathF.Min(420, w - 120), 0);
 			_frame.Position = new Vector2(w - 76, _panel.Position.Y - 70);

@@ -56,11 +56,11 @@ public partial class Shell : Control
 		wash.SetAnchorsPreset(LayoutPreset.FullRect);
 		AddChild(wash);
 
-		// The frame: tabs on top of the logs, the felt board inside them.
+		// The frame: tabs tucked under the top log, the felt board inside the logs.
 		_frame = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Name = "Frame" };
-		((VBoxContainer)_frame).AddThemeConstantOverride("separation", -18);
+		((VBoxContainer)_frame).AddThemeConstantOverride("separation", -30);
 		AddChild(_frame);
-		Tabs = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, ZIndex = 3, CustomMinimumSize = new Vector2(0, 64), MouseFilter = MouseFilterEnum.Ignore };
+		Tabs = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, ZIndex = 1, CustomMinimumSize = new Vector2(0, 64), MouseFilter = MouseFilterEnum.Ignore };
 		Tabs.AddThemeConstantOverride("separation", 6);
 		_frame.AddChild(Tabs);
 		_box = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
@@ -191,10 +191,11 @@ public partial class Shell : Control
 		{
 			Texture = tex,
 			TextureMarginTop = MathF.Round(64 * k), TextureMarginBottom = MathF.Round(8 * k), TextureMarginLeft = MathF.Round(72 * k), TextureMarginRight = MathF.Round(72 * k),
-			ContentMarginLeft = pad, ContentMarginRight = pad, ContentMarginTop = 4, ContentMarginBottom = on ? 14 : 10,
+			// (The bottom margin keeps the words clear of the log over the tab's foot.)
+			ContentMarginLeft = pad, ContentMarginRight = pad, ContentMarginTop = 4, ContentMarginBottom = on ? 24 : 20,
 		};
 		foreach (var s in new[] { "normal", "hover", "pressed", "focus", "disabled" }) b.AddThemeStyleboxOverride(s, box);
-		b.CustomMinimumSize = new Vector2(0, on ? 62 : 54);
+		b.CustomMinimumSize = new Vector2(0, on ? 72 : 64);
 		b.AddThemeFontSizeOverride("font_size", tight ? 17 : 19);
 		b.Icon = tight ? null : LineIcons.Get((string)b.GetMeta("icon"), 21, "#fffaf0", 2.4f);
 		b.Modulate = on ? new Color(1.08f, 1.06f, 1.0f) : dim ? new Color(0.92f, 0.9f, 0.88f, 0.55f) : new Color(0.93f, 0.91f, 0.9f);

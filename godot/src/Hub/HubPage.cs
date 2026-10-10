@@ -572,8 +572,7 @@ public partial class HubPage : Control
 		camp.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/galaxy.tscn");
 		// A lantern and a Driftling adrift together in the clouds.
 		var pic = new Control { CustomMinimumSize = new Vector2(240, 180), MouseFilter = MouseFilterEnum.Ignore };
-		var lantern = UiKit.Picture("lantern", 0);
-		lantern.CustomMinimumSize = Vector2.Zero;
+		var lantern = new TextureRect { Texture = UiKit.Sprite("lantern", 124f / 236f), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
 		lantern.Size = new Vector2(76, 124);
 		lantern.Position = new Vector2(44, 4);
 		lantern.RotationDegrees = -6;

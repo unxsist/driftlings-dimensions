@@ -11,7 +11,8 @@ namespace Driftlings.Ui;
  * logs, a cream felt board in two columns with sewn header plaques, stitched sliders with wooden
  * leaf knobs, felt On/Off toggles, rows of felt choices and wooden keycaps. Changes show at once
  * (so you see and hear them); Apply keeps them, Back (or Escape) puts things as they were. On a
- * narrow screen (a tablet held upright) the two columns stack.
+ * narrow screen (a tablet held upright) the two columns stack. On a tablet it's the short board:
+ * one column of what matters there (no keys, no graphics details), five tabs.
  */
 public partial class SettingsBoard : CanvasLayer
 {
@@ -25,6 +26,9 @@ public partial class SettingsBoard : CanvasLayer
 	static readonly string[] PlayKeys = ["pause", "speed", "rewind", "restart", "nuke", "rateDown", "rateUp", "menu"];
 	static readonly string[] AudioKeys = ["mute", "volUp", "volDown", "musicToggle", "ambienceToggle"];
 	static string _lastTab = "graphics";
+	/** A tablet's board: the short one (`--touch` shows it elsewhere, for captures). */
+	static bool Short => Words.Touch;
+	static IEnumerable<Tab> Shown => Short ? Tabs.Where(t => t.Id != "controls") : Tabs;
 
 	Settings _original = null!;
 	string _tab = _lastTab;
@@ -40,13 +44,18 @@ public partial class SettingsBoard : CanvasLayer
 	{
 		var b = new SettingsBoard { Name = "Settings", Layer = 20, _onClose = onClose, _original = Settings.Current.Clone() };
 		if (tab != null) b._tab = tab;
+		if (!Shown.Any(t => t.Id == b._tab)) b._tab = "graphics";
 		parent.AddChild(b);
 		b.Build();
 		Words.Changed += b.Render;
 		return b;
 	}
 
-	public override void _ExitTree() => Words.Changed -= Render;
+	public override void _ExitTree()
+	{
+		Words.Changed -= Render;
+		if (_snugging) GetTree().ProcessFrame -= Snug;
+	}
 
 	void Build()
 	{
@@ -139,35 +148,39 @@ public partial class SettingsBoard : CanvasLayer
 		dim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		dim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) Close(false); };
 		_root.AddChild(dim);
-		var w = MathF.Min(1080, view.X - 24);
-		var h = MathF.Min(720, view.Y - 24);
+		var w = MathF.Min(Short ? 780 : 1080, view.X - 24);
+		var h = MathF.Min(Short ? 760 : 720, view.Y - 24);
 		var frame = new VBoxContainer { Position = new Vector2((view.X - w) / 2, (view.Y - h) / 2), Size = new Vector2(w, h), CustomMinimumSize = new Vector2(w, h) };
-		frame.AddThemeConstantOverride("separation", -6);
+		// The tabs tuck under the top log (it's drawn after them, over their feet).
+		frame.AddThemeConstantOverride("separation", -26);
 		_root.AddChild(frame);
 
-		// Felt folder tabs.
-		_tabRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, ZIndex = 1 };
-		_tabRow.AddThemeConstantOverride("separation", narrow ? 2 : 6);
-		foreach (var t in Tabs)
+		// Felt folder tabs: every one named when they fit, else just the open one.
+		var tabs = Shown.ToArray();
+		var named = w >= tabs.Length * 168;
+		_tabRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+		_tabRow.AddThemeConstantOverride("separation", named ? 6 : 3);
+		foreach (var t in tabs)
 		{
 			var on = t.Id == _tab;
 			var b = new Button
 			{
-				Text = narrow ? "" : Words.T($"settings.tab.{t.Id}"),
+				Text = named || (on && w >= 480) ? Words.T($"settings.tab.{t.Id}") : "",
 				Icon = LineIcons.Get(t.Icon, 22, "#fffaf0", 2.7f),
 				FocusMode = Control.FocusModeEnum.None,
 				MouseDefaultCursorShape = Control.CursorShape.PointingHand,
-				CustomMinimumSize = new Vector2(narrow ? 64 : 0, on ? 50 : 44),
+				CustomMinimumSize = new Vector2(named || on ? 0 : 66, on ? 70 : 62),
 				SizeFlagsVertical = Control.SizeFlags.ShrinkEnd,
 			};
-			var box = TabBox(on ? t.Felt : t.Felt);
+			var box = TabBox(t.Felt);
 			foreach (var k in new[] { "normal", "hover", "pressed", "focus" }) b.AddThemeStyleboxOverride(k, box);
 			b.AddThemeFontOverride("font", UiKit.Font("title", 600));
 			b.AddThemeFontSizeOverride("font_size", 18);
 			foreach (var k in new[] { "font_color", "font_hover_color", "font_pressed_color" }) b.AddThemeColorOverride(k, new Color("#fffaf0"));
 			b.AddThemeColorOverride("font_outline_color", new Color(70 / 255f, 32 / 255f, 14 / 255f, 0.55f));
 			b.AddThemeConstantOverride("outline_size", 4);
-			if (!on) b.Modulate = new Color(0.9f, 0.88f, 0.86f);
+			// The open one stands taller and brighter; the rest a touch muted.
+			b.Modulate = on ? new Color(1.08f, 1.06f, 1.02f) : new Color(0.9f, 0.88f, 0.86f);
 			b.Pressed += () =>
 			{
 				_tab = _lastTab = t.Id;
@@ -187,14 +200,25 @@ public partial class SettingsBoard : CanvasLayer
 		logs.AddChild(board);
 		_scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
 		board.AddChild(_scroll);
-		var cols = narrow ? (BoxContainer)new VBoxContainer() : new HBoxContainer();
+		var cols = narrow || Short ? (BoxContainer)new VBoxContainer() : new HBoxContainer();
 		cols.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		cols.AddThemeConstantOverride("separation", narrow ? 14 : 26);
 		_scroll.AddChild(cols);
 		var left = Column(cols);
-		var right = Column(cols);
-		FillTab(left, right);
+		var right = Short ? left : Column(cols);
+		if (Short) FillShort(left);
+		else FillTab(left, right);
 		CallDeferred(MethodName.RestoreScroll, scroll);
+		// The short board is as tall as its tab needs (measured once its words have their width).
+		if (Short)
+		{
+			frame.Modulate = Colors.Transparent;
+			_frame = frame;
+			_cols = cols;
+			_snugIn = 2;
+			if (!_snugging) GetTree().ProcessFrame += Snug;
+			_snugging = true;
+		}
 
 		// Back, defaults, peek and Apply under the frame.
 		var foot = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -214,7 +238,7 @@ public partial class SettingsBoard : CanvasLayer
 		peek.Icon = LineIcons.Get("eye", 20, "#4a3526");
 		peek.ButtonDown += () => frame.Modulate = new Color(1, 1, 1, 0.08f);
 		peek.ButtonUp += () => frame.Modulate = Colors.White;
-		foot.AddChild(peek);
+		if (!Short) foot.AddChild(peek);
 		var apply = UiKit.PillButton(Words.T("settings.apply"), "moss", "check", 48, true);
 		apply.Pressed += () => Close(true);
 		foot.AddChild(apply);
@@ -222,6 +246,29 @@ public partial class SettingsBoard : CanvasLayer
 	}
 
 	void RestoreScroll(int v) { if (_scroll != null) _scroll.ScrollVertical = v; }
+
+	VBoxContainer? _frame;
+	Control? _cols;
+	/** Frames until the short board is measured (its words wrap a frame after they're laid out). */
+	int _snugIn;
+	bool _snugging;
+
+	/** Fit the short board's height to what its tab shows, then show it. */
+	void Snug()
+	{
+		if (--_snugIn > 0) return;
+		GetTree().ProcessFrame -= Snug;
+		_snugging = false;
+		if (_frame == null || _cols == null || _scroll == null || !IsInstanceValid(_frame)) return;
+		var view = _root.GetViewportRect().Size;
+		var chrome = _frame.Size.Y - _scroll.Size.Y;
+		var h = Math.Clamp(chrome + _cols.GetCombinedMinimumSize().Y + 8, 420, MathF.Min(760, view.Y - 24));
+		_frame.CustomMinimumSize = new Vector2(_frame.Size.X, h);
+		_frame.Size = _frame.CustomMinimumSize;
+		// (Its top stays put from tab to tab, so the tabs don't move under the finger.)
+		_frame.Position = new Vector2(_frame.Position.X, Math.Clamp((view.Y - 560) / 2, 12, view.Y - 12 - h));
+		_frame.Modulate = Colors.White;
+	}
 
 	static VBoxContainer Column(Container cols)
 	{
@@ -239,7 +286,8 @@ public partial class SettingsBoard : CanvasLayer
 		{
 			Texture = tex,
 			TextureMarginTop = 22, TextureMarginBottom = MathF.Round(8 * k), TextureMarginLeft = MathF.Round(72 * k), TextureMarginRight = MathF.Round(72 * k),
-			ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 8, ContentMarginBottom = 4,
+			// (The bottom margin keeps the words clear of the log over the tab's foot.)
+			ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 6, ContentMarginBottom = 24,
 		};
 	}
 
@@ -418,6 +466,58 @@ public partial class SettingsBoard : CanvasLayer
 	static string Times(float v) => $"{Words.Num(v, 1)}×";
 	static string Signed(float v) => $"{(v >= 0 ? "+" : "")}{MathF.Round(v * 100)}";
 
+	/** The short board, on a tablet: what matters there, in one column. */
+	void FillShort(VBoxContainer col)
+	{
+		var off = Words.T("settings.off");
+		string T(string k) => Words.T(k);
+		switch (_tab)
+		{
+			case "graphics":
+				Head(col, "spark", T("settings.g.quality"));
+				ChoiceRow(col, "star", T("settings.g.preset"), "graphics.preset", [("low", T("settings.g.low")), ("medium", T("settings.g.medium")), ("high", T("settings.g.high")), ("ultra", T("settings.g.ultra"))]);
+				ChoiceRow(col, "ff", T("settings.g.fpsCap"), "graphics.fpsCap", [("30", "30"), ("60", "60"), ("0", off)]);
+				Head(col, "sun", T("settings.g.colour"));
+				SliderRow(col, "sun", T("settings.g.brightness"), "graphics.exposure", 0.6f, 1.6f, Pct);
+				break;
+			case "audio":
+				Head(col, "sound", T("settings.a.head"));
+				SliderRow(col, "sound", T("settings.a.master"), "audio.master", 0, 1, Pct);
+				SliderRow(col, "music", T("settings.a.music"), "audio.music", 0, 1, Pct);
+				SliderRow(col, "spark", T("settings.a.sfx"), "audio.sfx", 0, 1, Pct);
+				SliderRow(col, "voice", T("settings.a.voices"), "audio.voices", 0, 1, Pct);
+				SliderRow(col, "wind", T("settings.a.ambience"), "audio.ambience", 0, 1, Pct);
+				ToggleRow(col, "headphones", T("settings.a.spatial"), "audio.spatial", T("settings.a.spatialSub"));
+				break;
+			case "gameplay":
+				Head(col, "leaf", T("settings.p.play"));
+				ChoiceRow(col, "driftling", T("settings.p.start"), "gameplay.startLevels", [("ready", T("settings.p.start.ready")), ("now", T("settings.p.start.now"))], T("settings.p.startSub"));
+				ChoiceRow(col, "map", T("settings.p.pathHints"), "gameplay.pathHints", [("full", T("settings.p.pathHints.full")), ("subtle", T("settings.p.pathHints.subtle")), ("off", T("settings.p.pathHints.off"))], T("settings.p.pathHintsSub"));
+				ToggleRow(col, "eye", T("settings.p.slowmo"), "gameplay.aimSlowmo", T("settings.p.slowmoSub"));
+				ToggleRow(col, "book", T("settings.p.tips"), "gameplay.hints", T("settings.p.tipsSub"));
+				LessonRow(col);
+				ChoiceRow(col, "voice", T("settings.p.languageRow"), "gameplay.language", Words.Locales.Select(l => (l, Words.LocaleNames[l])).ToArray());
+				break;
+			default:
+				// Accessibility and the account: the same as everywhere, in one column.
+				FillTab(col, col);
+				break;
+		}
+	}
+
+	/** The first lesson again (the settings as they are now are kept). */
+	void LessonRow(VBoxContainer col)
+	{
+		var lesson = UiKit.PillButton(Words.T("settings.p.lessonGo"), "sky", null, 40, fontSize: 16);
+		lesson.Pressed += () =>
+		{
+			var tree = GetTree();
+			Close(true);
+			Teaching.Prologue.Go(tree);
+		};
+		Row(col, "book", Words.T("settings.p.lesson"), Words.T("settings.p.lessonSub"), lesson);
+	}
+
 	void FillTab(VBoxContainer left, VBoxContainer right)
 	{
 		var off = Words.T("settings.off");
@@ -492,15 +592,7 @@ public partial class SettingsBoard : CanvasLayer
 				ToggleRow(left, "book", T("settings.p.tips"), "gameplay.hints", T("settings.p.tipsSub"));
 				ToggleRow(left, "pause", T("settings.p.away"), "gameplay.autoPause", T("settings.p.awaySub"));
 				ToggleRow(left, "ff", T("settings.p.fast"), "gameplay.fastStart");
-				// The first lesson again (the settings as they are now are kept).
-				var lesson = UiKit.PillButton(T("settings.p.lessonGo"), "sky", null, 40, fontSize: 16);
-				lesson.Pressed += () =>
-				{
-					var tree = GetTree();
-					Close(true);
-					Teaching.Prologue.Go(tree);
-				};
-				Row(left, "book", T("settings.p.lesson"), T("settings.p.lessonSub"), lesson);
+				LessonRow(left);
 				Head(right, "voice", T("settings.p.language"));
 				ChoiceRow(right, "voice", T("settings.p.languageRow"), "gameplay.language", Words.Locales.Select(l => (l, Words.LocaleNames[l])).ToArray());
 				Head(right, "keys", T("settings.p.keys"));

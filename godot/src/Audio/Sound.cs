@@ -130,7 +130,13 @@ public partial class Sound : Node
 		return _streams[file] = s;
 	}
 
-	/** Crossfade to a world's music and ambient bed ("meadow" … "cove", "title", "constellation"). */
+	/** No music and no ambient bed (the hub and Create, quiet as on the web). */
+	public const string Quiet = "quiet";
+
+	/**
+	 * Crossfade to a world's music and ambient bed ("meadow" … "cove", "title", "constellation").
+	 * A world with none (`Quiet`) fades whatever plays away.
+	 */
 	public void SetWorld(string world)
 	{
 		if (world == _world) return;
@@ -141,13 +147,17 @@ public partial class Sound : Node
 		{
 			var old = players[_now];
 			var p = players[next];
-			if (!files.TryGetValue(world, out var file) || Stream(file) is not AudioStreamOggVorbis ogg) continue;
-			ogg.Loop = true;
-			p.Stream = ogg;
-			p.VolumeLinear = 0;
-			p.Play();
+			var ogg = files.TryGetValue(world, out var file) ? Stream(file) as AudioStreamOggVorbis : null;
+			if (ogg == null && !old.Playing) continue;
 			var tw = CreateTween().SetParallel();
-			tw.TweenProperty(p, "volume_linear", 1f, first ? 1.2f : Crossfade);
+			if (ogg != null)
+			{
+				ogg.Loop = true;
+				p.Stream = ogg;
+				p.VolumeLinear = 0;
+				p.Play();
+				tw.TweenProperty(p, "volume_linear", 1f, first ? 1.2f : Crossfade);
+			}
 			if (old.Playing)
 			{
 				tw.TweenProperty(old, "volume_linear", 0f, Crossfade);

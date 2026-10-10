@@ -93,7 +93,8 @@ public static partial class Words
 	public static bool Has(string key) => En.Ui.ContainsKey(key);
 
 	/** A campaign level's name and hint in the player's language (`own`: the level file's, the English). */
-	public static string LevelName(string level, string own) => _pack?.Levels.TryGetValue(level, out var l) == true ? l.name : own;
+	public static string LevelName(string level, string own) =>
+		_pack?.Levels.TryGetValue(level, out var l) == true ? l.name : En.Levels.TryGetValue(level, out var e) ? e.name : own;
 	public static string LevelHint(string level, string own) => _pack?.Levels.TryGetValue(level, out var l) == true && l.hint != "" ? l.hint : own;
 	/** A teaching demo's caption in the player's language (`own`: the demo file's, the English). */
 	public static string DemoCaption(string key, string own) => _pack?.Demos.TryGetValue(key, out var c) == true && c != "" ? c : own;
@@ -175,7 +176,7 @@ public static partial class Words
 		if (items.Count == 0) return "";
 		if (items.Count == 1) return items[0];
 		var and = Locale switch { "nl" => "en", "fr" => "et", "de" => "und", _ => "and" };
-		return string.Join(", ", items, 0, items.Count - 1) + $" {and} " + items[^1];
+		return string.Join(", ", System.Linq.Enumerable.Take(items, items.Count - 1)) + $" {and} " + items[^1];
 	}
 
 	/** A message's little markup (`<b>`, `<i>`, `<br>`) as Godot's BBCode, for a RichTextLabel. */

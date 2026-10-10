@@ -147,6 +147,8 @@ public partial class PlaySession : Node
 
 	void Send(Input inp)
 	{
+		// (A run being watched plays as it went: nothing of the player's goes into it.)
+		if (Watch.Now != null) return;
 		Sim.Push(inp);
 		_log.Add(inp);
 		// Planned while nothing runs: it takes effect now (pause and plan).
@@ -344,6 +346,9 @@ public partial class PlaySession : Node
 	/** Start the level again; `seed`: the sim's (the title island's runs each go their own way). */
 	void Restart(long seed)
 	{
+		var retried = Sim.Tick > RealTry;
+		// (A run being watched: the level is the player's own again.)
+		Watch.Stop();
 		Net.LevelStats.Restarted(this);
 		_seed = seed;
 		Sim = new PathSim(_level, seed);
@@ -374,6 +379,7 @@ public partial class PlaySession : Node
 		// A restart says the level's hint in play (the intro card said it the first time).
 		if (Settings.Current.Gameplay.Hints && Coach == null) _hud.ShowHint(_now, 10);
 		else _hud.HideHint();
+		OfferHow(retried);
 	}
 
 	const int Rewinds = 3, RewindTicks = 5 * PathSim.TPS;
@@ -391,7 +397,7 @@ public partial class PlaySession : Node
 	 */
 	public void Rewind()
 	{
-		if (Demo || Sim.Finished) return;
+		if (Demo || Sim.Finished || Watch.Now != null) return;
 		if (_rewindsLeft <= 0)
 		{
 			_hud.Say(Words.T("play.noRewinds"), _now, 1.6f);
@@ -770,6 +776,7 @@ public partial class PlaySession : Node
 		if (PreviewArg >= 0) preview = PreviewArg;
 		_hints.Update(Sim, _paused ? 0 : dt, HintMode, _main.Driftlings.Still, preview, _hot?.edge ?? -1, armed, _main.Rig.Zoom);
 		_markers.Update(Sim, _main.Rig.Camera, dt, _main.Driftlings.Still, _now);
+		MarkerTip();
 		_mech.Update(Sim, dt, _now, Ui.Settings.Current.Access.ReduceMotion, _poses);
 		// (The hints' chevrons show what the junctions' default cues do, and more: one or the other.)
 		_junctions.Cues = HintMode == PathHintMode.Off && Settings.Current.Gameplay.ShowDefaults;

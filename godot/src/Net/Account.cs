@@ -10,9 +10,9 @@ namespace Driftlings.Net;
  * This device's community account (apps/game/src/v2/net/account.ts). Players start anonymous: the
  * first thing that needs an account (a like, a run) quietly makes one (`POST /api/auth/anon`).
  * Linking an email, Google or Discord later keeps it across devices; the server folds the
- * anonymous player into the linked one. A sign-in comes back to the game as a one-time code, which
- * `Redeem()` swaps for a session (`--auth <code>` hands one to the game for now; the app link
- * `driftlings://auth#auth=<code>` comes with the server's app redirect, PLAN §3.8).
+ * anonymous player into the linked one. A sign-in ends on the game's website, which shows a
+ * one-time code; the player enters it in the account pane (or `--auth <code>` hands it over), and
+ * `Redeem()` swaps it for a session.
  */
 public static class Account
 {
@@ -27,10 +27,7 @@ public static class Account
 	/** Heard on every change (with a notice for sign-ins, sign-outs and failed links). Screens unhook on exit. */
 	public static event Action<Notice?>? Changed;
 
-	/**
-	 * Where a sign-in comes back to on the web game's site (it shows there with its code). The
-	 * server's app redirect (PLAN §3.8) replaces this with the app link.
-	 */
+	/** Where a sign-in comes back to: the game's website's sign-in page, which shows its one-time code. */
 	public const string AppRedirect = "/app-sign-in";
 
 	static Task<Player>? _pending;
@@ -176,15 +173,92 @@ public static class Account
 		}
 	}
 
+	/**
+	 * A sign-in started here and not yet finished: "email" (a link is on its way) or "google" /
+	 * "discord" (off in the browser); null when none is. It ends on the website, which shows a
+	 * one-time code to enter in the game (`Redeem`).
+	 */
+	public static string? Awaiting { get; private set; }
+
 	/** Send a magic link to `email`; opening it links that address to this device's player. */
-	public static Task StartEmail(string email) =>
-		Authed("POST", "/api/auth/email/start", NetJson.Default.JsonElement, Api.Body(new EmailStartRequest { Email = email, Redirect = AppRedirect }, NetJson.Default.EmailStartRequest));
+	public static async Task StartEmail(string email)
+	{
+		await Authed("POST", "/api/auth/email/start", NetJson.Default.JsonElement, Api.Body(new EmailStartRequest { Email = email, Redirect = AppRedirect }, NetJson.Default.EmailStartRequest));
+		Awaiting = "email";
+		Changed?.Invoke(null);
+	}
 
 	/** Off to Google or Discord in the system's browser to sign in. */
 	public static async Task StartOAuth(string provider)
 	{
 		var r = await Authed("POST", $"/api/auth/oauth/{provider}", NetJson.Default.OAuthStartResponse, Api.Body(new OAuthStartRequest { Redirect = AppRedirect }, NetJson.Default.OAuthStartRequest));
 		OS.ShellOpen(r.Url);
+		Awaiting = provider;
+		Changed?.Invoke(null);
+	}
+
+	/** A sign-in code as typed or pasted: the code alone, or a whole `…#auth=<code>` link. */
+	public static string CleanCode(string typed)
+	{
+		var s = typed.Trim();
+		var at = s.LastIndexOf("auth=", StringComparison.Ordinal);
+		if (at >= 0) s = s[(at + 5)..];
+		var end = s.IndexOfAny(['&', ' ', '\n', '\r', '\t']);
+		return end >= 0 ? s[..end] : s;
+	}
+
+	/**
+	 * Take on another device's token (a browser save brought in, Ui/BrowserSave.cs), if this game
+	 * has no linked account of its own: true if the token is good and now this game's. A token the
+	 * server doesn't know, or a server out of reach, leaves everything as it was.
+	 */
+	public static async Task<bool> Adopt(string token)
+	{
+		if (token == "" || token == NetStore.Token) return false;
+		if (Player?.Linked == true) return false;
+		var old = NetStore.Token;
+		try
+		{
+			// (This game's own account, if it has one, first: a linked one is never given up; one
+			// the server has forgotten is nothing to keep.)
+			if (old != null)
+				try
+				{
+					if ((await LoadMe()).Player.Linked) return false;
+				}
+				catch (ApiError e) when (e.Code == "unauthorized")
+				{
+					old = null;
+				}
+			NetStore.Token = token;
+			await LoadMe();
+			Awaiting = null;
+			return true;
+		}
+		catch (Exception)
+		{
+			if (NetStore.Token != old)
+			{
+				NetStore.Token = old;
+				Player = null;
+				Identities = [];
+				Changed?.Invoke(null);
+				if (old != null) _ = MeIfAnyQuietly();
+			}
+			return false;
+		}
+	}
+
+	static async Task MeIfAnyQuietly()
+	{
+		try
+		{
+			await MeIfAny();
+		}
+		catch (Exception)
+		{
+			/* out of reach: the chip says "Guest" for now */
+		}
 	}
 
 	/** Sign this device out (it becomes a fresh anonymous player the next time it needs one). */
@@ -201,6 +275,7 @@ public static class Account
 		finally
 		{
 			NetStore.Token = null;
+			Awaiting = null;
 			Set(null, [], new Notice("signed-out"));
 		}
 	}
@@ -214,10 +289,11 @@ public static class Account
 		Notice notice;
 		try
 		{
-			var r = await Api.Call("POST", "/api/auth/redeem", NetJson.Default.RedeemResponse, Api.Body(new RedeemRequest { Code = code.Trim() }, NetJson.Default.RedeemRequest), new CallOptions(Anonymous: true));
+			var r = await Api.Call("POST", "/api/auth/redeem", NetJson.Default.RedeemResponse, Api.Body(new RedeemRequest { Code = CleanCode(code) }, NetJson.Default.RedeemRequest), new CallOptions(Anonymous: true));
 			NetStore.Token = r.Token;
 			Player = r.Player;
 			Identities = [];
+			Awaiting = null;
 			try
 			{
 				await LoadMe();

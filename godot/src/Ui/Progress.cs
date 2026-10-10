@@ -38,17 +38,27 @@ public static class Progress
 			}
 			catch (Exception e)
 			{
-				GD.PushWarning($"[progress] couldn't read it: {e.Message}");
+				// (A damaged file is kept aside, never written over: it may yet be mended by hand.)
+				GD.PushWarning($"[progress] couldn't read it, kept it as {File}.bad: {e.Message}");
+				DirAccess.RenameAbsolute(ProjectSettings.GlobalizePath(File), ProjectSettings.GlobalizePath(File + ".bad"));
 				_data = new();
 			}
+			_data.Levels ??= [];
+			_data.Seen ??= [];
 			return _data;
 		}
 	}
 
+	/** Keep it: written to a temporary file, then moved over the old one (a crash mid-write loses nothing). */
 	static void Save()
 	{
-		using var f = Godot.FileAccess.Open(File, Godot.FileAccess.ModeFlags.Write);
-		f?.StoreString(JsonSerializer.Serialize(D, SaveJson.Default.Data));
+		var tmp = File + ".tmp";
+		using (var f = Godot.FileAccess.Open(tmp, Godot.FileAccess.ModeFlags.Write))
+		{
+			if (f == null) return;
+			f.StoreString(JsonSerializer.Serialize(D, SaveJson.Default.Data));
+		}
+		DirAccess.RenameAbsolute(ProjectSettings.GlobalizePath(tmp), ProjectSettings.GlobalizePath(File));
 	}
 
 	public static Best? BestOf(string level) => D.Levels.TryGetValue(level, out var b) ? b : null;
@@ -85,5 +95,32 @@ public static class Progress
 	{
 		foreach (var k in keys) if (!D.Seen.Contains(k)) D.Seen.Add(k);
 		Save();
+	}
+
+	/**
+	 * Progress from elsewhere (a browser save, Ui/BrowserSave.cs) joined to this: each level's
+	 * better result (stars, score and saved, each the higher), everything met in either, and the
+	 * last level played if this game has none yet. How many levels and lessons it added to.
+	 */
+	public static (int levels, int seen) Merge(IReadOnlyDictionary<string, Best> levels, IEnumerable<string> seen, string? last)
+	{
+		int nl = 0, ns = 0;
+		foreach (var (level, r) in levels)
+		{
+			var b = BestOf(level);
+			var next = new Best(Math.Max(b?.Stars ?? 0, r.Stars), Math.Max(b?.Score ?? 0, r.Score), Math.Max(b?.Saved ?? 0, r.Saved));
+			if (next == b) continue;
+			D.Levels[level] = next;
+			nl++;
+		}
+		foreach (var k in seen)
+			if (!D.Seen.Contains(k))
+			{
+				D.Seen.Add(k);
+				ns++;
+			}
+		if (D.Last == null && last != null) D.Last = last;
+		Save();
+		return (nl, ns);
 	}
 }

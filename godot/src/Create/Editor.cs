@@ -106,7 +106,8 @@ public partial class Editor : Node3D
 
 	public override void _Ready()
 	{
-		Audio.Sound.Me?.SetWorld("title");
+		// (Quiet, as the web's workshop: no title music here.)
+		Audio.Sound.Me?.SetWorld(Audio.Sound.Quiet);
 		Driftlings.Ui.Settings.Changed += Graphics;
 		// A touch screen: help says "tap" (a mouse moving says "click" again).
 		if (DisplayServer.IsTouchscreenAvailable()) Driftlings.Ui.Words.Touch = true;

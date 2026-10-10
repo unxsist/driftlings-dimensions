@@ -609,6 +609,13 @@ public partial class SettingsBoard : CanvasLayer
 				Head(right, "planet", T("settings.acc.community"));
 				Note(right, T("settings.acc.note1"));
 				Note(right, T("settings.acc.note2"));
+				// Progress and islands made in the web game, brought in from the website's file.
+				Head(right, "star", T("save.title"));
+				Note(right, T("save.note"));
+				var bring = UiKit.PillButton(T("save.bring"), "sky", null, 44, fontSize: 16);
+				bring.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+				bring.Pressed += () => BrowserSave.Pick(this);
+				right.AddChild(bring);
 				break;
 			case "access":
 				Head(left, "person", T("settings.x.comfort"));

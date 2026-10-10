@@ -39,6 +39,24 @@ public static class Queue
 		return entry;
 	}
 
+	/** Runs that waited somewhere else (a browser save brought in) joined to these: oldest first, none twice. How many came. */
+	public static int Join(IEnumerable<QueuedRun> runs)
+	{
+		var list = NetStore.Data.Queue;
+		var added = 0;
+		foreach (var r in runs)
+		{
+			if (list.Exists(x => x.Id == r.Id)) continue;
+			list.Add(r);
+			added++;
+		}
+		if (added == 0) return 0;
+		list.Sort((a, b) => a.At.CompareTo(b.At));
+		if (list.Count > Cap) list.RemoveRange(0, list.Count - Cap);
+		NetStore.Save();
+		return added;
+	}
+
 	static string Base36(long v)
 	{
 		const string digits = "0123456789abcdefghijklmnopqrstuvwxyz";

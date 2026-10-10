@@ -22,6 +22,11 @@ namespace Driftlings;
  *   --rewind-at <seconds>       rewind once, then (with --solve: the solution stops there)
  *   --galaxy            start at the galaxy (--world <id> flies to a world)
  *   --hub               start at the community hub; --ugc <code> plays a community island (Hub/HubPage.cs)
+ *   --import-save <file>   bring a browser save in at the start (Ui/BrowserSave.cs)
+ *   --watch <level key>    watch the top run on that board (Play/Watch.cs)
+ *   captures: --mouse x,y holds the pointer there; --key <name>[@frame] presses a key; --tip <i>
+ *                       points at link marker i; --code-open opens the account's code field;
+ *                       --files-list shows the iPad's file list in place of the system's dialog
  */
 public partial class Main : Node3D
 {
@@ -107,7 +112,7 @@ public partial class Main : Node3D
 		{
 			var t0 = Time.GetTicksMsec();
 			// (The menu's Continue goes back to the last campaign level played; scripted runs leave it.)
-			if (!Ui.Settings.Scripted && Levels.Campaign.CAMPAIGN3.Contains(name)) Ui.Progress.MarkPlayed(name);
+			if (!Ui.Settings.Scripted && !global::Driftlings.Play.Watch.Coming && Levels.Campaign.CAMPAIGN3.Contains(name)) Ui.Progress.MarkPlayed(name);
 			var card = Ui.LoadingCard.Show(this, Title ? Ui.Words.T("page.menu") : Create.TestRun.NameFor(name) ?? Ui.Words.LevelName(name, TitleOf(name)));
 			await Frame();
 			var text = LevelText(name);
@@ -203,6 +208,8 @@ public partial class Main : Node3D
 			_live = true;
 			card.Close();
 			if (Args.ContainsKey("solve")) Session.PlaySolution(Levels.Plan.RunSolution(World.Gen.Compiled).Inputs);
+			// (Someone's ranked run, picked on a board to watch: Play/Watch.cs.)
+			else global::Driftlings.Play.Watch.Begin(this);
 			Hitches = Tools.HitchLog.Attach(this, name);
 			Hitches.LoadMs = (long)(Time.GetTicksMsec() - t0);
 			// The graphics tier: this machine's own (`--quality <tier>` for captures, which never step down).
@@ -214,7 +221,7 @@ public partial class Main : Node3D
 			// The first lesson's islet: its coach, not an intro card (Teach/Coach.cs).
 			else if (name == Teaching.Prologue.File) Teaching.Coach.Attach(this);
 			// A level opens on its intro card (scripted runs, a test out of Create and the title island go straight in).
-			else if (!Title && !Ui.Settings.Scripted && !Args.ContainsKey("solve") && !Create.TestRun.Testing) Session.ShowIntro(IntroOf());
+			else if (!Title && !Ui.Settings.Scripted && !global::Driftlings.Play.Watch.Solving && !Create.TestRun.Testing) Session.ShowIntro(IntroOf());
 			// (No intro card, and "Start levels: now": no waiting at the portal.)
 			else if (!Title && !Ui.Settings.Scripted && Ui.Settings.Current.Gameplay.StartLevels == "now") Session.LetOut();
 			if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
@@ -330,7 +337,7 @@ public partial class Main : Node3D
 		var fresh = Ui.Lesson.OfLevel(spec);
 		var story = Ui.Words.Has($"world.{spec.World}.story") ? Ui.Words.T($"world.{spec.World}.story") : null;
 		Ui.Cards.Intro(this, world, Math.Max(1, inWorld.IndexOf(World.Name) + 1), Ui.Words.LevelName(World.Name, spec.Name), World.Level.Driftlings, World.Level.SaveQuota,
-			Ui.Words.T("intro.par", ("par", Ui.Words.Clock(par))), Ui.Words.LevelHint(World.Name, spec.Hint ?? ""), story, fresh, () => { }, () => { }, (c, rows) => Teaching.IntroDemos.Mount(c, rows, fresh, Teaching.Teacher.Of(this)));
+			Ui.Words.T("intro.par", ("par", Ui.Words.Clock(par))), Ui.Words.LevelHint(World.Name, spec.Hint ?? ""), story, fresh, () => { }, () => { }, (c, rows) => Teaching.IntroDemos.Mount(c, rows, fresh, Teaching.Teacher.Of(this)), Ui.Cards.CalmLine(World.Name));
 	}
 
 	/**
@@ -348,7 +355,7 @@ public partial class Main : Node3D
 		var story = !Ui.Progress.HasSeen($"world:{spec.World}") && Ui.Words.Has($"world.{spec.World}.story") ? Ui.Words.T($"world.{spec.World}.story") : null;
 		keys.Add($"world:{spec.World}");
 		return new(Ui.Words.T($"world.{Shell.Theme.Id}.name"), Math.Max(1, inWorld.IndexOf(World.Name) + 1), Ui.Words.LevelName(World.Name, spec.Name), World.Level.Driftlings, World.Level.SaveQuota,
-			Ui.Words.T("intro.par", ("par", Ui.Words.Clock(par))), Ui.Words.LevelHint(World.Name, spec.Hint ?? ""), story, fresh, keys);
+			Ui.Words.T("intro.par", ("par", Ui.Words.Clock(par))), Ui.Words.LevelHint(World.Name, spec.Hint ?? ""), story, fresh, keys, Ui.Cards.CalmLine(World.Name));
 	}
 
 	/** Which world a level file is in (read from its text). */

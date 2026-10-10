@@ -1,0 +1,74 @@
+{
+  "driftlings": "browser-save",
+  "v": 1,
+  "saved": "2026-10-10T18:30:00.000Z",
+  "storage": {
+    "driftlings.progress": "{\"levels\":{\"first-steps\":{\"stars\":3,\"score\":9420,\"saved\":10},\"mind-the-gap\":{\"stars\":2,\"score\":8100,\"saved\":9},\"up-and-over\":{\"stars\":1,\"score\":7050.0,\"saved\":7},\"brookside-stroll\":{\"stars\":0,\"score\":4200,\"saved\":4},\"../../etc\":{\"stars\":3,\"score\":1,\"saved\":1}},\"last\":\"brookside-stroll\"}",
+    "driftlings.seen": "[\"skill:guide\",\"skill:builder\",\"world:meadow\",\"tip:pause-to-plan\",\"mech:drop\",42]",
+    "driftlings.settings": "{\"graphics\":{\"preset\":\"high\"},\"gameplay\":{\"language\":\"nl\"}}",
+    "driftlings.net.token": "",
+    "driftlings.net.queue": "[{\"id\":\"mfz1a2b-xyz123\",\"run\":{\"levelKey\":\"c:first-steps\",\"replay\":\"broken\",\"claimed\":{\"saved\":10,\"score\":9420,\"ticks\":3000},\"simVersion\":\"4\",\"fingerprint\":\"x\"},\"at\":1760100000000,\"tries\":0},{\"id\":\"bad\"}]",
+    "driftlings.tm.install": "abcdefghijklmnopqrstuv",
+    "driftlings.create.last": "isle-k7m2p9qa"
+  },
+  "drafts": [
+    {
+      "id": "isle-k7m2p9qa",
+      "spec": {
+        "format": 2,
+        "id": "isle-k7m2p9qa",
+        "name": "Brought from the browser",
+        "world": "meadow",
+        "meta": { "about": "A little island made in the web game." },
+        "hint": "Follow the bend home.",
+        "driftlings": 10,
+        "quota": 7,
+        "release": 2,
+        "time": 300,
+        "par": 60,
+        "stars": [7000, 9000],
+        "skills": { "guide": 2, "builder": 1 },
+        "nodes": {
+          "start": { "at": [12, 24], "h": 0, "entrance": true },
+          "home": { "at": [38, 24], "h": 0.5, "exit": true }
+        },
+        "edges": [{ "from": "start", "to": "home", "via": [[19, 21.5], [29, 26.5]] }],
+        "lands": [{ "at": [24, 33], "r": 5, "h": 0.4 }],
+        "decor": { "auto": "full" }
+      },
+      "thumb": {},
+      "created": 1760000000000,
+      "updated": 1760050000000
+    },
+    {
+      "id": "isle-cove4321",
+      "spec": {
+        "format": 2,
+        "id": "isle-cove4321",
+        "name": "A cove of my own",
+        "world": "cove",
+        "meta": { "about": "" },
+        "hint": "",
+        "driftlings": 8,
+        "quota": 5,
+        "release": 2,
+        "time": 300,
+        "par": 60,
+        "stars": [7000, 9000],
+        "skills": { "guide": 2, "raft": 2 },
+        "nodes": {
+          "start": { "at": [14, 20], "h": 0, "entrance": true },
+          "home": { "at": [36, 28], "h": 0.5, "exit": true }
+        },
+        "edges": [{ "from": "start", "to": "home", "via": [[24, 22]] }],
+        "lands": [],
+        "decor": { "auto": "full" }
+      },
+      "created": 1760010000000,
+      "updated": 1760020000000,
+      "published": { "code": "7VR946CF", "url": "https://api.driftlings.example/l/7VR946CF", "at": 1760030000000, "key": "k" }
+    },
+    { "id": "isle-broken", "spec": "not an island" },
+    { "id": "isle-noworld", "spec": { "format": 2, "id": "isle-noworld", "world": "moon" } }
+  ]
+}

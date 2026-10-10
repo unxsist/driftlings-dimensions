@@ -271,6 +271,12 @@ public partial class LinkMarkers : Node3D
 		return best;
 	}
 
+	/** How many markers there are. */
+	public int Count => _marks.Count;
+
+	/** Where marker i's badge tops out, in the world (its tip goes over it). */
+	public Vector3 TopOf(int i) => _marks[i].Top + new Vector3(0, _marks[i].Size, 0);
+
 	/** What marker i shows: the skill or mechanic, and whether it warns of a fall. */
 	public (string thing, bool danger) ThingAt(int i) => (_marks[i].Key.TrimEnd('!'), _marks[i].Key.EndsWith('!'));
 

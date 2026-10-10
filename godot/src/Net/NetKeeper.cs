@@ -7,7 +7,7 @@ namespace Driftlings.Net;
  * The community's caretaker, for as long as the game runs (an autoload; net/index.ts initNet and
  * the page side of telemetry.ts): at the start it finishes a sign-in handed to the game
  * (`--auth <code>`) and sends any runs that waited, and again whenever the community comes back.
- * It notes which screen is up (menu, galaxy, play, hub) for the statistics, how long each was, an
+ * It notes which screen is up (menu, galaxy, play, hub, create) for the statistics, how long each was, an
  * fps sample every half minute on the 3D screens, and sends them every minute and as a screen
  * goes. Nothing here runs per frame.
  */
@@ -57,6 +57,27 @@ public partial class NetKeeper : Node
 	async void Start()
 	{
 		Seen(GetTree().CurrentScene);
+		// (`--import-save <file>`: a browser save brought in at the start, for checks: Ui/BrowserSave.cs.)
+		if (Main.Args.TryGetValue("import-save", out var save) && save != "1")
+		{
+			var o = await Ui.BrowserSave.Bring(save);
+			var said = o != null ? Ui.BrowserSave.Said(o) : Ui.Words.T("save.badFile");
+			GD.Print($"[save] {said}");
+			// (Once the first screen has settled: a launch may hand over to another scene first.)
+			await ToSignal(GetTree().CreateTimer(1.5), SceneTreeTimer.SignalName.Timeout);
+			if (GetTree().CurrentScene is { } scene) Ui.Toast.Show(scene, said, o == null);
+		}
+		// (`--watch <level key>`: the top run on that level's board, watched, for checks: Play/Watch.cs.)
+		if (Main.Args.TryGetValue("watch", out var watch) && watch != "1")
+			try
+			{
+				var board = await Runs.Board(watch, false, 1);
+				if (board.Top.Count > 0) Play.Watch.Start(GetTree(), watch, board.Top[0], watch.StartsWith("c:") ? watch : null, why => GD.Print($"[watch] {why}"));
+			}
+			catch (Exception e)
+			{
+				GD.Print($"[watch] {e.Message}");
+			}
 		if (!Api.Writes) return;
 		try
 		{
@@ -83,6 +104,7 @@ public partial class NetKeeper : Node
 		Galaxy.Galaxy => "galaxy",
 		Main => "play",
 		Hub.HubPage => "hub",
+		Create.Editor => "create",
 		_ => null,
 	};
 

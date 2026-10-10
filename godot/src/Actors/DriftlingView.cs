@@ -92,6 +92,12 @@ public partial class DriftlingView : Node3D
 	public float ZoomScale = 1;
 	/** The hover ring under the Driftling the pointer is on (-1: none). */
 	public int Hovered = -1;
+	/** The ring's colour (the skill in hand's; red when the click won't work) and size (bigger in high contrast). */
+	public Color RingColour = RingIdle;
+	public float RingSize = 1;
+	/** The ring with no skill in hand. */
+	public static readonly Color RingIdle = new("#fff4c8");
+	Color _ringShown = RingIdle;
 	MeshInstance3D _ring = null!;
 	/** Reduced motion: no swinging or wobbling. */
 	public bool Still;
@@ -120,7 +126,7 @@ public partial class DriftlingView : Node3D
 		v._gear = new Gear(prisms);
 		if (Wardrobe.Worn(world)) v._wardrobe = new Wardrobe();
 		v._scene = GD.Load<PackedScene>("res://assets/models/driftling.glb");
-		var ringMat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1, 0.92f, 0.6f, 0.85f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, NoDepthTest = false, EmissionEnabled = true, Emission = new Color(1, 0.8f, 0.4f) };
+		var ringMat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(RingIdle, 0.85f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, NoDepthTest = false, EmissionEnabled = true, Emission = RingIdle * 0.8f };
 		v._ring = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.36f, OuterRadius = 0.44f, Rings = 32, RingSegments = 6 }, MaterialOverride = ringMat, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
 		v._ring.Scale = new Vector3(1, 0.15f, 1);
 		v.AddChild(v._ring);
@@ -524,8 +530,14 @@ public partial class DriftlingView : Node3D
 		if (hp is { } h)
 		{
 			_ring.Position = h + new Vector3(0, 0.04f, 0);
-			var s = 1 + MathF.Sin(now * 6) * 0.08f;
+			var s = (1 + MathF.Sin(now * 6) * 0.08f) * RingSize;
 			_ring.Scale = new Vector3(s, 0.15f, s);
+			if (RingColour != _ringShown && _ring.MaterialOverride is StandardMaterial3D m)
+			{
+				_ringShown = RingColour;
+				m.AlbedoColor = new Color(RingColour, 0.85f);
+				m.Emission = RingColour * 0.8f;
+			}
 		}
 	}
 }

@@ -187,7 +187,7 @@ public partial class Main : Node3D
 			global::Driftlings.World.Critters.Swifts.Build(this, new Vector3(World.Size.X / 2, 12, World.Size.Z / 2), theme.Swifts);
 			// Dressed for their world; the first four outfit lamps spill light (none on the low tier).
 			Driftlings = Actors.DriftlingView.Create(this, World.Level.Driftlings, World.Spec.World, Gfx.Quality.Starting() == Gfx.Tier.Low ? 0 : 4, World.Level.Skills.Has(Sim.Skill.Prism));
-			Session = Play.PlaySession.Attach(this, World.Level, World.Spec.Name, World.Spec.Hint ?? "");
+			Session = Play.PlaySession.Attach(this, World.Level, Ui.Words.LevelName(World.Name, World.Spec.Name), Ui.Words.LevelHint(World.Name, World.Spec.Hint ?? ""));
 			Session.ProcessMode = ProcessModeEnum.Disabled;
 			// The intro card's live demos, built and drawn once under the card (Teach/Teacher.cs).
 			await Teaching.Teacher.PrepareFor(this, name);

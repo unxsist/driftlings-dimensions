@@ -24,8 +24,15 @@ public sealed class Aim
 	ulong _lastTap;
 	Vector2 _lastTapAt;
 
-	/** A skill was picked: a junction opened by a tap closes. */
-	public void SkillPicked() => TouchJunction = -1;
+	/** When the player last picked a skill (seconds of engine time): its how-to shows for a moment. */
+	public double PickedAt = double.NegativeInfinity;
+
+	/** A skill was picked: a junction opened by a tap closes, and the shelf says how to use it. */
+	public void SkillPicked()
+	{
+		TouchJunction = -1;
+		PickedAt = Time.GetTicksMsec() / 1000.0;
+	}
 
 	/**
 	 * Where the junctions' arrows should open toward this frame: the pointer, or on a touch screen

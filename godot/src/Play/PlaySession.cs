@@ -95,13 +95,8 @@ public partial class PlaySession : Node
 		foreach (var e in level.Edges)
 			if (e.Kind == EdgeKind.Drop && (e.Drop ?? 0) > PathSim.SPLAT_HEIGHT) s._cliff[e.A] = true;
 		if (main.Stage.Entrance is { } portal) s._arriveFrom = portal.Core;
-		// The first of the level's skills in hand.
-		foreach (Skill k in Enum.GetValues<Skill>())
-			if (level.Skills.Has(k))
-			{
-				s._selected = k;
-				break;
-			}
+		// The first of the shelf's skills in hand.
+		if (s._shelf.Count > 0) s._selected = s._shelf[0];
 		s._speed = Settings.Current.Gameplay.FastStart ? 2 : 1;
 		if (Main.Args.TryGetValue("speed", out var sp)) s._speed = int.Parse(sp);
 		s._hud = Hud.Build(main, s._state, hint);
@@ -119,6 +114,7 @@ public partial class PlaySession : Node
 		};
 		s._hud.Map += s.BackToLevels;
 		s._hud.OpenSettings += s.ShowSettings;
+		s.SetUpHud(main.World.Name);
 		s._hud.Slower += () => s.SetRate(s.Sim.Rate - 10);
 		s._hud.Quicker += () => s.SetRate(s.Sim.Rate + 10);
 		s._hud.PickSkill += sk =>
@@ -140,7 +136,7 @@ public partial class PlaySession : Node
 	{
 		_state.Skills.Clear();
 		_shelf.Clear();
-		foreach (Skill k in Enum.GetValues<Skill>())
+		foreach (var k in ShelfOrder)
 			if (_level.Skills.Has(k))
 			{
 				_state.Skills.Add((SkillNames[(int)k], Sim.Left(k)));
@@ -174,7 +170,7 @@ public partial class PlaySession : Node
 		if (Coach == null && !Demo && !Settings.Scripted && Settings.Current.Gameplay.Hints && !Progress.HasSeen(PauseTip))
 		{
 			Progress.MarkSeen([PauseTip]);
-			Toast.Show(_main, Words.T("ready.tipPause"));
+			_hud.Say(Words.T("ready.tipPause"), _now, 7, after: true);
 		}
 		Coach?.LetOut();
 	}
@@ -324,11 +320,17 @@ public partial class PlaySession : Node
 
 	public void Nuke()
 	{
-		if (Sim.Nuked || _waiting) return;
+		if (Sim.Nuked) return;
+		if (_waiting)
+		{
+			_hud.Say(Words.T("ready.notYet"), _now, 1.6f);
+			return;
+		}
 		if (!_nukeArmed)
 		{
 			_nukeArmed = true;
 			_nukeArmedUntil = _now + 2;
+			_hud.Say(Words.T("play.nukeAgain"), _now, 1.8f);
 			return;
 		}
 		_nukeArmed = false;
@@ -362,6 +364,7 @@ public partial class PlaySession : Node
 		_acc = 0;
 		_sounds.Reset();
 		_finishedShown = false;
+		_toldTide = false;
 		_results?.QueueFree();
 		_results = null;
 		_resultsAt = 0;
@@ -390,12 +393,12 @@ public partial class PlaySession : Node
 		if (Demo || Sim.Finished) return;
 		if (_rewindsLeft <= 0)
 		{
-			Toast.Show(_main, Words.T("play.noRewinds"), true);
+			_hud.Say(Words.T("play.noRewinds"), _now, 1.6f);
 			return;
 		}
 		if (Sim.Tick < 60 || _waiting)
 		{
-			Toast.Show(_main, Words.T("play.nothingToRewind"));
+			_hud.Say(Words.T("play.nothingToRewind"), _now, 1.4f);
 			return;
 		}
 		var target = Math.Max(0, Sim.Tick - RewindTicks);
@@ -427,7 +430,7 @@ public partial class PlaySession : Node
 		_sounds.Reset();
 		_rewindsLeft--;
 		Audio.Sound.Me?.Sfx("rewind");
-		Toast.Show(_main, Words.T("play.rewound", ("n", _rewindsLeft)));
+		_hud.Banner(Words.T("play.rewound", ("n", _rewindsLeft)));
 	}
 
 	/** The sim's events, as the world reacts to them (play/simEvents.ts): carves, planks, bursts. */
@@ -439,6 +442,7 @@ public partial class PlaySession : Node
 		foreach (var ev in events)
 		{
 			_mech.Handle(ev, Sim);
+			if (!Demo && !_replaying) Cheer(ev);
 			switch (ev)
 			{
 				case SpawnEvent:
@@ -781,6 +785,7 @@ public partial class PlaySession : Node
 		_state.Waiting = _waiting;
 		_state.Picked = _selected is { } picked ? SkillNames[(int)picked] : "";
 		for (var k = 0; k < _shelf.Count; k++) _state.Skills[k] = (_state.Skills[k].skill, Sim.Left(_shelf[k]));
+		FrameHud(dt);
 		_hud.Refresh(_state, _now);
 		_tags?.Frame(_waiting && !Demo && Coach == null && _card == null && !_settingsOpen && !_howOpen && Settings.Current.Gameplay.Hints);
 		Coach?.Frame(_now, dt);

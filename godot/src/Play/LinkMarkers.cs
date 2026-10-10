@@ -78,6 +78,9 @@ public partial class LinkMarkers : Node3D
 		public string Key = "";
 		public Vector3 Foot;
 		public float Show = 1;
+		/** Where its badge is now, and how big. */
+		public Vector3 Top;
+		public float Size;
 	}
 
 	readonly List<Mark> _marks = [];
@@ -236,6 +239,7 @@ public partial class LinkMarkers : Node3D
 			m.Show += (want - m.Show) * k;
 			var s = m.Show * Math.Clamp(eye.DistanceTo(m.Foot + new Vector3(0, Stake, 0)) / 13, 0.85f, 2.3f);
 			var top = new Vector3(m.Foot.X, m.Foot.Y + Stake * s, m.Foot.Z);
+			(m.Top, m.Size) = (top, Disc * s);
 			// Facing the camera (turning only about the upright), with a breath of a sway.
 			var face = MathF.Atan2(eye.X - top.X, eye.Z - top.Z);
 			var sway = still ? 0 : MathF.Sin(now * 1.3f + i * 1.7f) * 0.05f;
@@ -247,6 +251,28 @@ public partial class LinkMarkers : Node3D
 		_discs.Multimesh.Buffer = _discBuf;
 		_stakes.Multimesh.Buffer = _stakeBuf;
 	}
+
+	/** The marker whose badge is under `at` on screen (a little past its rim), or -1. */
+	public int Pick(Camera3D cam, Vector2 at)
+	{
+		if (!Visible) return -1;
+		var best = -1;
+		var bd = float.MaxValue;
+		for (var i = 0; i < _marks.Count; i++)
+		{
+			var m = _marks[i];
+			if (m.Show < 0.5f || cam.IsPositionBehind(m.Top)) continue;
+			var c = cam.UnprojectPosition(m.Top);
+			var rim = cam.UnprojectPosition(m.Top + cam.GlobalBasis.Y * m.Size);
+			var reach = MathF.Max(22, c.DistanceTo(rim) * 1.3f);
+			var d = c.DistanceTo(at);
+			if (d < reach && d < bd) (best, bd) = (i, d);
+		}
+		return best;
+	}
+
+	/** What marker i shows: the skill or mechanic, and whether it warns of a fall. */
+	public (string thing, bool danger) ThingAt(int i) => (_marks[i].Key.TrimEnd('!'), _marks[i].Key.EndsWith('!'));
 
 	static void Write(float[] buf, int o, Basis b, Vector3 p)
 	{

@@ -100,8 +100,9 @@ public partial class DemoIsland : Node3D
 		// A lighter lawn than a level's: the window is small, and the grass is most of its draws.
 		if (Decor.Grass?.Multimesh is { } grass) grass.VisibleInstanceCount = (int)(grass.InstanceCount * 0.5f);
 		Junctions = Junctions.Build(this, Level);
-		// The ways a plain Driftling takes, stitched at the junctions (no path hints in a demo).
-		Junctions.Cues = true;
+		// The ways a plain Driftling takes, stitched at the junctions (no path hints in a demo), as
+		// Settings › Gameplay › Show defaults has it.
+		Junctions.Cues = Ui.Settings.Current.Gameplay.ShowDefaults;
 		var low = Gfx.Quality.Starting() == Gfx.Tier.Low;
 		Links = LinkProps.Build(this, Level, w.HeightAt, low);
 		AddChild(Planks = new World.Planks());

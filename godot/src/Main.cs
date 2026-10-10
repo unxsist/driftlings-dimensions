@@ -214,9 +214,11 @@ public partial class Main : Node3D
 			else if (name == Teaching.Prologue.File) Teaching.Coach.Attach(this);
 			// A level opens on its intro card (scripted runs, a test out of Create and the title island go straight in).
 			else if (!Title && !Ui.Settings.Scripted && !Args.ContainsKey("solve") && !Create.TestRun.Testing) Session.ShowIntro(IntroOf());
+			// (No intro card, and "Start levels: now": no waiting at the portal.)
+			else if (!Title && !Ui.Settings.Scripted && Ui.Settings.Current.Gameplay.StartLevels == "now") Session.LetOut();
 			if (Args.ContainsKey("shot") || Args.ContainsKey("bot")) AddChild(new Tools.Capture());
-			// (Shown from the start in a level, for testers; over the menu only on F3.)
-			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches, Ladder = Quality, Visible = !Title });
+			// (Frame rate and costs as Settings › Graphics › Performance stats says; F3 steps through.)
+			else AddChild(_stats = new Ui.StatsOverlay { Hitches = Hitches, Ladder = Quality });
 		}
 		catch (Exception e)
 		{
@@ -415,7 +417,7 @@ public partial class Main : Node3D
 		if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
 		switch (k.Keycode)
 		{
-			case Key.F3 when _stats != null: _stats.Visible = !_stats.Visible; break;
+			case Key.F3: Ui.StatsOverlay.Step(); break;
 			case Key.F4: Quality.Cycle(); break;
 			case Key.F11: ToggleFullscreen(); break;
 		}

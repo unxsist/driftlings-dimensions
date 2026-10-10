@@ -24,7 +24,7 @@ public partial class WorldShell : Node3D
 	public float FireflyShare { get; private set; } = 1;
 	public float MoteShare { get; private set; } = 1;
 	/** The player's haze setting (× the grade). */
-	float _hazeSetting = 0.5625f;
+	float _hazeSetting = Ui.Settings.Current.Graphics.Haze * Gfx.Quality.GradeHaze;
 	public Vector3 SunDir { get; private set; }
 	/** How much day it is (0 … 1). */
 	public float Day { get; private set; } = 1;
@@ -187,7 +187,7 @@ public partial class WorldShell : Node3D
 		_sky.SetShaderParameter("hemi_ground", V(L(th.HemiGround)) * hemiK);
 		SetHaze(_hazeSetting);
 		// The world's own bloom (a night world's lights stand out against the dark: less of it).
-		Post.BloomStrength = 0.75f * th.BloomK;
+		Post.BloomStrength = Ui.Settings.Current.Graphics.Bloom * th.BloomK;
 		Post.BloomThreshold = th.BloomThreshold;
 	}
 }

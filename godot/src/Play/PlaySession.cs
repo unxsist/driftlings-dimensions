@@ -28,6 +28,9 @@ public partial class PlaySession : Node
 	Junctions _junctions = null!;
 	Snapshot _start = null!;
 	ResultsCard? _results;
+	/** When the results card comes up (0: not waiting for it), and the score it shows. */
+	float _resultsAt;
+	Score3 _finalScore = null!;
 
 	float _acc;
 	/** How fast play runs while aiming (eases to 0.7 and back), and who's been aimed at since when. */
@@ -99,6 +102,7 @@ public partial class PlaySession : Node
 				s._selected = k;
 				break;
 			}
+		s._speed = Settings.Current.Gameplay.FastStart ? 2 : 1;
 		if (Main.Args.TryGetValue("speed", out var sp)) s._speed = int.Parse(sp);
 		s._hud = Hud.Build(main, s._state, hint);
 		s._hud.LetOut += s.LetOut;
@@ -125,6 +129,9 @@ public partial class PlaySession : Node
 		s._cam = new FreeCam(main.Rig, w.GroundAt, new Rect2(2, 2, w.Size.X - 4, w.Size.Z - 4));
 		s._cam.Gesture += () => s._hot = null;
 		if (main.Stage.Homes.Count > 0) main.Driftlings.ExitHub = main.Stage.Homes[0].tree.Hub;
+		// (The first levels tag the portal and home while the Driftlings wait.)
+		if (ReadyTags.Early(main.World.Name))
+			s._tags = ReadyTags.Build(main, main.Rig.Camera, () => main.Stage.Entrance?.Core, () => main.Stage.Homes.Count > 0 ? main.Stage.Homes[0].tree.Hub : null, level.Driftlings);
 		Net.LevelStats.Watch(s);
 		return s;
 	}
@@ -151,12 +158,28 @@ public partial class PlaySession : Node
 
 	public void LetOut()
 	{
-		if (!_waiting || Coach?.MayLetOut() == false) return;
+		if (!_waiting || Sim.Finished || Coach?.MayLetOut() == false) return;
 		_waiting = false;
-		_hud.ShowHint(_now, 0);
-		_hud.HideHint();
+		_acc = 0;
+		if (!Demo)
+		{
+			Audio.Sound.Me?.Sfx("unpause");
+			_main.Stage.Entrance?.Spawn();
+		}
+		// The level's hint a while longer, if nothing was planned yet (the intro card said it before
+		// the island was there to look at); else it goes.
+		if (Settings.Current.Gameplay.Hints && _log.Count == 0 && Coach == null && !Demo) _hud.ShowHint(_now, 11);
+		else _hud.HideHint();
+		// (Once ever, a word on pausing to plan.)
+		if (Coach == null && !Demo && !Settings.Scripted && Settings.Current.Gameplay.Hints && !Progress.HasSeen(PauseTip))
+		{
+			Progress.MarkSeen([PauseTip]);
+			Toast.Show(_main, Words.T("ready.tipPause"));
+		}
 		Coach?.LetOut();
 	}
+
+	const string PauseTip = "tip:pause-to-plan";
 
 	public void TogglePause()
 	{
@@ -279,10 +302,20 @@ public partial class PlaySession : Node
 	{
 		// The window losing focus pauses with the menu (Settings › Gameplay › Auto-pause).
 		if (what == NotificationApplicationFocusOut && Settings.Current.Gameplay.AutoPause && !Settings.Scripted && !_paused && !_waiting) ShowPause();
+		// (Edge panning only while the pointer is in a window that has the focus.)
+		if (what == NotificationWMMouseExit || what == NotificationApplicationFocusOut) _pointerIn = false;
+		else if (what == NotificationWMMouseEnter) _pointerIn = true;
 	}
+
+	bool _pointerIn = true;
 
 	public void CycleSpeed()
 	{
+		if (_waiting)
+		{
+			LetOut();
+			return;
+		}
 		_speed = _speed == 1 ? 2 : _speed == 2 ? 4 : 1;
 		Audio.Sound.Me?.Sfx("uiClick", null, _speed / 2f + 0.5f);
 	}
@@ -322,12 +355,21 @@ public partial class PlaySession : Node
 		_cur = [];
 		_swayX = [];
 		_swayZ = [];
-		_waiting = true;
+		// (The first lesson always waits for its coach; "Start levels: now" doesn't wait at all.)
+		_waiting = Coach != null || Settings.Current.Gameplay.StartLevels != "now";
 		_paused = false;
+		_speed = Settings.Current.Gameplay.FastStart ? 2 : 1;
+		_acc = 0;
+		_sounds.Reset();
 		_finishedShown = false;
 		_results?.QueueFree();
 		_results = null;
+		_resultsAt = 0;
 		FillSkills();
+		_selected = _shelf.Count > 0 ? _shelf[0] : null;
+		// A restart says the level's hint in play (the intro card said it the first time).
+		if (Settings.Current.Gameplay.Hints && Coach == null) _hud.ShowHint(_now, 10);
+		else _hud.HideHint();
 	}
 
 	const int Rewinds = 3, RewindTicks = 5 * PathSim.TPS;
@@ -345,13 +387,13 @@ public partial class PlaySession : Node
 	 */
 	public void Rewind()
 	{
-		if (Demo || Sim.Finished || _waiting) return;
+		if (Demo || Sim.Finished) return;
 		if (_rewindsLeft <= 0)
 		{
 			Toast.Show(_main, Words.T("play.noRewinds"), true);
 			return;
 		}
-		if (Sim.Tick < 60)
+		if (Sim.Tick < 60 || _waiting)
 		{
 			Toast.Show(_main, Words.T("play.nothingToRewind"));
 			return;
@@ -382,6 +424,7 @@ public partial class PlaySession : Node
 		_main.Terrain.Update(reset);
 		if (_replayed.Count > 0) Carve(_replayed);
 		_acc = 0;
+		_sounds.Reset();
 		_rewindsLeft--;
 		Audio.Sound.Me?.Sfx("rewind");
 		Toast.Show(_main, Words.T("play.rewound", ("n", _rewindsLeft)));
@@ -514,6 +557,7 @@ public partial class PlaySession : Node
 	/** Where Driftling i is drawn (made once: a delegate a frame is garbage). */
 	Func<int, Vector3?> _posOf = null!;
 	PathHints _hints = null!;
+	ReadyTags? _tags;
 	LinkMarkers _markers = null!;
 	/** The later worlds' mechanics: wind, spirit glass, bounce caps, tides (Mechanics.cs). */
 	Mechanics _mech = null!;
@@ -706,6 +750,8 @@ public partial class PlaySession : Node
 			if (st is LState.Walk or LState.Guide) feet.Add(pos);
 		}
 		AimNow();
+		// (Reduced motion: the Driftlings, the props on the links, the hints and the markers hold still.)
+		_main.Driftlings.Still = Settings.Current.Access.ReduceMotion;
 		_main.Driftlings.Hovered = _hoverDriftling;
 		_main.Driftlings.Eye = _main.Rig.Camera.GlobalPosition;
 		_main.Driftlings.Update(_poses, _now, dt, stepping ? _speed : 0);
@@ -718,11 +764,10 @@ public partial class PlaySession : Node
 		_hints.Update(Sim, _paused ? 0 : dt, HintMode, _main.Driftlings.Still, preview, _hot?.edge ?? -1, armed, _main.Rig.Zoom);
 		_markers.Update(Sim, _main.Rig.Camera, dt, _main.Driftlings.Still, _now);
 		_mech.Update(Sim, dt, _now, Ui.Settings.Current.Access.ReduceMotion, _poses);
-		var guide = _selected == Skill.Guide && Sim.Left(Skill.Guide) > 0;
 		// (The hints' chevrons show what the junctions' default cues do, and more: one or the other.)
 		_junctions.Cues = HintMode == PathHintMode.Off && Settings.Current.Gameplay.ShowDefaults;
-		_junctions.Update(_main.Rig.Camera, toward, guide || Sim.PostsWaiting() > 0, _hot ?? Coach?.HotArrow, _now, dt);
-		if (!Demo) _cam.Update(dt, _aim.TouchMode ? null : _aim.Pointer);
+		_junctions.Update(_main.Rig.Camera, toward, GuideArmed && !Sim.Finished, _hot ?? Coach?.HotArrow, _now, dt);
+		if (!Demo) _cam.Update(dt, _aim.TouchMode || !_pointerIn ? null : _aim.Pointer);
 
 		// (Captures: `--rewind-at <seconds>` rewinds once, then.)
 		if (RewindAt > 0 && Sim.Tick >= RewindAt && _rewindsLeft == Rewinds) Rewind();
@@ -737,6 +782,7 @@ public partial class PlaySession : Node
 		_state.Picked = _selected is { } picked ? SkillNames[(int)picked] : "";
 		for (var k = 0; k < _shelf.Count; k++) _state.Skills[k] = (_state.Skills[k].skill, Sim.Left(_shelf[k]));
 		_hud.Refresh(_state, _now);
+		_tags?.Frame(_waiting && !Demo && Coach == null && _card == null && !_settingsOpen && !_howOpen && Settings.Current.Gameplay.Hints);
 		Coach?.Frame(_now, dt);
 
 		// The title island starts again once nearly everyone's home (or it's over), a new run each time.
@@ -748,18 +794,40 @@ public partial class PlaySession : Node
 		else if (Sim.Finished && !_finishedShown)
 		{
 			_finishedShown = true;
-			if (Coach?.Finish(Sim.Stats.Saved >= _level.SaveQuota) == true) return;
+			var won = Sim.Stats.Saved >= _level.SaveQuota;
+			Audio.Sound.Me?.Stinger(won ? "win" : "lose");
+			if (won && _main.Stage.Homes.Count > 0) _main.Dirt.Burst(_main.Stage.Homes[0].tree.Hub + new Vector3(0, 1.2f, 0), 80, 1.3f, new Color(1.0f, 0.8f, 0.45f));
+			if (Coach?.Finish(won) == true) return;
 			var score = Scoring.Score(_level, Sim.Stats, Sim.Tick, Sim.Skills);
 			GD.Print($"[play] finished at tick {Sim.Tick}: {Sim.Stats.Saved} home, score {score.Total}, {score.Stars} stars, hash {Sim.Hash()}");
 			Create.TestRun.Finished(_level, Sim, _log, score);
-			_results = ResultsCard.Show(_main, score, _level, Sim.Tick);
+			_finalScore = score;
+			// (The card waits a moment: a win's burst at home first, a loss's a little less.)
+			_resultsAt = _now + (Settings.Scripted ? 0 : won ? 1.8f : 0.9f);
+		}
+		if (_resultsAt > 0 && _now >= _resultsAt && _results == null && Sim.Finished)
+		{
+			_resultsAt = 0;
+			var score = _finalScore;
+			var how = !score.Passed && Lesson.OfLevel(_main.World.Spec).Count > 0 ? () => ShowHow() : (Action?)null;
+			var leave = Create.TestRun.Testing ? Words.T("results.backToEditing") : Hub.Island.TextOf(_main.World.Name) != null ? Words.T("menu.community") : null;
+			_results = ResultsCard.Show(_main, score, _level, Sim.Tick, how, leave);
 			_results.Again += Restart;
 			_results.Levels += BackToLevels;
 		}
 	}
 
-	/** Guide in hand (or posts waiting to be placed): junctions open their arrows. */
-	bool GuideArmed => (_selected == Skill.Guide && Sim.Left(Skill.Guide) > 0) || Sim.PostsWaiting() > 0;
+	/**
+	 * The guide in hand, with one left or one standing somewhere (a signpost, a guide) to move:
+	 * junctions open their arrows (play/session.ts armedForJunctions).
+	 */
+	bool GuideArmed => _selected == Skill.Guide && (Sim.Left(Skill.Guide) > 0 || Sim.PostsWaiting() > 0 || AnyGuideStanding());
+
+	bool AnyGuideStanding()
+	{
+		foreach (var n in _junctions.Nodes) if (Sim.GuideAt(n) >= 0) return true;
+		return false;
+	}
 
 	/**
 	 * This frame's aim (play/aim.ts frame()): the junction arrow or Driftling a click would go to.
@@ -801,9 +869,10 @@ public partial class PlaySession : Node
 		if (_cam.Touch(e)) return;
 		if (e is InputEventMouseMotion mm)
 		{
+			_pointerIn = true;
 			_aim.Pointer = mm.Position;
 			if (mm.Device != InputEvent.DeviceIdEmulation) _aim.TouchMode = false;
-			_cam.PointerMove(mm.Position, mm.ShiftPressed, mm.AltPressed);
+			if (_cam.PointerMove(mm.Position, mm.ShiftPressed, mm.AltPressed) && _spaceDown) _spaceDragged = true;
 		}
 		else if (e is InputEventMouseButton mb)
 		{
@@ -843,14 +912,24 @@ public partial class PlaySession : Node
 		}
 		else if (e is InputEventMagnifyGesture mg) _cam.Magnify(mg.Factor, GroundUnder(mg.Position));
 		else if (e is InputEventPanGesture pg) _cam.Wheel(pg.Delta.X * 20, pg.Delta.Y * 20, GroundUnder(pg.Position));
-		else if (e is InputEventKey { Pressed: true, Echo: false } k)
+		else if (e is InputEventKey key)
 		{
-			// Space always pauses; H steps through the path hints; the rest as Settings › Controls has them.
-			if (k.Keycode == Key.Space)
+			// (Under a card, the settings or How it works, the keys are theirs; Ctrl and Cmd are the system's.)
+			if (_card != null || _settingsOpen || _howOpen || _results != null || key.CtrlPressed || key.MetaPressed) return;
+			// Space pauses as it comes up, unless it was held to pan.
+			if (key.Keycode == Key.Space)
 			{
-				TogglePause();
+				if (key.Echo) return;
+				if (key.Pressed) (_spaceDown, _spaceDragged) = (true, false);
+				else if (_spaceDown)
+				{
+					_spaceDown = false;
+					if (!_spaceDragged) TogglePause();
+				}
 				return;
 			}
+			if (key is not { Pressed: true, Echo: false } k) return;
+			// H steps through the path hints; the rest as Settings › Controls has them.
 			if (k.Keycode == Key.H)
 			{
 				Settings.Update(s => s.Gameplay.PathHints = HintMode switch { PathHintMode.Subtle => "full", PathHintMode.Full => "off", _ => "subtle" });
@@ -878,26 +957,40 @@ public partial class PlaySession : Node
 		}
 	}
 
+	/** Space is down, and whether it's been held to pan (then it doesn't pause). */
+	bool _spaceDown, _spaceDragged;
+
 	/** Do what a click here does (session.ts act()). */
 	public void Click(Vector2 at)
 	{
 		if (_results != null) return;
-		var guide = (_selected == Skill.Guide && Sim.Left(Skill.Guide) > 0) || Sim.PostsWaiting() > 0;
-		if (_junctions.Pick(_main.Rig.Camera, at, guide) is { } t)
+		if (_junctions.Pick(_main.Rig.Camera, at, GuideArmed) is { } t)
 		{
 			if (Coach?.Allow(new(t.edge < 0 ? Teaching.TargetKind.Post : Teaching.TargetKind.Arrow, t.node, t.edge)) == false) return;
 			Send(t.edge < 0 ? new Input(Sim.Tick, InputKind.Unpost, Node: t.node) : Input.Post(Sim.Tick, t.node, t.edge));
+			Audio.Sound.Me?.Sfx(t.edge < 0 ? "uiBack" : "signpost");
 			return;
 		}
 		_aim.Pointer = at;
 		var i = _aim.Pick(Sim, _poses, _main.Rig.Camera, _selected, _hoverDriftling);
+		// A link's marker, when no Driftling is nearer: how that skill or mechanic works (a long
+		// drop: Cliffs, unless the level has the umbrella that lands it).
+		if (i < 0 && Coach == null && _markers.Pick(_main.Rig.Camera, at) is >= 0 and var mi)
+		{
+			var (thing, danger) = _markers.ThingAt(mi);
+			if (danger && !Lesson.OfLevel(_main.World.Spec).Exists(l => l.Thing == thing)) thing = "drop";
+			ShowHow(Lesson.Of(thing).Id);
+			return;
+		}
 		if (i < 0 || Coach?.Allow(new(Teaching.TargetKind.Driftling, Driftling: i)) == false) return;
-		if (Sim.Lem.State[i] == (byte)LState.Guide && (_selected == Skill.Guide || _selected == null))
+		// Clicking a guide lets it go (back into the crowd, the way it points), unless the skill in hand is for it.
+		if (Sim.Lem.State[i] == (byte)LState.Guide && (_selected is null or Skill.Guide || !Sim.CanAssign(i, _selected.Value)))
 		{
 			Send(Input.Release(Sim.Tick, i));
 			return;
 		}
 		if (_selected is { } sk && Sim.CanAssign(i, sk)) Send(Input.Assign(Sim.Tick, i, sk));
+		else Audio.Sound.Me?.Sfx("uiBack");
 	}
 
 	public Junctions JunctionView => _junctions;

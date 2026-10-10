@@ -4,6 +4,8 @@
 // in one: the hemisphere light (sky colour over ground colour) and the sky itself as an
 // environment map at 0.55.
 shader_type sky;
+// (The world's clock: it stands still with reduced motion.)
+global uniform float life_clock;
 render_mode use_quarter_res_pass;
 
 #include "res://shaders/noise.gdshaderinc"
@@ -31,7 +33,7 @@ float stars(vec3 d) {
 	if (h > 0.035) return 0.0;
 	vec3 at = cell + 0.5 + (vec3(fract(h * 71.0), fract(h * 137.0), fract(h * 293.0)) - 0.5) * 0.6;
 	float r = length(p - at);
-	float tw = sin(TIME * 1.7 + at.x * 0.37) * 0.35 + 0.75;
+	float tw = sin(life_clock * 1.7 + at.x * 0.37) * 0.35 + 0.75;
 	return smoothstep(0.32, 0.0, r) * tw * smoothstep(0.08, 0.2, d.y);
 }
 
@@ -45,7 +47,7 @@ vec3 sky_colour(vec3 d, bool clouds_on) {
 	vec3 sun_col = vec3(1.0, 0.8, 0.55);
 	float clouds = 0.0;
 	if (clouds_on && y > 0.0 && y < 0.5) {
-		float cl = mx_fractal(vec3(d.x * 3.0, d.y * 9.0, d.z * 3.0) + vec3(TIME * 0.004, 0.0, 0.0), 4, 2.0, 0.5);
+		float cl = mx_fractal(vec3(d.x * 3.0, d.y * 9.0, d.z * 3.0) + vec3(life_clock * 0.004, 0.0, 0.0), 4, 2.0, 0.5);
 		float band = smoothstep(0.02, 0.1, y) * fade_between(0.5, 0.2, y);
 		clouds = smoothstep(0.05, 0.4, cl) * band * 0.55;
 	}

@@ -483,6 +483,7 @@ public partial class Hud : CanvasLayer
 		}
 		if (s.Speed != _shownSpeed) _speedTag.Text = $"{_shownSpeed = s.Speed}x";
 		if (s.Rewinds != _shownRewinds) _rewindTag.Text = (_shownRewinds = s.Rewinds).ToString();
-		_hintBox.Visible = !Quiet && (s.Waiting || now < _hintUntil) && _hasHint;
+		// (Settings › Gameplay › Tips off: no hint.)
+		_hintBox.Visible = !Quiet && Settings.Current.Gameplay.Hints && (s.Waiting || now < _hintUntil) && _hasHint;
 	}
 }

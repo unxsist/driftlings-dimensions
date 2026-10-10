@@ -510,13 +510,17 @@ public partial class Decor : Node3D
 	public override void _Process(double delta)
 	{
 		using var probe = new Tools.AllocProbe("Decor");
-		var t = (float)Time.GetTicksMsec() / 1000f;
+		// (The crowns and the kits' moving parts hold still with reduced motion.)
+		var dt = Ui.Settings.Current.Access.ReduceMotion ? 0 : (float)delta;
+		var t = _t += dt;
 		foreach (var (c, s) in _crowns)
 		{
 			var ax = MathF.Sin(t * 0.9f + s) * 0.012f + MathF.Sin(t * 2.3f + s * 2) * 0.004f;
 			var az = MathF.Cos(t * 0.7f + s * 1.3f) * 0.01f;
 			c.Rotation = new Vector3(ax, 0, az);
 		}
-		_movers?.Step((float)delta);
+		_movers?.Step(dt);
 	}
+
+	float _t;
 }

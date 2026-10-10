@@ -3,6 +3,8 @@
 // lamps, which breathe a little, each Driftling on its own beat. Per vertex: COLOR the part's
 // colour (linear), UV (metalness, roughness), UV2 (glow, felt).
 shader_type spatial;
+// (The world's clock: it stands still with reduced motion.)
+global uniform float life_clock;
 #include "res://shaders/noise.gdshaderinc"
 
 /** How strongly the lamps flicker (0 with reduced motion). */
@@ -29,6 +31,6 @@ void fragment() {
 	RIM_TINT = 0.75;
 	float ndv = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	float rim = pow(fade_between(1.0, 0.0, ndv), 2.5);
-	float pulse = 1.0 + sin(TIME * 2.6 + wpos.x * 1.7 + wpos.z * 1.3) * 0.06 * flicker;
+	float pulse = 1.0 + sin(life_clock * 2.6 + wpos.x * 1.7 + wpos.z * 1.3) * 0.06 * flicker;
 	EMISSION = col * glow * pulse + mix(col, vec3(1.0, 0.93, 0.85), 0.35) * rim * 0.12 * felt;
 }

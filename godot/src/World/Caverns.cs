@@ -664,7 +664,8 @@ public partial class Caverns : Node3D
 	public override void _Process(double delta)
 	{
 		using var probe = new Tools.AllocProbe("Caverns");
-		_t += MathF.Min((float)delta, 0.1f);
+		// (The fire and its embers hold still with reduced motion.)
+		if (!Ui.Settings.Current.Access.ReduceMotion) _t += MathF.Min((float)delta, 0.1f);
 		var t = _t;
 		if (_fireLight != null) _fireLight.LightEnergy = (5 + MathF.Sin(t * 13) * 0.6f + MathF.Sin(t * 7.3f) * 0.8f) / MathF.PI;
 		if (_embers == null) return;

@@ -1,5 +1,6 @@
 using System;
 using Driftlings.Ui;
+using Driftlings.World;
 using Godot;
 
 namespace Driftlings.Gfx;
@@ -35,7 +36,7 @@ public static class Quality
 		_ => Tier.High,
 	};
 
-	static readonly StringName Wind = "wind";
+	public static readonly StringName Wind = "wind";
 
 	/** A capture or a script (`--shot`, `--bot`, `--quality`): its tier is fixed, never stepped down. */
 	public static bool Scripted => (Main.Args.ContainsKey("shot") || Main.Args.ContainsKey("bot") || Main.Args.ContainsKey("quality")) && !Main.Args.ContainsKey("auto-quality");
@@ -50,7 +51,17 @@ public static class Quality
 	/** Put the graphics settings into effect on a level in play. */
 	public static void Apply(Main main, Settings.GraphicsSet g)
 	{
-		var vp = main.GetViewport();
+		ApplyView(main.GetViewport(), g);
+		ApplyShell(main.Shell, g);
+		RenderingServer.GlobalShaderParameterSet(Wind, g.Wind);
+		// Grass: the setting's share of the world's own (the grass was scattered at the densest).
+		if (main.Decor.Grass?.Multimesh is { } grass)
+			grass.VisibleInstanceCount = (int)(grass.InstanceCount * Math.Clamp(g.Grass / 1.5f, 0, 1));
+	}
+
+	/** How the 3D is drawn into the window: the render scale (under the tier's pixel budget), anti-aliasing, the frame cap. */
+	public static void ApplyView(Viewport vp, Settings.GraphicsSet g)
+	{
 		var tier = TierOf(g.Preset);
 		var px = DisplayServer.WindowGetSize();
 		var mp = px.X * (float)px.Y / 1e6f;
@@ -68,26 +79,41 @@ public static class Quality
 		};
 		vp.Msaa3D = g.Antialias == "msaa" ? Viewport.Msaa.Msaa4X : Viewport.Msaa.Disabled;
 		vp.UseTaa = g.Antialias == "taa";
-		var shell = main.Shell;
+		Engine.MaxFps = g.FpsCap;
+	}
+
+	/** A world's shell (a level's, Create's): its shading, shadows, haze and look. */
+	public static void ApplyShell(WorldShell shell, Settings.GraphicsSet g)
+	{
 		shell.Env.Environment.SsaoEnabled = g.Ao;
-		shell.Sun.ShadowEnabled = g.Shadows != "off";
-		shell.Sun.DirectionalShadowMaxDistance = g.Shadows is "high" or "ultra" ? 140 : 80;
+		ApplyShadows(shell.Sun, g);
+		ApplyLook(shell.Post, g, shell.Theme.BloomK);
+		shell.SetHaze(g.Haze * GradeHaze);
+	}
+
+	/** A sun's shadows, as the settings have them. */
+	public static void ApplyShadows(DirectionalLight3D sun, Settings.GraphicsSet g)
+	{
+		sun.ShadowEnabled = g.Shadows != "off";
+		sun.DirectionalShadowMaxDistance = g.Shadows is "high" or "ultra" ? 140 : 80;
 		RenderingServer.DirectionalShadowAtlasSetSize(g.Shadows switch { "ultra" => 8192, "high" => 4096, "medium" => 2048, _ => 1024 }, true);
-		var post = shell.Post;
-		post.Tilt = g.Dof == "off" ? 0 : g.DofStrength * GradeTilt;
+	}
+
+	/**
+	 * The look, from the player's sliders over the fixed grade: tilt-shift (at most `maxTilt`: the
+	 * galaxy keeps its own gentle blur as the most), bloom (the world's share `bloomK`), vignette,
+	 * colour and brightness.
+	 */
+	public static void ApplyLook(PostChain post, Settings.GraphicsSet g, float bloomK = 1, float maxTilt = float.MaxValue)
+	{
+		post.Tilt = g.Dof == "off" ? 0 : MathF.Min(maxTilt, g.DofStrength * GradeTilt);
 		post.Bloom = g.Bloom > 0 && !Main.Args.ContainsKey("noglow");
-		post.BloomStrength = g.Bloom * shell.Theme.BloomK;
+		post.BloomStrength = g.Bloom * bloomK;
 		post.Vignette = g.Vignette * GradeVignette;
 		post.Vibrance = g.Saturation + GradeSaturation;
 		post.Contrast = g.Contrast * GradeContrast;
 		post.Warmth = g.Warmth;
 		post.Exposure = g.Exposure * GradeExposure;
-		shell.SetHaze(g.Haze * GradeHaze);
-		RenderingServer.GlobalShaderParameterSet(Wind, g.Wind);
-		// Grass: the setting's share of the world's own (the grass was scattered at the densest).
-		if (main.Decor.Grass?.Multimesh is { } grass)
-			grass.VisibleInstanceCount = (int)(grass.InstanceCount * Math.Clamp(g.Grass / 1.5f, 0, 1));
-		Engine.MaxFps = g.FpsCap;
 	}
 }
 

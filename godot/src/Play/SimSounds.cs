@@ -27,6 +27,9 @@ public sealed class SimSounds
 	/** How many came home in a quick run just now (for the HUD's cheer). */
 	public int Chain => _chain;
 
+	/** A new run (a restart, a rewind): the chain starts over. */
+	public void Reset() => (_chain, _lastExit) = (0, -1000);
+
 	public void Hear(List<SimEvent> events, PathSim sim, IPlaces at)
 	{
 		var s = Sound.Me;

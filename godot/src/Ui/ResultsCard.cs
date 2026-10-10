@@ -21,7 +21,7 @@ public partial class ResultsCard : Node
 		UiKit.Sign(24, 4);
 		foreach (var c in new[] { "sage", "sky", "gold", "cream" }) UiKit.Pill(c, 54, 18, 6);
 		foreach (var c in new[] { "sage", "sky", "lilac", "peach", "pink", "teal" }) UiKit.Sprite($"disc_{c}", 26f / 256f);
-		foreach (var i in new[] { "map", "restart", "play", "book" }) UiKit.Sprite($"icon_{i}", 30f / 256f);
+		foreach (var i in new[] { "map", "restart", "play", "book", "back" }) UiKit.Sprite($"icon_{i}", 30f / 256f);
 		UiKit.Sprite("rope", 7f / 31f);
 		UiKit.Sprite("eyelet", 16f / 92f);
 		GD.Load<Texture2D>("res://ui/star_on.png");
@@ -31,7 +31,8 @@ public partial class ResultsCard : Node
 	/** Each score line's felt (results' strips). */
 	static readonly string[] Dots = ["sage", "sky", "lilac", "peach", "pink", "teal"];
 
-	public static ResultsCard Show(Node parent, Score3 score, PathLevel level, int ticks)
+	/** `how`: a way to watch how (a loss in a level with lessons); `leave`: the way back's words, if not the galaxy. */
+	public static ResultsCard Show(Node parent, Score3 score, PathLevel level, int ticks, Action? how = null, string? leave = null)
 	{
 		var r = new ResultsCard { Name = "Results" };
 		parent.AddChild(r);
@@ -43,7 +44,6 @@ public partial class ResultsCard : Node
 		// The level's own solution played (`--solve`) doesn't count.
 		var counted = campaign && !Main.Args.ContainsKey("solve") && !Main.Args.ContainsKey("bot");
 		var best = counted && Progress.Record(key!, new Progress.Best(score.Passed ? score.Stars : 0, score.Total, score.Saved));
-		Audio.Sound.Me?.Stinger(score.Passed ? "win" : "lose");
 		var title = score.Passed ? (score.Saved == level.Driftlings ? Words.T("results.everyone") : Words.T("results.complete")) : Words.T("results.notQuite");
 		var c = Card.Open(r, title, 520);
 		var secs = (int)Math.Ceiling(ticks / (double)PathSim.TPS);
@@ -96,7 +96,8 @@ public partial class ResultsCard : Node
 		var note = !score.Passed ? Words.T("results.needed", ("n", level.SaveQuota)) : score.Stars < 3 ? Words.T("results.threeAt", ("score", Words.Num(level.Stars[1]))) : "";
 		if (note != "") c.Line(note, 15, UiKit.Ink2);
 		if (main != null) Play.Ranking.Fill(c, main, score, ticks);
-		c.Button(Words.T("results.galaxy"), "sage", "map", () => r.Levels?.Invoke());
+		c.Button(leave ?? Words.T("results.galaxy"), "sage", leave != null ? "back" : "map", () => r.Levels?.Invoke());
+		if (how != null) c.Button(Words.T("how.watch"), "cream", "book", how);
 		c.Button(Words.T("results.retry"), "sky", "restart", () => r.Again?.Invoke(), !(score.Passed && at >= 0 && at + 1 < order.Length));
 		if (score.Passed && campaign && at + 1 < order.Length && main != null)
 		{

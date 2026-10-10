@@ -129,6 +129,16 @@ public partial class Galaxy : Node3D
 	LoadingCard? _loading;
 	int _drawn;
 
+	public override void _ExitTree() => Settings.Changed -= Graphics;
+
+	/** The player's graphics settings, here: how it's drawn, the look (a gentle tilt-shift at most), the sun's shadows. */
+	void Graphics(Settings s)
+	{
+		Gfx.Quality.ApplyView(GetViewport(), s.Graphics);
+		Gfx.Quality.ApplyLook(_post, s.Graphics, 1, 0.4f);
+		_sun.ShadowEnabled = s.Graphics.Shadows != "off";
+	}
+
 	public override void _Ready()
 	{
 		// The loading card stays up over the first frames, while every shader compiles.
@@ -196,6 +206,8 @@ public partial class Galaxy : Node3D
 		_sun = new DirectionalLight3D { Position = new Vector3(-40, 60, 30), ShadowEnabled = true, DirectionalShadowMaxDistance = 260 };
 		AddChild(_sun);
 		_sun.LookAt(Vector3.Zero);
+		Graphics(Settings.Current);
+		Settings.Changed += Graphics;
 		foreach (var s in Motes.Stars(0.9f, 700)) AddChild(s);
 		DriftDay(0);
 	}
@@ -1140,6 +1152,8 @@ public partial class Galaxy : Node3D
 
 	// ─── A frame ───
 
+	static readonly StringName LifeClock = "life_clock";
+
 	public override void _Process(double delta)
 	{
 		var dt = MathF.Min((float)delta, 0.1f);
@@ -1150,7 +1164,7 @@ public partial class Galaxy : Node3D
 			_loading = null;
 		}
 		if (!still) _clock += dt;
-		RenderingServer.GlobalShaderParameterSet("life_clock", _clock);
+		RenderingServer.GlobalShaderParameterSet(LifeClock, _clock);
 		if (!_framed)
 		{
 			_framed = true;

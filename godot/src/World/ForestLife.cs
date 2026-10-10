@@ -280,7 +280,8 @@ public partial class ForestLife : Node3D
 	public override void _Process(double delta)
 	{
 		using var probe = new Tools.AllocProbe("ForestLife");
-		var dt = MathF.Min((float)delta, 0.1f);
+		// (Everything here holds still with reduced motion.)
+		var dt = Ui.Settings.Current.Access.ReduceMotion ? 0 : MathF.Min((float)delta, 0.1f);
 		_t += dt;
 		var t = _t;
 		foreach (var f in _frogs)

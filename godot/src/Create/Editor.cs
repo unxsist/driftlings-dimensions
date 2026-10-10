@@ -107,6 +107,7 @@ public partial class Editor : Node3D
 	public override void _Ready()
 	{
 		Audio.Sound.Me?.SetWorld("title");
+		Driftlings.Ui.Settings.Changed += Graphics;
 		// A touch screen: help says "tap" (a mouse moving says "click" again).
 		if (DisplayServer.IsTouchscreenAvailable()) Driftlings.Ui.Words.Touch = true;
 		Record = FirstIsland();
@@ -176,6 +177,7 @@ public partial class Editor : Node3D
 		var theme = WorldTheme.Of(world);
 		var size = Island.Current?.World.Size ?? new Vector3(56, 40, 56);
 		Shell = WorldShell.Build(_sky, theme, size, Tod(theme), SP.Obj(Spec, "weather"));
+		Graphics(Driftlings.Ui.Settings.Current);
 		KitLife.SetLook(theme);
 		Backdrop.Build(_sky, theme.Id, new Vector3(size.X / 2, 12, size.Z / 2), size, Shell.Haze, Shell.Day);
 	}
@@ -818,7 +820,19 @@ public partial class Editor : Node3D
 
 	public override void _EnterTree() => Thumbs.Arrived += ThumbArrived;
 
-	public override void _ExitTree() => Thumbs.Arrived -= ThumbArrived;
+	public override void _ExitTree()
+	{
+		Thumbs.Arrived -= ThumbArrived;
+		Driftlings.Ui.Settings.Changed -= Graphics;
+	}
+
+	/** The player's graphics settings, on the editor's world (its look, shadows, haze; how it's drawn). */
+	void Graphics(Driftlings.Ui.Settings s)
+	{
+		Gfx.Quality.ApplyView(GetViewport(), s.Graphics);
+		if (Shell != null) Gfx.Quality.ApplyShell(Shell, s.Graphics);
+		RenderingServer.GlobalShaderParameterSet(Gfx.Quality.Wind, s.Graphics.Wind);
+	}
 
 	public override void _Notification(int what)
 	{

@@ -48,7 +48,15 @@ scripts/port/ios.sh <team id> --install
 - Built ahead of time and trimmed: everything saved goes through generated JSON code, and the
   game's own assembly is kept whole (`TrimmerRootAssembly` in `godot/Driftlings.csproj`).
 
-## Not tried yet
-The script was written on Linux and hasn't run on a Mac: expect a first round of fixes (the
-Godot export flags, the `devicectl` device lookup). Reports of what it prints are exactly what's
-needed.
+## First run on a Mac (Xcode 27, an iPad Air M4)
+It works. What it took:
+- No admin rights needed: Godot can live in `~/Applications` (`GODOT=~/Applications/Godot_mono.app/Contents/MacOS/Godot`),
+  the .NET SDK in `~/.dotnet` (Microsoft's `dotnet-install.sh`; put it on `PATH`), and
+  `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` stands in for `sudo xcode-select`.
+- The ahead-of-time compiler warns about GodotSharp's own reflection; those warnings don't fail
+  the build (`IlcTreatWarningsAsErrors` in `godot/Driftlings.csproj`), and ReadyToRun is off for iOS.
+- Godot still makes an `.ipa` when the C# fails to build: the script checks the game's framework
+  is in it, and keeps Godot's output in `build/ios/export.log`.
+- A free team's profile only lists devices Xcode has seen: the first install on a new iPad fails
+  ("This provisioning profile cannot be installed on this device"), and the script then builds
+  for that iPad, which registers it, and installs that build.

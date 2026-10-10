@@ -92,6 +92,9 @@ public partial class SettingsBoard : CanvasLayer
 
 	// ─── Reading and writing a setting by its path ("graphics.renderScale") ───
 
+	// Safe when trimmed: the settings live in this assembly, which the build keeps whole
+	// (TrimmerRootAssembly in Driftlings.csproj).
+	[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "The Driftlings assembly is a trimmer root.")]
 	static (object owner, PropertyInfo prop) Find(string path)
 	{
 		object o = Settings.Current;

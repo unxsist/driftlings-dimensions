@@ -49,18 +49,32 @@ trap 'cp build/ios/export_presets.cfg.keep godot/export_presets.cfg' EXIT
 sed -i '' "s/application\/app_store_team_id=\"[^\"]*\"/application\/app_store_team_id=\"$TEAM\"/" godot/export_presets.cfg
 # (Not headless: the shader baker needs the Mac's GPU to bake Metal shaders ahead, so the iPad
 # doesn't compile them while playing. A Godot window opens for a moment.)
-"$GODOT" --path godot --export-debug "iOS" ../build/ios/Driftlings.ipa 2>&1 | grep -Ei "error|baking_shaders.*(Started|DONE)|savepack.*DONE|ipa" | tail -20 || true
+rm -f build/ios/Driftlings.ipa
+"$GODOT" --path godot --export-debug "iOS" ../build/ios/Driftlings.ipa > build/ios/export.log 2>&1 || true
+grep -Ei "error|baking_shaders.*(Started|DONE)|savepack.*DONE|ipa" build/ios/export.log | tail -20 || true
 [ -f build/ios/Driftlings.ipa ] || { echo "No .ipa came out: open build/ios/Driftlings.xcodeproj in Xcode to see why (often signing: Signing & Capabilities › Team)." >&2; exit 1; }
+# Godot still makes an .ipa when the C# fails to build, one that can't start: check it's in.
+unzip -l build/ios/Driftlings.ipa | grep "Frameworks/Driftlings" >/dev/null || { echo "The .ipa has no game code: the .NET build failed (build/ios/export.log; try dotnet publish godot/Driftlings.csproj -c ExportDebug -r ios-arm64 -p:GodotTargetPlatform=ios)." >&2; exit 1; }
 ls -la build/ios/Driftlings.ipa
 
 if [ "$INSTALL" = 1 ]; then
   echo "== Onto the iPad"
   if [ -z "$DEVICE" ]; then
     xcrun devicectl list devices
-    DEVICE="$(xcrun devicectl list devices 2>/dev/null | awk '/iPad/ && /available|connected/ {print $NF; exit}')"
-    [ -n "$DEVICE" ] || DEVICE="$(xcrun devicectl list devices 2>/dev/null | awk '/iPad/ {print $3; exit}')"
+    # The identifier by its shape (8-4-… hex): the table's columns shift (an empty hostname, a
+    # "Reality" column in newer Xcodes).
+    id() { awk -v want="$1" '/iPad/ && $0 ~ want { for (i = 1; i <= NF; i++) if ($i ~ /^[0-9A-Fa-f]{8}-[0-9A-Fa-f-]+$/) { print $i; exit } }'; }
+    DEVICE="$(xcrun devicectl list devices 2>/dev/null | id 'available|connected')"
+    [ -n "$DEVICE" ] || DEVICE="$(xcrun devicectl list devices 2>/dev/null | id '')"
   fi
   [ -n "$DEVICE" ] || { echo "No iPad found: connect it, unlock it, trust this Mac, and turn on Developer Mode (Settings › Privacy & Security)." >&2; exit 1; }
-  xcrun devicectl device install app --device "$DEVICE" build/ios/Driftlings.ipa
+  if ! xcrun devicectl device install app --device "$DEVICE" build/ios/Driftlings.ipa; then
+    # An iPad new to the team isn't in its profile yet (Godot archives for any device): building
+    # for this one registers it and renews the profile, and the next export carries it too.
+    echo "== Registering the iPad with team $TEAM"
+    (cd build/ios && xcodebuild -project Driftlings.xcodeproj -scheme Driftlings -configuration Debug \
+      -destination "id=$DEVICE" -allowProvisioningUpdates -derivedDataPath dd build -quiet)
+    xcrun devicectl device install app --device "$DEVICE" build/ios/dd/Build/Products/Debug-iphoneos/Driftlings.app
+  fi
   echo "Installed. The first time: on the iPad, Settings › General › VPN & Device Management › trust your developer certificate."
 fi

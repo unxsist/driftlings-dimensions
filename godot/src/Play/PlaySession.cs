@@ -100,6 +100,7 @@ public partial class PlaySession : Node
 		s._speed = Settings.Current.Gameplay.FastStart ? 2 : 1;
 		if (Main.Args.TryGetValue("speed", out var sp)) s._speed = int.Parse(sp);
 		s._hud = Hud.Build(main, s._state, hint);
+		if (Clean) s._hud.Visible = false;
 		s._hud.LetOut += s.LetOut;
 		s._hud.Pause += s.TogglePause;
 		s._hud.Faster += s.CycleSpeed;
@@ -568,6 +569,8 @@ public partial class PlaySession : Node
 	/** How the paths are hinted: Settings › Gameplay › Path hints (`--hints full|subtle|off` for captures). */
 	public static PathHintMode HintMode => ModeOf(Main.Args.GetValueOrDefault("hints") ?? Settings.Current.Gameplay.PathHints);
 	static readonly int RewindAt = float.TryParse(Main.Args.GetValueOrDefault("rewind-at"), System.Globalization.CultureInfo.InvariantCulture, out var r) ? (int)(r * PathSim.TPS) : 0;
+	/** Captures: `--clean` leaves the HUD out (stills for the website). */
+	public static readonly bool Clean = Main.Args.ContainsKey("clean");
 	/** Captures: `--preview <node>` traces a junction's ways as if pointed at. */
 	static readonly int PreviewArg = int.TryParse(Main.Args.GetValueOrDefault("preview"), out var n) ? n : -1;
 	static PathHintMode ModeOf(string s) => s switch { "full" => PathHintMode.Full, "off" => PathHintMode.Off, _ => PathHintMode.Subtle };
@@ -787,7 +790,7 @@ public partial class PlaySession : Node
 		for (var k = 0; k < _shelf.Count; k++) _state.Skills[k] = (_state.Skills[k].skill, Sim.Left(_shelf[k]));
 		FrameHud(dt);
 		_hud.Refresh(_state, _now);
-		_tags?.Frame(_waiting && !Demo && Coach == null && _card == null && !_settingsOpen && !_howOpen && Settings.Current.Gameplay.Hints);
+		_tags?.Frame(!Clean && _waiting && !Demo && Coach == null && _card == null && !_settingsOpen && !_howOpen && Settings.Current.Gameplay.Hints);
 		Coach?.Frame(_now, dt);
 
 		// The title island starts again once nearly everyone's home (or it's over), a new run each time.

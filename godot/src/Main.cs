@@ -18,6 +18,7 @@ namespace Driftlings;
  *   --shot <png>        capture: save a frame and quit (--frames N, --at <seconds of play>,
  *                       --follow <i> keeps the camera on Driftling i)
  *   --hints <full|subtle|off>   the path hints; --preview <node> traces a junction's ways
+ *   --clean             no HUD (stills for the website)
  *   --rewind-at <seconds>       rewind once, then (with --solve: the solution stops there)
  *   --galaxy            start at the galaxy (--world <id> flies to a world)
  *   --hub               start at the community hub; --ugc <code> plays a community island (Hub/HubPage.cs)

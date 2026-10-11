@@ -40,6 +40,9 @@ public partial class DemoIsland : Node3D
 	public World.Planks Planks = null!;
 	public Dirt Dirt = null!;
 	public DriftlingView Driftlings = null!;
+	/** Where its drawn island is solid (the Driftlings' feet), and the drawn lines of its links that leave the ground. */
+	public GroundProbe Probe = null!;
+	public AirPaths? Air;
 	public Camera3D Camera = null!;
 	/** The demo's solution, as inputs by tick, and the tick its run ends. */
 	public List<Input> Inputs = [];
@@ -104,12 +107,15 @@ public partial class DemoIsland : Node3D
 		// Settings › Gameplay › Show defaults has it.
 		Junctions.Cues = Ui.Settings.Current.Gameplay.ShowDefaults;
 		var low = Gfx.Quality.Starting() == Gfx.Tier.Low;
-		Links = LinkProps.Build(this, Level, w.HeightAt, low);
+		Probe = new GroundProbe(w);
+		if (AirPaths.Enabled) Air = new AirPaths(Level, Probe);
+		Links = LinkProps.Build(this, Level, w.HeightAt, low, Air);
 		AddChild(Planks = new World.Planks());
 		AddChild(Dirt = new Dirt());
 		Driftlings = DriftlingView.Create(this, Level.Driftlings, spec.World, 0, Level.Skills.Has(Skill.Prism));
 		if (Stage.Homes.Count > 0) Driftlings.ExitHub = Stage.Homes[0].tree.Hub;
-		Mech = Mechanics.Build(this, Dirt, w.HeightAt, Level, i => Driftlings.PositionOf(i) ?? Vector3.Zero);
+		Driftlings.Footing.Probe = Probe;
+		Mech = Mechanics.Build(this, Dirt, w.HeightAt, Level, i => Driftlings.PositionOf(i) ?? Vector3.Zero, Air);
 
 		// What the camera frames: the level's own focus (else the island's middle), at the paths'
 		// height there, and every path point that isn't a drop into the sky.

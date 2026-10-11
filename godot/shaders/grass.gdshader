@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode cull_disabled, world_vertex_coords;
 
 #include "res://shaders/noise.gdshaderinc"
+#include "res://shaders/cutaway.gdshaderinc"
 
 global uniform vec3 blade_root_a;
 global uniform vec3 blade_root_b;
@@ -52,6 +53,11 @@ void vertex() {
 		vec4 c = holes[i];
 		alive *= fade_between(0.0, 0.3, length(root - c.xyz) - c.w);
 	}
+	// The cutaway window, per blade: blades in it drop out at random in proportion to how open the
+	// window is there (the terrain's stipple, blade by blade). No discard, so the grass keeps early
+	// depth rejection.
+	float open = cutaway_mask(root + vec3(0.0, 0.15, 0.0), CAMERA_POSITION_WORLD);
+	if (open > 0.0 && fract(sin(dot(root.xz, vec2(41.37, 289.13))) * 23421.631) < open) alive = 0.0;
 	float bend_amt = shape.z + gust * 0.5 * wind;
 	vec3 wind_dir = vec3(0.8, 0.0, 0.6);
 	float yaw = fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;

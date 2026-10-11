@@ -178,6 +178,7 @@ public partial class Main : Node3D
 			var fy = World.HeightAt(focus.X, focus.Y);
 			Rig.SetOverview(new Vector3(focus.X, float.IsNaN(fy) ? 14 : fy, focus.Y));
 			Rig.Step(0);
+			Cutaway.Attach(this, Rig, Terrain);
 			// (The island and its root kept clear of the mist: its middle and reach, from the root's tip up.)
 			var floor = World.RootBottom + 1;
 			mist.SetIsland(new Vector3(World.Size.X / 2, (12 + floor) / 2, World.Size.Z / 2), MathF.Max(reach * 0.72f, (12 - floor) / 2 + 8));

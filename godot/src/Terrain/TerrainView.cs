@@ -7,23 +7,33 @@ namespace Driftlings.Terrain;
 
 /**
  * The island as drawn (apps/game/src/v2/terrain/terrain.ts): the mesher's chunks merged into a
- * few batches by area, in the terrain shader, with the level's path map and root.
+ * few batches by area, in the terrain shader, with the level's path map and root. Batches the
+ * cutaway window can reach draw with its twin that opens it (CutAround); every other one solid.
  */
 public partial class TerrainView : Node3D
 {
 	/** World units a batch spans along x and z. */
 	const float BatchSize = 16;
 	public ShaderMaterial Material { get; private set; } = null!;
+	/** The same surface with the cutaway window in it (shaders/terrain_cut.gdshader). */
+	ShaderMaterial _cut = null!;
 	readonly List<MeshInstance3D> _batches = [];
+	/** Each batch's bounds, and those drawing with the window this frame. */
+	readonly Dictionary<MeshInstance3D, Aabb> _boxes = [];
+	readonly HashSet<MeshInstance3D> _cutting = [];
 
 	public static TerrainView Build(Node parent, LevelWorld w)
 	{
 		var t = new TerrainView { Name = "Terrain" };
 		parent.AddChild(t);
 		t.Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/terrain.gdshader") };
-		t.Material.SetShaderParameter("root_top", w.RootRim);
-		t.Material.SetShaderParameter("root_depth", MathF.Max(4, w.RootRim - w.RootBottom));
-		t.Material.SetShaderParameter("root_band", w.RootBand);
+		t._cut = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/terrain_cut.gdshader") };
+		foreach (var m in new[] { t.Material, t._cut })
+		{
+			m.SetShaderParameter("root_top", w.RootRim);
+			m.SetShaderParameter("root_depth", MathF.Max(4, w.RootRim - w.RootBottom));
+			m.SetShaderParameter("root_band", w.RootBand);
+		}
 		t.SetPathMap(w);
 		t.Rebuild(w.Chunks, (w.Field.Cx, w.Field.Cy, w.Field.Cz));
 		return t;
@@ -38,8 +48,12 @@ public partial class TerrainView : Node3D
 			px[k] = float.IsFinite(d) ? (byte)Math.Min(255, MathF.Round(d / 3 * 255)) : (byte)255;
 		}
 		var img = Image.CreateFromData(w.Nx, w.Nz, false, Image.Format.R8, px);
-		Material.SetShaderParameter("path_map", ImageTexture.CreateFromImage(img));
-		Material.SetShaderParameter("path_scale", new Vector2(1f / (w.Nx * LevelWorld.G), 1f / (w.Nz * LevelWorld.G)));
+		var tex = ImageTexture.CreateFromImage(img);
+		foreach (var m in new[] { Material, _cut })
+		{
+			m.SetShaderParameter("path_map", tex);
+			m.SetShaderParameter("path_scale", new Vector2(1f / (w.Nx * LevelWorld.G), 1f / (w.Nz * LevelWorld.G)));
+		}
 	}
 
 	/** Every chunk's current mesh, and the batch each draws in. */
@@ -61,6 +75,8 @@ public partial class TerrainView : Node3D
 		_dims = dims;
 		foreach (var b in _batches) b.QueueFree();
 		_batches.Clear();
+		_boxes.Clear();
+		_cutting.Clear();
 		_byBatch.Clear();
 		_chunks.Clear();
 		foreach (var c in chunks) _chunks[c.Index] = c;
@@ -87,6 +103,8 @@ public partial class TerrainView : Node3D
 		if (_byBatch.Remove(key, out var old))
 		{
 			_batches.Remove(old);
+			_boxes.Remove(old);
+			_cutting.Remove(old);
 			old.QueueFree();
 		}
 		var list = new List<ChunkMesh>();
@@ -135,6 +153,45 @@ public partial class TerrainView : Node3D
 		var mi = new MeshInstance3D { Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
 		AddChild(mi);
 		_batches.Add(mi);
+		_boxes[mi] = mesh.GetAabb();
 		_byBatch[key] = mi;
 	}
+
+	/** The warm-up: every batch with the window's twin (so it's compiled before play), then as the window has it. */
+	public bool Warming;
+
+	/**
+	 * Each frame, before drawing (Gfx/Cutaway.cs): the batches the cutaway window can reach (the
+	 * tube of `radius` from the camera toward the focus, above the focus) draw with its twin, every
+	 * other batch solid. Same picture: a shader that can discard skips early depth, so the island
+	 * under the grass isn't all shaded twice.
+	 */
+	public void CutAround(Vector3 camera, Vector3 focus, float radius, bool on)
+	{
+		foreach (var mi in _batches)
+		{
+			var box = _boxes[mi];
+			var cut = Warming || (on && box.End.Y > focus.Y + 0.1f && TubeReaches(box, camera, focus, radius + 0.25f));
+			if (cut == _cutting.Contains(mi)) continue;
+			mi.MaterialOverride = cut ? _cut : null;
+			if (cut) _cutting.Add(mi);
+			else _cutting.Remove(mi);
+		}
+	}
+
+	/** Whether the segment from `a` toward `b` (its first 93%) comes within `r` of a box. */
+	static bool TubeReaches(Aabb box, Vector3 a, Vector3 b, float r)
+	{
+		// The distance from a point on the segment to the box is convex along it: a ternary search.
+		float lo = 0, hi = 0.93f;
+		for (var k = 0; k < 24; k++)
+		{
+			float m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+			if (Distance(box, a.Lerp(b, m1)) <= Distance(box, a.Lerp(b, m2))) hi = m2;
+			else lo = m1;
+		}
+		return Distance(box, a.Lerp(b, (lo + hi) / 2)) < r;
+	}
+
+	static float Distance(Aabb box, Vector3 p) => (p.Clamp(box.Position, box.End) - p).Length();
 }

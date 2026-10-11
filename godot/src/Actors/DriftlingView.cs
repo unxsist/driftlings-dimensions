@@ -32,6 +32,8 @@ public struct ActorPose
 	public bool Prism;
 	/** The sim's tick (the waiting crowd's idles turn on it). */
 	public int Tick;
+	/** How it meets the world (Footing.Of): its feet are fitted to the ground drawn under it. */
+	public Ground Ground;
 }
 
 /**
@@ -40,8 +42,9 @@ public struct ActorPose
  * the stride so the feet stay planted, the tools of the work in hand (shovel, pickaxe, umbrella),
  * the kit that says what each can do (an umbrella furled on the back, a rope coil, a stack of
  * planks, a sparking fuse, a signpost held up), the newer skills' gear (Gear: a kite, a prism, a
- * raft) and the rune warp's sink-and-rise, each world's outfit (Wardrobe), and the whisk-up into
- * the home's door.
+ * raft, the bomb, the wisp's jar) and the rune warp's sink-and-rise, each world's outfit
+ * (Wardrobe), and the whisk-up into the home's door. Feet go on the ground as drawn (Footing), with
+ * a soft pool of shade under each one (ContactShadows).
  */
 public partial class DriftlingView : Node3D
 {
@@ -62,9 +65,10 @@ public partial class DriftlingView : Node3D
 		public float LandUntil;
 		public float LandAt = -9;
 		public float Fear;
+		/** Falling where the ground fell away under it (a digger breaking into the cave below). */
+		public bool Dropping;
 		public Node3D Shovel = null!, Pickaxe = null!, Umbrella = null!;
 		public Node3D UmbrellaBack = null!, Rope = null!, Sign = null!, Lantern = null!;
-		public MeshInstance3D Spark = null!;
 		public MeshInstance3D[] Planks = [];
 		public MeshInstance3D Bubble = null!;
 		public GearSet Gear = null!;
@@ -74,6 +78,12 @@ public partial class DriftlingView : Node3D
 
 	/** The newer skills' gear, hung on each actor. */
 	Gear _gear = null!;
+	/** Feet on the ground as drawn (set its Probe for the island; without one they go where they're put). */
+	public readonly Footing Footing = new();
+	/** The soft shade under each one (null: `--shadows 0`). */
+	ContactShadows? _shadows;
+	/** Captures: `--footing 0` puts them where the sim's lines are, to compare. */
+	static readonly bool Fits = Main.Args.GetValueOrDefault("footing") != "0";
 	/** The world's outfit (null: the Meadow's go without). */
 	Wardrobe? _wardrobe;
 	string? _world;
@@ -132,6 +142,7 @@ public partial class DriftlingView : Node3D
 		v.AddChild(v._ring);
 		v._bubbleMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx/bubble.gdshader") };
 		v.LoadTools();
+		if (ContactShadows.Enabled) v.AddChild(v._shadows = new ContactShadows(Math.Max(1, count)));
 		parent.AddChild(v);
 		if (count > 0) v.ActorAt(count - 1);
 		return v;
@@ -311,11 +322,6 @@ public partial class DriftlingView : Node3D
 		a.Sign.AddChild(Part(new BoxMesh { Size = new Vector3(0.26f, 0.1f, 0.02f) }, ClothOf("#f3e6cf"), new Vector3(0.06f, 0.42f, 0)));
 		a.Sign.AddChild(Part(new CylinderMesh { TopRadius = 0, BottomRadius = 0.07f, Height = 0.08f, RadialSegments = 3 }, ClothOf("#b58be0"), new Vector3(0.22f, 0.42f, 0), new Vector3(0, 0, -MathF.PI / 2)));
 		hand.AddChild(a.Sign);
-		// Bomber: a sparking fuse on the head.
-		a.Spark = Part(new SphereMesh { Radius = 0.05f, Height = 0.1f, RadialSegments = 10, Rings = 8 }, SparkMat, new Vector3(0, 1.06f, 0));
-		a.Spark.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-		a.Spark.Visible = false;
-		a.Root.AddChild(a.Spark);
 		// Lantern bearer: the kit's paper lantern on a crooked stick, over the shoulder.
 		a.Lantern = Copy(_lantern, a.Root);
 		a.Lantern.Scale = Vector3.One * 1.25f;
@@ -329,7 +335,6 @@ public partial class DriftlingView : Node3D
 	// (Not static: Godot resources held past the engine's shutdown crash the exported build.)
 	readonly BoxMesh PlankMesh = new() { Size = new Vector3(0.34f, 0.035f, 0.12f) };
 	readonly SphereMesh BubbleMesh = new() { Radius = 0.62f, Height = 1.24f, RadialSegments = 24, Rings = 16 };
-	readonly StandardMaterial3D SparkMat = new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color("#ffd27a") };
 
 	void Play(Actor a, string name, float fade)
 	{
@@ -357,7 +362,7 @@ public partial class DriftlingView : Node3D
 		Play(a, "land", 0.08f);
 	}
 
-	/** Hide everyone (a restart). */
+	/** Hide everyone (a restart, a rewind): their footing starts afresh, and the island's dug shafts go with it. */
 	public void Reset()
 	{
 		foreach (var a in _actors)
@@ -369,7 +374,10 @@ public partial class DriftlingView : Node3D
 			a.Scale = 1;
 			a.LandUntil = 0;
 			a.LandAt = -9;
+			a.Dropping = false;
 		}
+		Footing.Reset();
+		Footing.Probe?.Reset();
 	}
 
 	/** A Driftling with all its gear out, the bubble and the hover ring, for the warm-up (the same materials as in play). */
@@ -385,6 +393,15 @@ public partial class DriftlingView : Node3D
 		var ring = (Node3D)_ring.Duplicate();
 		ring.Visible = true;
 		yield return ring;
+		// A pool of shade (the crowd's draws nothing until the first one is out).
+		if (_shadows != null)
+		{
+			var pool = new ContactShadows(1);
+			pool.Begin();
+			pool.Put(0, 0, 0, 0, 1);
+			pool.End();
+			yield return pool;
+		}
 	}
 
 	public Vector3? PositionOf(int i) => i >= 0 && i < _actors.Count && _actors[i].Shown ? _actors[i].Root.Position : null;
@@ -392,6 +409,8 @@ public partial class DriftlingView : Node3D
 	public void Update(IReadOnlyList<ActorPose> poses, float now, float dt, float speedMul)
 	{
 		_wardrobe?.Update(_world, _lamps, now, Still);
+		_gear.Frame(now, Still);
+		_shadows?.Begin();
 		for (var i = 0; i < poses.Count; i++)
 		{
 			var p = poses[i];
@@ -402,6 +421,7 @@ public partial class DriftlingView : Node3D
 				a.Bubble.Visible = false;
 				a.Shown = false;
 				a.Gear.Reach.Active = false;
+				Footing.Lift(i);
 				continue;
 			}
 			if (!a.Shown) a.Yaw = p.Heading;
@@ -410,6 +430,17 @@ public partial class DriftlingView : Node3D
 			var d = p.Heading - a.Yaw;
 			d = MathF.Atan2(MathF.Sin(d), MathF.Cos(d));
 			a.Yaw += d * (1 - MathF.Exp(-dt * 10));
+			// Feet on the ground drawn under it, body out of the rock (Footing).
+			var pos = p.Pos;
+			var ground = Fits ? p.Ground : Ground.Air;
+			Footing.Fit(i, ref pos, a.Yaw, ground, dt, Still, out var pitch, out var duck);
+			var feet = pos;
+			if (Tools.FootAudit.On && Footing.Probe is { } audited && p.State is not (LState.Arrive or LState.Exiting or LState.Warp)) Tools.FootAudit.Sample(audited, p.State, p.Ground, feet);
+			// Where the ground fell away under it (a digger breaking through into the cave below): it
+			// falls, shovel away, and lands with a squash.
+			var dropping = Footing.Dropping(i);
+			if (a.Dropping && !dropping) a.LandAt = now;
+			a.Dropping = dropping;
 			var floater = (p.Flags & PathSim.FLAG_FLOATER) != 0;
 			var clip = p.State switch
 			{
@@ -428,6 +459,9 @@ public partial class DriftlingView : Node3D
 				LState.Paddle => "dig",
 				_ => "walk",
 			};
+			// Over the ground to the foot of the face (and on from its top): walking, not climbing.
+			if (p.State == LState.Climb && Fits && Footing.OnFoot(pos)) clip = "walk";
+			if (a.Dropping) clip = "fall";
 			if (clip == "walk" && now < a.LandUntil) clip = "land";
 			if (clip == "walk" && now < a.PickedUntil) clip = "wave";
 			Play(a, clip, clip == "fall" ? 0.12f : 0.25f);
@@ -435,8 +469,9 @@ public partial class DriftlingView : Node3D
 			if (clip == "wave" && p.State == LState.Guide && !a.Player.IsPlaying()) a.Player.Play("wave");
 			a.Player.SpeedScale = clip == "walk" ? p.Speed * 60 / Q / Stride * 0.5f * speedMul : speedMul;
 
-			var pos = p.Pos;
 			var basis = new Basis(Vector3.Up, a.Yaw);
+			// A little lean toward the slope's own upright.
+			if (pitch != 0) basis *= new Basis(Vector3.Right, -pitch);
 			// Under an umbrella or a kite: a gentle swing on the way.
 			if (!Still && clip == "float" && p.State != LState.Wash)
 			{
@@ -453,32 +488,31 @@ public partial class DriftlingView : Node3D
 				pos.Y += MathF.Sin(now * 2.4f + i * 1.3f) * (p.State == LState.Wash ? 0.05f : 0.025f);
 				if (p.State == LState.Wash) basis *= new Basis(Vector3.Back, MathF.Sin(now * 1.9f + i) * 0.18f);
 			}
-			// Off a fall: a quick squash on landing, and back.
-			var squash = 1f;
+			// Off a fall: a quick squash on landing, and back (ducking under rock: squashed already).
+			var squash = duck;
 			var since = now - a.LandAt;
 			if (!Still && since >= 0 && since < 0.4f)
 			{
 				var k = since / 0.4f;
-				squash = 1 - 0.2f * MathF.Cos(k * MathF.PI * 1.5f) * (1 - k) * (1 - k);
+				squash *= 1 - 0.2f * MathF.Cos(k * MathF.PI * 1.5f) * (1 - k) * (1 - k);
 			}
 
 			// The tools of the work in hand, and the kit that says what it can do.
-			a.Shovel.Visible = p.State == LState.Dig;
+			var wisp = (p.Flags & PathSim.FLAG_WISP) != 0;
+			a.Shovel.Visible = p.State == LState.Dig && !a.Dropping;
 			a.Pickaxe.Visible = p.State == LState.Bash;
-			a.Umbrella.Visible = clip == "float" && p.State is not (LState.Soar or LState.Wash);
+			// (A wisp-carrier rising up a lift holds up its jar instead: the wisp lifts it.)
+			a.Umbrella.Visible = clip == "float" && p.State is not (LState.Soar or LState.Wash) && !(wisp && p.State == LState.Lift && !floater);
 			a.UmbrellaBack.Visible = floater && !a.Umbrella.Visible;
 			a.Rope.Visible = (p.Flags & PathSim.FLAG_CLIMBER) != 0;
 			a.Lantern.Visible = (p.Flags & PathSim.FLAG_LANTERN) != 0;
 			var planksLeft = p.State == LState.Build ? p.Planks : 0;
 			for (var k = 0; k < a.Planks.Length; k++) a.Planks[k].Visible = k < planksLeft;
 			a.Sign.Visible = p.State == LState.Guide;
-			a.Spark.Visible = p.Fuse >= 0;
-			if (p.Fuse >= 0)
-			{
-				// The spark flickers faster as the fuse burns down.
-				var rate = 10 + (1 - p.Fuse / 300f) * 30;
-				a.Spark.Scale = Vector3.One * (0.8f + 0.5f * MathF.Abs(MathF.Sin(now * rate)) + (p.Fuse < 60 ? 0.5f : 0));
-			}
+			// The bomb and the wisp's jar: in hand, unless it's busy with something else.
+			var handFree = !a.Shovel.Visible && !a.Pickaxe.Visible && !a.Umbrella.Visible && !a.Sign.Visible
+				&& p.State is not (LState.Build or LState.Climb or LState.Soar or LState.Paddle or LState.Exiting);
+			_gear.Carry(a.Gear, p, handFree, now, i, Still);
 			// Arriving: a soap bubble round it until it touches down.
 			a.Bubble.Visible = p.Bubble;
 			if (p.Bubble)
@@ -519,7 +553,15 @@ public partial class DriftlingView : Node3D
 			// Squashed: shorter and a little wider, its volume kept.
 			var wide = size / MathF.Sqrt(squash);
 			a.Root.Transform = new Transform3D(basis * Basis.FromScale(new Vector3(wide, size * squash, wide)), pos);
+			// A pool of shade under it: at its feet on the ground, or on the ground below it in the
+			// air (in the water, the rings round it instead: Play/Wading.cs).
+			if (_shadows != null && p.State is not (LState.Exiting or LState.Wash or LState.Paddle) && a.Scale > 0.3f)
+			{
+				var below = ground is not (Ground.Air or Ground.Shaft) ? feet.Y : Footing.Probe?.Floor(feet.X, feet.Y, feet.Z, 0.1f, 7);
+				if (below is { } b) _shadows.Put(feet.X, b, feet.Z, feet.Y - b, size);
+			}
 		}
+		_shadows?.End();
 		for (var i = poses.Count; i < _actors.Count; i++)
 		{
 			_actors[i].Root.Visible = false;

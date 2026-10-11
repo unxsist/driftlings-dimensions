@@ -72,6 +72,13 @@ public partial class Decor : Node3D
 			foreach (var c in life.Clearings) d.Avoid.Add((c.x, c.z, c.r));
 		}
 		d.Avoid.AddRange(hand);
+		// Signposts at the junctions, lantern posts at the ends: the scatter and the homesteads keep clear.
+		if (Signposts.Build(d, w, theme, Gfx.Quality.Starting() != Gfx.Tier.Low) != null)
+			foreach (var (x, _, z) in w.Scenery.Lanterns)
+			{
+				d.Avoid.Add(((float)x, (float)z, 0.7f));
+				d.Placed.Add(("lantern_post", (float)x, (float)z, 0.5f));
+			}
 		d.Scatter(w, theme, homes, portals);
 		if (d.Gardens != null) d.Placed.AddRange(d.Gardens.Standing);
 		if (life != null) ForestLife.Build(d, w, life);

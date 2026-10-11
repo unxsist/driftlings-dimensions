@@ -30,28 +30,33 @@ public partial class Winds : Node3D
 	int _perDraft;
 
 	/** The level's winds, or null if it has none. */
-	public static Winds? Build(Node parent, PathLevel level, Func<float, float, float> ground)
+	public static Winds? Build(Node parent, PathLevel level, Func<float, float, float> ground, AirPaths? air = null)
 	{
 		var any = false;
 		foreach (var E in level.Edges) any |= E.Kind is EdgeKind.Updraft or EdgeKind.Gust;
 		if (!any) return null;
 		var w = new Winds { Name = "Winds" };
 		parent.AddChild(w);
-		w.Updrafts(level, ground);
+		w.Updrafts(level, ground, air);
 		w.Gusts(level);
 		return w;
 	}
 
-	void Updrafts(PathLevel level, Func<float, float, float> ground)
+	void Updrafts(PathLevel level, Func<float, float, float> ground, AirPaths? air)
 	{
 		var ribbons = new List<(ArrayMesh, float)>();
 		for (var e = 0; e < level.Edges.Length; e++)
 		{
 			var E = level.Edges[e];
 			if (E.Kind != EdgeKind.Updraft) continue;
-			// Along the line the riders are drawn on.
+			// Along the line the riders are drawn on (AirPaths: up the column, then over).
 			var all = new List<Vector3>();
-			foreach (var q in E.Pts) all.Add(V(q));
+			if (air?.Line(e) is { } line)
+				for (var k = 0; k < line.Length; k++)
+				{
+					if (k % 3 == 0 || k == line.Length - 1) all.Add(line[k]);
+				}
+			else foreach (var q in E.Pts) all.Add(V(q));
 			var a = all[0];
 			// The vent sits where the wind leaves the path (a step out from the node, which may hold
 			// a lift's pedestal too), and the wind rises from there.

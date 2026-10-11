@@ -227,6 +227,7 @@ public sealed class DemoRun
 		{
 			_brushes.Add((p + new Vector3(0, 0.74f, 0), 0.78f, false));
 			isl.Decor.Grass?.AddHole(p, 1);
+			isl.Probe.AddHole(p, 0.78f);
 		}
 	}
 
@@ -256,7 +257,7 @@ public sealed class DemoRun
 		var lv = _sim.Level;
 		var E = lv.Edges[L.Edge[i]];
 		var st = (LState)L.State[i];
-		var p = V(PathSim.EdgePoint(E, L.S[i]));
+		var p = Island.Air?.Of(_sim, i) ?? V(PathSim.EdgePoint(E, L.S[i]));
 		var ahead = PathSim.EdgePoint(E, Math.Clamp(L.S[i] + L.Dir[i] * 200, 0, E.Length));
 		var behind = PathSim.EdgePoint(E, Math.Clamp(L.S[i] - L.Dir[i] * 200, 0, E.Length));
 		float dx = ahead.X - behind.X, dz = ahead.Z - behind.Z;
@@ -387,6 +388,7 @@ public sealed class DemoRun
 				Bubble = st == LState.Arrive,
 				Prism = L.Kit[i] == (byte)Kit.Prism,
 				Tick = _sim.Tick,
+				Ground = Footing.Of(st, _sim.Level.Edges[L.Edge[i]].Kind),
 			});
 		}
 		var moving = Still ? 0 : dt;

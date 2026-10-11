@@ -183,3 +183,19 @@ reduce_motion={
 "type": "float",
 "value": 0.0
 }
+cut_focus={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+cut_camera={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+cut_radius={
+"type": "float",
+"value": 2.2
+}
+cut_on={
+"type": "float",
+"value": 0.0
+}

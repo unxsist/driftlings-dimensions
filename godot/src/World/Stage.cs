@@ -148,7 +148,8 @@ public partial class HomeTree : Node3D
 		Name = "Home";
 		_paper.SetShaderParameter("paper", true);
 		var bark = Stage.Mat("bark");
-		var leaves = Stage.Mat("leaves");
+		// (Its crown gives way to the view in the cutaway window, as the island does.)
+		var leaves = Stage.Mat("leaves_cut");
 		var hubLocal = new Vector3(0, 0.9f, -1.5f);
 		Vector3? lamp = null;
 		foreach (var (name, part) in Kits.Load("home", true))
@@ -162,7 +163,7 @@ public partial class HomeTree : Node3D
 				switch (n)
 				{
 					case "canopy":
-						var c = Stage.Mat("canopy");
+						var c = Stage.Mat("canopy_cut");
 						c.SetShaderParameter("tint", m.AlbedoColor);
 						c.SetShaderParameter("noise_scale", 1.1f);
 						return c;

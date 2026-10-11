@@ -187,6 +187,21 @@ public sealed class LevelWorld
 		return Remesh(Field.TakeDirty());
 	}
 
+	/**
+	 * Lay slabs of ground under bare paths (Play/PathFloor.cs: brush units, as the field's plank
+	 * brush takes them) into the island for good: restarts and rewinds keep them. Returns the chunks
+	 * that changed, meshed again.
+	 */
+	public List<ChunkMesh> Lay(IReadOnlyList<Play.Slab> slabs)
+	{
+		if (slabs.Count == 0) return [];
+		foreach (var s in slabs)
+			Brushes.AddPlank(Field, s.X, s.Y - Field.Oy * Brushes.SUB, s.Z, s.Fx, s.Fz, s.HalfLen, s.HalfW, s.HalfH, s.Mat);
+		var changed = Remesh(Field.TakeDirty());
+		Pristine = FieldBytes.Serialize(Field, false);
+		return changed;
+	}
+
 	List<ChunkMesh> Remesh(IEnumerable<int> chunks)
 	{
 		var list = new List<ChunkMesh>();

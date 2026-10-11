@@ -4,6 +4,7 @@ using System.Linq;
 using Driftlings.Actors;
 using Driftlings.Gfx;
 using Driftlings.Sim;
+using Driftlings.Terrain;
 using Driftlings.Ui;
 using Driftlings.World;
 using Godot;
@@ -81,11 +82,12 @@ public partial class PlaySession : Node
 		s._junctions = Junctions.Build(main, level);
 		main.AddChild(s._planks = new World.Planks());
 		var w = main.World;
-		s._links = LinkProps.Build(main, level, w.HeightAt, Gfx.Quality.Starting() == Gfx.Tier.Low);
+		s.LayGround(main);
+		s._links = LinkProps.Build(main, level, w.HeightAt, Gfx.Quality.Starting() == Gfx.Tier.Low, s._air);
 		s._posOf = main.Driftlings.PositionOf;
 		s._hints = PathHints.Build(main, level, (x, y, z) => float.IsNaN(w.HeightAt(x, z)) ? y : w.HeightAt(x, z));
 		s._markers = LinkMarkers.Build(main, level, w.HeightAt, w.EdgeAt);
-		s._mech = Mechanics.Build(main, level, s.Lem);
+		s._mech = Mechanics.Build(main, level, s.Lem, s._air);
 		s._state.Level = name;
 		s._state.Par = level.ParTime / (float)PathSim.TPS;
 		s._state.Quota = level.SaveQuota;
@@ -131,6 +133,35 @@ public partial class PlaySession : Node
 			s._tags = ReadyTags.Build(main, main.Rig.Camera, () => main.Stage.Entrance?.Core, () => main.Stage.Homes.Count > 0 ? main.Stage.Homes[0].tree.Hub : null, level.Driftlings);
 		Net.LevelStats.Watch(s);
 		return s;
+	}
+
+	/** Where the drawn island is solid, for the Driftlings' feet (Terrain/GroundProbe.cs). */
+	GroundProbe _probe = null!;
+	/** The drawn lines of the links that leave the ground (null: `--airpaths 0`). */
+	AirPaths? _air;
+
+	/**
+	 * The Driftlings stand on what's drawn (session.ts): the island's ground, with a slab laid under
+	 * every bit of a walking path the bake left bare (for good: restarts keep it), and the lines of
+	 * the links that leave the ground shaped clear of the rock from it.
+	 */
+	void LayGround(Main main)
+	{
+		var w = main.World;
+		_probe = new GroundProbe(w);
+		if (PathFloor.Enabled)
+		{
+			var slabs = PathFloor.Of(_level, _probe);
+			if (slabs.Count > 0)
+			{
+				main.Terrain.Update(w.Lay(slabs));
+				GD.Print($"[floor] {slabs.Count} slabs under bare paths, at {string.Join(" ", slabs.ConvertAll(b => $"{b.X / 64f:0.#},{b.Y / 64f:0.#},{b.Z / 64f:0.#}"))}");
+			}
+		}
+		var t0 = Time.GetTicksMsec();
+		if (AirPaths.Enabled) _air = new AirPaths(_level, _probe);
+		GD.Print($"[air] the links that leave the ground shaped in {Time.GetTicksMsec() - t0} ms");
+		main.Driftlings.Footing.Probe = _probe;
 	}
 
 	void FillSkills()
@@ -605,6 +636,8 @@ public partial class PlaySession : Node
 		{
 			_brushes.Add((p + new Vector3(0, 0.74f, 0), 0.78f, false));
 			_main.Decor.Grass?.AddHole(p, 1);
+			// (A shaft to stop at the rim of, not ground to walk down into.)
+			_probe.AddHole(p, 0.78f);
 		}
 	}
 
@@ -657,7 +690,10 @@ public partial class PlaySession : Node
 		var lv = Sim.Level;
 		var E = lv.Edges[L.Edge[i]];
 		var st = (LState)L.State[i];
-		var p = V(PathSim.EdgePoint(E, L.S[i]));
+		// Off the ground (a fall, a lift, a climb…): along the link's line as drawn, clear of the
+		// rock (AirPaths); on its feet, the sim's line, fitted to the drawn ground as it's drawn
+		// (Actors/Footing.cs).
+		var p = _air?.Of(Sim, i) ?? V(PathSim.EdgePoint(E, L.S[i]));
 		// Heading: along the path the way it's going (kept when climbing straight up).
 		var ahead = PathSim.EdgePoint(E, Math.Clamp(L.S[i] + L.Dir[i] * 200, 0, E.Length));
 		var behind = PathSim.EdgePoint(E, Math.Clamp(L.S[i] - L.Dir[i] * 200, 0, E.Length));
@@ -761,8 +797,8 @@ public partial class PlaySession : Node
 				Bubble = st == LState.Arrive,
 				Prism = L.Kit[i] == (byte)Kit.Prism,
 				Tick = Sim.Tick,
+				Ground = Footing.Of(st, Sim.Level.Edges[L.Edge[i]].Kind),
 			});
-			if (st is LState.Walk or LState.Guide) feet.Add(pos);
 		}
 		AimNow();
 		// (Reduced motion: the Driftlings, the props on the links, the hints and the markers hold still.)
@@ -770,6 +806,9 @@ public partial class PlaySession : Node
 		_main.Driftlings.Hovered = _hoverDriftling;
 		_main.Driftlings.Eye = _main.Rig.Camera.GlobalPosition;
 		_main.Driftlings.Update(_poses, _now, dt, stepping ? _speed : 0);
+		// The grass parts where their feet are as drawn.
+		for (var i = 0; i < _poses.Count; i++)
+			if (_poses[i].State is LState.Walk or LState.Guide && _main.Driftlings.PositionOf(i) is { } at) feet.Add(at);
 		_main.Decor.Grass?.SetTramplers(feet);
 		_links.Update(Sim, dt, _now, _main.Driftlings.Still, _posOf);
 		var armed = (_selected == Skill.Guide && Sim.Left(Skill.Guide) > 0) || Sim.PostsWaiting() > 0;

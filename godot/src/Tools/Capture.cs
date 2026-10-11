@@ -192,6 +192,7 @@ public partial class Capture : Node
 		_times.Sort();
 		var med = _times.Count > 0 ? _times[_times.Count / 2] * 1000 : 0;
 		GD.Print($"[capture] {path} {img.GetWidth()}x{img.GetHeight()} ({err}); median frame {med:0.0} ms on {RenderingServer.GetVideoAdapterName()}");
+		if (FootAudit.On) FootAudit.Report();
 		GD.Print($"[capture] draws {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}, objects {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalObjectsInFrame)}, primitives {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame)}, video memory {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB");
 		GetTree().Quit();
 		// (A capture never waits on a slow shutdown: out after a few seconds whatever happens.)

@@ -49,8 +49,11 @@ public static class WarmUp
 			+ Performance.GetMonitor(Performance.Monitor.PipelineCompilationsMesh) + Performance.GetMonitor(Performance.Monitor.PipelineCompilationsSurface);
 		var t0 = Time.GetTicksMsec();
 		var p0 = Pipes();
+		var k = 0;
 		foreach (var (y, p, z) in views)
 		{
+			// (Every other view, the island drawn all over with the cutaway window's twin.)
+			main.Terrain.Warming = k++ % 2 == 1;
 			rig.Yaw = y;
 			rig.PitchBias = p;
 			rig.Zoom = rig.ZoomGoal = z;
@@ -58,6 +61,7 @@ public static class WarmUp
 			main.Dirt.Burst(rig.Camera.GlobalPosition - rig.Camera.GlobalBasis.Z * 6, 4, 0.1f);
 			for (var f = 0; f < 3; f++) await main.ToSignal(main.GetTree(), SceneTree.SignalName.ProcessFrame);
 		}
+		main.Terrain.Warming = false;
 		GD.Print($"[warm] {Time.GetTicksMsec() - t0} ms, {Pipes() - p0} pipelines compiled");
 		rack.QueueFree();
 		rig.Yaw = yaw;

@@ -94,8 +94,11 @@ public partial class LinkProps : Node3D
 	/** Mine carts: one under each rider, made ahead (one made mid-play is a hitch). */
 	readonly List<Node3D> _carts = [];
 
-	/** `ground`: the island's height under (x, z), NaN off it; `low`: the low graphics tier. */
-	public static LinkProps Build(Node parent, PathLevel level, Func<float, float, float> ground, bool low)
+	/**
+	 * `ground`: the island's height under (x, z), NaN off it; `low`: the low graphics tier; `air`:
+	 * the drawn lines of the links that leave the ground (ropes and columns follow them).
+	 */
+	public static LinkProps Build(Node parent, PathLevel level, Func<float, float, float> ground, bool low, AirPaths? air = null)
 	{
 		var lp = new LinkProps { Name = "LinkProps", _level = level };
 		parent.AddChild(lp);
@@ -115,14 +118,16 @@ public partial class LinkProps : Node3D
 			switch (E.Kind)
 			{
 				case EdgeKind.Lift:
-					lp.Lift(E, a, b, dir);
+					lp.Lift(E, a, b, dir, air?.Line(e));
 					break;
 				case EdgeKind.Climb:
 				{
 					// Two ropes down the face with rungs, vines curling round them: from just before
-					// its foot to a little over the lip.
+					// its foot to a little over the lip, along the line the climbers are drawn on
+					// (AirPaths), which hugs the real face.
 					var line = new List<Vector3>();
-					foreach (var p in E.Pts) line.Add(V(p));
+					if (air?.Line(e) is { } drawn) line.AddRange(drawn);
+					else foreach (var p in E.Pts) line.Add(V(p));
 					var k0 = line.FindIndex(p => p.Y > a.Y + 0.08f);
 					var k1 = line.FindIndex(p => p.Y > b.Y - 0.05f);
 					if (k0 < 0) k0 = 0;
@@ -138,9 +143,10 @@ public partial class LinkProps : Node3D
 						lp.Add(Shapes.Tube(v, 40, 0.05f, 5), vine, Vector3.Zero);
 					}
 					var rung = Shapes.Cylinder(0.03f, 0.03f, 0.6f, 5);
+					var rise = line.GetRange(k0, Math.Max(k0 + 1, k1) - k0);
 					for (var t = 0.1f; t < 0.95f; t += 0.1f)
 					{
-						var p = V(PathSim.EdgePoint(E, (int)(E.Length * (0.15f + t * 0.7f))));
+						var p = air?.Has(e) == true ? rise[(int)MathF.Round(t * (rise.Count - 1))] : V(PathSim.EdgePoint(E, (int)(E.Length * (0.15f + t * 0.7f))));
 						var mi = lp.Add(rung, wood, p + dir * 0.15f);
 						mi.Basis = Lying(side);
 					}
@@ -255,13 +261,14 @@ public partial class LinkProps : Node3D
 		return Shapes.Tube([p0, mid, p1], 16, r, 4);
 	}
 
-	void Lift(PathEdge E, Vector3 a, Vector3 b, Vector3 dir)
+	/** A lift's column of light, where the riders go up (`line`: its drawn line), else halfway across. */
+	void Lift(PathEdge E, Vector3 a, Vector3 b, Vector3 dir, Vector3[]? line)
 	{
 		var h = b.Y - a.Y + 1.2f;
 		var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/fx/lift_column.gdshader") };
 		mat.SetShaderParameter("height", h);
 		mat.SetShaderParameter("strength", E.Stone ? 0.22f : 0.08f);
-		var mid = a.Lerp(b, 0.5f);
+		var mid = line != null ? line[Math.Min(line.Length - 1, (int)MathF.Round(line.Length * 0.45f))] : a.Lerp(b, 0.5f);
 		var mesh = new CylinderMesh { TopRadius = 0.75f, BottomRadius = 0.9f, Height = h, RadialSegments = 24, Rings = 1, CapTop = false, CapBottom = false };
 		Add(mesh, mat, new Vector3(mid.X, a.Y + h / 2 - 0.3f, mid.Z), false);
 		_columns.Add(new Column { A = a, B = b, Strong = E.Stone, Power = E.Power, Mat = mat });

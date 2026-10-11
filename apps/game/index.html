@@ -23,11 +23,14 @@
     <header class="nav" id="nav">
       <a class="nav-brand" href="#top" aria-label="Driftlings: Dimensions"><img src="/ui/logo_driftlings.webp" alt="" width="92" height="66" /></a>
       <nav class="nav-links">
-        <a href="#play" data-w="nav.play">How it plays</a>
+        <a href="#meet" data-w="nav.play">How it plays</a>
         <a href="#worlds" data-w="nav.worlds">Worlds</a>
         <a href="#create" data-w="nav.create">Create</a>
         <a href="#community" data-w="nav.community">Community</a>
       </nav>
+      <button class="sound" id="sound" type="button" aria-pressed="false" data-w-aria="sound.off">
+        <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </button>
       <a class="nav-cta" href="#soon" data-w="soon.short">Coming soon</a>
     </header>
 
@@ -37,14 +40,16 @@
           <source src="/site/hero.webm" type="video/webm" />
           <source src="/site/hero.mp4" type="video/mp4" />
         </video>
+        <canvas class="fireflies" aria-hidden="true"></canvas>
         <div class="hero-shade" aria-hidden="true"></div>
         <div class="hero-in">
           <h1 class="hero-logo"><img src="/ui/logo_driftlings.webp" alt="Driftlings: Dimensions" /></h1>
           <p class="hero-tagline" data-w="hero.tagline">Every Driftling needs a way home.</p>
           <div class="hero-actions">
-            <a class="btn btn-glow" href="#worlds" data-w="hero.cta">Explore the worlds</a>
-            <span class="hero-soon" data-w="soon.badge">Coming soon to Windows, macOS, Linux and iPad</span>
+            <button class="btn btn-glow play-trailer" type="button"><span class="play-ic" aria-hidden="true"></span><span data-w="trailer.watch">Watch the trailer</span></button>
+            <a class="btn btn-ghost" href="#worlds" data-w="hero.cta">Explore the worlds</a>
           </div>
+          <p class="hero-soon" data-w="soon.badge">Coming soon to Windows, macOS, Linux and iPad</p>
         </div>
         <a class="hero-scroll" href="#intro" aria-label="Scroll"><span></span></a>
       </section>
@@ -54,29 +59,57 @@
         <p class="lead intro-more reveal" data-w="intro.more"></p>
       </section>
 
-      <section id="play" class="pillars">
-        <h2 class="kicker reveal" data-w="play.title">Guide them home</h2>
-        <div class="pillar-grid">
-          <article class="pillar reveal"><img src="/ui/kit/icon_pause.webp" alt="" /><h3 data-w="play.calm.title"></h3><p data-w="play.calm.text"></p></article>
-          <article class="pillar reveal"><img src="/ui/kit/icon_builder.webp" alt="" /><h3 data-w="play.skills.title"></h3><p data-w="play.skills.text"></p></article>
-          <article class="pillar reveal"><img src="/ui/kit/icon_home.webp" alt="" /><h3 data-w="play.home.title"></h3><p data-w="play.home.text"></p></article>
+      <section id="meet" class="meet">
+        <div class="meet-art reveal" aria-hidden="true">
+          <div class="meet-glow"></div>
+          <img class="meet-plush" src="/ui/kit/plush_sit.webp" alt="" />
+          <img class="meet-head h1" src="/ui/kit/head_home.webp" alt="" />
+          <img class="meet-head h2" src="/ui/kit/head_home.webp" alt="" />
+          <img class="meet-head h3" src="/ui/kit/head_home.webp" alt="" />
         </div>
-        <div class="skills-wrap reveal">
-          <div class="skills-head">
-            <h2 class="title" data-w="skills.title">Twelve skills</h2>
-            <p class="lead" data-w="skills.text"></p>
-          </div>
-          <ul id="skills" class="skills"></ul>
+        <div class="meet-words reveal">
+          <h2 class="kicker" data-w="meet.kicker">Meet the Driftlings</h2>
+          <p class="title" data-w="meet.title">Small, felt and very brave</p>
+          <p class="lead" data-w="meet.text"></p>
         </div>
       </section>
 
-      <section id="worlds" class="worlds">
-        <div class="section-head reveal">
-          <h2 class="kicker" data-w="nav.worlds">Worlds</h2>
-          <p class="title" data-w="worlds.title">Five worlds to drift through</p>
+      <section id="play" class="pillars">
+        <h2 class="kicker reveal" data-w="play.title">Guide them home</h2>
+        <div class="pillar-grid">
+          <article class="pillar reveal"><span class="pillar-n">01</span><img src="/ui/kit/icon_pause.webp" alt="" /><h3 data-w="play.calm.title"></h3><p data-w="play.calm.text"></p></article>
+          <article class="pillar reveal"><span class="pillar-n">02</span><img src="/ui/kit/icon_builder.webp" alt="" /><h3 data-w="play.skills.title"></h3><p data-w="play.skills.text"></p></article>
+          <article class="pillar reveal"><span class="pillar-n">03</span><img src="/ui/kit/icon_home.webp" alt="" /><h3 data-w="play.home.title"></h3><p data-w="play.home.text"></p></article>
         </div>
-        <div class="world-rail" id="world-rail" tabindex="0"></div>
-        <div class="world-dots" id="world-dots" role="tablist"></div>
+      </section>
+
+      <section id="skills" class="skills-sec">
+        <div class="section-head reveal">
+          <h2 class="kicker" data-w="skills.title">Twelve skills</h2>
+          <p class="title" data-w="play.skills.title">A skill for every obstacle</p>
+          <p class="lead" data-w="skills.text"></p>
+        </div>
+        <div class="skill-stage reveal">
+          <div class="skill-screen" id="skill-screen">
+            <video muted loop playsinline preload="none" aria-hidden="true"></video>
+            <div class="skill-caption"><span class="disc" id="skill-disc"></span><div><strong id="skill-name"></strong><span id="skill-what"></span></div></div>
+          </div>
+          <div class="skill-pick">
+            <p class="small" data-w="skills.pick">Pick a skill to see it at work.</p>
+            <ul id="skill-list" class="skills" role="tablist"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="worlds" class="chapters">
+        <div class="stage" aria-hidden="true">
+          <div class="stage-videos" id="stage-videos"></div>
+          <div class="stage-shade"></div>
+          <ol class="stage-progress" id="stage-progress"></ol>
+        </div>
+        <div class="chapter-steps" id="chapter-steps">
+          <div class="chapter chapter-intro"><div class="section-head"><h2 class="kicker" data-w="nav.worlds">Worlds</h2><p class="title" data-w="worlds.title">Five worlds to drift through</p></div></div>
+        </div>
       </section>
 
       <section class="galaxy">
@@ -117,8 +150,10 @@
 
       <section id="soon" class="soon">
         <div class="soon-card reveal">
-          <img class="soon-plush" src="/ui/kit/plush_sit.webp" alt="" />
-          <h2 class="title" data-w="soon.title">Coming soon</h2>
+          <canvas class="fireflies" aria-hidden="true"></canvas>
+          <img class="soon-peek" src="/ui/kit/plush_peek.webp" alt="" />
+          <h2 class="kicker" data-w="soon.title">Coming soon</h2>
+          <p class="title" data-w="close.title">The islands are waiting.</p>
           <p class="lead" data-w="soon.text"></p>
           <ul class="platforms">
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Windows</li>
@@ -126,6 +161,7 @@
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Linux</li>
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>iPad</li>
           </ul>
+          <button class="btn btn-glow play-trailer" type="button"><span class="play-ic" aria-hidden="true"></span><span data-w="trailer.watch">Watch the trailer</span></button>
         </div>
       </section>
     </main>
@@ -136,6 +172,11 @@
       <label class="lang"><span data-w="foot.lang">Language</span><select id="lang"></select></label>
       <p class="small">© 2026 Driftlings: Dimensions</p>
     </footer>
+
+    <dialog class="cinema" id="cinema">
+      <button class="cinema-close" type="button" data-w-aria="trailer.close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <video controls playsinline preload="none" poster="/site/trailer.jpg"></video>
+    </dialog>
     <script type="module" src="/src/site/site.ts"></script>
   </body>
 </html>

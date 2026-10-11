@@ -224,7 +224,7 @@ const de: Pack = {
     "credits.title": "Mitwirkende",
     "credits.about": "<b>Driftlings: Dimensions</b> — ein Liebesbrief an den Puzzle-Klassiker von DMA Design aus dem Jahr 1991, neu gebaut als gemütliches Puzzle auf schwebenden Inseln, quer durch die Dimensionen.",
     "credits.people": "Design & Regie — unxsist<br>Code, Modelle & Musik — gemeinsam mit Claude gemacht",
-    "credits.built": "Gebaut mit three.js (WebGPU), Blender und der Web Audio API.",
+    "credits.built": "Gebaut mit Godot, C# und Blender; Musik und Klänge stammen aus einem kleinen eigenen Synthesizer.",
     "credits.ok": "Wunderbar",
     "menu.quitTitle": "Schon weg?",
     "menu.quitAsk": "Die schwebenden Inseln vorerst verlassen? Alles, was du geschafft hast, bleibt gespeichert.",

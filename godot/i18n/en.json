@@ -222,7 +222,7 @@
   "credits.title": "Credits",
   "credits.about": "<b>Driftlings: Dimensions</b> — a love letter to the classic 1991 puzzle game by DMA Design, rebuilt as a cozy floating-island puzzle across the dimensions.",
   "credits.people": "Design & direction — unxsist<br>Code, models & music — made together with Claude",
-  "credits.built": "Built with three.js (WebGPU), Blender and the Web Audio API.",
+  "credits.built": "Built with Godot, C# and Blender; its music and sounds come from a little synthesiser of its own.",
   "credits.ok": "Lovely",
   "menu.quitTitle": "Off so soon?",
   "menu.quitAsk": "Leave the floating islands for now? Everything you've done is kept.",

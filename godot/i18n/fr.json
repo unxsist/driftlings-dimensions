@@ -222,7 +222,7 @@
   "credits.title": "Crédits",
   "credits.about": "<b>Driftlings: Dimensions</b> — une lettre d'amour au grand classique du jeu de réflexion signé DMA Design en 1991, réinventé en puzzle douillet sur des îles flottantes, à travers les dimensions.",
   "credits.people": "Conception & direction — unxsist<br>Code, modèles & musique — créés avec Claude",
-  "credits.built": "Fait avec three.js (WebGPU), Blender et la Web Audio API.",
+  "credits.built": "Fait avec Godot, C# et Blender ; sa musique et ses sons viennent de son propre petit synthétiseur.",
   "credits.ok": "Adorable",
   "menu.quitTitle": "Tu pars déjà ?",
   "menu.quitAsk": "Quitter les îles flottantes pour l'instant ? Tout ce que tu as fait est gardé.",

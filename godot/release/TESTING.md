@@ -1,8 +1,26 @@
-# Driftlings: Dimensions — Godot test build 0.6.0
+# Driftlings: Dimensions — Godot test build 0.7.0
 
-A trial of the game in Godot 4.7 (C#). The web build at https://driftlings.example stays
-the game for now. This build is the port made whole and polished for release: what still feels
-off next to the web build is exactly what's wanted.
+Driftlings: Dimensions is a native game now (Windows, macOS, Linux and iPad), and
+https://driftlings.example is its website (with a trailer). The browser game is retired.
+What feels off is exactly what's wanted.
+
+## New in 0.7: the web game's polish, and the native game made whole
+- **Driftlings stand on the ground:** feet fitted to the island as drawn (eased over steps, out of
+  rock faces, leaning into slopes, ducking under roofs), soft shadows under them, slabs where a path
+  was left bare, and falls, lifts and climbs shaped clear of the rock. Floating feet went from one
+  walker in 4–7 to one in 100.
+- **A window through the hills:** terrain, grass and the home tree dissolve between the camera and
+  what it looks at.
+- **Signposts and lanterns** at the junctions and by home; **the bomber's bomb** (hugged, fuse
+  sparking) and **the wisp in its jar**.
+- **Signing in works natively:** the browser shows a one-time code, the game takes it (Community ›
+  account › I have a code).
+- **Bring your browser progress:** the website offers your browser game's stars, lessons and
+  islands as a file; Settings › Account › Bring in your browser progress.
+- **The galaxy** turns with the iPad, Driftlings stroll on the open worlds' home isles, a glow
+  under each world, trackpad zoom. **Quit** on desktop. **Delete** your own island, **watch** a
+  ranked run from a board. "Stuck?" help after retries; Create imports and exports on the iPad;
+  the hub and the editor are quiet; nothing says "reload the page" any more.
 
 ## New in 0.6: the iPad, and everything the port had left out
 - **The iPad:** built on a Mac with `scripts/port/ios.sh` (see `docs/engine-port/IPAD.md`).

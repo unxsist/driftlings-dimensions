@@ -222,7 +222,7 @@
   "credits.title": "Makers",
   "credits.about": "<b>Driftlings: Dimensions</b> — een liefdesbrief aan de klassieke puzzelgame uit 1991 van DMA Design, opnieuw gebouwd als knusse puzzel op zwevende eilanden, dwars door de dimensies heen.",
   "credits.people": "Ontwerp & regie — unxsist<br>Code, modellen & muziek — samen gemaakt met Claude",
-  "credits.built": "Gebouwd met three.js (WebGPU), Blender en de Web Audio API.",
+  "credits.built": "Gebouwd met Godot, C# en Blender; de muziek en geluiden komen uit een eigen synthesizertje.",
   "credits.ok": "Heerlijk",
   "menu.quitTitle": "Nu al weg?",
   "menu.quitAsk": "De zwevende eilanden even verlaten? Alles wat je gedaan hebt, blijft bewaard.",

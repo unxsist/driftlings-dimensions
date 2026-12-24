@@ -6,7 +6,6 @@ frame at 1920×1080, 60 fps:
 - `driftlings-trailer.mp4`: the main cut, 80.5 s.
 - `driftlings-trailer-30s.mp4`: the 30-second cut for sharing.
 - `poster.jpg`: the logo settling over the portal, with the friends from the campfire below it.
-- `contact.jpg`: one frame per shot of the main cut, with its time.
 
 The videos are not committed (`.gitignore`). Re-render them as described under "How to re-render"
 below.

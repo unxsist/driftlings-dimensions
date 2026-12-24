@@ -1,7 +1,7 @@
 # Driftlings: Dimensions — Godot test build 0.7.0
 
-Driftlings: Dimensions is a native game now (Windows, macOS, Linux and iPad), and
-https://driftlings.example is its website (with a trailer). The browser game is retired.
+Driftlings: Dimensions is a native game now (Windows, macOS, Linux and iPad). The browser game is retired.
+There is no public community server: Community and the boards say they are out of reach.
 What feels off is exactly what's wanted.
 
 ## New in 0.7: the web game's polish, and the native game made whole

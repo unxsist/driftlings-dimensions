@@ -322,7 +322,7 @@ The sim is integer-only, so it is safe on any device. The compiler uses floats (
   `routes/runs.ts` and `routes/levels.ts`.
 - **`GAME_RULES` settings:** `real` (TS, today), `shadow` (both, TS counts, differences logged
   to `/data/shadow.log`), `dotnet` (C# only).
-- **Deploys:** `scripts/deploy-api.sh` stays. A `SIM_VERSION` change still means deploying the API
+- **Deploys:** the server stays a container. A `SIM_VERSION` change still means deploying the API
   and the game together.
 
 ### 3.8 The client side of the API, in the engine

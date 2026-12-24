@@ -84,7 +84,6 @@ if (want("menu")) {
   await page.waitForFunction(() => window.__menu && !document.getElementById("loading"), null, { timeout: 120000 });
   await page.waitForTimeout(6000);
   await jpg(page, "menu");
-  vs("menu", "docs/art/ref/ui-main-menu-lantern-felt.png");
   await ctx.close();
 }
 await browser.close();

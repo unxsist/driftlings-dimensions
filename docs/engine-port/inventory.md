@@ -310,7 +310,7 @@ the target).
   - `hitch.mjs` reports the worst frame after each kind of event.
   - `scenecensus.mjs` counts what is in the scene.
 - **Server scripts:** `api-smoke.mjs` runs an end-to-end against the server,
-  `seed-community.mjs` seeds islands, and `deploy-api.sh` deploys.
+  `seed-community.mjs` seeds islands.
 - **Port:** the same pattern with a Godot capture director. See PLAN.md §6.
 
 ### 15. Platform shells (superseded by the port)

@@ -188,7 +188,6 @@ console.log(rigProblems.length ? `RIGGING: ${rigProblems.length} problem(s), see
 const FONT = "/System/Library/Fonts/Supplemental/Arial.ttf";
 const pairs = [
   ["hud", "docs/art/ref/ui-hud-lantern-felt.png"],
-  ["menu", "docs/art/ref/ui-main-menu-lantern-felt.png"],
   ["settings-audio", "docs/art/ref/ui-settings-lantern-felt.png"],
 ];
 for (const size of SIZES) for (const [name, ref] of pairs) {

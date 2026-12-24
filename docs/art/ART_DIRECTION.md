@@ -13,7 +13,6 @@ the things to match, to borrow, and to avoid. When in doubt, look at the picture
 | File | What it is |
 |---|---|
 | `ref/ui-hud-lantern-felt.png` | In-game HUD over a level |
-| `ref/ui-main-menu-lantern-felt.png` | Main menu over the title island |
 | `ref/ui-settings-lantern-felt.png` | Settings screen (Audio tab) |
 | `ref/map-galaxy-full.png` | Galaxy: all four worlds + the mystery isle |
 | `ref/map-world-cluster.png` | A world up close: level islands and shrines |
@@ -71,7 +70,7 @@ the things to match, to borrow, and to avoid. When in doubt, look at the picture
   glowing ring.
 - The HUD frames the view; it never covers the middle. The world stays the star.
 
-### Main menu (`ref/ui-main-menu-lantern-felt.png`)
+### Main menu (the picture is not kept: it showed an earlier title)
 - **The live title island:**
   - The lantern-tree home on the left: huge, with many lanterns in the crown, round glowing
     windows, a stone chimney with smoke, and a porch with steps and a mailbox.

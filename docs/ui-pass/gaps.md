@@ -1,6 +1,6 @@
 # UI pass: gaps against the mockups
 
-The targets are `docs/art/ref/ui-hud-lantern-felt.png`, `ui-main-menu-lantern-felt.png` and
+The targets are `docs/art/ref/ui-hud-lantern-felt.png`, the main menu and
 `ui-settings-lantern-felt.png`. Captures come from `node scripts/ui-capture.mjs <round>`, which
 shoots every screen at desktop (1440×900), tablet landscape (1180×820) and tablet portrait
 (820×1180) into `docs/ui-pass/<round>/`, writes side-by-side sheets (`vs-*.jpg`) and contact sheets,
